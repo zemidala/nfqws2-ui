@@ -11,7 +11,7 @@ for (const mode of ['dark', 'light']) {
     await ex.scrollIntoViewIfNeeded();
     await page.waitForTimeout(800);
     const b = await ex.boundingBox();
-    const shot = await page.screenshot({ clip: { x: b.x + 12, y: b.y + 10, width: 20, height: 20 } });
+    const shot = await page.screenshot({ clip: { x: b.x + 16, y: b.y + 16, width: 20, height: 20 } });
     const col = await page.evaluate(async (png) => {
       const img = new Image();
       img.src = 'data:image/png;base64,' + png;
@@ -20,15 +20,16 @@ for (const mode of ['dark', 'light']) {
       c.width = img.width; c.height = img.height;
       const g = c.getContext('2d');
       g.drawImage(img, 0, 0);
+      const lum = (p) => 0.2126 * p[0] + 0.7152 * p[1] + 0.0722 * p[2];
+      const bg = lum(g.getImageData(0, 0, 1, 1).data);
       const d = g.getImageData(10, 0, 1, img.height).data;
       const out = [];
-      for (let y = 0; y < img.height; y++) out.push(Math.min(d[y * 4], d[y * 4 + 1], d[y * 4 + 2]) > 200 ? 'w' : '.');
+      for (let y = 0; y < img.height; y++) out.push(Math.abs(lum([d[y * 4], d[y * 4 + 1], d[y * 4 + 2]]) - bg) > 40 ? 'w' : '.');
       return out.join('');
     }, shot.toString('base64'));
-    // runs of white down the middle: the dot, then the stem, with a real gap between
     const runs = [...col.matchAll(/w+/g)].map((m) => [m.index, m.index + m[0].length]);
-    expect(runs.length, `столбец: ${col}`).toBe(2);
-    expect(runs[1][0] - runs[0][1], `зазор между точкой и палочкой: ${col}`).toBeGreaterThanOrEqual(2);
-    expect(runs[1][1] - runs[1][0], `палочка: ${col}`).toBeGreaterThanOrEqual(5);
+    expect(runs.length, `столбец: ${col}`).toBe(4);
+    expect(runs[2][0] - runs[1][1], `зазор между точкой и палочкой: ${col}`).toBeGreaterThanOrEqual(2);
+    expect(runs[2][1] - runs[2][0], `палочка: ${col}`).toBeGreaterThanOrEqual(5);
   });
 }

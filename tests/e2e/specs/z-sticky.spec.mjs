@@ -39,6 +39,7 @@ for (const variant of ['z', 'k']) {
           // a page too short to scroll proves nothing: make it long
           const pad = document.createElement('div');
           pad.style.height = '1600px';
+          pad.textContent = ' ';
           // inside the column that scrolls: a column stays only while the block around it goes on
           const host = document.querySelector('.mcol') || document.querySelector('.lnav')?.parentElement?.lastElementChild || document.querySelector('.two > .panel') || document.querySelector('main');
           host.append(pad);
