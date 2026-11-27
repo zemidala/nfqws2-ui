@@ -3,6 +3,7 @@
 /* ---------- шапка ---------- */
 .top { position: sticky; top: 0; z-index: 30; background: var(--surface); border-bottom: 1px solid var(--line); }
 .top-in { display: flex; align-items: center; gap: 12px; padding: 0 16px; min-height: var(--top-h); }
+.top-in > nav.tabs:not(:has(*)), .top-in > span:empty:not(.grow) { display: none; }
 .brand { font-weight: 700; font-size: var(--fs-md); display: flex; align-items: baseline; gap: 8px; white-space: nowrap; color: inherit; text-decoration: none; }
 .brand small { font-weight: 500; color: var(--muted); font-size: var(--fs-xs); }
 .pill { display: inline-flex; align-items: center; gap: 8px; padding: 2px 12px; border-radius: var(--ctl-r); font-size: var(--fs-sm); font-weight: 600; white-space: nowrap; }

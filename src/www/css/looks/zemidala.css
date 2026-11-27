@@ -159,6 +159,7 @@
    is a step of the fill, the weight stays */
 :root:root:root[data-palette="zd"]:not([data-navmini], [data-simple]) #side:has(.mnav) { background: var(--ag-surface); border-right-color: var(--ag-line); }
 :root:root:root[data-palette="zd"]:not([data-navmini], [data-simple]) .mnav { display: flex; flex-direction: column; gap: 16px; padding: 16px; background: var(--surface); }
+:root:root:root[data-palette="zd"][data-layout="menu"]:not([data-navmini], [data-simple]) .mnav > .nav-mini { margin-top: 0; }
 :root:root:root[data-palette="zd"]:not([data-navmini], [data-simple]) .mnav .mgrp { display: flex; flex-direction: column; }
 :root:root:root[data-palette="zd"]:not([data-navmini], [data-simple]) .mnav .nav-h { margin: 0; padding: 4px 12px; gap: 8px; border: 0; font-size: 15px; line-height: 22px; font-weight: 600; color: var(--fg); }
 :root:root:root[data-palette="zd"]:not([data-navmini], [data-simple]) .mnav .nav-h > svg, :root:root:root[data-palette="zd"]:not([data-navmini], [data-simple]) .mnav .k-ic { display: none; }
