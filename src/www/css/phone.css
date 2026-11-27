@@ -4,10 +4,10 @@
 /* верхняя панель: на узком экране остаётся знак без названия, иначе «Остановить» оказывается за краем */
 @media (max-width: 479px) {
   .brand > span { display: none; }
-  .top-in { padding: 0 10px; }
+  .top-in { padding: 0 12px; }
   .top .pill { padding: 2px 8px; }
 }
-@media (max-width: 339px) { .top .pill { font-size: 0; gap: 0; padding: 6px; } }
+@media (max-width: 339px) { .top .pill { font-size: 0; gap: 0; padding: 8px; } }
 /* переключатель вида в заголовке страницы («Обзор»: пять кнопок) — на телефоне во всю ширину, кнопки делят её поровну;
    иначе он шире экрана и растягивает за собой всю страницу */
 @media (max-width: 479px) {
@@ -22,7 +22,7 @@
 @media (max-width: 599px) {
   .tbl td { overflow-wrap: anywhere; }   /* a long name or message breaks rather than widen the table past the screen */
   .tbl td.nowrap { white-space: normal; }
-  .mon-tbl .mst { padding: 2px 7px; white-space: normal; line-height: 16px; } .mon-tbl .mst::before { display: none; }   /* the colour says it; the dot cost 13 px */
+  .mon-tbl .mst { padding: 2px 8px; white-space: normal; line-height: 16px; } .mon-tbl .mst::before { display: none; }   /* the colour says it; the dot cost 13 px */
   :root .scroll > table.tbl.cardy { min-width: 0; }
   .tbl.cardy, .tbl.cardy tbody { display: block; }
   .tbl.cardy thead { display: none; }
@@ -33,16 +33,16 @@
   :root:root:root:root .tbl.cardy.snaps tbody tr { position: relative; }
   :root:root:root:root .tbl.cardy.snaps tbody td.chk { position: absolute; top: 10px; right: 12px; padding: 0; width: auto; }
   :root:root:root:root .tbl.cardy.snaps tbody td.chk + td { padding-right: 34px; }
-  :root:root:root:root .tbl.cardy.snaps .acts-row { display: grid; grid-template-columns: 1fr 1fr auto auto; gap: 6px; }
+  :root:root:root:root .tbl.cardy.snaps .acts-row { display: grid; grid-template-columns: 1fr 1fr auto auto; gap: 8px; }
   :root:root:root:root .tbl.cardy.snaps .acts-row > .btn:not(.icon) { padding: 0 8px; min-width: 0; }
   :root:root:root:root .tbl.cardy.snaps .acts-row > :is(.btn.icon, a.btn) { width: 34px; min-width: 34px; padding: 0; }
   :root:root:root:root .tbl.cardy.snaps thead th.chk { white-space: nowrap; }
   .tbl.cardy.snaps thead th.chk::after { content: "выбрать все"; color: var(--muted); font-weight: 400; font-size: var(--fs-sm); text-transform: none; letter-spacing: 0; font-family: var(--sans); }
-  .tbl.cardy tr { display: block; padding: 12px 14px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); margin-bottom: 10px; }
-  :root:root:root .tbl.cardy td { display: block; padding: 3px 0; border: 0; text-align: right; overflow-wrap: anywhere; white-space: normal; width: auto; }
+  .tbl.cardy tr { display: block; padding: 12px 16px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); margin-bottom: 12px; }
+  :root:root:root .tbl.cardy td { display: block; padding: 4px 0; border: 0; text-align: right; overflow-wrap: anywhere; white-space: normal; width: auto; }
   .tbl.cardy td::before { content: attr(data-th); float: left; margin-right: 12px; color: var(--muted); font-size: var(--fs-sm); font-weight: 400; text-align: left; }
   .tbl.cardy td:not([data-th])::before, .tbl.cardy td:first-child::before { content: none; }
-  .tbl.cardy td:first-child { text-align: left; font-weight: 600; padding-bottom: 6px; }
+  .tbl.cardy td:first-child { text-align: left; font-weight: 600; padding-bottom: 8px; }
   .tbl.cardy td:empty { display: none; }
   .tbl.cardy td:not([data-th]) { padding-top: 8px; }
   .tbl.cardy td > .row { justify-content: flex-start; }   /* card actions from the left: a button that wraps starts a new line there, not alone on the right */
@@ -65,14 +65,14 @@
 /* пояснение рядом с кнопкой: если рядом ему тесно — переносится под кнопку, а не сжимается в столбик */
 .note-wide { flex: 1 1 220px; min-width: 0; }
 /* подбор: поле «Своя стратегия» раскрывается по нажатию — форма и так длинная */
-.own-st { display: grid; gap: 6px; min-width: 0; }
-.own-st > summary { cursor: pointer; color: var(--accent-ink); width: fit-content; font-size: var(--fs-md); min-height: 28px; display: flex; align-items: center; gap: 6px; }
+.own-st { display: grid; gap: 8px; min-width: 0; }
+.own-st > summary { cursor: pointer; color: var(--accent-ink); width: fit-content; font-size: var(--fs-md); min-height: 28px; display: flex; align-items: center; gap: 8px; }
 .own-st > summary::before { content: "▸"; }
 .own-st[open] > summary::before { content: "▾"; }
 /* компоновка «Вкладки» на планшете: вкладки, кнопки и состояние nfqws2 в одну строку помещаются только без названия */
 @media (min-width: 760px) and (max-width: 899px) {
   :root[data-layout="tabs"] .brand > span { display: none; }
-  :root[data-layout="tabs"] .tabs a { padding: 0 9px; }
+  :root[data-layout="tabs"] .tabs a { padding: 0 8px; }
   :root[data-layout="site"] .tabs a { padding: 0 8px; }
 }
 /* поле ввода в строке с кнопкой или списком: если ему осталось меньше 180px — сосед переносится на следующую строку */
@@ -89,6 +89,6 @@ label.chk > input[type="checkbox"], label.chk > input[type="radio"] { flex: none
 :root[data-variant="k"] label.chk > input[type="checkbox"] { margin-top: max(0px, calc((1lh - 20px) / 2)); }
 
 /* версия интерфейса у ссылки на репозиторий */
-.repo-link { color: var(--muted); font-size: var(--fs-xs); font-weight: 500; gap: 5px; }
+.repo-link { color: var(--muted); font-size: var(--fs-xs); font-weight: 500; gap: 8px; }
 .repo-link:hover { color: var(--fg); }
 @media (max-width: 759px) { .repo-link { display: none; } }

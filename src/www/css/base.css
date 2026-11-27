@@ -83,7 +83,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
 svg { width: 17px; height: 17px; flex: none; }
 .muted { color: var(--muted); } .faint { color: var(--faint); } .sm { font-size: var(--fs-sm); } .num { font-variant-numeric: tabular-nums; }
 .grow { flex: 1; } .row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; } .between { justify-content: space-between; }
-.stack { display: grid; gap: 10px; align-content: start; min-width: 0; }
+.stack { display: grid; gap: 8px; align-content: start; min-width: 0; }
 /* clip, not hidden, with room around: a line trimmed to its capitals (text-box) must not lose descenders, commas and
    brackets, while the end still turns into «…» */
 .ellipsis { overflow: clip; overflow-clip-margin: 6px; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }

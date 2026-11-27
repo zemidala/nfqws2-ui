@@ -9,16 +9,16 @@
   --fs-xs: 11px; --fs-sm: 12px; --fs-md: 14px; --fs-lg: 15px; --fs-xl: 17px; --fs-2xl: 22px; }
 :root[data-variant="a"] :is(main h1, .panel-h h2, .vh h1) { font-family: var(--mono); font-weight: 600; letter-spacing: -.01em; }
 :root[data-variant="a"] .panel-h h2 { font-size: var(--fs-sm); color: var(--muted); }
-:root[data-variant="a"] main .panel { padding: 12px 14px; }
+:root[data-variant="a"] main .panel { padding: 12px 16px; }
 :root[data-variant="a"] .btn { font-weight: 500; }
 :root[data-variant="a"] .mnav { background: var(--bg); padding: 8px 0 20px; }
 :root[data-variant="a"] .mnav :is(.nav a, .nav-h) { font-family: var(--mono); }
 /* «Обзор» stands above the groups (.mtop), not in one: the same item as the rest, or it was the only filled one */
-:root[data-variant="a"] .mnav :is(.mlinks, .mtop) > a { min-height: 28px; padding: 4px 14px; border-radius: 0; border-left: 2px solid transparent; }
+:root[data-variant="a"] .mnav :is(.mlinks, .mtop) > a { min-height: 28px; padding: 4px 16px; border-radius: 0; border-left: 2px solid transparent; }
 :root[data-variant="a"] .mnav :is(.mlinks, .mtop) > a.on { background: none; border-left-color: var(--accent); }
-:root[data-variant="a"] .mnav .nav-h { padding: 14px 14px 4px; }
+:root[data-variant="a"] .mnav .nav-h { padding: 16px 16px 4px; }
 :root[data-variant="a"] .mon-tiles { gap: 0; }
-:root[data-variant="a"] .mon-tile { border-radius: 0; background: transparent; padding: 10px 14px; }
+:root[data-variant="a"] .mon-tile { border-radius: 0; background: transparent; padding: 12px 16px; }
 :root[data-variant="a"] .mon-tile + .mon-tile { border-left-width: 0; }
 :root[data-variant="a"] .mon-tile b { font-family: var(--mono); font-size: var(--fs-xl); }
 /* B · Карточки: spacious and soft — pill buttons, round cards with a shadow and room inside, bigger page title */
@@ -26,16 +26,16 @@
   --shadow: 0 1px 2px rgba(16, 40, 34, .05), 0 6px 20px rgba(16, 40, 34, .06); }
 :root[data-variant="b"][data-mode="dark"] { --shadow: 0 1px 2px rgba(0, 0, 0, .3), 0 8px 24px rgba(0, 0, 0, .25); }
 @media (prefers-color-scheme: dark) { :root[data-variant="b"]:not([data-mode="light"]) { --shadow: 0 1px 2px rgba(0, 0, 0, .3), 0 8px 24px rgba(0, 0, 0, .25); } }
-:root[data-variant="b"] main .panel { padding: 22px 24px; }
+:root[data-variant="b"] main .panel { padding: 24px 24px; }
 :root[data-variant="b"] :is(.input, .select, .textarea) { border-radius: 12px; }
 :root[data-variant="b"] .panel-h h2 { font-weight: 700; }
-:root[data-variant="b"] .mnav { background: var(--bg); padding: 14px 12px 24px; }
-:root[data-variant="b"] .mnav :is(.mlinks, .mtop) > a { min-height: 38px; padding: 6px 14px; border-radius: 999px; }
+:root[data-variant="b"] .mnav { background: var(--bg); padding: 16px 12px 24px; }
+:root[data-variant="b"] .mnav :is(.mlinks, .mtop) > a { min-height: 38px; padding: 8px 16px; border-radius: 999px; }
 :root[data-variant="b"] .mnav :is(.mlinks, .mtop) > a.on { background: var(--sel); color: var(--sel-fg); }   /* the chosen fill, as everywhere (components.css) */
 :root[data-variant="b"] .mnav :is(.mlinks, .mtop) > a.on > svg { color: var(--sel-fg); }
 :root[data-variant="b"] .mnav :is(.mlinks, .mtop) > a.on :is(.tail, .tag) { color: var(--sel-fg); border-color: currentColor; }   /* the count on the filled pill: faint grey on the accent read at Lc 0–9 */
 :root[data-variant="b"] .mon-tiles { gap: 16px; }
-:root[data-variant="b"] .mon-tile { border: 0; border-radius: 14px; padding: 18px 20px; background: var(--accent-soft); }
+:root[data-variant="b"] .mon-tile { border: 0; border-radius: 14px; padding: 16px 20px; background: var(--accent-soft); }
 :root[data-variant="b"] .mon-tile b { font-size: var(--fs-2xl); font-weight: 700; }
 /* C · Схема: outlined — framed panels, a block title with an accent bar, outlined buttons, accent table heads */
 :root[data-variant="c"] { --radius: 8px; --gap: 12px; --shadow: none; }
@@ -51,7 +51,7 @@
 :root[data-variant="c"] .btn.ghost { color: var(--accent-ink); }
 :root[data-variant="c"] .btn:not(.tog):active:not(:disabled) { box-shadow: none; }
 /* the menu drawn as a scheme: a line down each group, every page a node on it, the open one an accent node */
-:root[data-variant="c"] .mnav .mlinks > a { position: relative; margin-left: 14px; padding-left: 18px; border-radius: 0 var(--ctl-r) var(--ctl-r) 0; border-left: 1.5px solid var(--line); }
+:root[data-variant="c"] .mnav .mlinks > a { position: relative; margin-left: 16px; padding-left: 16px; border-radius: 0 var(--ctl-r) var(--ctl-r) 0; border-left: 1.5px solid var(--line); }
 :root[data-variant="c"] .mnav .mlinks > a::before { content: ""; position: absolute; left: -5px; top: 50%; width: 8px; height: 8px; margin-top: -4px; border-radius: 50%; background: var(--surface); border: 1.5px solid var(--line); }
 :root[data-variant="c"] .mnav .mlinks > a.on::before { background: var(--accent); border-color: var(--accent); }
 :root[data-variant="c"] .mnav .mlinks > a.on { background: none; }

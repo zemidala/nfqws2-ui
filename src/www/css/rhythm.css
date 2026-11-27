@@ -99,7 +99,7 @@
 @media (max-width: 599px) {
   /* a label over its field: 4 (one item), the field's explanation 8 below it; no field-high label box */
   :root:root:root .frow:not(.kv) > .lbl { min-height: 0; display: block; padding: 0; margin-bottom: calc(var(--sp-1) - var(--sp-2)); }
-  :root:root:root .mon-tile { padding: 12px 14px; }
+  :root:root:root .mon-tile { padding: 12px 16px; }
   /* the phone table has no history column: the chart switch would change nothing (the timeline keeps it) */
   :root:root:root .mon-viewrow:has(+ * .mon-tbl) > .mon-chartseg,
   :root:root:root .mon-viewrow:has(+ * .mon-tbl) > .mon-chartseg + .tag { display: none; }
@@ -107,12 +107,12 @@
   :root:root:root:root .tbl.cardy tr { padding: calc(var(--pad-card) - 1px); margin-bottom: var(--sp-2); }
   :root:root:root:root .tbl.cardy td { padding: 2px 0; }
   :root:root:root:root .tbl.cardy td:first-child { padding-bottom: 2px; }
-  :root:root:root:root .tbl.cardy td:not([data-th]) { padding-top: 6px; }
+  :root:root:root:root .tbl.cardy td:not([data-th]) { padding-top: 8px; }
   /* the empty «put the cursor on an argument» frame: on a phone it only takes room */
   :root:root:root .help:has(> span.muted:only-child) { display: none; }
-  :root:root:root .frow.kv { grid-template-columns: max-content minmax(0, 1fr); column-gap: 14px; }
+  :root:root:root .frow.kv { grid-template-columns: max-content minmax(0, 1fr); column-gap: 16px; }
   :root:root:root .frow.kv > .lbl { white-space: nowrap; }   /* «Описание и помощь» in one line, the value wraps instead */
   /* a switch spans the width in equal parts and never breaks into two lines */
   :root:root:root .seg { display: flex; flex-wrap: nowrap; width: 100%; }
-  :root:root:root .seg > button { flex: 1 1 0; min-width: 0; padding: 4px 6px; white-space: normal; --lh: 1.15; line-height: 16px; text-box: none; }
+  :root:root:root .seg > button { flex: 1 1 0; min-width: 0; padding: 4px 8px; white-space: normal; --lh: 1.15; line-height: 16px; text-box: none; }
 }

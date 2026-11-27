@@ -49,8 +49,8 @@
 /* K paints table heads and the overview backdrop with the menu colour, so they get their own */
 :root[data-palette="zd"] .ov { background: transparent; }
 /* K panels are flat and flush with the page; in Z every block is a visible card with room inside */
-:root[data-palette="zd"] main .panel, :root[data-palette="zd"] main .panel + .panel { background: var(--surface); border: 1px solid var(--line); padding: 18px 22px 22px; border-radius: var(--radius); }
-@media (max-width: 479px) { :root[data-palette="zd"] main .panel, :root[data-palette="zd"] main .panel + .panel { padding: 14px 14px 16px; } }
+:root[data-palette="zd"] main .panel, :root[data-palette="zd"] main .panel + .panel { background: var(--surface); border: 1px solid var(--line); padding: 16px 24px 24px; border-radius: var(--radius); }
+@media (max-width: 479px) { :root[data-palette="zd"] main .panel, :root[data-palette="zd"] main .panel + .panel { padding: 16px 16px 16px; } }
 :root[data-palette="zd"] :is(.blk, .tile) { border: 1px solid var(--line); border-radius: var(--radius); }
 /* no coloured stripe down the side of a block, no spaced capitals (now in every style); notes (.notice) and
    explanations are Z's own, further down */
@@ -69,13 +69,13 @@
 :root[data-palette="zd"] .blk-h > a.btn.small { border-color: transparent; background: none; color: var(--accent-ink); box-shadow: none; padding: 0 2px; font-weight: 600; }
 :root[data-palette="zd"] .blk-h > a.btn.small:hover { background: none; border-color: transparent; text-decoration: underline; }
 /* long names fit the menu; a tile's note wraps instead of being cut */
-:root[data-palette="zd"] .mnav a:not(.mtop > a) { padding-left: 46px; padding-right: 10px; }
+:root[data-palette="zd"] .mnav a:not(.mtop > a) { padding-left: 46px; padding-right: 12px; }
 :root[data-palette="zd"] .tile span { white-space: normal; }
 /* «Сервис»: the state beside the title, three gauges, one line about nfqws2; two buttons go one under the other,
    side by side they had no room for their text */
 :root[data-palette="zd"] .blk-h > .pill { flex: none; }
 .svc-cells { display: grid; grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); grid-auto-flow: column; gap: 8px; }
-.svc-cell { background: var(--soft); border-radius: var(--radius); padding: 8px 10px; display: grid; gap: 4px; min-width: 0; }
+.svc-cell { background: var(--soft); border-radius: var(--radius); padding: 8px 12px; display: grid; gap: 4px; min-width: 0; }
 .svc-cell span { color: var(--muted); font-size: var(--fs-sm); font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .svc-cell b { font: 700 var(--fs-lg, 18px) var(--head); --lh: 1.2; font-variant-numeric: tabular-nums; }
 .svc-m { height: 6px; border-radius: 3px; background: var(--surface); overflow: hidden; }
@@ -84,9 +84,9 @@
 :root[data-palette="zd"] .svc-buttons { grid-auto-flow: row; }
 /* figures with a caption are gauges too: the same cells in «Ваш вклад» and over the monitoring */
 :root[data-palette="zd"] .contrib { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
-:root[data-palette="zd"] .contrib-n { min-width: 0; padding: 8px 10px; background: var(--soft); border-radius: var(--radius); display: grid; gap: 2px; align-content: start; }
+:root[data-palette="zd"] .contrib-n { min-width: 0; padding: 8px 12px; background: var(--soft); border-radius: var(--radius); display: grid; gap: 2px; align-content: start; }
 :root[data-palette="zd"] :is(.contrib-n, .mon-tile) b { font: 700 var(--fs-xl) var(--head); --lh: 1.2; font-variant-numeric: tabular-nums; }
-:root[data-palette="zd"] .mon-tile { border: 0; padding: 8px 10px; }
+:root[data-palette="zd"] .mon-tile { border: 0; padding: 8px 12px; }
 /* an empty box is well seen on any surface; orange stays for what is chosen */
 :root[data-palette="zd"] { --box-line: #5b6780; }
 :root[data-palette="zd"][data-mode="dark"] { --box-line: #aab4cc; }
@@ -132,7 +132,7 @@
 :root[data-palette="zd"] .formy .frow:has(> .iface-pick) > .hint { grid-row: span 2; align-self: start; }
 :root:root:root[data-palette="zd"] .iface-pick > .row { gap: 8px 12px; align-items: center; }   /* over the rhythm's row gap */
 :root[data-palette="zd"] .iface-list { flex-direction: column; flex-wrap: nowrap; gap: 8px; margin-top: 0; }
-:root[data-palette="zd"] .iface { display: flex; width: 100%; padding: 8px 12px; gap: 6px 12px; font-size: var(--fs-md); }
+:root[data-palette="zd"] .iface { display: flex; width: 100%; padding: 8px 12px; gap: 8px 12px; font-size: var(--fs-md); }
 :root[data-palette="zd"] .iface .mono { font-size: var(--fs-md); font-weight: 500; }
 :root[data-palette="zd"] .iface > .mono:first-child { min-width: 72px; }
 :root[data-palette="zd"] .iface > .mono:last-child:not(:first-child) { margin-left: auto; }
@@ -160,12 +160,12 @@
 :root:root:root[data-palette="zd"]:not([data-navmini], [data-simple]) #side:has(.mnav) { background: var(--ag-surface); border-right-color: var(--ag-line); }
 :root:root:root[data-palette="zd"]:not([data-navmini], [data-simple]) .mnav { display: flex; flex-direction: column; gap: 16px; padding: 16px; background: var(--surface); }
 :root:root:root[data-palette="zd"]:not([data-navmini], [data-simple]) .mnav .mgrp { display: flex; flex-direction: column; }
-:root:root:root[data-palette="zd"]:not([data-navmini], [data-simple]) .mnav .nav-h { margin: 0; padding: 4px 10px; gap: 8px; border: 0; font-size: 15px; line-height: 22px; font-weight: 600; color: var(--fg); }
+:root:root:root[data-palette="zd"]:not([data-navmini], [data-simple]) .mnav .nav-h { margin: 0; padding: 4px 12px; gap: 8px; border: 0; font-size: 15px; line-height: 22px; font-weight: 600; color: var(--fg); }
 :root:root:root[data-palette="zd"]:not([data-navmini], [data-simple]) .mnav .nav-h > svg, :root:root:root[data-palette="zd"]:not([data-navmini], [data-simple]) .mnav .k-ic { display: none; }
 :root:root:root[data-palette="zd"]:not([data-navmini], [data-simple]) .mnav .nav-h::before { content: ""; display: block; width: 3px; height: 14px; border-radius: 2px; background: #ff6a14; flex: none; }
-:root:root:root[data-palette="zd"]:not([data-navmini], [data-simple]) .mnav .mlinks { margin: 4px 0 0 11px; padding-left: 14px; border-left: 1px solid var(--line); display: flex; flex-direction: column; gap: 2px; }
-:root:root:root[data-palette="zd"]:not([data-navmini], [data-simple]) .mnav a { min-height: 0; padding: 6px 8px; border-radius: 4px; font-size: 13px; line-height: 20px; font-weight: 400; color: var(--muted); box-shadow: none; background: none; }
-:root:root:root[data-palette="zd"]:not([data-navmini], [data-simple]) .mnav .mtop > a { padding-left: 10px; color: var(--fg); font-weight: 500; }
+:root:root:root[data-palette="zd"]:not([data-navmini], [data-simple]) .mnav .mlinks { margin: 4px 0 0 11px; padding-left: 16px; border-left: 1px solid var(--line); display: flex; flex-direction: column; gap: 2px; }
+:root:root:root[data-palette="zd"]:not([data-navmini], [data-simple]) .mnav a { min-height: 0; padding: 8px 8px; border-radius: 4px; font-size: 13px; line-height: 20px; font-weight: 400; color: var(--muted); box-shadow: none; background: none; }
+:root:root:root[data-palette="zd"]:not([data-navmini], [data-simple]) .mnav .mtop > a { padding-left: 12px; color: var(--fg); font-weight: 500; }
 :root:root:root[data-palette="zd"]:not([data-navmini], [data-simple]) .mnav a:hover { color: var(--fg); background: var(--soft); }
 :root:root:root[data-palette="zd"]:not([data-navmini], [data-simple]) .mnav a.on { color: var(--fg); background: var(--soft); font-weight: 400; box-shadow: none; }
 /* the table itself is one element in every style (components.css); Z keeps only its status chips as plates */

@@ -1,20 +1,20 @@
 /* Interface styles: panels, buttons, fields, chips, tables. Loaded by index.html in a fixed order (see the list there) — the order matters. */
 
 /* ---------- блоки и элементы ---------- */
-.blk, .panel { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; min-width: 0; box-shadow: var(--shadow); align-content: start; }
-.panel { padding: 16px; gap: 14px; }
+.blk, .panel { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; min-width: 0; box-shadow: var(--shadow); align-content: start; }
+.panel { padding: 16px; gap: 16px; }
 :root[data-variant="b"] .blk, :root[data-variant="b"] .panel { border-color: transparent; }
 .blk-h, .panel-h { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .blk-h h2 { font-size: var(--fs-md); flex: 1; }
 .panel-h h2 { flex: 1; }
-.vh { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; min-height: var(--ctl-h); }   /* one height with or without buttons: the heading stands in the same place on every page */
+.vh { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; min-height: var(--ctl-h); }   /* one height with or without buttons: the heading stands in the same place on every page */
 /* Control sizes in one place: every field, dropdown, button, switch half and icon button takes its height from
    these two; a style or the phone changes only them, never an element on its own */
 /* one height for everything: a «small» button differs only by its font, so it lines up with fields and switches */
 :root { --ctl-h: 34px; --ctl-hs: var(--ctl-h); }
 :root[data-variant="k"] { --ctl-h: 36px; }
 @media (max-width: 759px) { :root:root { --ctl-h: 40px; } }   /* a finger needs 40 px */
-.btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: var(--ctl-h); padding: 0 var(--pad-ctl); border-radius: var(--ctl-r); border: 1px solid var(--ctl-line); background: var(--surface); color: var(--fg); font-weight: 500; font-size: var(--fs-sm); cursor: pointer; white-space: nowrap; text-decoration: none; }
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: var(--ctl-h); padding: 0 var(--pad-ctl); border-radius: var(--ctl-r); border: 1px solid var(--ctl-line); background: var(--surface); color: var(--fg); font-weight: 500; font-size: var(--fs-sm); cursor: pointer; white-space: nowrap; text-decoration: none; }
 /* the label's line box is trimmed to cap height and baseline, so centring puts the capitals, not the font's ascent and
    descent, in the middle — the icon beside them is centred too. Without it the text rode 1.5px high and the icon
    looked 2px low next to it. Browsers without text-box keep the old look. */
@@ -46,7 +46,7 @@
 .btn.primary:hover { filter: brightness(1.07); }
 .btn.danger { color: var(--bad); }
 .btn.warn { background: var(--warn); border-color: var(--warn); color: var(--surface); }
-.input, .select, .textarea { min-width: 0; min-height: var(--ctl-h); border: 1px solid var(--ctl-line); border-radius: calc(var(--radius) * .7 + 2px); background: var(--bg); color: var(--fg); padding: 5px var(--pad-ctl); outline: none; }
+.input, .select, .textarea { min-width: 0; min-height: var(--ctl-h); border: 1px solid var(--ctl-line); border-radius: calc(var(--radius) * .7 + 2px); background: var(--bg); color: var(--fg); padding: 4px var(--pad-ctl); outline: none; }
 textarea.input, .textarea { padding: var(--sp-2) var(--pad-ctl); }
 .input:focus, .select:focus, .textarea:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
 .input.mono { font-family: var(--mono); font-size: var(--fs-sm); }
@@ -57,7 +57,7 @@ input[type="number"].input::-webkit-inner-spin-button, input[type="number"].inpu
 @media (max-width: 759px) { .input, .select { font-size: var(--fs-md); } }   /* 16 px keeps phones from zooming into the field */
 /* Own dropdowns (app.js, «dropdowns»): the button takes the select's classes, the native select stays hidden */
 .dd-native { display: none !important; }
-.dd-btn { display: inline-flex; align-items: center; gap: 6px; text-align: left; cursor: pointer; vertical-align: middle; }
+.dd-btn { display: inline-flex; align-items: center; gap: 8px; text-align: left; cursor: pointer; vertical-align: middle; }
 .dd-btn[hidden] { display: none; }
 .dd-in { display: grid; flex: 1 1 auto; min-width: 0; }
 .dd-in > * { grid-area: 1 / 1; min-width: 0; }
@@ -75,17 +75,17 @@ input[type="number"].input::-webkit-inner-spin-button, input[type="number"].inpu
 .dd-back.on { background: rgba(10, 12, 16, .45); }
 .dd-pop { position: fixed; z-index: 71; display: flex; flex-direction: column; max-width: min(460px, calc(100vw - 16px)); padding: 4px; background: var(--surface); color: var(--fg); border: 1px solid var(--line); border-radius: calc(var(--radius) * .7 + 2px); box-shadow: 0 8px 24px rgba(0, 0, 0, .18); font-size: var(--fs-sm); }
 .dd-opts { overflow: auto; min-height: 0; }
-.dd-search { padding: 2px 2px 6px; margin-bottom: 4px; border-bottom: 1px solid var(--line); }
+.dd-search { padding: 2px 2px 8px; margin-bottom: 4px; border-bottom: 1px solid var(--line); }
 .dd-q { width: 100%; }
-.dd-g { padding: 8px 10px 3px; font-size: var(--fs-xs); font-weight: 600; color: var(--muted); }
-.dd-o { display: flex; align-items: center; gap: 6px; padding: 7px 12px 7px 8px; border-radius: calc(var(--radius) * .5 + 1px); cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dd-g { padding: 8px 12px 4px; font-size: var(--fs-xs); font-weight: 600; color: var(--muted); }
+.dd-o { display: flex; align-items: center; gap: 8px; padding: 8px 12px 8px 8px; border-radius: calc(var(--radius) * .5 + 1px); cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .dd-o::before { content: ""; width: 14px; flex: none; }
 .dd-o[aria-selected="true"] { color: var(--accent-ink); }
 .dd-o[aria-selected="true"]::before { content: "✓"; font-weight: 700; }
 .dd-o.act { background: var(--soft); }
 .dd-o[aria-disabled="true"] { color: var(--faint); cursor: default; }
-.dd-none { padding: 10px 12px; color: var(--muted); }
-.dd-sh { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 4px 8px 10px; }
+.dd-none { padding: 12px 12px; color: var(--muted); }
+.dd-sh { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 12px 4px 8px 12px; }
 .dd-pop.sheet { left: 0; right: 0; bottom: 0; max-width: none; max-height: 70vh; padding: 0 8px calc(12px + env(safe-area-inset-bottom)); border-radius: 14px 14px 0 0; font-size: var(--fs-md); }
 .dd-pop.sheet .dd-o { padding: 12px 12px 12px 8px; white-space: normal; }
 /* Own checkboxes and radio buttons in every style, drawn from theme colors (style K refines them below) */
@@ -99,7 +99,7 @@ input[type="checkbox"]:checked::after { content: ""; width: 4px; height: 9px; bo
 input[type="checkbox"]:indeterminate::after { content: ""; width: 9px; height: 2px; background: var(--accent-fg); }
 input[type="radio"]:checked::after { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--accent-fg); }
 input[type="checkbox"]:disabled, input[type="radio"]:disabled { opacity: .45; cursor: default; }
-.chip { display: inline-flex; align-items: center; gap: 5px; padding: 1px 9px; border-radius: var(--ctl-r); background: var(--soft); font-size: var(--fs-xs); white-space: nowrap; color: var(--fg); border: 1px solid var(--line); max-width: 100%; }
+.chip { display: inline-flex; align-items: center; gap: 8px; padding: 1px 8px; border-radius: var(--ctl-r); background: var(--soft); font-size: var(--fs-xs); white-space: nowrap; color: var(--fg); border: 1px solid var(--line); max-width: 100%; }
 .chip.accent { background: var(--accent-soft); color: var(--accent-ink); }
 .chip:is(.accent, .ok, .warn, .bad) { border-color: transparent; }
 .chip.ok { background: var(--ok-soft); color: var(--ok); } .chip.warn { background: var(--warn-soft); color: var(--warn); } .chip.bad { background: var(--bad-soft); color: var(--bad); }
@@ -112,7 +112,7 @@ input[type="checkbox"]:disabled, input[type="radio"]:disabled { opacity: .45; cu
 button.chip { cursor: pointer; font-size: var(--fs-xs); border-color: var(--ctl-line); background: var(--surface); min-height: 26px; }
 button.chip:hover { border-color: var(--accent); color: var(--accent-ink); }
 button.chip:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-.chips { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; min-width: 0; }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; min-width: 0; }
 .chips.blobs { flex-direction: column; align-items: flex-start; }
 /* own on/off switch: track in the accent colour when on, in the faint text colour when off — readable in every theme */
 .sw { position: relative; flex: none; width: 40px; height: 22px; padding: 0; border: 0; border-radius: 11px; background: var(--faint); cursor: pointer; transition: background .15s; vertical-align: middle; }
@@ -132,7 +132,7 @@ button.chip:focus-visible { outline: 2px solid var(--accent); outline-offset: 2p
 /* the name stays on the dot's line: one line, a long name ends with «…» (the whole name in the tooltip) */
 .dev-name > .dev-n { flex: 1 1 0; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .dev-name > .dev-tag { flex-basis: 100%; padding-left: 16px; }
-.dev-tag { margin-left: 8px; font-size: var(--fs-xs); padding: 1px 7px; border-radius: var(--ctl-r); background: var(--soft); color: var(--muted); white-space: nowrap; }
+.dev-tag { margin-left: 8px; font-size: var(--fs-xs); padding: 1px 8px; border-radius: var(--ctl-r); background: var(--soft); color: var(--muted); white-space: nowrap; }
 .dev-cnt { font-size: var(--fs-md); color: var(--muted); } .dev-cnt b { color: var(--fg); font-weight: 500; }
 .dev-act { display: flex; align-items: center; gap: 4px; }
 /* sortable header: the whole header text is the button; the arrow shows the column and direction */
@@ -172,7 +172,7 @@ button.chip:focus-visible { outline: 2px solid var(--accent); outline-offset: 2p
    line 23 px, the text 67, and the buttons centred beside it stood on a half pixel (K, «Работают … Быстрее всех») */
 .notice > .grow > code { display: block; }
 .seg { display: inline-flex; flex-wrap: wrap; max-width: 100%; border: 1px solid var(--line); border-radius: calc(var(--radius) * .7 + 2px); padding: 2px; background: var(--bg); justify-self: start; }
-.seg button { border: 0; background: none; color: var(--muted); padding: 0 11px; border-radius: calc(var(--radius) * .5 + 2px); cursor: pointer; min-height: calc(var(--ctl-h) - 6px);   /* with the 2 px frame and padding of .seg the whole switch is --ctl-h */ font-size: var(--fs-sm); font-weight: 500; }
+.seg button { border: 0; background: none; color: var(--muted); padding: 0 12px; border-radius: calc(var(--radius) * .5 + 2px); cursor: pointer; min-height: calc(var(--ctl-h) - 6px);   /* with the 2 px frame and padding of .seg the whole switch is --ctl-h */ font-size: var(--fs-sm); font-weight: 500; }
 /* The kind of a control shows in its look, in every style (local/design/controls.html, variant A): a choice — one of
    a few («Списком / Текстом») or on/off («Структура») — sits in a sunken track with the chosen part filled, on/off
    also shows a dot (not by colour alone); an action is the style's own button and sinks by 1 px when pressed.
@@ -241,13 +241,13 @@ button.chip:focus-visible { outline: 2px solid var(--accent); outline-offset: 2p
 :root:root:is([data-variant="a"], [data-variant="b"], [data-variant="c"], [data-variant="k"]:not([data-palette])) .btn.primary { background: var(--sel); border-color: var(--sel); color: var(--sel-fg); }
 /* labels and numbers centred by their capitals, not by the font's ascent and descent (they rode 1–1.5px high) */
 .seg button { text-box: trim-both cap alphabetic; }
-.frow { display: grid; grid-template-columns: 170px minmax(0, 1fr); gap: 8px 14px; align-items: start; }
-.frow > .lbl { font-size: var(--fs-sm); color: var(--muted); padding-top: 5px; }
+.frow { display: grid; grid-template-columns: 170px minmax(0, 1fr); gap: 8px 16px; align-items: start; }
+.frow > .lbl { font-size: var(--fs-sm); color: var(--muted); padding-top: 4px; }
 .frow > .hint { grid-column: 2; font-size: var(--fs-xs); color: var(--faint); margin-top: -4px; }
 /* An explanation (what Z shows as a blue card, zemidala.css): in the other styles slanted, with a thin line on the left —
    in the plain grey it read as the same text as a box's or a field's own label (local/design/expl-other.html, В) */
 :root:not([data-palette="zd"]) main :is(.panel > p.sm.muted, .stack > label.chk + .sm.muted, .stack > .row + .sm.muted, .frow > .hint:not(.error, .warning, .bad, :empty), label.chk span > br + .sm.muted, .own-st > .sm.muted, .row > .btn + .sm.muted, .dns-more-panel p.sm.muted) {
-  font-style: italic; border-left: 2px solid var(--line); padding-left: 10px;
+  font-style: italic; border-left: 2px solid var(--line); padding-left: 12px;
   text-box: none; }   /* whole lines: the italic face trimmed to its capitals beside a button was 10.5 / 32.5 px high */
 @media (min-width: 760px) { :root:not([data-variant="k"]) .frow:not(.kv):has(> .hint) > .lbl { grid-row: span 2; } }
 @media (max-width: 759px) { .frow { grid-template-columns: minmax(0, 1fr); } .frow > .hint { grid-column: 1; } .frow > .lbl { padding-top: 0; } }
@@ -256,10 +256,10 @@ button.chip:focus-visible { outline: 2px solid var(--accent); outline-offset: 2p
 .btn.busy:disabled { opacity: 1; cursor: progress; }
 .spin { width: 16px; height: 16px; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: spin .7s linear infinite; display: inline-block; flex: none; }
 @keyframes spin { to { transform: rotate(360deg); } }
-.skeleton { color: var(--muted); display: flex; gap: 10px; align-items: center; }
+.skeleton { color: var(--muted); display: flex; gap: 8px; align-items: center; }
 /* loading placeholder (skel()): panels of soft bars with a slow wave; appears after 0.15 s so fast loads do not flash */
-.skel { display: grid; gap: 14px; animation: skel-in .2s ease .15s both; }
-.skel-panel { display: grid; gap: 12px; padding: 18px 20px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); }
+.skel { display: grid; gap: 16px; animation: skel-in .2s ease .15s both; }
+.skel-panel { display: grid; gap: 12px; padding: 16px 20px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); }
 .modal-b .skel-panel, .stack > .skel .skel-panel { border: 0; padding: 4px 0; background: none; }
 .skel i { display: block; height: 12px; border-radius: 6px; background: linear-gradient(90deg, var(--soft) 30%, color-mix(in srgb, var(--soft), var(--fg) 9%) 50%, var(--soft) 70%) 0 0 / 300% 100%; animation: skel-wave 1.6s linear infinite; }
 .skel i.h { height: 18px; width: 34%; margin-bottom: 4px; }
@@ -270,7 +270,7 @@ button.chip:focus-visible { outline: 2px solid var(--accent); outline-offset: 2p
 details > summary { cursor: pointer; color: var(--muted); font-size: var(--fs-sm); list-style: none; }
 details > summary::-webkit-details-marker { display: none; }
 details > summary::before { content: "▸ "; } details[open] > summary::before { content: "▾ "; }
-pre.box { background: var(--code, var(--bg)); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; margin: 0; white-space: pre-wrap; word-break: break-all; max-height: 60vh; overflow: auto; }
+pre.box { background: var(--code, var(--bg)); border: 1px solid var(--line); border-radius: 8px; padding: 12px 12px; margin: 0; white-space: pre-wrap; word-break: break-all; max-height: 60vh; overflow: auto; }
 .scroll { overflow-x: auto; }
 /* a data table never grows past most of the window: it scrolls inside its block, the header row stays on top
    (help tables in markdown keep the page's own scroll). The wheel goes on to the page at the table's end or when
@@ -299,7 +299,7 @@ pre.box { background: var(--code, var(--bg)); border: 1px solid var(--line); bor
 .tbl td.num, .tbl th.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }   /* «680 мс» never splits into two lines */
 .tbl tr:last-child td { border-bottom: 0; }
 .list { display: grid; }
-.item { display: flex; align-items: center; gap: 10px; padding: 10px 2px; border-top: 1px solid var(--line); min-width: 0; color: inherit; }
+.item { display: flex; align-items: center; gap: 8px; padding: 12px 2px; border-top: 1px solid var(--line); min-width: 0; color: inherit; }
 .item:first-child { border-top: 0; }
 .item-main { flex: 1; min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 1px; }
 .item-title { font-weight: 600; }
