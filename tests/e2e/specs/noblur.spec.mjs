@@ -70,7 +70,14 @@ for (const variant of ['z', 'k']) test(`текст в полях по центр
       if (!box || box.height < 10 || box.width < 50) continue;
       // the field's own shot: a page that redraws between measuring and shooting moved the window's clip onto the next
       // block («сверху 11 / снизу 0»); the text's columns are cut out of it below
-      const png = await f.screenshot({ timeout: 5000 }).catch(() => null);
+      const shown = () => f.evaluate((e) => e.isConnected && (e.tagName === 'INPUT' ? e.value === 'НН08' : e.querySelector('.dd-t')?.textContent === 'НН08')).catch(() => false);
+      let png = null;
+      for (let tries = 0; tries < 3 && !png; tries++) {
+        await f.evaluate((e) => { if (e.tagName === 'INPUT') e.value = 'НН08'; else { const t = e.querySelector('.dd-t'); if (t) t.textContent = 'НН08'; } }).catch(() => {});
+        await page.waitForTimeout(tries ? 400 : 0);
+        const shot = await f.screenshot({ timeout: 5000 }).catch(() => null);
+        if (shot && await shown()) png = shot;
+      }
       if (!png) continue;
       await f.evaluate((e, r) => { if (e.tagName === 'INPUT') { e.value = r ?? ''; if (e.dataset.pw) { e.type = 'password'; delete e.dataset.pw; } } else { const t = e.querySelector('.dd-t'); if (t && r != null) t.textContent = r; } }, info.restore);
       const gaps = await page.evaluate(async ([b64, bt, bb]) => {
