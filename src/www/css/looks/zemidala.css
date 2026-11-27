@@ -103,13 +103,13 @@
 :root[data-palette="zd"][data-mode="dark"] { --ex-bg: #18203a; --ex-ic: #3d5cf5; }
 @media (prefers-color-scheme: dark) { :root[data-palette="zd"]:not([data-mode="light"]) { --ex-bg: #18203a; --ex-ic: #3d5cf5; } }
 :root:root[data-palette="zd"] main :is(.panel > p.sm.muted, .stack > label.chk + .sm.muted, .stack > .row + .sm.muted, .frow > .hint:not(.error, .warning, .bad, :empty), label.chk span > br + .sm.muted, .own-st > .sm.muted, .row > .btn + .sm.muted, .dns-more-panel p.sm.muted) {
-  display: block; position: relative; padding: 12px 16px 12px 48px; border: 0; border-radius: var(--radius); background: var(--ex-bg);
+  display: block; position: relative; padding: var(--pad-box) var(--pad-box) var(--pad-box) calc(var(--pad-box) + var(--ic-box) + 12px); border: 0; border-radius: var(--radius); background: var(--ex-bg);
   color: var(--fg); font-size: 13px; line-height: 20px; font-weight: 400;
   text-box: none; }   /* whole lines: trimmed to its capitals next to a button the note was 46.5 px high */
 :root:root[data-palette="zd"] main :is(.panel > p.sm.muted, .stack > label.chk + .sm.muted, .stack > .row + .sm.muted, .frow > .hint:not(.error, .warning, .bad, :empty), label.chk span > br + .sm.muted, .own-st > .sm.muted, .row > .btn + .sm.muted, .dns-more-panel p.sm.muted)::before {
   /* the «i» is drawn, not typed: Inter's 13 px «i» had its dot almost on the stem and read as a bare stick.
      Dot 4–7 px, a 2 px gap, stem 9–16 px on whole pixels */
-  content: ""; position: absolute; left: 16px; top: 12px; width: 20px; height: 20px;
+  content: ""; position: absolute; left: var(--pad-box); top: var(--pad-box); width: var(--ic-box); height: var(--ic-box);
   background: color-mix(in oklab, var(--zd-blue) 62%, var(--fg));
   mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='M12 11v6M12 7.5v.5'/%3E%3C/svg%3E") center / 20px 20px no-repeat; }
 /* a field's explanation goes under its control, in the same column: as a card in a column of its own on the right it
@@ -120,7 +120,7 @@
 :root:root:root[data-palette="zd"] .iface-pick > .row > span { text-box: none; }
 /* the DNS legend: the same card, no icon; it stays a wrapping row of entries with gaps — as a block its entries ran
    into one line with no spaces between them */
-:root[data-palette="zd"] main .dnsx-legend { margin-top: 0; padding: 12px 16px; border: 0; border-radius: var(--radius); background: var(--ex-bg); color: var(--fg); font-weight: 400; }
+:root[data-palette="zd"] main .dnsx-legend { margin-top: 0; padding: var(--pad-box); border: 0; border-radius: var(--radius); background: var(--ex-bg); color: var(--fg); font-weight: 400; }
 :root[data-palette="zd"] main label.chk span > br:has(+ .sm.muted) { display: none; }   /* the card's distance: rhythm.css */
 /* the choice of interfaces: one to a line with room around it, the address at the right edge */
 /* one step, 12 px, between the field, the button row, the list and «другие интерфейсы»; 8 px inside a group (between
@@ -178,7 +178,7 @@
 /* a note: a soft fill of its kind, a thin frame all round and the icon in the kind's strong colour (the 4 px bar down
    the left side was the stripe the owner forbids, 2026-11-11), the title in the kind's colour,
    the text in the page's; a button or link goes under the text, a spinner stays at the right */
-:root:root[data-palette="zd"] .notice { border: 1px solid; border-radius: var(--radius); }
+:root:root[data-palette="zd"] .notice { padding: calc(var(--pad-box) - 1px); border: 1px solid; border-radius: var(--radius); }
 :root:root[data-palette="zd"] .notice > .grow > b { font-weight: 600; }
 :root:root[data-palette="zd"] .notice.info { border-color: var(--al-info); background: var(--zd-blue-soft); --n-ink: color-mix(in oklab, var(--zd-blue) 62%, var(--fg)); }
 :root:root[data-palette="zd"] .notice.warn { border-color: var(--al-warn); }
@@ -188,7 +188,7 @@
 /* overview tiles: the figure in the heading face and, where the data is there, one mark per site or profile */
 :root[data-palette="zd"] .tile small { font-size: var(--fs-sm); text-transform: none; letter-spacing: 0; }
 :root[data-palette="zd"] .tile b { font-family: var(--head); font-weight: 700; font-variant-numeric: tabular-nums; }
-.tile-bars { display: flex; gap: 2px; height: 8px; margin-top: 6px; }
+.tile-bars { display: flex; gap: 2px; height: 8px; margin-top: calc(var(--sp-2) - var(--sp-1)); }
 .tile-bars i { flex: 1 1 0; min-width: 2px; border-radius: 1px; background: var(--ok); }
 .tile-bars i.x { background: var(--bad); }
 .th-z { background: #07080b; } .th-z .tl { background: #12151c; padding: 4px; } .th-z i { background: #262c3a; height: 5px; }

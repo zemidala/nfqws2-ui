@@ -55,7 +55,7 @@
 /* long strategies and host names break anywhere rather than hold a column wide */
 .tbl td.mono, .tbl td > .mono, .tbl td > code { overflow-wrap: anywhere; }
 /* a narrow content area: tighter cells, so a six-column table fits without scrolling sideways */
-@container main (max-width: 860px) { :root:root:root .tbl :is(th, td) { padding-left: 7px; padding-right: 7px; } }   /* over the styles' own cell padding */
+@container main (max-width: 860px) { :root:root:root .tbl :is(th, td) { padding-left: var(--sp-2); padding-right: var(--sp-2); } }   /* over the styles' own cell padding */
 /* результаты подбора, колонка «откуда»: длинное «уточнение: fake ×6 tcp_md5 + multisplit» на телефоне сжималось в столбик по слову в строке */
 .tbl td.src { min-width: 150px; }
 /* крестик на метке — под палец */

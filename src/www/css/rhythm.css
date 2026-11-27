@@ -9,7 +9,9 @@
    A container spaces its parts with gap; a caption pulls itself up to 8 from its container's 16.
    Lists of choices are .stack.items (8), lines of one item .stack.lines (4) — no gap in the markup.
    :root ×3 — above every style's own paddings, margins and gaps */
-:root { --sp-1: 4px; --sp-2: 8px; --sp-3: 16px; --sp-4: 24px; }
+:root { --sp-1: 4px; --sp-2: 8px; --sp-3: 16px; --sp-4: 24px;
+  --pad-box: 16px; --pad-card: 12px; --pad-ctl: 12px; --pad-cell-y: 8px; --pad-cell-x: 12px; --pad-chip-y: 2px; --pad-chip-x: 8px;
+  --ic: 16px; --ic-box: 20px; }
 
 /* panels and the page heading: 16 (main itself is a grid: its parts take its gap, no margins of their own) */
 :root:root:root main { row-gap: var(--sp-3); }
@@ -29,10 +31,6 @@
 }
 /* panels wherever they stand (a page may hold them in a .stack, not in its column) */
 :root:root:root :is(main, .modal) :is(.stack, .mcol, .mwrap):has(> :is(.panel, .blk)) { row-gap: var(--sp-3); }
-/* notes in a row tell one thing (a pick's result: no bypass → advice → the best): 8 apart, as parts of one item,
-   not 16 as sections */
-:root:root:root :is(main, .modal) :is(.stack, .mcol, .mwrap):has(> :is(.panel, .blk)) > .notice + .notice { margin-top: calc(var(--sp-2) - var(--sp-3)); }
-:root:root:root :is(main, .modal) .stack:not(.items, .lines):not(:has(> :is(.panel, .blk))) > .notice + .notice { margin-top: calc(var(--sp-2) - var(--sp-3)); }
 /* the page's lead line under its heading: 8 below the heading, the panels 16 below it */
 :root:root:root :is(main, .modal) :is(.mcol, .stack) > .vh + p { margin: calc(var(--sp-2) - var(--sp-3)) 0 0; }
 :root:root:root :is(main, .modal) .stack:not(:has(> :is(.panel, .blk))) > .vh + p { margin-top: calc(var(--sp-2) - var(--sp-3)); }
@@ -92,6 +90,8 @@
 :root:root:root .wrapped > span.grow:empty { display: none; }   /* the spacer only: a field with class grow is :empty too */
 /* read-only «label — value» rows: one line, close together */
 :root:root:root .frow.kv { grid-template-columns: 170px minmax(0, 1fr); align-items: baseline; }
+:root:root:root .frow.kv + .frow.kv { margin-top: calc(var(--sp-2) - var(--sp-3)); }
+:root:root:root[data-variant="k"] .frow:not(.kv) > .lbl { margin-bottom: calc(var(--sp-1) - var(--sp-2)); }
 /* a panel's padding: 16 in every style and at every width (Z had 14–22, A 12/14, B 22/24 — off the grid). K's plain
    panels are open sections under a line, their text on the page's edge: no side padding there */
 :root:root:root :is(.blk, .panel), :root:root:root :is(main, .modal) .panel + .panel { padding: var(--sp-3); }
@@ -103,17 +103,15 @@
   /* the phone table has no history column: the chart switch would change nothing (the timeline keeps it) */
   :root:root:root .mon-viewrow:has(+ * .mon-tbl) > .mon-chartseg,
   :root:root:root .mon-viewrow:has(+ * .mon-tbl) > .mon-chartseg + .tag { display: none; }
-  :root:root:root .tbl.mon-tbl td { padding-top: 6px; padding-bottom: 6px; }
   /* table rows as cards: lines 2 px apart, cards 8 px apart */
-  :root:root:root:root .tbl.cardy tr { padding: 10px 12px; margin-bottom: var(--sp-2); }
+  :root:root:root:root .tbl.cardy tr { padding: calc(var(--pad-card) - 1px); margin-bottom: var(--sp-2); }
   :root:root:root:root .tbl.cardy td { padding: 2px 0; }
-  :root:root:root:root .tbl.cardy td:first-child { padding-bottom: 4px; }
+  :root:root:root:root .tbl.cardy td:first-child { padding-bottom: 2px; }
   :root:root:root:root .tbl.cardy td:not([data-th]) { padding-top: 6px; }
   /* the empty «put the cursor on an argument» frame: on a phone it only takes room */
   :root:root:root .help:has(> span.muted:only-child) { display: none; }
   :root:root:root .frow.kv { grid-template-columns: max-content minmax(0, 1fr); column-gap: 14px; }
   :root:root:root .frow.kv > .lbl { white-space: nowrap; }   /* «Описание и помощь» in one line, the value wraps instead */
-  :root:root:root .frow.kv + .frow.kv { margin-top: calc(var(--sp-2) - var(--sp-3)); }   /* 8 between «label — value» lines */
   /* a switch spans the width in equal parts and never breaks into two lines */
   :root:root:root .seg { display: flex; flex-wrap: nowrap; width: 100%; }
   :root:root:root .seg > button { flex: 1 1 0; min-width: 0; padding: 4px 6px; white-space: normal; --lh: 1.15; line-height: 16px; text-box: none; }

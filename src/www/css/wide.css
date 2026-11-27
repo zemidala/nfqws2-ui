@@ -18,6 +18,7 @@ main { container: main / inline-size; }   /* at every width: the narrow-table ru
   .formy .frow { grid-template-columns: 170px minmax(0, 560px) minmax(0, 1fr); grid-auto-flow: dense; column-gap: 24px; }
   .formy .frow > :not(.lbl):not(.hint) { grid-column: 2; }
   .formy .frow > .hint { grid-column: 3; margin-top: 0; }
+  :root:root:root:root .formy .frow > .lbl { grid-row: auto; }
   /* console commands are wider than a field label: keep their own column, or the command runs over its description */
   .formy .frow.cmd-row { grid-template-columns: 290px minmax(0, 1fr); }
   :root[data-variant="k"] .formy .frow { grid-template-columns: minmax(0, 560px) minmax(0, 1fr); column-gap: 28px; }

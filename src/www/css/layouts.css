@@ -58,7 +58,7 @@
 /* плитки и две колонки */
 .ov-tiles { display: grid; gap: 14px; }
 .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; }
-.tile { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 12px 14px; display: grid; gap: 2px; color: inherit; box-shadow: var(--shadow); min-width: 0; }
+.tile { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: calc(var(--pad-box) - 1px); display: grid; gap: var(--sp-1); color: inherit; box-shadow: var(--shadow); min-width: 0; }
 :root[data-variant="b"] .tile { border-color: transparent; }
 .tile:hover { border-color: var(--accent); }
 .tile small { font-size: var(--fs-xs); color: var(--muted); font-weight: 600; }

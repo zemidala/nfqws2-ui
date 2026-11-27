@@ -14,7 +14,7 @@
 :root { --ctl-h: 34px; --ctl-hs: var(--ctl-h); }
 :root[data-variant="k"] { --ctl-h: 36px; }
 @media (max-width: 759px) { :root:root { --ctl-h: 40px; } }   /* a finger needs 40 px */
-.btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: var(--ctl-h); padding: 0 12px; border-radius: var(--ctl-r); border: 1px solid var(--ctl-line); background: var(--surface); color: var(--fg); font-weight: 500; font-size: var(--fs-sm); cursor: pointer; white-space: nowrap; text-decoration: none; }
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: var(--ctl-h); padding: 0 var(--pad-ctl); border-radius: var(--ctl-r); border: 1px solid var(--ctl-line); background: var(--surface); color: var(--fg); font-weight: 500; font-size: var(--fs-sm); cursor: pointer; white-space: nowrap; text-decoration: none; }
 /* the label's line box is trimmed to cap height and baseline, so centring puts the capitals, not the font's ascent and
    descent, in the middle — the icon beside them is centred too. Without it the text rode 1.5px high and the icon
    looked 2px low next to it. Browsers without text-box keep the old look. */
@@ -35,7 +35,7 @@
 .btn:hover { background: var(--soft); }
 .btn:disabled { opacity: .5; cursor: default; }
 .btn.icon { width: var(--ctl-h); padding: 0; }
-.btn.small { min-height: var(--ctl-hs); padding: 0 9px; font-size: var(--fs-sm); }
+.btn.small { min-height: var(--ctl-hs); padding: 0 var(--pad-ctl); font-size: var(--fs-sm); }
 .btn.small.icon { width: var(--ctl-hs); }
 .btn.ghost { border-color: transparent; background: transparent; color: var(--muted); }
 .btn.ghost:hover { background: var(--soft); color: var(--fg); }
@@ -46,7 +46,8 @@
 .btn.primary:hover { filter: brightness(1.07); }
 .btn.danger { color: var(--bad); }
 .btn.warn { background: var(--warn); border-color: var(--warn); color: var(--surface); }
-.input, .select, .textarea { min-width: 0; min-height: var(--ctl-h); border: 1px solid var(--ctl-line); border-radius: calc(var(--radius) * .7 + 2px); background: var(--bg); color: var(--fg); padding: 5px 10px; outline: none; }
+.input, .select, .textarea { min-width: 0; min-height: var(--ctl-h); border: 1px solid var(--ctl-line); border-radius: calc(var(--radius) * .7 + 2px); background: var(--bg); color: var(--fg); padding: 5px var(--pad-ctl); outline: none; }
+textarea.input, .textarea { padding: var(--sp-2) var(--pad-ctl); }
 .input:focus, .select:focus, .textarea:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
 .input.mono { font-family: var(--mono); font-size: var(--fs-sm); }
 /* number fields without the browser's own up/down arrows (a system control among our own) — the number is typed */
@@ -148,7 +149,6 @@ button.chip:focus-visible { outline: 2px solid var(--accent); outline-offset: 2p
 @media (max-width: 599px) {
   :root:root .scroll > table.tbl.devs { table-layout: fixed; width: 100%; min-width: 0; }
   :root:root .tbl.devs td:last-child, :root:root .tbl.devs th:last-child { width: 96px; }
-  :root:root .tbl.devs td, :root:root .tbl.devs th { padding-top: 6px; padding-bottom: 6px; }
 }
 /* hidden columns still count for the narrow-screen «min-width: 600px» of wide tables — drop it here */
 @media (max-width: 599px) { .tbl.devs .hide-narrow { display: none; } .scroll > table.tbl.devs:has(th) { min-width: 0; } }
@@ -156,9 +156,9 @@ button.chip:focus-visible { outline: 2px solid var(--accent); outline-offset: 2p
 .blob-row .chip { max-width: 100%; overflow-wrap: anywhere; }
 .lvl { display: inline-flex; flex: none; margin-top: 2px; }
 .lvl.error { color: var(--bad); } .lvl.warning { color: var(--warn); } .lvl.info { color: var(--accent-ink); } .lvl.ok { color: var(--ok); }
-.notice { border-radius: calc(var(--radius) * .8 + 2px); padding: 12px 16px; display: grid; grid-template-columns: 20px minmax(0, 1fr) auto; gap: 0 12px; align-items: start; color: var(--fg); }
-.notice > svg { grid-column: 1; width: 20px; height: 20px; margin-top: calc((1lh - 20px) / 2); color: var(--n-ink); }
-.notice > .grow { grid-column: 2; display: grid; gap: 2px; min-width: 0; }
+.notice { border-radius: calc(var(--radius) * .8 + 2px); padding: var(--pad-box); display: grid; grid-template-columns: var(--ic-box) minmax(0, 1fr) auto; gap: 0 12px; align-items: start; color: var(--fg); }
+.notice > svg { grid-column: 1; width: var(--ic-box); height: var(--ic-box); margin-top: calc((1lh - var(--ic-box)) / 2); color: var(--n-ink); }
+.notice > .grow { grid-column: 2; display: grid; gap: var(--sp-1); min-width: 0; }
 .notice > .grow > b { color: var(--n-ink); }
 .notice > :not(svg, .grow, .spin) { grid-column: 2; justify-self: start; margin-top: 8px; }
 .notice > .spin { grid-column: 3; grid-row: 1; }
@@ -249,6 +249,7 @@ button.chip:focus-visible { outline: 2px solid var(--accent); outline-offset: 2p
 :root:not([data-palette="zd"]) main :is(.panel > p.sm.muted, .stack > label.chk + .sm.muted, .stack > .row + .sm.muted, .frow > .hint:not(.error, .warning, .bad, :empty), label.chk span > br + .sm.muted, .own-st > .sm.muted, .row > .btn + .sm.muted, .dns-more-panel p.sm.muted) {
   font-style: italic; border-left: 2px solid var(--line); padding-left: 10px;
   text-box: none; }   /* whole lines: the italic face trimmed to its capitals beside a button was 10.5 / 32.5 px high */
+@media (min-width: 760px) { :root:not([data-variant="k"]) .frow:not(.kv):has(> .hint) > .lbl { grid-row: span 2; } }
 @media (max-width: 759px) { .frow { grid-template-columns: minmax(0, 1fr); } .frow > .hint { grid-column: 1; } .frow > .lbl { padding-top: 0; } }
 /* a service button while its action runs: the icon turns, the button does not fade like a plain disabled one */
 .btn.busy > svg { animation: spin .8s linear infinite; }
@@ -286,9 +287,9 @@ pre.box { background: var(--code, var(--bg)); border: 1px solid var(--line); bor
 .tbl { width: 100%; border-collapse: separate; border-spacing: 0; }
 .tbl th, .tbl td { text-align: left; }
 :root:root:root .tbl { font-size: 13px; line-height: 20px; background: var(--soft); }
-:root:root:root .tbl th { background: var(--soft); padding: 8px 12px; font-size: 12px; line-height: 16px; font-weight: 600; color: var(--muted); border-bottom: 1px solid var(--line); vertical-align: middle; }
+:root:root:root .tbl th { background: var(--soft); padding: var(--pad-cell-y) var(--pad-cell-x); font-size: 12px; line-height: 16px; font-weight: 600; color: var(--muted); border-bottom: 1px solid var(--line); vertical-align: middle; }
 /* top, not middle: a row of uneven height put a middle cell on half a pixel (57 px rows, 0.5 px — blurred) */
-:root:root:root .tbl td { padding: 10px 12px; font-size: 13px; line-height: 20px; border-bottom: 1px solid var(--line); vertical-align: top; }
+:root:root:root .tbl td { padding: var(--pad-cell-y) var(--pad-cell-x); font-size: 13px; line-height: 20px; border-bottom: 1px solid var(--line); vertical-align: top; }
 :root:root:root .tbl tr:last-child td { border-bottom: 0; }
 /* a box and a confidence bar in a cell: on the line's top, not its middle — middle put them on 0.56 px */
 :root:root:root .tbl td > input[type="checkbox"] { vertical-align: top; }

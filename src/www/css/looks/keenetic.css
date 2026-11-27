@@ -37,8 +37,8 @@
 :root[data-variant="k"] .blk-h h2 { font-size: var(--fs-md); font-weight: 500; color: var(--muted); }
 :root[data-variant="k"] .panel-h h2 { font-size: var(--fs-xl); font-weight: 700; }
 /* кнопки: синяя обводка, главная — заливка */
-:root[data-variant="k"] .btn:not(.ghost) { border-color: var(--accent); color: var(--accent-ink); background: var(--surface); font-weight: 400; min-height: var(--ctl-h); padding: 0 16px; }
-:root[data-variant="k"] .btn.small:not(.ghost) { min-height: var(--ctl-hs); padding: 0 12px; }
+:root[data-variant="k"] .btn:not(.ghost) { border-color: var(--accent); color: var(--accent-ink); background: var(--surface); font-weight: 400; min-height: var(--ctl-h); padding: 0 var(--pad-ctl); }
+:root[data-variant="k"] .btn.small:not(.ghost) { min-height: var(--ctl-hs); padding: 0 var(--pad-ctl); }
 :root[data-variant="k"] .cfg-tools { --bar-h: 36px; }
 :root[data-variant="k"] .cfg-tools > .input { min-height: var(--bar-h); padding-block: 0; }
 :root[data-variant="k"] .btn:not(.ghost):hover { background: var(--accent-soft); }
@@ -48,8 +48,8 @@
 :root[data-variant="k"] .btn.warn:not(.ghost) { border-color: var(--warn); color: var(--warn); }
 :root[data-variant="k"] .btn.icon:not(.ghost) { padding: 0; }
 /* a quiet button with a label on the page: the same size and frame as the others in its row */
-:root[data-variant="k"] :is(main, #side) .btn.ghost:not(.icon) { font-weight: 400; min-height: var(--ctl-h); padding: 0 16px; background: var(--surface); }
-:root[data-variant="k"] :is(main, #side) .btn.small.ghost:not(.icon) { min-height: var(--ctl-hs); padding: 0 12px; }
+:root[data-variant="k"] :is(main, #side) .btn.ghost:not(.icon) { font-weight: 400; min-height: var(--ctl-h); padding: 0 var(--pad-ctl); background: var(--surface); }
+:root[data-variant="k"] :is(main, #side) .btn.small.ghost:not(.icon) { min-height: var(--ctl-hs); padding: 0 var(--pad-ctl); }
 :root[data-variant="k"] :is(main, #side) .btn.ghost:not(.icon):hover { background: var(--accent-soft); }
 /* поля — белые, с серой рамкой */
 :root[data-variant="k"] .input, :root[data-variant="k"] .select, :root[data-variant="k"] .textarea { background: var(--surface); border-color: var(--k-field); min-height: var(--ctl-h); }
@@ -74,15 +74,15 @@
 :root[data-variant="k"] .lbl { font-size: var(--fs-md); }
 /* controls only as tall as the text needs: one height for fields, dropdowns, buttons and switches — 36 px,
    small buttons 32 px (they were 40–50 px and stood unevenly next to each other) */
-:root[data-variant="k"] .input, :root[data-variant="k"] .select, :root[data-variant="k"] .textarea { min-height: var(--ctl-h); font-size: var(--fs-md); padding: 5px 12px; }
+:root[data-variant="k"] .input, :root[data-variant="k"] .select, :root[data-variant="k"] .textarea { min-height: var(--ctl-h); font-size: var(--fs-md); padding: 5px var(--pad-ctl); }
 :root[data-variant="k"] .input.mono { font-size: var(--fs-md); }
-:root[data-variant="k"] .btn:not(.ghost) { min-height: var(--ctl-h); font-size: var(--fs-md); padding: 0 16px; }
-:root[data-variant="k"] .btn.small:not(.ghost) { min-height: var(--ctl-hs); font-size: var(--fs-md); padding: 0 12px; }
-:root[data-variant="k"] :is(main, #side) .btn.ghost:not(.icon) { min-height: var(--ctl-h); font-size: var(--fs-md); padding: 0 16px; }
-:root[data-variant="k"] :is(main, #side) .btn.small.ghost:not(.icon) { min-height: var(--ctl-hs); font-size: var(--fs-md); padding: 0 12px; }
+:root[data-variant="k"] .btn:not(.ghost) { min-height: var(--ctl-h); font-size: var(--fs-md); padding: 0 var(--pad-ctl); }
+:root[data-variant="k"] .btn.small:not(.ghost) { min-height: var(--ctl-hs); font-size: var(--fs-md); padding: 0 var(--pad-ctl); }
+:root[data-variant="k"] :is(main, #side) .btn.ghost:not(.icon) { min-height: var(--ctl-h); font-size: var(--fs-md); padding: 0 var(--pad-ctl); }
+:root[data-variant="k"] :is(main, #side) .btn.small.ghost:not(.icon) { min-height: var(--ctl-hs); font-size: var(--fs-md); padding: 0 var(--pad-ctl); }
 /* «Проблемы»: кнопка исправления не крупнее текста замечания, иначе список из кнопок, а не из замечаний */
 :root[data-variant="k"] .problem .item-main b { font-size: var(--fs-md); }
-@media (min-width: 760px) { :root[data-variant="k"] .problem .btn.small:not(.ghost), :root[data-variant="k"] :is(main, #side) .problem .btn.small.ghost:not(.icon) { min-height: 26px; font-size: var(--fs-sm); padding: 1px 10px; } }
+@media (min-width: 760px) { :root[data-variant="k"] .problem .btn.small:not(.ghost), :root[data-variant="k"] :is(main, #side) .problem .btn.small.ghost:not(.icon) { min-height: 26px; font-size: var(--fs-sm); padding: 1px var(--pad-ctl); } }
 /* верхняя панель: белая, значки — синие, как поиск и шестерёнка у Keenetic */
 :root[data-variant="k"] .top .btn.ghost { color: var(--accent-ink); }
 :root[data-variant="k"] .top .btn.ghost:hover { background: var(--accent-soft); }
@@ -129,7 +129,7 @@
 :root[data-variant="k"] .frow:has(> .lbl + .input), :root[data-variant="k"] .frow:has(> .lbl + .select) { position: relative; padding-top: 2px; }
 :root[data-variant="k"] .frow:has(> .lbl + .input) > .lbl, :root[data-variant="k"] .frow:has(> .lbl + .select) > .lbl {
   position: absolute; top: -8px; left: 10px; z-index: 1; background: var(--surface); padding: 0 4px; font-size: var(--fs-sm); line-height: 18px; max-width: calc(100% - 24px); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-:root[data-variant="k"] .frow > .lbl + .input, :root[data-variant="k"] .frow > .lbl + .select { max-width: 520px; min-height: var(--ctl-h); font-size: var(--fs-md); padding: 5px 12px; }
+:root[data-variant="k"] .frow > .lbl + .input, :root[data-variant="k"] .frow > .lbl + .select { max-width: 520px; min-height: var(--ctl-h); font-size: var(--fs-md); padding: 5px var(--pad-ctl); }
 :root[data-variant="k"] .frow > .lbl + .input.mono { font-size: var(--fs-md); }
 :root[data-variant="k"] .frow + .frow { margin-top: 10px; }
 /* тёмная тема K — цвета со скриншота тёмной темы KeeneticOS 4.2 (справка Keenetic, Buddy 5):
