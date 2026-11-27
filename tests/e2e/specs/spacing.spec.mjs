@@ -36,7 +36,7 @@ const collect = () => {
   return out;
 };
 
-for (const variant of ['z', 'k']) for (const width of [1366, 390]) {
+for (const variant of ['z', 'k', 'a', 'b', 'c']) for (const width of [1366, 390]) {
   test(`отступы по сетке 4 / 8 / 16 / 24: стиль ${variant}, ${width} px`, async ({ app, page }) => {
     test.setTimeout(600_000);
     await page.setViewportSize({ width, height: 900 });
