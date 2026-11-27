@@ -19,7 +19,7 @@
 .bottom { position: fixed; left: 0; right: 0; bottom: 0; z-index: 30; background: var(--surface); border-top: 1px solid var(--line); display: flex; padding-bottom: env(safe-area-inset-bottom); }
 .bottom a { flex: 1; min-height: 58px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; color: var(--muted); font-size: var(--fs-xs); font-weight: 500; }
 .bottom a.on { color: var(--accent-ink); }
-.bottom svg { width: 21px; height: 21px; }
+.bottom svg { width: var(--ic-box); height: var(--ic-box); }
 @media (min-width: 760px) { .bottom { display: none; } }
 .banner { background: var(--warn-soft); color: var(--warn); border-bottom: 1px solid var(--line); }
 .banner-in { padding: 8px 16px; display: flex; gap: 12px; align-items: center; flex-wrap: wrap; font-weight: 500; }

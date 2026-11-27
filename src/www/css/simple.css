@@ -11,7 +11,7 @@
 .more-pop a, .more-pop button { display: flex; align-items: center; gap: 8px; padding: 8px 12px; border: 0; background: none; color: var(--fg); font: inherit; font-size: var(--fs-sm);
   text-align: left; border-radius: calc(var(--radius) * .7); cursor: pointer; text-decoration: none; white-space: nowrap; }
 .more-pop a:hover, .more-pop button:hover { background: var(--soft); }
-.more-pop svg, .more-pop .mi { width: 17px; color: var(--muted); text-align: center; }
+.more-pop svg, .more-pop .mi { width: var(--ic); color: var(--muted); text-align: center; }
 .more-pop #https-slot:empty { display: none; }
 .more-pop #https-slot { display: grid; }
 /* на узком экране кнопка «⋯» у левого края — меню прижимаем к краю экрана, чтобы оно не уходило за него */

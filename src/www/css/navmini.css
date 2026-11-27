@@ -13,7 +13,7 @@
   :root[data-navmini]:not([data-simple]) .mnav .nav-h, :root[data-navmini]:not([data-simple]) .mtop > a, :root[data-navmini]:not([data-simple]) .nav-mini {
     justify-content: center; padding: 12px 0 !important; margin: 0 !important; border-top: 0; min-height: 48px; cursor: pointer; border-radius: 0; }
   :root[data-navmini]:not([data-simple]) .mnav .nav-h::before { display: none; }
-  :root[data-navmini]:not([data-simple]) .nav-h > svg, :root[data-navmini]:not([data-simple]) .mnav .k-ic svg { width: 24px; height: 24px; }
+  :root[data-navmini]:not([data-simple]) .nav-h > svg, :root[data-navmini]:not([data-simple]) .mnav .k-ic svg { width: var(--ic-lg); height: var(--ic-lg); }
   :root[data-navmini]:not([data-simple]) .mgrp { position: relative; }
   :root[data-navmini]:not([data-simple]) .mgrp.here > .nav-h, :root[data-navmini]:not([data-simple]) .mtop > a.on { background: var(--accent-soft); }
   :root[data-navmini]:not([data-simple]) .mgrp:hover > .nav-h { background: var(--soft); }

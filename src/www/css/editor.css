@@ -135,7 +135,7 @@
 .cfg.full .cfg-xh { display: flex; align-items: center; gap: 8px; height: var(--ctl-h); padding: 0 16px; border: 0; background: none; color: var(--fg); font: inherit; font-size: var(--fs-sm); font-weight: 600; text-align: left; cursor: pointer; }
 .cfg.full .cfg-xh:hover { color: var(--accent-ink); }
 .cfg.full .cfg-xh > span { text-box: trim-both cap alphabetic; }
-.cfg.full .cfg-xh svg { width: 16px; height: 16px; transform: rotate(-90deg); transition: transform .15s; }   /* up: slides up */
+.cfg.full .cfg-xh svg { width: var(--ic); height: var(--ic); transform: rotate(-90deg); transition: transform .15s; }   /* up: slides up */
 .cfg.full.xopen .cfg-xh svg { transform: rotate(90deg); }
 .cfg.full .cfg-x > .cfg-extra { display: none; border-top: 1px solid var(--line); max-height: 45vh; overflow: auto; }
 .cfg.full.xopen .cfg-x > .cfg-extra { display: grid; }

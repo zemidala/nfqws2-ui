@@ -80,7 +80,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
 :root:root:root input.input:not(.mono) { padding-top: 0; padding-bottom: 2px; }
 /* K's code face is Roboto Mono, whose capitals sit low as Inter's do (11 above, 9 below); Z's JetBrains Mono does not */
 :root:root:root[data-variant="k"]:not([data-palette]) input.input.mono { padding-top: 0; padding-bottom: 2px; }
-svg { width: 17px; height: 17px; flex: none; }
+svg { width: var(--ic); height: var(--ic); flex: none; }
 .muted { color: var(--muted); } .faint { color: var(--faint); } .sm { font-size: var(--fs-sm); } .num { font-variant-numeric: tabular-nums; }
 .grow { flex: 1; } .row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; } .between { justify-content: space-between; }
 .stack { display: grid; gap: 8px; align-content: start; min-width: 0; }

@@ -23,11 +23,11 @@
 :root[data-variant="k"] #side:has(.mnav) { background: var(--k-side); }
 :root[data-variant="k"] .mnav .nav-h { margin: 8px 0 2px; padding: 16px 20px 8px; border-top: 0; color: var(--accent-ink); font-size: var(--fs-sm); font-weight: 700; gap: 12px; }
 :root[data-variant="k"] .mnav .nav-h::before { display: none; }
-:root[data-variant="k"] .nav-h > svg { display: inline-block; width: 24px; height: 24px; stroke-width: 2.2; }
+:root[data-variant="k"] .nav-h > svg { display: inline-block; width: var(--ic-lg); height: var(--ic-lg); stroke-width: 2.2; }
 :root[data-variant="k"] .mnav a { border-radius: 0; padding: 8px 20px 8px 52px; min-height: 38px; font-size: var(--fs-md); }
 :root[data-variant="k"] .mnav .mtop > a { padding-left: 20px; gap: 12px; }
 :root[data-variant="k"] .mnav .k-ic { display: inline-flex; color: var(--accent-ink); }
-:root[data-variant="k"] .mnav .k-ic svg { width: 24px; height: 24px; }
+:root[data-variant="k"] .mnav .k-ic svg { width: var(--ic-lg); height: var(--ic-lg); }
 :root[data-variant="k"] .mnav a:hover { background: var(--k-active); }
 :root[data-variant="k"] .mnav a.on { background: var(--k-active); color: var(--fg); font-weight: 400; }
 /* заголовок страницы — крупный и жирный */
@@ -86,7 +86,7 @@
 /* верхняя панель: белая, значки — синие, как поиск и шестерёнка у Keenetic */
 :root[data-variant="k"] .top .btn.ghost { color: var(--accent-ink); }
 :root[data-variant="k"] .top .btn.ghost:hover { background: var(--accent-soft); }
-:root[data-variant="k"] .top svg { width: 20px; height: 20px; }
+:root[data-variant="k"] .top svg { width: var(--ic-box); height: var(--ic-box); }
 /* галочка Keenetic: квадрат 20px, отмеченная — синяя заливка с белой птичкой */
 :root[data-variant="k"] input[type="checkbox"] { appearance: none; -webkit-appearance: none; width: 20px; height: 20px; margin: 0; flex: none; border: 1.5px solid #8a8a8a; border-radius: 2px; background: var(--surface); display: inline-grid; place-content: center; cursor: pointer; vertical-align: middle; }
 :root[data-variant="k"] input[type="checkbox"]:checked { background: var(--accent); border-color: var(--accent); }
@@ -148,7 +148,7 @@
 :root[data-variant="k"] .mnav a { min-height: 32px; padding: 4px 16px 4px 50px; font-size: var(--fs-md); }
 :root[data-variant="k"] .mnav .mtop > a { padding-left: 16px; }
 :root[data-variant="k"] .mnav .nav-h { margin: 4px 0 0; padding: 12px 16px 4px; font-size: var(--fs-sm); }
-:root[data-variant="k"] .nav-h > svg, :root[data-variant="k"] .mnav .k-ic svg { width: 22px; height: 22px; }
+:root[data-variant="k"] .nav-h > svg, :root[data-variant="k"] .mnav .k-ic svg { width: var(--ic-box); height: var(--ic-box); }
 @media (min-width: 1100px) { :root[data-variant="k"][data-layout="menu"] { --side-w: 250px; } }
 /* полосы прокрутки — в цветах темы, а не светлые системные */
 :root[data-variant="k"] .mnav a { min-height: 29px; padding-top: 4px; padding-bottom: 4px; font-size: var(--fs-md); }

@@ -11,7 +11,7 @@
    :root ×3 — above every style's own paddings, margins and gaps */
 :root { --sp-1: 4px; --sp-2: 8px; --sp-3: 16px; --sp-4: 24px;
   --pad-box: 16px; --pad-card: 12px; --pad-ctl: 12px; --pad-cell-y: 8px; --pad-cell-x: 12px; --pad-chip-y: 2px; --pad-chip-x: 8px;
-  --ic: 16px; --ic-box: 20px; }
+  --ic-xs: 12px; --ic: 16px; --ic-box: 20px; --ic-lg: 24px; }
 
 /* panels and the page heading: 16 (main itself is a grid: its parts take its gap, no margins of their own) */
 :root:root:root main { row-gap: var(--sp-3); }
