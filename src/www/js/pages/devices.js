@@ -104,7 +104,7 @@ async function viewDevices(main) {
     h('p', { class: 'muted dev-lead', text: 'Кто в домашней сети идёт через nfqws2. Устройство узнаётся по MAC-адресу, поэтому смена его IP ничего не ломает. Проверки самого роутера всегда идут через nfqws2.' }),
     data.active && data.ok === false && data.running ? notice('warn', 'Выбор устройств сейчас не действует', 'Правила не стоят — все устройства идут через nfqws2. Обычно так бывает, если nfqws2 перезапустили не из интерфейса; правила вернутся сами в течение 10 минут.',
       btn('Вернуть сейчас', async () => { if (await guarded(() => api('devices_get'))) rerouteHere(); }, 'small')) : null,
-    !data.active ? notice('info', 'Сейчас обход действует для всей сети', 'Выключите обход у устройства, чтобы оно ходило напрямую, мимо nfqws2.') : null,
+    !data.active ? notice('tip', 'Сейчас обход действует для всей сети', 'Выключите обход у устройства, чтобы оно ходило напрямую, мимо nfqws2.') : null,
     panel(null, null, h('div', { class: 'row' },
       h('label', { class: 'swl' }, toggle(newOn, 'Новые устройства — с обходом', (v) => { newOn = v; sync(); }), 'Новые устройства — с обходом'),
       h('span', { class: 'grow' }), cnt),

@@ -13,7 +13,7 @@
   --mono: "IBM Plex Mono", ui-monospace, Consolas, monospace;
   --bg: #f3f5f8; --surface: #ffffff; --line: #dce1e8; --fg: #151a22; --muted: #5b6576; --faint: #747d8d;
   --accent: #1f5edb; --accent-ink: var(--accent); --accent-fg: #ffffff; --accent-soft: #e6eefc; --soft: #eef1f5;
-  --ok: #157a3f; --ok-soft: #e3f4ea; --warn: #9a5b00; --warn-soft: #fbf0dc; --bad: #c0262d; --bad-soft: #fbe7e7;
+  --ok: #157a3f; --ok-soft: #e3f4ea; --warn: #9a5b00; --warn-soft: #fbf0dc; --bad: #c0262d; --bad-soft: #fbe7e7; --tip-soft: #fff6d2;
   --tk-opt: #1f5edb; --tk-fn: #0f7a4a; --tk-key: #8a3ab9; --tk-p: #98a1b0; --tk-var: #9a5b00;
   --shadow: none;
   color-scheme: light;
@@ -35,12 +35,12 @@
 }
 /* Тёмная тема: по системе (если не выбрана светлая) или явно */
 @media (prefers-color-scheme: dark) {
-  :root:not([data-mode="light"]) { --ctl-mix: 39%; --ok: #4fd18b; --ok-soft: #17301f; --warn: #f0b04a; --warn-soft: #33270f; --bad: #ff9c97; --bad-soft: #3a1c1c; --tk-var: #f0b04a; color-scheme: dark;
+  :root:not([data-mode="light"]) { --ctl-mix: 39%; --ok: #4fd18b; --ok-soft: #17301f; --warn: #f0b04a; --warn-soft: #33270f; --bad: #ff9c97; --bad-soft: #3a1c1c; --tip-soft: #2a2614; --tk-var: #f0b04a; color-scheme: dark;
     --bg: #0f1217; --surface: #161a21; --line: #262c36; --fg: #e3e7ed; --muted: #b3b9c4; --faint: #abb2bd; --accent: #6c9bff; --accent-fg: #0b1220; --accent-soft: #1b2745; --soft: #1c212a; --tk-opt: #7ea8ff; --tk-fn: #5fd39a; --tk-key: #d59bff; --tk-p: #5d6676; --shadow: none; --accent-ink: #95b7ff; --bad-fg: #2a0b0a; }
   :root[data-variant="b"]:not([data-mode="light"]) { --bg: #0e1413; --surface: #151d1b; --line: #24302d; --fg: #e1eae7; --muted: #aebcb8; --faint: #a6b6ae; --accent: #3cc7b5; --accent-fg: #06201c; --accent-soft: #143430; --soft: #1a2422; --tk-opt: #5fd6c6; --tk-fn: #9ad96b; --tk-key: #f19ad0; --tk-p: #5f716b; --accent-ink: #46cab9; }
   :root[data-variant="c"]:not([data-mode="light"]) { --bg: #121216; --surface: #1a1a20; --line: #2b2b34; --fg: #e6e5ee; --muted: #b8b8c2; --faint: #b0b0bb; --accent: #ff6fa6; --accent-fg: #2a0616; --accent-soft: #3a1726; --soft: #22222a; --tk-opt: #93a2ff; --tk-fn: #5fd39a; --tk-key: #ff8fbb; --tk-p: #676675; --accent-ink: #ff97bf; }
 }
-:root[data-mode="dark"] { --ctl-mix: 39%; --ok: #4fd18b; --ok-soft: #17301f; --warn: #f0b04a; --warn-soft: #33270f; --bad: #ff9c97; --bad-soft: #3a1c1c; --tk-var: #f0b04a; color-scheme: dark;
+:root[data-mode="dark"] { --ctl-mix: 39%; --ok: #4fd18b; --ok-soft: #17301f; --warn: #f0b04a; --warn-soft: #33270f; --bad: #ff9c97; --bad-soft: #3a1c1c; --tip-soft: #2a2614; --tk-var: #f0b04a; color-scheme: dark;
   --bg: #0f1217; --surface: #161a21; --line: #262c36; --fg: #e3e7ed; --muted: #b3b9c4; --faint: #abb2bd; --accent: #6c9bff; --accent-fg: #0b1220; --accent-soft: #1b2745; --soft: #1c212a; --tk-opt: #7ea8ff; --tk-fn: #5fd39a; --tk-key: #d59bff; --tk-p: #5d6676; --shadow: none; --accent-ink: #95b7ff; --bad-fg: #2a0b0a; }
 :root[data-variant="b"][data-mode="dark"] { --bg: #0e1413; --surface: #151d1b; --line: #24302d; --fg: #e1eae7; --muted: #aebcb8; --faint: #a6b6ae; --accent: #3cc7b5; --accent-fg: #06201c; --accent-soft: #143430; --soft: #1a2422; --tk-opt: #5fd6c6; --tk-fn: #9ad96b; --tk-key: #f19ad0; --tk-p: #5f716b; --accent-ink: #46cab9; }
 :root[data-variant="c"][data-mode="dark"] { --bg: #121216; --surface: #1a1a20; --line: #2b2b34; --fg: #e6e5ee; --muted: #b8b8c2; --faint: #b0b0bb; --accent: #ff6fa6; --accent-fg: #2a0616; --accent-soft: #3a1726; --soft: #22222a; --tk-opt: #93a2ff; --tk-fn: #5fd39a; --tk-key: #ff8fbb; --tk-p: #676675; --accent-ink: #ff97bf; }

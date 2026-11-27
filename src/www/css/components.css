@@ -156,14 +156,21 @@ button.chip:focus-visible { outline: 2px solid var(--accent); outline-offset: 2p
 .blob-row .chip { max-width: 100%; overflow-wrap: anywhere; }
 .lvl { display: inline-flex; flex: none; margin-top: 2px; }
 .lvl.error { color: var(--bad); } .lvl.warning { color: var(--warn); } .lvl.info { color: var(--accent-ink); } .lvl.ok { color: var(--ok); }
-.notice { border-radius: calc(var(--radius) * .8 + 2px); padding: 10px 12px; display: flex; gap: 10px; align-items: flex-start; }
-.notice.ok { background: var(--ok-soft); color: var(--ok); } .notice.bad { background: var(--bad-soft); color: var(--bad); }
-.notice.warn { background: var(--warn-soft); color: var(--warn); } .notice.info { background: var(--accent-soft); color: var(--accent-ink); }
+.notice { border-radius: calc(var(--radius) * .8 + 2px); padding: 12px 16px; display: grid; grid-template-columns: 20px minmax(0, 1fr) auto; gap: 0 12px; align-items: start; color: var(--fg); }
+.notice > svg { grid-column: 1; width: 20px; height: 20px; margin-top: calc((1lh - 20px) / 2); color: var(--n-ink); }
+.notice > .grow { grid-column: 2; display: grid; gap: 2px; min-width: 0; }
+.notice > .grow > b { color: var(--n-ink); }
+.notice > :not(svg, .grow, .spin) { grid-column: 2; justify-self: start; margin-top: 8px; }
+.notice > .spin { grid-column: 3; grid-row: 1; }
+.notice.ok { background: var(--ok-soft); --n-ink: color-mix(in oklab, var(--ok) 62%, var(--fg)); }
+.notice.bad { background: var(--bad-soft); --n-ink: color-mix(in oklab, var(--bad) 62%, var(--fg)); }
+.notice.warn { background: var(--warn-soft); --n-ink: color-mix(in oklab, var(--warn) 62%, var(--fg)); }
+.notice.info { background: var(--accent-soft); --n-ink: color-mix(in oklab, var(--accent-ink) 62%, var(--fg)); }
+.notice.tip { background: var(--tip-soft); --n-ink: var(--fg); }
 .notice .t { color: var(--fg); overflow-wrap: anywhere; }
 /* a strategy under a note's text is a line of its own: inline, the mono font's baseline beside the text's strut made the
    line 23 px, the text 67, and the buttons centred beside it stood on a half pixel (K, «Работают … Быстрее всех») */
 .notice > .grow > code { display: block; }
-.notice svg { margin-top: 1px; }
 .seg { display: inline-flex; flex-wrap: wrap; max-width: 100%; border: 1px solid var(--line); border-radius: calc(var(--radius) * .7 + 2px); padding: 2px; background: var(--bg); justify-self: start; }
 .seg button { border: 0; background: none; color: var(--muted); padding: 0 11px; border-radius: calc(var(--radius) * .5 + 2px); cursor: pointer; min-height: calc(var(--ctl-h) - 6px);   /* with the 2 px frame and padding of .seg the whole switch is --ctl-h */ font-size: var(--fs-sm); font-weight: 500; }
 /* The kind of a control shows in its look, in every style (local/design/controls.html, variant A): a choice — one of

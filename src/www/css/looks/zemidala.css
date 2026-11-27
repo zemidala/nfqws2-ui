@@ -54,8 +54,6 @@
 :root[data-palette="zd"] :is(.blk, .tile) { border: 1px solid var(--line); border-radius: var(--radius); }
 /* no coloured stripe down the side of a block, no spaced capitals (now in every style); notes (.notice) and
    explanations are Z's own, further down */
-:root[data-palette="zd"] .notice.info { background: var(--zd-blue-soft); color: var(--fg); }
-:root[data-palette="zd"] .notice.info > svg { color: var(--zd-blue); }
 :root[data-palette="zd"] .blk-h h2 { font-size: var(--fs-md); }
 /* status colours above are for text; small bars need a stronger fill, or a failure hardly differs from a success */
 /* the selected fill as the main button: dark text on the brand orange is APCA Lc 49 of 75 */
@@ -179,16 +177,13 @@
 /* a note: a soft fill of its kind, a thin frame all round and the icon in the kind's strong colour (the 4 px bar down
    the left side was the stripe the owner forbids, 2026-11-11), the title in the kind's colour,
    the text in the page's; a button or link goes under the text, a spinner stays at the right */
-:root:root[data-palette="zd"] .notice { display: grid; grid-template-columns: 16px minmax(0, 1fr) auto; gap: 0 12px; align-items: start; padding: 11px 15px; border: 1px solid; border-radius: var(--radius); color: var(--fg); }
-:root:root[data-palette="zd"] .notice > svg { grid-column: 1; width: 16px; height: 16px; margin-top: 3px; }
-:root:root[data-palette="zd"] .notice > .grow { grid-column: 2; display: grid; gap: 2px; min-width: 0; }
+:root:root[data-palette="zd"] .notice { border: 1px solid; border-radius: var(--radius); }
 :root:root[data-palette="zd"] .notice > .grow > b { font-weight: 600; }
-:root:root[data-palette="zd"] .notice > :not(svg, .grow, .spin) { grid-column: 2; justify-self: start; margin-top: 8px; }
-:root:root[data-palette="zd"] .notice > .spin { grid-column: 3; grid-row: 1; }
-:root:root[data-palette="zd"] .notice.info { border-color: var(--al-info); background: var(--zd-blue-soft); } :root:root[data-palette="zd"] .notice.info > svg { color: var(--al-info); }
-:root:root[data-palette="zd"] .notice.warn { border-color: var(--al-warn); background: var(--warn-soft); } :root:root[data-palette="zd"] .notice.warn > svg { color: var(--al-warn); } :root:root[data-palette="zd"] .notice.warn > .grow > b { color: var(--warn); }
-:root:root[data-palette="zd"] .notice.bad { border-color: var(--al-bad); background: var(--bad-soft); } :root:root[data-palette="zd"] .notice.bad > svg { color: var(--al-bad); } :root:root[data-palette="zd"] .notice.bad > .grow > b { color: var(--bad); }
-:root:root[data-palette="zd"] .notice.ok { border-color: var(--al-ok); background: var(--ok-soft); } :root:root[data-palette="zd"] .notice.ok > svg { color: var(--al-ok); } :root:root[data-palette="zd"] .notice.ok > .grow > b { color: var(--ok); }
+:root:root[data-palette="zd"] .notice.info { border-color: var(--al-info); background: var(--zd-blue-soft); --n-ink: color-mix(in oklab, var(--zd-blue) 62%, var(--fg)); }
+:root:root[data-palette="zd"] .notice.warn { border-color: var(--al-warn); }
+:root:root[data-palette="zd"] .notice.bad { border-color: var(--al-bad); }
+:root:root[data-palette="zd"] .notice.ok { border-color: var(--al-ok); }
+:root:root[data-palette="zd"] .notice.tip { border-color: color-mix(in oklab, var(--al-warn) 45%, var(--tip-soft)); }
 /* overview tiles: the figure in the heading face and, where the data is there, one mark per site or profile */
 :root[data-palette="zd"] .tile small { font-size: var(--fs-sm); text-transform: none; letter-spacing: 0; }
 :root[data-palette="zd"] .tile b { font-family: var(--head); font-weight: 700; font-variant-numeric: tabular-nums; }
