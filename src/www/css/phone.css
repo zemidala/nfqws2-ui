@@ -38,7 +38,7 @@
   :root:root:root:root .tbl.cardy.snaps .acts-row > :is(.btn.icon, a.btn) { width: 34px; min-width: 34px; padding: 0; }
   :root:root:root:root .tbl.cardy.snaps thead th.chk { white-space: nowrap; }
   .tbl.cardy.snaps thead th.chk::after { content: "выбрать все"; color: var(--muted); font-weight: 400; font-size: var(--fs-sm); text-transform: none; letter-spacing: 0; font-family: var(--sans); }
-  .tbl.cardy tr { display: block; padding: 12px 16px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); margin-bottom: 12px; }
+  .tbl.cardy tr { display: block; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); }
   :root:root:root .tbl.cardy td { display: block; padding: 4px 0; border: 0; text-align: right; overflow-wrap: anywhere; white-space: normal; width: auto; }
   .tbl.cardy td::before { content: attr(data-th); float: left; margin-right: 12px; color: var(--muted); font-size: var(--fs-sm); font-weight: 400; text-align: left; }
   .tbl.cardy td:not([data-th])::before, .tbl.cardy td:first-child::before { content: none; }
