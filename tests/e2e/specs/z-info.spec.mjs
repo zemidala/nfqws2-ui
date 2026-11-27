@@ -11,7 +11,7 @@ for (const mode of ['dark', 'light']) {
     await ex.scrollIntoViewIfNeeded();
     await page.waitForTimeout(800);
     const b = await ex.boundingBox();
-    const shot = await page.screenshot({ clip: { x: b.x + 16, y: b.y + 16, width: 20, height: 20 } });
+    const shot = await page.screenshot({ clip: { x: b.x + 12, y: b.y + 12, width: 20, height: 20 } });
     const col = await page.evaluate(async (png) => {
       const img = new Image();
       img.src = 'data:image/png;base64,' + png;

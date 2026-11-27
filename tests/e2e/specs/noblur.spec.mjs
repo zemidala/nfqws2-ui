@@ -17,7 +17,7 @@ const fractions = () => {
     const b = e.getBoundingClientRect();
     if (!b.width || !b.height || b.bottom < 0 || b.top > innerHeight * 3) continue;
     const cs = getComputedStyle(e);
-    if (cs.visibility === 'hidden' || cs.opacity === '0') continue;
+    if (cs.visibility === 'hidden' || cs.opacity === '0' || cs.animationName === 'spin') continue;
     const draws = (parseFloat(cs.borderTopWidth) > 0 && cs.borderTopStyle !== 'none') || (parseFloat(cs.borderLeftWidth) > 0 && cs.borderLeftStyle !== 'none') || cs.backgroundColor !== 'rgba(0, 0, 0, 0)';
     if (!draws) continue;
     if (frac(b.top) || frac(b.height)) out.add(`${e.tagName.toLowerCase()}.${String(e.className).split(' ').slice(0, 2).join('.')} y${b.top.toFixed(2)} h${b.height.toFixed(2)}`);
@@ -47,6 +47,7 @@ for (const variant of ['z', 'k']) test(`текст в полях по центр
   for (const hash of PAGES) {
     await app.open(hash, { variant, mode: 'dark' });
     await page.waitForTimeout(1200);
+    await page.evaluate(async () => { await Promise.all([...document.fonts].filter((f) => f.status !== 'loaded').map((f) => f.load().catch(() => null))); await document.fonts.ready; });
     // style Z puts a field's label on its top frame: hidden for the shots (it keeps its room), or it reads as text
     await page.addStyleTag({ content: 'main :is(.lbl, label:not(.chk)) { visibility: hidden !important; }' });
     const fields = page.locator('main :is(input.input, .dd-btn):visible');

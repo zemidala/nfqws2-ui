@@ -18,7 +18,7 @@
 :root[data-variant="a"] .mnav :is(.mlinks, .mtop) > a.on { background: none; border-left-color: var(--accent); }
 :root[data-variant="a"] .mnav .nav-h { padding: 16px 16px 4px; }
 :root[data-variant="a"] .mon-tiles { gap: 0; }
-:root[data-variant="a"] .mon-tile { border-radius: 0; background: transparent; padding: 12px 16px; }
+:root[data-variant="a"] .mon-tile { border-radius: 0; background: transparent; }
 :root[data-variant="a"] .mon-tile + .mon-tile { border-left-width: 0; }
 :root[data-variant="a"] .mon-tile b { font-family: var(--mono); font-size: var(--fs-xl); }
 /* B · Карточки: spacious and soft — pill buttons, round cards with a shadow and room inside, bigger page title */
@@ -35,7 +35,7 @@
 :root[data-variant="b"] .mnav :is(.mlinks, .mtop) > a.on > svg { color: var(--sel-fg); }
 :root[data-variant="b"] .mnav :is(.mlinks, .mtop) > a.on :is(.tail, .tag) { color: var(--sel-fg); border-color: currentColor; }   /* the count on the filled pill: faint grey on the accent read at Lc 0–9 */
 :root[data-variant="b"] .mon-tiles { gap: 16px; }
-:root[data-variant="b"] .mon-tile { border: 0; border-radius: 14px; padding: 16px 20px; background: var(--accent-soft); }
+:root[data-variant="b"] .mon-tile { border: 0; border-radius: 14px; background: var(--accent-soft); }
 :root[data-variant="b"] .mon-tile b { font-size: var(--fs-2xl); font-weight: 700; }
 /* C · Схема: outlined — framed panels, a block title with an accent bar, outlined buttons, accent table heads */
 :root[data-variant="c"] { --radius: 8px; --gap: 12px; --shadow: none; }

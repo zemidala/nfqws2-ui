@@ -46,8 +46,8 @@ const measure = (expl) => {
     if (!ls.length) continue;
     const t = Math.round((Math.min(...ls.map((l) => l.top)) - o.top) * 10) / 10;
     const bad = [];
-    if (parseFloat(b.left) !== 16) bad.push(`icon left ${b.left}`);
-    if (cs.paddingTop !== '16px' || cs.paddingBottom !== '16px' || cs.paddingRight !== '16px' || cs.paddingLeft !== '48px') bad.push(`padding ${cs.padding}`);
+    if (parseFloat(b.left) !== 12) bad.push(`icon left ${b.left}`);
+    if (cs.paddingTop !== '12px' || cs.paddingBottom !== '12px' || cs.paddingRight !== '12px' || cs.paddingLeft !== '44px') bad.push(`padding ${cs.padding}`);
     if (Math.abs(icon.top + 10 - (o.top + parseFloat(cs.paddingTop) + parseFloat(cs.lineHeight) / 2)) > 0.6) bad.push(`icon not on first line`);
     if (bad.length) out.push(`expl «${e.textContent.trim().slice(0, 28)}»: ${bad.join(', ')}`);
   }

@@ -86,7 +86,7 @@
 :root[data-palette="zd"] .contrib { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
 :root[data-palette="zd"] .contrib-n { min-width: 0; padding: 8px 12px; background: var(--soft); border-radius: var(--radius); display: grid; gap: 2px; align-content: start; }
 :root[data-palette="zd"] :is(.contrib-n, .mon-tile) b { font: 700 var(--fs-xl) var(--head); --lh: 1.2; font-variant-numeric: tabular-nums; }
-:root[data-palette="zd"] .mon-tile { border: 0; padding: 8px 12px; }
+:root[data-palette="zd"] .mon-tile { border: 0; }
 /* an empty box is well seen on any surface; orange stays for what is chosen */
 :root[data-palette="zd"] { --box-line: #5b6780; }
 :root[data-palette="zd"][data-mode="dark"] { --box-line: #aab4cc; }
@@ -103,13 +103,14 @@
 :root[data-palette="zd"][data-mode="dark"] { --ex-bg: #18203a; --ex-ic: #3d5cf5; }
 @media (prefers-color-scheme: dark) { :root[data-palette="zd"]:not([data-mode="light"]) { --ex-bg: #18203a; --ex-ic: #3d5cf5; } }
 :root:root[data-palette="zd"] main :is(.panel > p.sm.muted, .stack > label.chk + .sm.muted, .stack > .row + .sm.muted, .frow > .hint:not(.error, .warning, .bad, :empty), label.chk span > br + .sm.muted, .own-st > .sm.muted, .row > .btn + .sm.muted, .dns-more-panel p.sm.muted) {
-  display: block; position: relative; padding: var(--pad-box) var(--pad-box) var(--pad-box) calc(var(--pad-box) + var(--ic-box) + 12px); border: 0; border-radius: var(--radius); background: var(--ex-bg);
+  --gap-expl: 12px;
+  display: block; position: relative; padding: var(--pad-card) var(--pad-card) var(--pad-card) calc(var(--pad-card) + var(--ic-box) + 12px); border: 0; border-radius: var(--radius); background: var(--ex-bg);
   color: var(--fg); font-size: 13px; line-height: 20px; font-weight: 400;
   text-box: none; }   /* whole lines: trimmed to its capitals next to a button the note was 46.5 px high */
 :root:root[data-palette="zd"] main :is(.panel > p.sm.muted, .stack > label.chk + .sm.muted, .stack > .row + .sm.muted, .frow > .hint:not(.error, .warning, .bad, :empty), label.chk span > br + .sm.muted, .own-st > .sm.muted, .row > .btn + .sm.muted, .dns-more-panel p.sm.muted)::before {
   /* the «i» is drawn, not typed: Inter's 13 px «i» had its dot almost on the stem and read as a bare stick.
      Dot 4–7 px, a 2 px gap, stem 9–16 px on whole pixels */
-  content: ""; position: absolute; left: var(--pad-box); top: var(--pad-box); width: var(--ic-box); height: var(--ic-box);
+  content: ""; position: absolute; left: var(--pad-card); top: var(--pad-card); width: var(--ic-box); height: var(--ic-box);
   background: color-mix(in oklab, var(--zd-blue) 62%, var(--fg));
   mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='M12 12v5M12 7v.01'/%3E%3C/svg%3E") center / 20px 20px no-repeat; }
 /* a field's explanation goes under its control, in the same column: as a card in a column of its own on the right it
@@ -120,7 +121,7 @@
 :root:root:root[data-palette="zd"] .iface-pick > .row > span { text-box: none; }
 /* the DNS legend: the same card, no icon; it stays a wrapping row of entries with gaps — as a block its entries ran
    into one line with no spaces between them */
-:root[data-palette="zd"] main .dnsx-legend { margin-top: 0; padding: var(--pad-box); border: 0; border-radius: var(--radius); background: var(--ex-bg); color: var(--fg); font-weight: 400; }
+:root[data-palette="zd"] main .dnsx-legend { --gap-expl: 12px; margin-top: 0; padding: var(--pad-card); border: 0; border-radius: var(--radius); background: var(--ex-bg); color: var(--fg); font-weight: 400; }
 :root[data-palette="zd"] main label.chk span > br:has(+ .sm.muted) { display: none; }   /* the card's distance: rhythm.css */
 /* the choice of interfaces: one to a line with room around it, the address at the right edge */
 /* one step, 12 px, between the field, the button row, the list and «другие интерфейсы»; 8 px inside a group (between

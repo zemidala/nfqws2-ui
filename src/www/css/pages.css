@@ -76,7 +76,7 @@
 
 /* ---------- оформление ---------- */
 .looks { display: grid; grid-template-columns: repeat(auto-fit, minmax(185px, 1fr)); gap: 12px; border: 0; padding: 0; margin: 0; }
-.looks legend { margin-bottom: 8px; padding: 0; }   /* a legend has 2px of its own on the sides — the captions below have none */
+.looks legend { margin-bottom: var(--pad-card); padding: 0; }   /* a legend has 2px of its own on the sides — the captions below have none */
 /* «Оттенок стиля», «Тема»: caption on top like the legends of the card groups, same left edge */
 .look-sub { display: grid; gap: 8px; justify-items: start; }
 .look-sub[hidden] { display: none; }
@@ -84,7 +84,7 @@
 .olist { border: 1px solid var(--line); border-radius: calc(var(--radius) * .8 + 2px); max-width: 520px; }
 .olist-it { display: flex; align-items: center; gap: 8px; padding: 4px 8px 4px 12px; border-top: 1px solid var(--line); }
 .olist-it:first-child { border-top: 0; }
-.look { position: relative; display: grid; align-content: start; gap: 8px; border: 1px solid var(--line); border-radius: var(--radius); padding: 12px; background: var(--surface); cursor: pointer; }
+.look { position: relative; display: grid; align-content: start; gap: 8px; border: 1px solid var(--line); border-radius: var(--radius); padding: calc(var(--pad-card) - 1px); background: var(--surface); cursor: pointer; }
 .look input { position: absolute; opacity: 0; }
 .look:has(input:checked) { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
 .look:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
