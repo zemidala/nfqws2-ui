@@ -11,7 +11,7 @@ const YT_SPEED_SECS = 15;
 const YT_SPEED_MIN_KB = 100;
 const YT_GOOD = 3;
 const YT_PROFILE = 'YouTube-узлы';
-const YT_CONTROL = ['77.88.8.8', '8.8.8.8', '1.1.1.1'];
+const YT_CONTROL = ['77.88.8.8', '77.88.8.1', '8.8.8.8', '1.1.1.1'];
 const YT_TCP_BATCH = 12;
 define('YT_FILE', UI_CONF_DIR . '/youtube.json');
 define('YT_LIST', LISTS_DIR . '/youtube-nodes.list');
@@ -88,14 +88,17 @@ function ytTcpProbe(array $ips): array
 
 function ytProfile(): ?array
 {
-  foreach (expectedProfiles(confValues()) as $p) {
+  $raw = confValues();
+  $same = fn(string $path) => $path === YT_LIST || (realpath($path) !== false && realpath($path) === realpath(YT_LIST));
+  foreach (expectedProfiles($raw) as $p) {
     if (!in_array('--name=' . YT_PROFILE, $p['tokens'], true)) {
       continue;
     }
+    $where = !empty($p['with']) && in_array('--name=' . YT_PROFILE, tokens($raw[$p['with']] ?? ''), true) ? $p['with'] : $p['source'];
     $ipset = array_values(array_map(fn($t) => substr($t, 8), preg_grep('/^--ipset=/', $p['tokens'])));
-    $own = $p['source'] === 'NFQWS_ARGS_CUSTOM' && $ipset === [YT_LIST];
+    $own = $where === 'NFQWS_ARGS_CUSTOM' && count($ipset) === 1 && $same($ipset[0]);
     return ['tokens' => $p['tokens'], 'own' => $own, 'manual' => $own ? null
-      : ($p['source'] !== 'NFQWS_ARGS_CUSTOM' ? $p['source'] : 'список ' . ($ipset ? implode(', ', array_map('basename', $ipset)) : 'не задан'))];
+      : ($where !== 'NFQWS_ARGS_CUSTOM' ? $where : 'список ' . ($ipset ? implode(', ', array_map('basename', $ipset)) : 'не задан'))];
   }
   return null;
 }
@@ -337,13 +340,25 @@ function ytJob(array $job, array &$status, ?array &$nfq, string $iface, array $b
   $status['harm'] = $blocked && !array_filter($blocked, fn($t) => !$t['base']['ok']);
   $freeze = !empty($status['speed']['conf']['freeze']);
 
-  if (!$blocked) {
-    $allBase = !array_filter($targets, fn($t) => !$t['base']['ok'] && ($t['tcp'] ?? true) !== false);
-    $anyConf = (bool)array_filter($targets, fn($t) => $t['conf']['ok']);
-    if (!$freeze && !$anyConf && !in_array(true, ytTcpProbe(YT_CONTROL), true)) {
+  $anyConf = (bool)array_filter($targets, fn($t) => $t['conf']['ok']);
+  if (!$freeze && !$anyConf) {
+    if ($stop()) {
+      $finish('stopped');
+      return;
+    }
+    $status['phase'] = 'control';
+    $status['total'] = $status['done'] + 1;
+    $status['current'] = 'проверяю связь с интернетом';
+    testSaveStatus($status);
+    $online = in_array(true, ytTcpProbe(YT_CONTROL), true);
+    $status['done']++;
+    if (!$online) {
       $finish('offline');
       return;
     }
+  }
+  if (!$blocked) {
+    $allBase = !array_filter($targets, fn($t) => !$t['base']['ok'] && ($t['tcp'] ?? true) !== false);
     $finish($freeze ? 'freeze' : (!$anyConf ? 'unreach' : ($allBase ? 'open' : 'works')));
     return;
   }
@@ -409,7 +424,7 @@ function ytJob(array $job, array &$status, ?array &$nfq, string $iface, array $b
   $fastOnes = array_values(array_filter($good, fn($r) => !$r['slow'])) ?: $good;
   $ms = array_filter(array_map(fn($r) => $r['speed']['ms'] ?? null, $fastOnes));
   $limit = $ms ? min($ms) * 1.5 : PHP_INT_MAX;
-  $order = array_merge(array_filter($good, fn($r) => !empty($r['current'])), array_filter($fastOnes, fn($r) => ($r['speed']['ms'] ?? PHP_INT_MAX) <= $limit), $fastOnes, $good);
+  $order = array_merge(array_filter($fastOnes, fn($r) => !empty($r['current'])), array_filter($fastOnes, fn($r) => ($r['speed']['ms'] ?? PHP_INT_MAX) <= $limit), $fastOnes, $good);
   $seen = [];
   $order = array_values(array_filter($order, function ($r) use (&$seen) {
     $k = implode(' ', $r['steps']);
