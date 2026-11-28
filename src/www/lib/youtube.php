@@ -11,6 +11,8 @@ const YT_SPEED_SECS = 15;
 const YT_SPEED_MIN_KB = 100;
 const YT_GOOD = 3;
 const YT_PROFILE = 'YouTube-узлы';
+const YT_CONTROL = ['77.88.8.8', '8.8.8.8', '1.1.1.1'];
+const YT_TCP_BATCH = 12;
 define('YT_FILE', UI_CONF_DIR . '/youtube.json');
 define('YT_LIST', LISTS_DIR . '/youtube-nodes.list');
 
@@ -55,26 +57,53 @@ function ytHandshake(string $host, string $ip): array
   }];
 }
 
-function ytTcpOpen(string $ip): bool
+function ytTcpProbe(array $ips): array
 {
   [$lo, $hi] = array_map('intval', explode(':', TEST_PORTS));
-  for ($i = 0; $i < 2; $i++) {
-    $o = [];
-    exec('curl -4 -s -o /dev/null --local-port ' . mt_rand($lo, $hi - 50) . '-' . $hi . ' --connect-timeout 4 -m 5 -w "%{time_connect}" '
-      . escapeshellarg("http://$ip:443/") . ' 2>/dev/null', $o);
-    if ((float)trim(implode('', $o)) > 0) {
-      return true;
+  $open = [];
+  for ($pass = 0; $pass < 2; $pass++) {
+    $left = array_values(array_filter(array_unique($ips), fn($ip) => !isset($open[$ip])));
+    foreach (array_chunk($left, YT_TCP_BATCH) as $chunk) {
+      $cmd = '';
+      foreach ($chunk as $ip) {
+        $cmd .= '(curl -4 -s -o /dev/null --local-port ' . mt_rand($lo, $hi - 50) . '-' . $hi . ' --connect-timeout 4 -m 5 -w '
+          . escapeshellarg($ip . ' %{time_connect}\n') . ' ' . escapeshellarg("http://$ip:443/") . ' 2>/dev/null) & ';
+      }
+      $o = [];
+      exec($cmd . 'wait', $o);
+      foreach ($o as $line) {
+        [$ip, $t] = array_pad(explode(' ', trim($line), 2), 2, '0');
+        if (in_array($ip, $chunk, true) && (float)$t > 0) {
+          $open[$ip] = true;
+        }
+      }
     }
   }
-  return false;
+  $out = [];
+  foreach ($ips as $ip) {
+    $out[$ip] = isset($open[$ip]);
+  }
+  return $out;
+}
+
+function ytProfile(): ?array
+{
+  foreach (expectedProfiles(confValues()) as $p) {
+    if (!in_array('--name=' . YT_PROFILE, $p['tokens'], true)) {
+      continue;
+    }
+    $ipset = array_values(array_map(fn($t) => substr($t, 8), preg_grep('/^--ipset=/', $p['tokens'])));
+    $own = $p['source'] === 'NFQWS_ARGS_CUSTOM' && $ipset === [YT_LIST];
+    return ['tokens' => $p['tokens'], 'own' => $own, 'manual' => $own ? null
+      : ($p['source'] !== 'NFQWS_ARGS_CUSTOM' ? $p['source'] : 'список ' . ($ipset ? implode(', ', array_map('basename', $ipset)) : 'не задан'))];
+  }
+  return null;
 }
 
 function ytCurrentSteps(): ?array
 {
-  foreach (array_column(expectedProfiles(confValues()), 'tokens') as $pt) {
-    if (!in_array('--name=' . YT_PROFILE, $pt, true)) {
-      continue;
-    }
+  $p = ytProfile();
+  foreach ($p && $p['own'] ? [$p['tokens']] : [] as $pt) {
     if (in_array('--skip', $pt, true) || array_filter($pt, fn($t) => preg_match('/^--(filter-(?!tcp=)|hostlist|ipset-exclude)/', $t))) {
       return null;
     }
@@ -192,6 +221,7 @@ function ytJob(array $job, array &$status, ?array &$nfq, string $iface, array $b
 {
   $status['pick'] = !empty($job['pick']);
   $status['foreign'] = ytForeign();
+  $status['manual'] = ytProfile()['manual'] ?? null;
   $finish = function (string $verdict) use (&$status) {
     $status['total'] = $status['done'];
     $stopped = is_file(TEST_DIR . '/stop');
@@ -279,14 +309,25 @@ function ytJob(array $job, array &$status, ?array &$nfq, string $iface, array $b
   }
   $status['done'] = 3;
 
-  foreach ($targets as &$t) {
-    if (!$t['base']['ok'] && !$t['conf']['ok'] && !$stop()) {
-      $status['current'] = "проверяю, открывается ли TCP: {$t['host']} ({$t['ip']})";
-      testSaveStatus($status);
-      $t['tcp'] = ytTcpOpen($t['ip']);
+  $silent = array_values(array_unique(array_map(fn($t) => $t['ip'], array_filter($targets, fn($t) => !$t['base']['ok'] && !$t['conf']['ok']))));
+  if ($silent) {
+    $status['phase'] = 'tcp';
+    $status['total'] = 4;
+    $status['current'] = 'проверяю, открывается ли TCP у неотвечающих адресов: ' . count($silent);
+    testSaveStatus($status);
+    $tcp = ytTcpProbe($silent);
+    foreach ($targets as &$t) {
+      if (isset($tcp[$t['ip']])) {
+        $t['tcp'] = $tcp[$t['ip']];
+      }
+    }
+    unset($t);
+    $status['done'] = 4;
+    if ($stop()) {
+      $finish('stopped');
+      return;
     }
   }
-  unset($t);
   $listed = ytListIps();
   $status['stale'] = array_values(array_map(fn($t) => $t['ip'], array_filter($targets, fn($t) => in_array($t['ip'], $listed, true) && $t['base']['ok'])));
   $status['unreach'] = array_values(array_map(fn($t) => $t['ip'], array_filter($targets, fn($t) => ($t['tcp'] ?? true) === false)));
@@ -299,10 +340,14 @@ function ytJob(array $job, array &$status, ?array &$nfq, string $iface, array $b
   if (!$blocked) {
     $allBase = !array_filter($targets, fn($t) => !$t['base']['ok'] && ($t['tcp'] ?? true) !== false);
     $anyConf = (bool)array_filter($targets, fn($t) => $t['conf']['ok']);
+    if (!$freeze && !$anyConf && !in_array(true, ytTcpProbe(YT_CONTROL), true)) {
+      $finish('offline');
+      return;
+    }
     $finish($freeze ? 'freeze' : (!$anyConf ? 'unreach' : ($allBase ? 'open' : 'works')));
     return;
   }
-  if (!$status['pick'] || $status['foreign'] || is_file(TEST_DIR . '/stop')) {
+  if (!$status['pick'] || $status['foreign'] || $status['manual'] || is_file(TEST_DIR . '/stop')) {
     $finish('blocked');
     return;
   }
@@ -310,7 +355,7 @@ function ytJob(array $job, array &$status, ?array &$nfq, string $iface, array $b
   $cands = $status['harm'] ? [['name' => 'pass, без обхода', 'steps' => ['--lua-desync=pass'], 'slow' => false]] : ytCandidates();
   $current = $status['harm'] ? null : ytCurrentSteps();
   if ($current) {
-    $cands = array_merge([['name' => 'настройка профиля «' . YT_PROFILE . '»', 'steps' => $current, 'slow' => false, 'current' => true]],
+    $cands = array_merge([['name' => 'настройка профиля «' . YT_PROFILE . '»', 'steps' => $current, 'slow' => (bool)preg_grep('/^--lua-desync=wssize/', $current), 'current' => true]],
       array_values(array_filter($cands, fn($c) => $c['steps'] !== $current)));
   }
   $status['phase'] = 'pick';
@@ -414,7 +459,7 @@ function ytLast(): array
 {
   $s = testStatus();
   $f = json_decode((string)@file_get_contents(YT_FILE), true);
-  $extra = ['recorded' => ytRecorded(), 'listed' => ytListIps(), 'foreign' => ytForeign()];
+  $extra = ['recorded' => ytRecorded(), 'listed' => ytListIps(), 'foreign' => ytForeign(), 'manual' => ytProfile()['manual'] ?? null];
   if (($s['type'] ?? '') === 'youtube') {
     if (($s['state'] ?? '') === 'starting' && !testRunning()) {
       return ['state' => 'error', 'error' => 'Проверка не запустилась. Повторите; если не выходит — пришлите «Отчёт для помощи».', 'type' => 'youtube'] + $extra;

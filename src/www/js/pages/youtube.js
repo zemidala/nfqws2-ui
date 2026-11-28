@@ -23,7 +23,9 @@ async function viewYoutube(main) {
     if (['running', 'starting'].includes(s.state)) return 'run';
     if (['idle', 'stopped', 'error'].includes(s.state)) return s.state;
     if (s.verdict === 'tunnel') return 'tunnel';
+    if (s.verdict === 'offline') return 'offline';
     if (s.foreign && !['open', 'unresolved'].includes(s.verdict)) return 'foreign';
+    if (s.manual && ['blocked', 'harm', 'found'].includes(s.verdict)) return 'manual';
     if (s.verdict === 'found' && s.best) return s.best.slow ? 'slow' : s.harm ? 'harm' : 'found';
     if (['blocked', 'harm', 'found'].includes(s.verdict)) return s.harm || s.verdict === 'harm' ? 'harmb' : 'blocked';
     return s.verdict || 'idle';
@@ -49,7 +51,7 @@ async function viewYoutube(main) {
     const tried = (s.results || []).length;
     const b = s.best;
     const r3 = k === 'run' && ['pick', 'confirm'].includes(s.phase) ? row('run', 'Настройка для YouTube', `пробую ${s.current || '…'} — ${s.done} из ${s.total}`)
-      : k === 'found' && b.current ? row('ok', 'Настройка для YouTube', `${b.name} открывает и новые адреса — менять её не нужно`)
+      : k === 'found' && listOnly(s) ? row('ok', 'Настройка для YouTube', `${b.name} открывает и новые адреса — менять её не нужно`)
       : k === 'found' ? row('ok', 'Настройка для YouTube', `${b.name} — отвечают все ${plural((s.blocked || []).length, 'адрес', 'адреса', 'адресов')}, повторная проверка тоже`)
       : k === 'unreach' ? row('error', 'Настройка для YouTube', 'не поможет: адреса закрыты по IP')
       : k === 'slow' ? row('warning', 'Настройка для YouTube', `${b.name} — адреса отвечают, быстрых настроек не нашлось`)
@@ -58,6 +60,8 @@ async function viewYoutube(main) {
       : k === 'works' ? row('ok', 'Настройка для YouTube', 'не нужна — конфиг уже справляется')
       : k === 'freeze' ? row('info', 'Настройка для YouTube', 'здесь не подбирается')
       : k === 'foreign' ? row('info', 'Настройка для YouTube', 'не подбирается: на роутере уже есть схема с yt_cdn_observe')
+      : k === 'manual' ? row('info', 'Настройка для YouTube', `не подбирается: профиль «${YT_PROFILE}» настроен вручную`)
+      : k === 'offline' ? row('info', 'Настройка для YouTube', 'не подбиралась: пропала связь')
       : k === 'none' ? row('error', 'Настройка для YouTube', `ни одна из ${tried} не помогла`)
       : k === 'stopped' ? row('info', 'Настройка для YouTube', tried ? `проверка остановлена после ${plural(tried, 'настройки', 'настроек', 'настроек')}` : 'не подбиралась')
       : k === 'error' ? row('error', 'Настройка для YouTube', 'проверка прервалась')
@@ -76,7 +80,9 @@ async function viewYoutube(main) {
   function head(s, k) {
     const prof = ownProf();
     const un = (s.unreach || []).length;
-    const unNote = un ? ` Ещё ${plural(un, 'адрес', 'адреса', 'адресов')} из записи недоступны даже по TCP — это узлы, которые закрыты по IP или не отдают видео вашей сети; видео пойдёт с остальных.` : '';
+    const unNote = un ? ` Ещё ${plural(un, 'адрес недоступен', 'адреса недоступны', 'адресов недоступны')} даже по TCP: их закрывают по IP или они не отдают видео вашей сети. Видео пойдёт с остальных.` : '';
+    const manualWhere = s.manual === 'список не задан' ? 'в NFQWS_ARGS_CUSTOM без списка адресов (--ipset)'
+      : s.manual?.startsWith('список') ? `в NFQWS_ARGS_CUSTOM, но читает ${s.manual.replace('список ', '')}, а не ${YT_LIST}` : `в ${s.manual}`;
     const someConf = (s.targets || []).some((x) => x.conf?.ok);
     const t = {
       idle: ['YouTube ещё не проверялся', 'Проверка займёт около 30 секунд. Если адреса не отвечают, роутер сам подберёт настройку — это ещё одна-две минуты.'],
@@ -93,6 +99,8 @@ async function viewYoutube(main) {
         `Ни одна из ${(s.results || []).length} настроек не открыла ${plural((s.blocked || []).length, 'адрес', 'адреса', 'адресов')}${s.harm ? ': без обхода они отвечают, а через ваш конфиг нет — мешает его стратегия. Уберите эти адреса из профиля, который их ловит. ' : ': соединение с ними устанавливается, а приветствие TLS режется. '}${someConf ? 'Остальные адреса отвечают через ваш конфиг, видео может идти с них, поэтому оно то идёт, то замирает. ' : ''}${s.harm ? '' : 'Настройкой nfqws2 это не снять. Стабильно работает только туннель: YouTube и googlevideo через VPN (podkop на OpenWrt, WireGuard на Keenetic), остальное напрямую.'}${unNote}`],
       blocked: ['YouTube сейчас не открывается', 'Адреса YouTube не отвечают, и ваш конфиг с этим не справляется. Подбор найдёт настройку, это одна-две минуты.'],
       harmb: ['YouTube ломает ваш конфиг', 'Провайдер адреса YouTube не трогает, а через ваш конфиг они не отвечают. Подбор найдёт настройку, которая не мешает, это одна-две минуты.'],
+      offline: ['Во время проверки пропала связь с интернетом', 'Ни адреса YouTube, ни контрольные адреса Яндекса, Google и Cloudflare не ответили даже по TCP. Это не блокировка YouTube: проверьте подключение роутера к интернету и повторите проверку.'],
+      manual: [`Профиль «${YT_PROFILE}» настроен вручную`, `Он задан ${manualWhere}. Страница такой профиль не меняет, чтобы не испортить вашу настройку. Ниже — что показала проверка; найденные адреса и настройку перенесите в профиль сами.`],
       foreign: ['На роутере уже стоит другая схема для YouTube', 'В конфиге есть yt_cdn_observe и профиль на youtube-cdn-ip.list. Свой профиль эта страница поверх не ставит: два профиля на одни адреса мешают друг другу. Проверка показывает, как YouTube работает сейчас, вместе с этой схемой.'],
       unresolved: ['Адреса YouTube не находятся', 'Ни одно имя YouTube не нашлось в DNS. Проверьте DNS роутера и повторите.'],
       stopped: ['Проверка остановлена', ''],
@@ -144,7 +152,7 @@ async function viewYoutube(main) {
         : canEnable ? [k === 'slow' ? btn('Всё равно включить', () => enable(s), '', 'ok') : btn(listOnly(s) ? 'Добавить адреса в список' : 'Включить для YouTube', () => enable(s), 'primary', 'ok'), again]
         : k === 'freeze' ? [btn('Подобрать на странице «Обрыв»', () => { location.hash = PAGES.frz[0]; }, 'primary', 'play'), again]
         : k === 'blocked' || k === 'harmb' ? [btn('Подобрать настройку', () => start(true), 'primary', 'play'), btn('Проверить ещё раз', () => start(false), '', 'refresh')]
-        : k === 'works' && ownProf() ? [again, btn('Убрать профиль', () => remove(), 'danger', 'undo')]
+        : k === 'works' && ownProf() && !s.manual ? [again, btn('Убрать профиль', () => remove(), 'danger', 'undo')]
         : again);
     const profNote = canEnable && listOnly(s) ? h('p', { class: 'sm muted', text: `Настройка профиля «${YT_PROFILE}» не меняется, в списке ${YT_LIST} станет ${plural(s.profile.ips.length, 'адрес', 'адреса', 'адресов')}. nfqws2 перезапустится с проверкой, и адреса проверятся ещё раз.` })
       : canEnable ? h('p', { class: 'sm muted', text: `Добавится профиль «${YT_PROFILE}» первым: TCP 443, только адреса из списка ${YT_LIST} (сейчас ${s.profile.ips.length}). Перед изменением делается снимок, nfqws2 перезапустится с проверкой, и адреса проверятся ещё раз. QUIC профиль не касается: если браузер ходит к YouTube по QUIC и ваш конфиг его не обрабатывает, ролики пойдут мимо профиля.` }) : null;
