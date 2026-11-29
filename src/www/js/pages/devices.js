@@ -84,7 +84,7 @@ function offloadPanel(o) {
       rerouteHere();
     }, cls, ic);
   }
-  return panel('Ускорение потоков', null,
+  return panel('Ускорение потоков', newTag('dev:offload'),
     h('ul', { class: 'vc-checks' }, x.rows.map(([l, t, r]) => h('li', {}, levelIcon(l), h('b', { text: t }), h('span', { class: 'r sm', text: r })))),
     x.head ? h('p', { class: 'sm' }, h('b', { text: x.head[0] + '.' }), ' ' + x.head[1]) : h('p', { class: 'sm' }, h('b', { text: x.sum })),
     act ? h('div', { class: 'vc-act' }, act) : null,
