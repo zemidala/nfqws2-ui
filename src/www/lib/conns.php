@@ -287,7 +287,8 @@ function connJob(): void
     }
   }
   unset($f);
-  $d['offload'] = ROOT === '' && trim((string)shell_exec('uci -q get firewall.@defaults[0].flow_offloading 2>/dev/null')) === '1';
+  $o = offloadInfo();
+  $d['offload'] = !empty($o['sw']) ? (!empty($o['ours']) ? 'ours' : (!empty($o['hw']) ? 'hw' : 'sw')) : false;
   $d['running'] = false;
   $d['finished'] = time();
   unset($d['step']);

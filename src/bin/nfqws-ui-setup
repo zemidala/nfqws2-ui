@@ -664,6 +664,27 @@ remove)
 		$ipt -w -t mangle -X nfqws_ui_dev 2>/dev/null
 	done
 	rm -f /tmp/nfqws-ui-dev.sig
+	off_rule=/usr/share/nftables.d/ruleset-post/90-nfqws2-ui-offload.nft
+	off_saved=$CONF_DIR/offload.json
+	off_reload=
+	if [ -z "$R" ] && [ -f "$off_rule" ]; then
+		rm -f "$off_rule"
+		off_reload=1
+	fi
+	if [ -z "$R" ] && [ -f "$off_saved" ] && have uci; then
+		for o in sw:flow_offloading hw:flow_offloading_hw; do
+			v=$(sed -n "s/.*\"${o%%:*}\":\"\([0-9]*\)\".*/\1/p" "$off_saved")
+			if [ -n "$v" ]; then
+				uci set "firewall.@defaults[0].${o#*:}=$v"
+			else
+				uci -q delete "firewall.@defaults[0].${o#*:}"
+			fi
+		done
+		uci commit firewall
+		rm -f "$off_saved"
+		off_reload=1
+	fi
+	[ -n "$off_reload" ] && have fw4 && fw4 reload >/dev/null 2>&1
 	if [ "$MANAGED" = true ] && [ -f "$LCONF" ]; then
 		standalone=
 		grep -q '^server\.port :=' "$LCONF" && standalone=1

@@ -236,9 +236,16 @@ function phpCurlInstallBtn() {
   return h('span', { class: 'row' }, b, note);
 }
 
+const OFFLOAD_TITLE = 'Ускорение потоков отключает обход для устройств';
+const offloadKind = (o) => o && o.sw && !o.ours ? (o.hw ? 'программная и аппаратная' : 'программная') : null;
+
 function problemItems() {
   const st = S.state;
   const items = [];
+  const off = offloadKind(st.offload);
+  if (st.running && off) {
+    items.push({ level: 'error', title: OFFLOAD_TITLE, text: `Включена ${off} разгрузка потоков: соединения телефонов и компьютеров идут мимо nfqws2, обход для них не работает. Проверки самого роутера при этом проходят.`, href: PAGES.dev[0] });
+  }
   const pol = policyOnly();
   if (pol && st.running) items.push({ level: 'warning', title: `Только политика «${pol.name}»`, text: policyText(pol), href: PAGES.raw[0] });
   // off — переходов нет дольше 20 с; одно чтение посреди перестройки правил (Keenetic) ошибкой не считается

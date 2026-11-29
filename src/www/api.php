@@ -95,7 +95,7 @@ const CACHE_VER = 6;  // увеличить при изменении разбо
 // The server is split into sections in lib/ (one file each). They are loaded in this order: a later one may use
 // constants of an earlier one. API_FILE — this file: background jobs start it again (php-cgi -f API_FILE)
 define('API_FILE', __FILE__);
-const LIB = ['core', 'snapshots', 'service', 'conf', 'lists', 'check', 'devices', 'exclude', 'lint', 'adapt', 'listcheck', 'fixes', 'monitor', 'subs', 'tests', 'parallel', 'multi', 'configs', 'freeze', 'voice', 'youtube', 'picks', 'auto', 'refine', 'diag', 'dns', 'dnsx', 'dnsset', 'conns', 'pcap', 'update', 'state', 'report', 'learn', 'share'];
+const LIB = ['core', 'snapshots', 'service', 'conf', 'lists', 'check', 'devices', 'exclude', 'lint', 'adapt', 'listcheck', 'fixes', 'monitor', 'subs', 'tests', 'parallel', 'multi', 'configs', 'freeze', 'voice', 'youtube', 'picks', 'auto', 'refine', 'diag', 'dns', 'dnsx', 'dnsset', 'conns', 'pcap', 'offload', 'update', 'state', 'report', 'learn', 'share'];
 // Sections to load, in LIB order; null — all of them. Loaded once each
 function libLoad(?array $names = null): void
 {
@@ -1092,6 +1092,18 @@ switch ($cmd) {
   case 'php_curl_install':
     respond(phpCurlInstall());
 
+  case 'offload_on':
+    respond(['ok' => true, 'offload' => offloadOn()]);
+
+  case 'offload_off':
+    respond(['ok' => true, 'offload' => offloadOff()]);
+
+  case 'offload_hw_disable':
+    respond(['ok' => true, 'offload' => offloadHwDisable()]);
+
+  case 'offload_hw_restore':
+    respond(['ok' => true, 'offload' => offloadHwRestore()]);
+
   case 'test_stop':
     @touch(TEST_DIR . '/stop');
     respond(['ok' => true]);
@@ -1639,7 +1651,7 @@ switch ($cmd) {
   case 'devices_get':
     $d = devicesConf();
     respond(['keenetic' => ROOT !== '', 'new_on' => $d['new_on'], 'items' => ROOT !== '' ? [] : devicesList(),
-      'active' => devicesActive($d), 'ok' => devicesEnsure(), 'running' => (bool)findPid()]);
+      'active' => devicesActive($d), 'ok' => devicesEnsure(), 'running' => (bool)findPid(), 'offload' => ROOT !== '' ? offloadKeenetic() : offloadInfo()]);
 
   case 'devices_set':
     ROOT === '' || fail('На Keenetic устройства выбираются политикой доступа прошивки');
