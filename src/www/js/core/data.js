@@ -31,12 +31,15 @@ async function loadConf() {
   S.conf = await api('conf_get');
   return S.conf;
 }
+const launchUnknown = (st) => !!(st.running && !st.in_sync && !st.restart_needed);
+const restartNeed = (st) => !!(st.running && st.restart_needed);
 const prof = (n) => S.state?.profiles.find((p) => p.index === n);
 const confProf = (n) => S.state?.conf_profiles.find((p) => p.index === n);
 
 function profName(p) {
   const s = p.source;
   if (p.name) return p.name;   // --name=… или --new=… в конфиге
+  if (p.builtin === 'exclude') return 'Исключения (exclude.list)';
   if (!s) return 'Профиль';
   if (s.source === 'NFQWS_ARGS_CUSTOM') return 'Свой профиль ' + s.part;
   if (s.source === 'NFQWS_ARGS_UDP') return 'UDP: игры, звонки';

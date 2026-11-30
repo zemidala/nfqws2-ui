@@ -424,7 +424,7 @@ function updateChrome() {
     upB.replaceChildren(icon('upload'), h('span', { class: 't', text: nu?.running ? '…' : '↑ ' + (nu?.latest || '') }));
   }
   document.getElementById('ui-ver').textContent = st.ui?.version ? 'v' + st.ui.version : '';
-  const need = st.running && (st.restart_needed || !st.in_sync) && !pendingActive();
+  const need = restartNeed(st) && !pendingActive();
   const u = st.ui?.update;
   const repoLink = document.getElementById('repo-link');
   if (repoLink) repoLink.title = `nfqws2-ui ${st.ui?.version || ''} — исходный код на GitHub. Версия и обновления: Настройки → О программе`;

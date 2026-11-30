@@ -530,6 +530,8 @@ return array (
       10 => 'state',
       11 => 'report',
     ),
+    'problem_hide' => array (
+    ),
     'profile_check' => array (
       0 => 'conf',
       1 => 'adapt',

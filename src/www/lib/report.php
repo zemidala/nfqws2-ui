@@ -218,7 +218,7 @@ function reportText(array $sites, bool $hide, string $build): string
     'система: ' . $os . ' · ' . sysArch() . ' · ядро ' . php_uname('r'), 'провайдер: ' . ($s['provider'] !== '' ? $s['provider'] : 'не указан'), '', '== Сервис =='];
   if ($st['running']) {
     $L[] = 'работает' . (!empty($st['process']['started']) ? ', запущен ' . ldate('Y-m-d H:i', (int)$st['process']['started']) : '')
-      . ($st['restart_needed'] || !$st['in_sync'] ? ' · конфиг изменён после запуска — нужен перезапуск' : '');
+      . ($st['restart_needed'] ? ' · конфиг изменён после запуска — нужен перезапуск' : (!$st['in_sync'] ? ' · запущенные профили не совпадают с конфигом, хотя он не менялся с запуска' : ''));
     foreach ($st['restart_why'] as $w) {
       $L[] = '  причина: ' . $w;
     }
@@ -297,7 +297,7 @@ function reportText(array $sites, bool $hide, string $build): string
   $L[] = '';
   $L[] = '== Профили (в порядке проверки) ==';
   foreach ($st['conf_profiles'] as $p) {
-    $L[] = '#' . $p['index'] . ' [' . ($p['source']['source'] ?? '?') . ']' . (in_array($p['state'] ?? '', ['dead', 'excludes-only'], true) ? ' (не срабатывает)' : (($p['state'] ?? '') === 'off' ? ' (выключен)' : ''));
+    $L[] = '#' . $p['index'] . ' [' . ($p['source']['source'] ?? (isset($p['builtin']) ? $p['builtin'] . ', скрипт запуска' : '?')) . ']' . (in_array($p['state'] ?? '', ['dead', 'excludes-only'], true) ? ' (не срабатывает)' : (($p['state'] ?? '') === 'off' ? ' (выключен)' : ''));
     $L[] = '  ' . implode(' ', $p['args'] ?? []);
   }
   $L[] = '';

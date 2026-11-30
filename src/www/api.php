@@ -690,6 +690,22 @@ switch ($cmd) {
     saveUiSettings($s);
     respond(['lint' => lintCurrent()]);
 
+  case 'problem_hide':
+    $key = $str('key');
+    if (!preg_match('/^[0-9a-z]{4,16}$/', $key)) {
+      fail('Неверный ключ пункта');
+    }
+    $s = uiSettings();
+    if (!empty($in['on'])) {
+      $title = $str('title');
+      $s['problems_hide'][$key] = preg_match('/^.{121}/us', $title) && preg_match('/^.{0,120}/us', $title, $cut) ? $cut[0] . '…' : $title;
+      $s['problems_hide'] = array_slice($s['problems_hide'], -100, null, true);
+    } else {
+      unset($s['problems_hide'][$key]);
+    }
+    saveUiSettings($s);
+    respond(['problems_hide' => (object)$s['problems_hide']]);
+
   case 'load':
     session_write_close();
     respond(routerLoad());

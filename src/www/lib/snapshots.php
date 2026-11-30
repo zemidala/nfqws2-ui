@@ -27,6 +27,7 @@ function uiSettings(): array
     'asn' => [],
     'subs' => [],
     'lint_hide' => [],     // config notes hidden by «don't show»: key => text, see lintMark()
+    'problems_hide' => [],
     'dns_own' => [],       // own DNS servers for the DNS page: an address, a DoT name or a DoH link, see dnsOwnParse()
     'dns_only' => false,   // check only the own servers, without the public ones (see dnsOnly())
     // sharing strategies through the relay (lib/share.php): auto — «help the base» daily, name — the signature in

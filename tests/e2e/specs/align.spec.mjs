@@ -6,7 +6,8 @@ import fs from 'node:fs';
 
 const PAGES = ['#/', '#/diag', '#/tests/freeze', '#/tests/configs', '#/tests/pick', '#/tests/trace', '#/tests/history', '#/tests/community',
   '#/tests/monitor', '#/tests/auto', '#/tests/notify', '#/settings', '#/sites', '#/devices', '#/asn', '#/settings/basic', '#/settings/base',
-  '#/settings/raw', '#/settings/backup', '#/settings/hist', '#/log', '#/settings/report', '#/settings/look', '#/settings/about'];
+  '#/settings/raw', '#/settings/backup', '#/settings/hist', '#/log', '#/settings/report', '#/settings/look', '#/settings/about']
+  .filter(() => !process.env.PW_PAGES).concat(process.env.PW_PAGES ? process.env.PW_PAGES.split(',') : []);
 const TOL = 1;   // px: below that the eye does not see it
 
 // in the page: every visible control with its first text line

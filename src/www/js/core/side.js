@@ -143,7 +143,7 @@ function svcGauges(l) {
 }
 function renderSideService(el) {
   const st = S.state;
-  const need = st.running && (st.restart_needed || !st.in_sync);
+  const need = restartNeed(st);
   const z = getLook().variant === 'z';
   const [stCls, stText] = svcState(st);
   el.replaceChildren(
@@ -242,6 +242,11 @@ const offloadKind = (o) => o && o.sw && !o.ours ? (o.hw ? 'программна�
 function problemItems() {
   const st = S.state;
   const items = [];
+  if (launchUnknown(st)) {
+    const why = (st.restart_why?.[0] || '').replace(/^(.{160}).+$/s, '$1…');
+    items.push({ level: 'info', title: 'Интерфейс не узнаёт, как запущен nfqws2', text: `Конфиг не менялся с запуска, но запущенные профили отличаются от того, что интерфейс ждёт по конфигу${why ? ': ' + why : ''}. Обычно так бывает после обновления nfqws2, которое интерфейс ещё не знает. Обход при этом работает, перезапуск не нужен.`,
+      href: '#/settings/report', fix: btn('Отчёт для помощи', () => go('#/settings/report'), 'small') });
+  }
   const off = offloadKind(st.offload);
   if (st.running && off) {
     items.push({ level: 'error', title: OFFLOAD_TITLE, text: `Включена ${off} разгрузка потоков: соединения телефонов и компьютеров идут мимо nfqws2, обход для них не работает. Проверки самого роутера при этом проходят.`, href: PAGES.dev[0] });
@@ -367,20 +372,41 @@ function logActions(name, debug) {
     }, 'small ghost', null, { title: 'LOG_LEVEL=0 и перезапуск nfqws2 с проверкой' }) : null);
 }
 
+const problemKey = (x) => {
+  let k = 5381;
+  for (const c of `${x.level}|${x.title}|${x.text}`) k = ((k * 33) ^ c.codePointAt(0)) >>> 0;
+  return k.toString(36);
+};
+const problemHidden = (x) => !!(S.state?.problems_hide || {})[problemKey(x)];
+const visibleProblems = () => problemItems().filter((x) => !problemHidden(x));
+
+async function problemHide(x, on) {
+  const r = await guarded(() => api('problem_hide', { key: problemKey(x), title: x.title, on }));
+  if (!r) return;
+  S.state.problems_hide = r.problems_hide;
+  renderSideProblems(SIDE.problems);
+  loadState().catch(() => {});
+}
+
 function renderSideProblems(el) {
-  const items = problemItems();
+  const all = problemItems();
+  const items = all.filter((x) => !problemHidden(x));
+  const hidden = all.filter(problemHidden);
   const counts = { error: 0, warning: 0, info: 0 };
   items.forEach((x) => counts[x.level]++);
   const LIMIT = 6;
+  const row = (x, act) => h('div', { class: 'problem' }, levelIcon(x.level),
+    h('div', { class: 'item-main' },
+      h('a', { href: x.href, class: 'problem-link' }, h('b', { text: x.title }), x.code ? h('code', { class: 'ellipsis', text: x.code }) : null, h('span', { class: 'sm', text: x.text })),
+      h('div', { class: 'row' }, act === 'hide' ? x.fix : null, act === 'hide' ? btn('Скрыть', () => problemHide(x, true), 'small ghost') : btn('Вернуть', () => problemHide(x, false), 'small ghost', 'undo'))));
   el.replaceChildren(
     h('div', { class: 'blk-h' }, h('h2', { text: 'Проблемы' }),
       counts.error ? chip(counts.error, 'bad num') : null, counts.warning ? chip(counts.warning, 'warn num') : null, counts.info ? chip(counts.info, 'num') : null),
-    items.length ? h('div', { class: 'problems' }, items.slice(0, el.dataset.all ? items.length : LIMIT).map((x) =>
-      h('div', { class: 'problem' }, levelIcon(x.level),
-        h('div', { class: 'item-main' },
-          h('a', { href: x.href, class: 'problem-link' }, h('b', { text: x.title }), x.code ? h('code', { class: 'ellipsis', text: x.code }) : null, h('span', { class: 'sm', text: x.text })),
-          x.fix ? h('div', { class: 'row' }, x.fix) : null)))) : h('div', { class: 'row sm' }, levelIcon('ok'), 'Проблем не найдено'),
-    items.length > LIMIT && !el.dataset.all ? btn(`Показать все (${items.length})`, () => { el.dataset.all = '1'; renderSideProblems(el); }, 'small ghost') : null);
+    items.length ? h('div', { class: 'problems' }, items.slice(0, el.dataset.all ? items.length : LIMIT).map((x) => row(x, 'hide'))) : h('div', { class: 'row sm' }, levelIcon('ok'), 'Проблем не найдено'),
+    items.length > LIMIT && !el.dataset.all ? btn(`Показать все (${items.length})`, () => { el.dataset.all = '1'; renderSideProblems(el); }, 'small ghost') : null,
+    hidden.length ? h('div', { class: 'row sm muted' }, h('span', { text: `Скрыто: ${hidden.length}` }),
+      btn(el.dataset.hid ? 'Свернуть' : 'Показать', () => { if (el.dataset.hid) delete el.dataset.hid; else el.dataset.hid = '1'; renderSideProblems(el); }, 'small ghost')) : null,
+    hidden.length && el.dataset.hid ? h('div', { class: 'problems' }, hidden.map((x) => row(x, 'back'))) : null);
 }
 
 function renderSideBackup(el) {
@@ -642,7 +668,7 @@ function overviewBrief(B) {
   try { open = JSON.parse(localStorage.getItem(KEY)) || []; } catch { /* нет хранилища */ }
   const m = st.monitor?.sites || [];
   const okN = m.filter((x) => x.last && x.last[1]).length;
-  const problems = problemItems().filter((x) => x.level !== 'info');
+  const problems = visibleProblems().filter((x) => x.level !== 'info');
   const profs = st.conf_profiles;
   const bad = profs.filter((p) => worst(profIssues(p)) === 'error' || ['dead', 'excludes-only'].includes(p.state)).length;
   const used = st.lists.filter((l) => l.used.length);
@@ -692,7 +718,7 @@ function overviewTiles() {
     marks?.length && getLook().variant === 'z' ? h('div', { class: 'tile-bars' }, marks.map((ok) => h('i', { class: ok ? '' : 'x' }))) : null);
   const m = st.monitor?.sites || [];
   const okN = m.filter((x) => x.last && x.last[1]).length;
-  const problems = problemItems().filter((x) => x.level !== 'info');
+  const problems = visibleProblems().filter((x) => x.level !== 'info');
   const profs = st.conf_profiles;
   const bad = profs.filter((p) => worst(profIssues(p)) === 'error' || ['dead', 'excludes-only'].includes(p.state)).length;
   const used = st.lists.filter((l) => l.used.length);

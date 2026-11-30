@@ -267,6 +267,7 @@ function state(): array
     // Профили по конфигу (для редактора) — могут отличаться от запущенных до перезапуска
     'conf_profiles' => $pid === null ? $profiles : loadProfiles(null, $expected, $globals),
     'subs' => uiSettings()['subs'],
+    'problems_hide' => (object)uiSettings()['problems_hide'],
     'ui' => (function () use ($seen) {
       $w = uiWeb();
       return ['version' => UI_VERSION, 'seen' => $seen, 'conf_file' => CONF_FILE, 'https_port' => $w['https_port'], 'legacy_port' => $w['legacy_port'], 'auth' => authEnabled(), 'session' => sessionLife(), 'restart_check' => uiSettings()['restart_check'] !== false,
