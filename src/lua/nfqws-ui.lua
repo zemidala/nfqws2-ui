@@ -217,6 +217,15 @@ local function learn_keys(desync)
 	return key, hkf(desync)
 end
 
+function learn_covers(desync, payload)
+	for _, instance in ipairs(desync.plan or {}) do
+		if instance.arg and instance.arg.strategy and payload_match_filter(payload, instance.payload_filter) then
+			return true
+		end
+	end
+	return false
+end
+
 function learn(ctx, desync)
 	-- take over execution, as circular does
 	orchestrate(ctx, desync)
@@ -276,6 +285,12 @@ function learn(ctx, desync)
 
 	-- a connection keeps the strategy it started with: its success or failure belongs to that one
 	local crec = automate_conn_record(desync)
+	if crec.learn_skip == nil and desync.outgoing and desync.l7payload ~= "empty" and desync.l7payload ~= "unknown" then
+		crec.learn_skip = not learn_covers(desync, desync.l7payload)
+	end
+	if crec.learn_skip then
+		return replay_execution_plan(desync)
+	end
 	if not crec.learn_strategy then
 		crec.learn_strategy = hrec.cur
 	end
