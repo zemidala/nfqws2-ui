@@ -419,6 +419,9 @@ function lintConf(array $raw, string $text): array
   ];
   $usedPorts = [];
   foreach ($expected as $n => $e) {
+    if (isset($e['builtin'])) {
+      continue;
+    }
     $var = $e['source'];
     $tok = null;
     if ($var === 'NFQWS_ARGS_CUSTOM') {
@@ -916,7 +919,7 @@ function lintCurrent(): array
 // every note, hidden ones included (the help report)
 function lintCurrentRaw(): array
 {
-  $deps = array_merge([CONF_FILE, LISTS_DIR, NFQWS_BIN], array_values(luaFiles()));
+  $deps = array_merge([CONF_FILE, LISTS_DIR, NFQWS_BIN, INIT_SCRIPT], array_values(luaFiles()));
   return cached('lint-current', $deps, function () {
     $text = file_get_contents(CONF_FILE);
     return lintConf(confRawVars($text), $text);

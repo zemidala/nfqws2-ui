@@ -53,6 +53,14 @@ function serializeModel(m) {
 
 async function viewProfile(content, index, r) {
   const p = confProf(index);
+  if (p?.builtin === 'exclude') {
+    content.replaceChildren(
+      h('div', { class: 'vh' }, h('h1', { text: `#${index} ${profName(p)}` })),
+      notice('info', 'Этот профиль добавляет скрипт запуска nfqws2', 'Его нет в конфиге: nfqws2-keenetic 1.4 и новее ставит его сам, если заданы IP-списки. Сайты из exclude.list идут мимо всех профилей ниже, даже по IP. Свои профили и UDP стоят выше и его не касаются. Изменить его можно только через сам список.',
+        h('div', { class: 'vc-act' }, btn('Открыть exclude.list', () => go('#/sites/exclude.list')))),
+      h('pre', { class: 'box sm', text: p.args.join('\n') }));
+    return;
+  }
   if (!p || !p.source) { content.replaceChildren(notice('bad', 'Нет такого профиля', 'Профиль #' + index)); return; }
   const s = p.source;
   const v = S.conf.vars;

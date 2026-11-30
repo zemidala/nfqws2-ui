@@ -174,6 +174,12 @@ function tsOnlyFooling(string $step): bool
   return $ts;
 }
 
+function initExcludeProfile(): bool
+{
+  static $has = null;
+  return $has ??= str_contains((string)@file_get_contents(INIT_SCRIPT), '--hostlist-domains=@&()');
+}
+
 // Повторяет _startup_args() init-скрипта
 function expectedProfiles(array $raw): array
 {
@@ -186,6 +192,9 @@ function expectedProfiles(array $raw): array
   }
   if ($v['NFQWS_ARGS_UDP']) {
     $exp[] = ['source' => 'NFQWS_ARGS_UDP', 'tokens' => $v['NFQWS_ARGS_UDP']];
+  }
+  if ($v['NFQWS_ARGS_IPSET'] && initExcludeProfile()) {
+    $exp[] = ['builtin' => 'exclude', 'tokens' => ['--hostlist-domains=@&()', '--hostlist=' . dirname(CONF_FILE) . '/lists/exclude.list']];
   }
   if ($v['NFQWS_ARGS_QUIC']) {
     if ($v['NFQWS_ARGS_IPSET']) {
@@ -402,7 +411,11 @@ function loadProfiles(?int $pid, array $expected, array &$globals): array
     $p['source'] = null;
     foreach ($expected as $k => $e) {
       if (!isset($used[$k]) && $e['tokens'] === $args) {
-        $p['source'] = array_diff_key($e, ['tokens' => 1]);
+        if (isset($e['builtin'])) {
+          $p['builtin'] = $e['builtin'];
+        } else {
+          $p['source'] = array_diff_key($e, ['tokens' => 1]);
+        }
         $used[$k] = true;
         break;
       }

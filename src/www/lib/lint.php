@@ -323,7 +323,7 @@ function luaCatalog(): array
             $group = null;
           } elseif (preg_match('/^standard (.+?)\s*:\s*$/', $line, $m)) {
             $group = str_replace(' ', '_', $m[1]);
-          } elseif ($group && preg_match('/^\*\s+(?:\w+\s*:\s*)?([a-z][a-z0-9_]*)(\S*)\s*(?:-\s*(.*))?$/', $line, $m)) {
+          } elseif ($group && preg_match('/^\*\s+(?:\w+\s*:\s*)?([a-z][a-z0-9_]*)(\S*)\s*(?:[-=]\s*(.*))?$/', $line, $m)) {
             $std[$group][$m[1]] = trim($m[1] . $m[2] . (isset($m[3]) ? ' — ' . $m[3] : ''));
           }
           continue;
