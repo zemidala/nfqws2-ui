@@ -1127,7 +1127,8 @@ switch ($cmd) {
   case 'test_candidates':
     $proto = ($in['proto'] ?? '') === 'http' ? 'http' : 'https';
     respond(['config' => configCandidates($proto, !empty($in['ports'])), 'std' => array_map(fn($x) => ['name' => $x[0], 'steps' => $x[1]], $proto === 'http' ? STD_HTTP : STD_TLS),
-      'catalog' => ['ext' => count(catalogCandidates('ext', $proto === 'http')), 'full' => count(catalogCandidates('full', $proto === 'http'))]]);
+      'catalog' => ['ext' => count(catalogCandidates('ext', $proto === 'http')), 'full' => count(catalogCandidates('full', $proto === 'http'))],
+      'estimate' => pickEstimate(cleanHost((string)($in['host'] ?? '')), ($in['proto'] ?? '') === 'quic' ? 'quic' : $proto, max(1, min(5, (int)($in['repeats'] ?? 3))), !empty($in['ports']))]);
 
   case 'tests_history':
     // без host — все запуски без подробностей; с host — запуски одного сайта целиком

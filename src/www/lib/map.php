@@ -741,8 +741,13 @@ return array (
     ),
     'test_candidates' => array (
       0 => 'conf',
-      1 => 'tests',
-      2 => 'refine',
+      1 => 'check',
+      2 => 'tests',
+      3 => 'picks',
+      4 => 'refine',
+      5 => 'diag',
+      6 => 'report',
+      7 => 'share',
     ),
     'test_start' => array (
       0 => 'tests',

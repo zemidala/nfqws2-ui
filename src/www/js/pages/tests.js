@@ -371,6 +371,19 @@ function dnsPinNote(pin, baseline) {
       h('a', { href: '#/tests/dns', text: 'DNS-серверы', style: 'color:inherit;text-decoration:underline' }), '.')));
 }
 
+const ZPICK_CELLS = 60;
+const PICK_HINT = {
+  quic: 'Проверка — настоящим первым пакетом HTTP/3 на имя сайта: ответил сервер — QUIC проходит. Каталог zapret2, уточнение и подбор для нескольких сайтов рассчитаны на TLS и здесь не участвуют. Обычно до минуты.',
+  tls12: 'Для смарт-ТВ и приставок, у которых сайт не открывается, хотя на телефоне и компьютере всё работает: многие из них умеют только TLS 1.2, а провайдер разбирает такое приветствие иначе. Тогда и подбор проверяет сайт по TLS 1.2.',
+  comm: 'До восьми стратегий, которые сработали у абонентов вашего провайдера (база на GitHub, раз в сутки). Сначала — открывавшие этот сайт или его сеть.',
+  hist: 'Стратегии из истории подборов: сначала работавшие для этого сайта, затем до пяти помогавших другим сайтам',
+  ports: 'Профили, у которых в --filter-tcp нет 443 (для HTTP — 80): их стратегии тоже пробуются на этом сайте. Конфиг не меняется',
+  cat: 'Те же функции, позиции разреза и способы испортить фейк, что перебирает blockcheck2 из zapret2. Большой набор проверяется параллельно, до 15 стратегий сразу (на роутере со 128 МБ — по 5, чтобы он не тормозил); лучшие находки потом перепроверяются по одной.',
+  repeats: 'Стратегия засчитывается, если сайт открылся каждый раз.',
+  refine: 'Если рабочих стратегий нет, подбор сам пробует довести лучшую: меняет число фейков (до 20), способ их порчи и имя в фейке. Это ещё 2–5 минут.',
+  safe: 'Работает отдельный процесс nfqws2 на очереди 301 только для проверочных соединений роутера. Ваш трафик и основной nfqws2 не затрагиваются.',
+};
+
 async function viewTests(main, r, bare = false) {
   await loadCatalog();
   stopTestPoll();
@@ -390,6 +403,11 @@ async function viewTests(main, r, bare = false) {
     return viewMonitor(main);
   }
   if (tab === 'notify') return viewNotify(main);
+  const z = tab === 'pick' && getLook().variant === 'z';
+  let zUser = false;
+  let zStarted = false;
+  let zTlsRow = null;
+  let zBar = null;
   const host = h('input', { class: 'input mono grow', id: 't-host', value: r.q.get('host') || S.check?.input.value || '', placeholder: 'rutracker.org', autocapitalize: 'off', spellcheck: 'false', 'aria-label': 'Сайт для теста' });
   host.addEventListener('input', () => { host.dataset.edited = '1'; });
   if (r.q.get('host')) host.dataset.edited = '1';
@@ -399,11 +417,11 @@ async function viewTests(main, r, bare = false) {
   // через какой профиль сайт идёт по этому протоколу и какие порты профиля смотреть
   const routeKey = (s) => s.proto === 'http' ? 'http' : s.proto === 'quic' ? 'quic' : 'https';
   const quicNote = h('div', { class: 'frow', hidden: true }, h('span', { class: 'lbl', text: 'QUIC' }), h('div', { class: 'row' },
-    h('span', { class: 'sm muted', text: 'Проверка — настоящим первым пакетом HTTP/3 на имя сайта: ответил сервер — QUIC проходит. Каталог zapret2, уточнение и подбор для нескольких сайтов рассчитаны на TLS и здесь не участвуют. Обычно до минуты.' })));
+    h('span', { class: 'sm muted', text: PICK_HINT.quic })));
   const setCfg = h('input', { type: 'checkbox', id: 't-cfg', checked: true });
   // NFQ-L231: also the strategies of profiles for other ports (2053, 8443…) — tried on this site's 443/80
   const setPorts = h('input', { type: 'checkbox', id: 't-ports' });
-  const portsLbl = h('label', { class: 'chk', title: 'Профили, у которых в --filter-tcp нет 443 (для HTTP — 80): их стратегии тоже пробуются на этом сайте. Конфиг не меняется' },
+  const portsLbl = h('label', { class: 'chk', title: PICK_HINT.ports },
     setPorts, 'и из профилей для других портов', newTag('pick:ports'));
   setCfg.addEventListener('change', () => { setPorts.disabled = !setCfg.checked; });
   const setStd = h('input', { type: 'checkbox', id: 't-std', checked: true });
@@ -427,7 +445,7 @@ async function viewTests(main, r, bare = false) {
   const tls12 = h('input', { type: 'checkbox', id: 't-tls12', checked: r.q.get('tls12') === '1' });   // from the diagnosis: ?tls12=1
   const tlsRow = h('div', { class: 'frow' }, h('span', { class: 'lbl', text: 'Устройства' }), h('div', { class: 'stack lines' },
     h('label', { class: 'chk' }, tls12, 'проверять как старые устройства (TLS 1.2)', newTag('pick:tls12')),
-    h('span', { class: 'sm muted', text: 'Для смарт-ТВ и приставок, у которых сайт не открывается, хотя на телефоне и компьютере всё работает: многие из них умеют только TLS 1.2, а провайдер разбирает такое приветствие иначе. Тогда и подбор проверяет сайт по TLS 1.2.' })));
+    h('span', { class: 'sm muted', text: PICK_HINT.tls12 })));
   // Подбор одной стратегии для нескольких сайтов (списка): поле «Сайт» меняется на список и сайты из него
   const hostLists = S.state.lists.filter((l) => l.kind === 'host' && l.exists && l.entries > 0);
   let modeVal = 'one';
@@ -525,6 +543,11 @@ async function viewTests(main, r, bare = false) {
     if (dnsNote) dnsNote.hidden = !dnsMode;
     ownRow.hidden = multi && isQuic();
     tlsRow.hidden = proto.value !== 'https' || dnsMode;
+    if (zTlsRow) zTlsRow.hidden = tlsRow.hidden;
+    if (z) {
+      proto.hidden = dnsMode;
+      zBar.classList.toggle('no-host', multi);
+    }
     portsLbl.hidden = isQuic();
     oneRows.forEach((el) => { el.hidden = multi || isQuic(); });
     quicNote.hidden = !isQuic() || multi;
@@ -537,6 +560,8 @@ async function viewTests(main, r, bare = false) {
   let lastStatus = null;
 
   async function start() {
+    zUser = false;
+    zStarted = false;
     const cmd = tab === 'trace' ? 'trace_start' : 'test_start';
     const sets = [setCfg.checked && 'config', setCfg.checked && setPorts.checked && !isQuic() && 'ports', setStd.checked && 'std', setHist.checked && 'hist', setHist.checked && 'other', setComm.checked && 'community', catSel.value].filter(Boolean);
     const single = tab === 'pick' && mode.value === 'one';
@@ -551,6 +576,7 @@ async function viewTests(main, r, bare = false) {
       const dSets = sets.filter((x) => ['config', 'ports', 'std', 'hist', 'community'].includes(x));
       if (!dSets.length && !dOwn.length) { toast('Выберите, что пробовать', { err: true }); return; }
       if (!await guarded(() => api('multi_start', { dns: true, hosts, dns_ips: ips, proto: 'https', sets: dSets, own: dOwn, repeats: Number(repeats.value) }))) return;
+      zStarted = true;
       poll();
       return;
     }
@@ -562,12 +588,14 @@ async function viewTests(main, r, bare = false) {
       const mSets = sets.filter((x) => ['config', 'ports', 'std', 'hist', 'community'].includes(x));
       if (!mSets.length && !mOwn.length) { toast('Выберите, что пробовать: каталог zapret2 в подборе для нескольких сайтов не участвует', { err: true }); return; }
       if (!await guarded(() => api('multi_start', { hosts, list: mList.value, proto: proto.value, sets: mSets, own: mOwn, repeats: Number(repeats.value), tls12: proto.value === 'https' && tls12.checked }))) return;
+      zStarted = true;
       poll();
       return;
     }
     const own = single ? await ownStrategies() : [];
     if (!own) return;
     if (!await guarded(() => api(cmd, { host: host.value, proto: proto.value, sets: isQuic() ? sets.filter((x) => !['ext', 'full'].includes(x)) : sets, own, repeats: Number(repeats.value), refine: !isQuic() && refine.checked, tls12: tab === 'pick' && proto.value === 'https' && tls12.checked }))) return;
+    zStarted = true;
     poll();
   }
   function poll() {
@@ -595,6 +623,12 @@ async function viewTests(main, r, bare = false) {
     // brought up to date in place (morph): the progress moves, result rows appear and keep their nodes, nothing blinks.
     // Each block has a key, so one that comes or goes does not shift the others
     const put = (...blocks) => morphKids(out, blocks);
+    if (z) {
+      const mine = !['freeze', 'cfg', 'youtube', 'voice', 'trace'].includes(s.type) && !['idle', 'error'].includes(s.state);
+      if (mine) zMiniT.replaceChildren(h('span', { class: 'mono', text: s.type === 'multi' ? plural((s.sites || []).length, 'сайт', 'сайта', 'сайтов') : s.host || '' }),
+        h('span', { text: [{ http: 'HTTP', quic: 'QUIC' }[s.proto] || 'HTTPS', s.total > 1 ? plural(s.total - 1, 'стратегия', 'стратегии', 'стратегий') : null, s.repeats ? plural(s.repeats, 'повтор', 'повтора', 'повторов') : null].filter(Boolean).join(', ') }));
+      zFold(mine && !zUser && !ownOut.children.length && (zStarted || ['running', 'starting'].includes(s.state)));
+    }
     if (s.state === 'idle') { put(); return; }
     if (s.type === 'freeze') { put(keyed(running ? notice('info', 'Идёт проба «Обрыв на 16 КБ»', 'Подбор можно запустить, когда она закончится.', h('a', { class: 'btn small', href: PAGES.frz[0] }, 'Открыть')) : null, 'other')); return; }
     if (s.type === 'cfg') { put(keyed(running ? notice('info', 'Идёт проверка чужих конфигов', 'Подбор можно запустить, когда она закончится.', h('a', { class: 'btn small', href: PAGES.cfg[0] }, 'Открыть')) : null, 'other')); return; }
@@ -621,6 +655,7 @@ async function viewTests(main, r, bare = false) {
     }
     if (s.type === 'trace') { put(head, keyed(s.state === 'done' ? traceResult(s) : null, 'trace')); return; }
     if (s.type === 'multi') { put(head, keyed(podkopNote(s), 'podkop'), keyed(multiResult(s, running), 'multi')); return; }
+    if (z) { put(keyed(podkopNote(s), 'podkop'), ...zPick(s, running)); return; }
     put(head, keyed(podkopNote(s), 'podkop'), keyed(s.results?.length || s.baseline ? pickResult(s, running) : null, 'result'));
   }
 
@@ -1060,34 +1095,288 @@ async function viewTests(main, r, bare = false) {
       h('div', { class: 'notice-actions' }, btn('Применить только для этого сайта', () => addSiteProfile(best.steps, s), 'small primary', 'ok', { title: 'Только для ' + s.host }), applyMenu(best, s, '', 'Другие варианты…')));
   }
 
+  const ZGROUPS = [['own', 'свои'], ['config', 'ваш конфиг'], ['hist', 'что работало раньше'], ['community', 'сообщество'], ['freeze', 'проба обрыва'], ['std', 'стандартный набор'], ['catalog', 'каталог zapret2']];
+  const zGroupOf = (from) => {
+    const f = from || '';
+    return f.startsWith('профиль') ? 'config' : f === 'стандартный набор' ? 'std' : f.startsWith('история') ? 'hist' : f.startsWith('сообщество') ? 'community'
+      : f.startsWith('каталог') ? 'catalog' : f.startsWith('проба обрыва') ? 'freeze' : 'own';
+  };
+  const zKind = (x) => x.ok && x.ok === x.tries ? 'ok' : x.ok || x.unsure ? 'part' : 'bad';
+  const zDur = (sec) => sec < 60 ? Math.round(sec) + ' с' : Math.floor(sec / 60) + ' мин' + (Math.round(sec % 60) ? ' ' + Math.round(sec % 60) + ' с' : '');
+  const zTested = (s, res) => s.parallel ? Math.max(res.length, (s.done || 1) - 1) : res.length;
+  function zCells(s, running) {
+    const res = (s.results || []).filter((x) => !x.refined);
+    const by = {};
+    for (const x of res) (by[zGroupOf(x.from)] ||= []).push(x);
+    const groups = s.groups || Object.fromEntries(Object.entries(by).map(([k, v]) => [k, v.length]));
+    const used = new Set();
+    const groupsEl = ZGROUPS.filter(([k]) => groups[k] > 0).map(([k, name]) => {
+      let cells;
+      let tens = false;
+      if (k === 'catalog' && s.cat) {
+        tens = true;
+        cells = [];
+        for (let i = 0; i < s.cat.length; i += 10) {
+          const b = s.cat.slice(i, i + 10);
+          cells.push(b.includes('2') ? 'ok' : b.includes('1') ? 'part' : b.includes('.') ? '' : 'bad');
+        }
+      } else {
+        cells = (by[k] || []).map(zKind);
+        while (cells.length < groups[k]) cells.push('');
+        if (cells.length > ZPICK_CELLS) {
+          tens = true;
+          const t = [];
+          for (let i = 0; i < cells.length; i += 10) {
+            const b = cells.slice(i, i + 10);
+            t.push(b.includes('ok') ? 'ok' : b.includes('part') ? 'part' : b.includes('') ? '' : 'bad');
+          }
+          cells = t;
+        }
+      }
+      cells.forEach((c) => used.add(c));
+      return h('div', { class: 'pk-group' }, h('small', { text: name + (tens ? ', клетка — 10 стратегий' : '') }), h('div', { class: 'pk-cells' }, cells.map((c) => h('i', { class: c || null }))));
+    });
+    const leg = [['ok', 'открыла каждый раз'], ['part', 'не каждый раз или только в пачке'], ['bad', 'не открыла'], ['', 'ещё не проверена']].filter(([c]) => used.has(c));
+    return [h('div', { class: 'pk-groups' }, groupsEl), h('div', { class: 'pk-legend' }, leg.map(([c, t]) => h('span', {}, h('i', { class: c || null }), t)))];
+  }
+  function zSteps(s, running, res, best) {
+    const speed = running && s.phase === 'speed';
+    const now = running && !speed ? (s.phase || 'baseline') : 'done';
+    const order = ['baseline', 'pick', 'refine', 'done'];
+    const at = (id) => speed && id === 'done' ? 'now' : order.indexOf(id) < order.indexOf(now) || now === 'done' ? 'done' : id === now ? 'now' : 'wait';
+    const tried = res.filter((x) => !x.refined);
+    const full = tried.filter((x) => x.ok && x.ok === x.tries).length;
+    const part = tried.filter((x) => x.ok && x.ok < x.tries).length;
+    const total = Math.max(0, (s.total || 1) - 1);
+    const tested = Math.min(total || Infinity, s.parallel ? Math.max(0, (s.done || 1) - 1) : tried.length);
+    const b = s.baseline;
+    const cell = (id, title, big, sub, tone, extra) => {
+      const a = at(id);
+      const cls = a === 'now' ? 'now' : a === 'wait' ? 'wait' : tone || '';
+      return h('div', { class: 'pk-step ' + cls }, h('small', {}, h('i', { class: 'zlamp ' + (a === 'now' ? 'now' : a === 'wait' ? 'none' : tone || 'none') }), title), h('b', { text: big }), extra || null, sub ? h('span', { text: sub }) : null);
+    };
+    return h('div', { class: 'pk-steps' },
+      cell('baseline', '1 · Без обхода', !b ? 'проверяю' : b.ok ? 'открывается' : 'не открывается', b && !b.ok ? b.reason : null, b ? (b.ok ? 'ok' : 'bad') : ''),
+      cell('pick', '2 · Перебор', total ? `${tested} из ${total}` : 'ожидает', tested ? `работают ${full}` + (part ? `, почти ${part}` : '') + (s.phase === 'confirm' ? ', перепроверка' : '') : null,
+        full ? 'ok' : tested ? 'bad' : '', at('pick') === 'now' && total ? h('div', { class: 'pk-bar' }, h('i', { style: `width:${Math.round(tested / total * 100)}%` })) : null),
+      cell('refine', '3 · Уточнение', s.refine ? (now === 'done' ? (s.refine.final ? 'нашлось' : 'не помогло') : 'идёт') : now === 'done' ? 'не понадобилось' : 'если не найдётся',
+        s.refine ? `основа — ${s.refine.base}` : null, s.refine ? (s.refine.final ? 'ok' : 'bad') : ''),
+      cell('done', '4 · Итог', speed ? 'замеряю скорость' : now !== 'done' ? 'ждёт' : best ? 'найдено' : 'не найдено', now === 'done' && best ? best.name : null, best ? 'ok' : 'bad'));
+  }
+  function zHero(tone, title, text, sub, ...actions) {
+    const acts = actions.flat().filter(Boolean);
+    return h('section', { class: 'pk-verdict ' + tone }, h('small', {}, h('i', { class: 'zlamp ' + tone }), 'Итог'), h('span', { class: 'big', text: title }),
+      text ? h('p', { text }) : null, sub ? h('details', { class: 'sub' }, h('summary', {}, 'Сайт всё равно не открывается?'), h('p', { text: sub })) : null, acts.length ? h('div', { class: 'pk-act' }, acts) : null);
+  }
+  function zVerdict(s, good, best, res) {
+    const b = s.baseline;
+    if (b?.ok) {
+      const rp = routeKey(s) === 'https' ? routeProfile(s) : null;
+      const mine = rp && (s.results || []).find((x) => new RegExp(`#${rp}(?!\\d)`).test(x.from || ''));
+      if (mine && !mine.ok && prof(rp)) {
+        const n = brokenNotice(s.host, prof(rp), '');
+        return zHero('warn', `Сайт не заблокирован — его ломает профиль #${rp}`, `${s.host} открывается и без обхода, а со стратегией профиля #${rp} — нет${mine.reason ? ` (${mine.reason})` : ''}. Обход этому сайту не нужен — исключите его из профиля.`, null,
+          [...(n.querySelector('.notice-actions')?.children || [])]);
+      }
+      return zHero('ok', 'Менять ничего не нужно', s.proto === 'quic' ? `Без обхода по QUIC ${s.host} отвечает за ${b.ms} мс — QUIC этого сайта не режут, стратегия не нужна.`
+        : `${s.host} открывается и без обхода (HTTP ${b.code}, ${b.ms} мс) — блокировки сейчас нет.`);
+    }
+    if (!routeInfo || routeInfo.host !== s.host) return h('div', { class: 'skeleton sm' }, h('span', { class: 'spin' }), 'Смотрю, через какой профиль сайт идёт сейчас…');
+    const rp = routeProfile(s);
+    const p = rp ? confProf(rp) : null;
+    if (rp && good.some((x) => x.from.includes(`#${rp}`))) {
+      return zHero('ok', 'Менять ничего не нужно', `${s.proto === 'quic' ? 'QUIC для ' : ''}${s.host} уже идёт через профиль #${rp}${p ? ' ' + profName(p) : ''}, и его стратегия в тесте сработала.`,
+        s.proto === 'quic' ? null : `Если у вас сайт всё равно не открывается, причина скорее в браузере (HTTP/3 — QUIC), DNS или в том, что сайт идёт через podkop. Если не открывается только на компьютере с Windows — ${WIN_TS_HINT}; подбор идёт с роутера, а у него метки есть.`);
+    }
+    for (const x of good) {
+      const lt = listTarget(x, s);
+      if (!lt) continue;
+      return zHero('warn', `Добавьте ${s.host} в ${listName(lt.list.name)}`,
+        `В тесте сработала стратегия профиля #${lt.profile}${confProf(lt.profile) ? ' ' + profName(confProf(lt.profile)) : ''}, но ${s.host} нет в его списке ${lt.list.name}, поэтому ${rp ? `сайт идёт через профиль #${rp}` : 'nfqws2 этот сайт не обрабатывает'}. Достаточно записи в списке: новый профиль не нужен, перезапуск тоже.`, null,
+        btn(`Добавить в ${lt.list.name}`, () => addToProfileList(lt, x, s), 'primary', 'plus'), applyMenu(x, s, '', 'Другие варианты…'));
+    }
+    if (best) {
+      return zHero('warn', `Примените лучшую для ${s.host}`, `${rp ? `Сейчас сайт идёт через профиль #${rp}${p ? ' ' + profName(p) : ''}, но его стратегия в тесте не помогла.` : 'Сейчас nfqws2 этот сайт не обрабатывает.'} Отдельный профиль для ${s.host} ничего не сломает у других сайтов. После применения nfqws2 перезапустится с проверкой и сам откатит изменения, если что-то пойдёт не так.`, null,
+        btn('Применить только для этого сайта', () => addSiteProfile(best.steps, s), 'primary', 'ok', { title: 'Только для ' + s.host }), applyMenu(best, s, '', 'Другие варианты…'));
+    }
+    if (!res.length) return null;
+    return zHero('bad', 'Ни одна стратегия не помогла', isFreeze(b?.reason) ? FREEZE_HINT : 'Попробуйте больше повторов, протокол HTTP или другой сайт. Если без обхода соединение не устанавливается вовсе — возможно, заблокирован IP, тогда nfqws2 не поможет.');
+  }
+  function zBase(s, best) {
+    const b = s.baseline;
+    if (!b) return null;
+    const why = b.ok ? (s.proto === 'quic' ? 'QUIC этого сайта не режут' : 'блокировки нет') : s.proto === 'quic' ? 'QUIC (HTTP/3) этого сайта режут. Сам сайт при этом может открываться: браузер ждёт ответа по QUIC и только потом переходит на обычное соединение — страницы и видео стартуют с задержкой'
+      : b.reason === 'соединение сброшено' || b.reason === 'обрыв TLS' ? 'похоже на блокировку по SNI (DPI) — обход поможет' : isFreeze(b.reason) ? (best ? 'это ограничение ТСПУ «16–20 КБ» для зарубежных хостингов, найденная стратегия его снимает' : FREEZE_HINT) : 'похоже на блокировку по DPI или IP';
+    return h('div', { class: 'pk-base' }, h('i', { class: 'zlamp ' + (b.ok ? 'ok' : 'bad') }), h('span', {}, 'Без обхода: ', h('b', { class: b.ok ? 'ok' : '', text: b.ok ? 'открывается' : 'не открывается' }), (b.ok ? `, ${b.ms} мс, ` : b.reason ? `, ${b.reason}, ` : ', ') + why));
+  }
+  let zTableOpen = false;
+  function zPick(s, running) {
+    const res = [...(s.results || [])];
+    const good = res.filter((x) => x.ok > 0 && x.ok === x.tries).sort((a, b) => b.ok - a.ok || a.ms - b.ms);
+    const best = good[0];
+    const rep = s.repeats || Number(repeats.value);
+    const tried = res.filter((x) => !x.refined);
+    if (running) {
+      const ago = routerNow() - (s.started || 0);
+      return [keyed(h('section', { class: 'panel pk-run' },
+        h('div', { class: 'pk-runh' }, h('span', { class: 'spin' }), h('h2', { text: `Подбираю для ${s.host}` }), ago > 0 && ago < 86400 ? h('span', { class: 'sm muted num', text: 'идёт ' + zDur(ago) }) : null,
+          h('span', { class: 'grow' }), btn('Остановить', () => api('test_stop'), 'small danger', 'stop')),
+        zSteps(s, true, res, best), ...zCells(s, true),
+        s.current ? h('p', { class: 'pk-now' }, 'Сейчас: ', h('b', { text: s.current })) : null), 'zrun'), keyed(dnsPinNote(s.dns_pin, s.baseline), 'dnspin')];
+    }
+    const old = pickResult(s, false);
+    const part = (k) => old.querySelector(`:scope > [data-key="${k}"]`);
+    const total = zTested(s, tried);
+    const almost = tried.filter((x) => x.ok && x.ok < x.tries).length;
+    const batch = tried.filter((x) => x.unsure).length;
+    const goodN = tried.filter((x) => x.ok > 0 && x.ok === x.tries).length;
+    const failedN = total - goodN - almost - batch;
+    const k = (label, val, sub, cls) => h('div', { class: 'pk-k' }, h('small', { text: label }), h('b', { class: cls || null, text: val }), sub ? h('span', { text: sub }) : null);
+    const b = s.baseline;
+    const kpi = h('div', { class: 'pk-kpi' },
+      k('Работают', `${goodN} из ${total}`, [failedN > 0 ? `не помогли ${failedN}` : null, almost ? `почти ${almost}` : null, batch ? `только в пачке ${batch}` : null, good.length > goodN ? `уточнение нашло ${good.length - goodN}` : null].filter(Boolean).join(', ') || null, good.length ? 'ok' : 'bad'),
+      k('Ответ лучшей', best?.ms ? best.ms + ' мс' : '—', b ? (b.ok ? 'без обхода открывается' : 'без обхода ' + (b.reason || 'не открывается')) : null),
+      k('Скачивание', best?.kbps ? fmtSpeed(best.kbps) : '—', best?.kbps ? 'до 1 МБ с сайта' : 'не мерилось'),
+      k('Подбор занял', s.finished && s.started ? zDur(s.finished - s.started) : '—', 'по ' + plural(rep, 'повтор', 'повтора', 'повторов')));
+    const bestEl = h('section', { class: 'panel' },
+      best ? h('div', { class: 'pk-best' }, h('small', {}, 'Лучшая', h('span', { class: 'from', text: best.from })), h('b', { text: best.name }), h('code', { text: best.steps.join(' ') }),
+        needsTs(best.steps) ? h('span', { class: 'sm muted', text: `На компьютерах с Windows эта стратегия сработает, только если включены временные метки TCP: ${WIN_TS_HINT}.` }) : null) : null,
+      best ? h('div', { class: 'pk-act' }, btn('Скопировать', () => copyText(best.steps.join('\n')), 'small', 'copy'), shareBtn(best, s, true), newTag('pick:share')) : null,
+      ...zCells(s, false));
+    const top = good.slice(0, 3);
+    const maxK = Math.max(0, ...top.map((x) => x.kbps || 0));
+    const minMs = Math.min(...top.map((x) => x.ms || 1e9));
+    const rest = good.slice(3);
+    const reasons = {};
+    for (const x of tried) if (!x.ok && !x.unsure && x.reason) reasons[x.reason] = (reasons[x.reason] || 0) + 1;
+    for (const [w, n] of Object.entries(s.failed || {})) reasons[w] = (reasons[w] || 0) + n;
+    const topReasons = Object.entries(reasons).sort((a, c) => c[1] - a[1]).slice(0, 2).map(([w]) => w).join(', ');
+    const msOf = (xs) => { const v = xs.map((x) => x.ms).filter(Boolean); return v.length ? (Math.min(...v) === Math.max(...v) ? `${Math.min(...v)} мс` : `${Math.min(...v)}–${Math.max(...v)} мс`) : ''; };
+    const table = part('table');
+    if (table) table.hidden = !zTableOpen;
+    const tblBtn = btn(zTableOpen ? 'Свернуть таблицу' : `Все ${plural(res.length, 'стратегия', 'стратегии', 'стратегий')}`, () => { zTableOpen = !zTableOpen; drawStatus(lastStatus); }, 'small');
+    const topEl = res.length ? h('section', { class: 'panel' }, h('div', { class: 'panel-h' }, h('h2', { text: good.length ? 'Что открыло сайт' : 'Что проверено' }), tblBtn),
+      h('div', { class: 'pk-top3' },
+        top.map((x) => [h('span', { class: 'nm' }, x.name, h('small', { text: x.from })),
+          h('div', { class: 'bar' }, h('i', { style: `width:${Math.max(4, Math.round(maxK ? (x.kbps || 0) / maxK * 100 : minMs / (x.ms || minMs) * 100))}%` })),
+          h('span', { class: 'v', text: x.kbps ? fmtSpeed(x.kbps) : '—' }), h('span', { class: 'v muted', text: x.ms ? x.ms + ' мс' : '' }),
+          h('span', { class: 'ap' }, applyMenu(x, s, 'small'))]),
+        rest.length ? h('div', { class: 'sum' }, h('i', { class: 'zlamp ok' }), h('span', { text: `Ещё ${plural(rest.length, 'рабочая', 'рабочих', 'рабочих')}` }), h('span', { class: 'muted', text: [msOf(rest) && 'ответ ' + msOf(rest), rest.some((x) => x.kbps) ? null : 'скорость не мерилась'].filter(Boolean).join(', ') })) : null,
+        almost ? h('div', { class: 'sum' }, h('i', { class: 'zlamp warn' }), h('span', { text: `${plural(almost, 'открыла', 'открыли', 'открыли')} не каждый раз` }), h('span', { class: 'muted', text: 'в таблице — сколько раз из скольких' })) : null,
+        batch ? h('div', { class: 'sum' }, h('i', { class: 'zlamp warn' }), h('span', { text: `${plural(batch, 'открыла', 'открыли', 'открыли')} сайт только в пачке` }), h('span', { class: 'muted', text: 'по одной не перепроверялись, применить их отсюда нельзя' })) : null,
+        failedN > 0 ? h('div', { class: 'sum' }, h('i', { class: 'zlamp bad' }), h('span', { text: `${failedN} не ${failedN === 1 ? 'открыла' : 'открыли'} сайт` }), topReasons ? h('span', { class: 'muted', text: topReasons }) : null) : null),
+      zBase(s, best), table) : null;
+    return [keyed(zVerdict(s, good, best, res), 'zverdict'), keyed(part('dnspin'), 'dnspin'), keyed(res.length ? kpi : null, 'zkpi'), keyed(res.length ? bestEl : null, 'zbest'), keyed(topEl, 'ztop'),
+      keyed(part('community'), 'community'), keyed(part('slow'), 'slow'), keyed(part('refine'), 'refine'), keyed(part('failed'), 'failed'), keyed(part('parallel'), 'parallel'),
+      keyed(!res.length ? zBase(s, best) : null, 'zbase')];
+  }
+
+  const qHint = (text) => {
+    const p = h('p', { class: 'qhint', text });
+    const b = h('button', { type: 'button', class: 'qbtn', 'aria-expanded': 'false', 'aria-label': 'Пояснение', text: '?', onclick: () => {
+      const on = b.getAttribute('aria-expanded') !== 'true';
+      b.setAttribute('aria-expanded', String(on));
+      p.classList.toggle('on', on);
+    } });
+    return [b, p];
+  };
+  const zRow = (label, body, text) => { const [b, p] = text ? qHint(text) : [null, null]; return h('div', { class: 'frow' }, h('span', { class: 'lbl lblq' }, label, b), body, p); };
+  zTlsRow = z ? zRow('Устройства', h('label', { class: 'chk' }, tls12, 'проверять как старые устройства (TLS 1.2)', newTag('pick:tls12')), PICK_HINT.tls12) : null;
+  const zN = { config: h('span', { class: 'pk-n' }), std: h('span', { class: 'pk-n' }), hist: h('span', { class: 'pk-n' }), community: h('span', { class: 'pk-n' }) };
+  const zEst = h('span', { class: 'pk-what' });
+  const zPrev = h('div', { class: 'pk-prev', 'aria-hidden': 'true' });
+  let zData = null;
+  const zParams = !z ? null : h('div', { class: 'pk-params', hidden: true },
+    zRow('Что пробовать', h('div', { class: 'pk-src' },
+      h('label', { class: 'chk' }, setCfg, 'ваш конфиг', zN.config), h('label', { class: 'chk' }, setStd, 'стандартный набор', zN.std),
+      h('label', { class: 'chk' }, setHist, 'что работало раньше', zN.hist), h('label', { class: 'chk' }, setComm, 'сообщество', zN.community, newTag('pick:community')), portsLbl),
+      PICK_HINT.comm + ' «Что работало раньше» — ' + PICK_HINT.hist.charAt(0).toLowerCase() + PICK_HINT.hist.slice(1) + '. Другие порты — ' + PICK_HINT.ports.charAt(0).toLowerCase() + PICK_HINT.ports.slice(1) + '.'),
+    oneRow(zRow('Каталог zapret2', h('div', { class: 'row', style: 'min-width:0' }, catSel, newTag('pick:catalog')), PICK_HINT.cat)),
+    zRow('Повторов', h('div', { class: 'row' }, repeats), PICK_HINT.repeats),
+    zTlsRow,
+    oneRow(zRow('Уточнение', h('label', { class: 'chk' }, refine, 'искать вариант полегче, даже если рабочая найдена'), PICK_HINT.refine)),
+    ownRow);
+  const zParamsBtn = !z ? null : btn('Параметры', () => { zParams.hidden = !zParams.hidden; zParamsBtn.setAttribute('aria-expanded', String(!zParams.hidden)); }, 'small', null, { 'aria-expanded': 'false' });
+  zBar = z ? h('div', { class: 'pk-bar3' }, modeSeg, host, proto, startBtn) : null;
+  if (z) portsLbl.removeAttribute('title');
+  const zForm = z ? panel(null, null,
+    zBar,
+    multiRow, dnsSrvRow, dnsRow, dnsNote, quicNote,
+    h('div', { class: 'pk-line' }, zEst, zPrev, h('span', { class: 'grow' }), zParamsBtn),
+    zParams,
+    h('div', { class: 'pk-safe' }, icon('shield'), h('span', { text: PICK_HINT.safe }))) : null;
+  const zMiniT = h('div', { class: 'pk-mini-t' });
+  const zMini = z ? h('section', { class: 'panel pk-mini', hidden: true }, h('div', { class: 'pk-mini-in' }, zMiniT, btn('Изменить', () => { zUser = true; zFold(false); }, 'small'))) : null;
+  function zFold(fold) {
+    if (!z) return;
+    zForm.hidden = fold;
+    zMini.hidden = !fold;
+  }
+  function zCount() {
+    const g = zData?.estimate?.groups || {};
+    const own = ownTa.value.trim() ? Math.min(10, parseStrategies(ownTa.value).length) : 0;
+    const parts = [setCfg.checked && g.config, setStd.checked && g.std, setHist.checked && g.hist, setComm.checked && g.community].filter((n) => n > 0);
+    const cat = !isQuic() && mode.value === 'one' && !dnsMode && catSel.value && zData?.catalog ? zData.catalog[catSel.value] || 0 : 0;
+    return { n: parts.reduce((a, b) => a + b, 0) + cat + own, src: parts.length + (cat ? 1 : 0) + (own ? 1 : 0), cat };
+  }
+  function zDraw() {
+    if (!z) return;
+    const g = zData?.estimate?.groups;
+    for (const k of Object.keys(zN)) zN[k].textContent = g && g[k] != null ? String(g[k]) : '';
+    if (!zData) { zEst.replaceChildren(); zPrev.replaceChildren(); return; }
+    const { n, src, cat } = zCount();
+    const rep = Number(repeats.value);
+    const sec = zData.estimate?.sec;
+    const time = cat ? (catSel.value === 'full' ? '15–30 минут' : '2–5 минут') : sec && mode.value === 'one' && !dnsMode ? (n * sec < 60 ? 'меньше минуты' : 'около ' + plural(Math.round(n * sec / 60), 'минуты', 'минут', 'минут')) : null;
+    zEst.replaceChildren(h('b', { text: plural(n, 'стратегия', 'стратегии', 'стратегий') }),
+      ` из ${src === 1 ? '1 источника' : src + ' источников'}, ${plural(rep, 'повтор', 'повтора', 'повторов')}` + (time ? ', ' + time : ''));
+    const cells = n > ZPICK_CELLS ? Math.ceil(n / 10) : n;
+    zPrev.replaceChildren(...Array.from({ length: Math.min(cells, 400) }, () => h('i')));
+  }
+  const zEstimate = debounce(async () => {
+    if (!z) return;
+    zData = await api('test_candidates', { proto: proto.value, host: host.value.trim(), repeats: Number(repeats.value), ports: setPorts.checked }).catch(() => zData);
+    zDraw();
+  }, 400);
+  if (z) {
+    modeSeg.querySelectorAll('button').forEach((b) => { b.setAttribute('aria-label', b.textContent); b.textContent = { one: 'Один сайт', multi: 'Список', dns: 'DNS' }[b.dataset.v] || b.textContent; });
+    startBtn.querySelector('btn-l').textContent = 'Подобрать';
+    host.addEventListener('input', () => zEstimate());
+    [proto, repeats, setPorts].forEach((el) => el.addEventListener('change', () => zEstimate()));
+    [setCfg, setStd, setHist, setComm, catSel].forEach((el) => el.addEventListener('change', () => zDraw()));
+    ownTa.addEventListener('input', debounce(() => zDraw(), 300));
+    modeSeg.addEventListener('click', () => zDraw());
+  }
+
   const hist = await api('tests_history').catch(() => ({ items: [] }));
   main.append(
     bare ? null : h('div', { class: 'vh' }, h('h1', { text: tab === 'trace' ? 'Трассировка' : 'Подбор стратегии' })),
-    panel(null, null,
+    z ? [zForm, zMini] : panel(null, null,
       tab === 'pick' ? h('div', { class: 'frow' }, h('span', { class: 'lbl', text: 'Подбирать' }), h('div', { class: 'row' }, modeSeg, newTag('pick:multi'), newTag('pick:dns'))) : null,
       protoRow,
       tab === 'pick' ? [multiRow, dnsSrvRow, dnsRow, dnsNote, quicNote,
         h('div', { class: 'frow' }, h('span', { class: 'lbl', text: 'Что пробовать' }), h('div', { class: 'pick-sets' },
           h('label', { class: 'chk' }, setCfg, 'стратегии из вашего конфига'), h('label', { class: 'chk' }, setStd, 'стандартный набор'),
-          h('label', { class: 'chk', title: 'До восьми стратегий, которые сработали у абонентов вашего провайдера (база на GitHub, раз в сутки). Сначала — открывавшие этот сайт или его сеть.' }, setComm, 'стратегии сообщества', newTag('pick:community')),
+          h('label', { class: 'chk', title: PICK_HINT.comm }, setComm, 'стратегии сообщества', newTag('pick:community')),
           portsLbl,
-          h('label', { class: 'chk', title: 'Стратегии из истории подборов: сначала работавшие для этого сайта, затем до пяти помогавших другим сайтам' }, setHist, 'что работало раньше'))),
+          h('label', { class: 'chk', title: PICK_HINT.hist }, setHist, 'что работало раньше'))),
         ownRow,
         oneRow(h('div', { class: 'frow' }, h('span', { class: 'lbl', text: 'Каталог zapret2' }), h('div', { class: 'stack lines' },
           h('div', { class: 'row', style: 'min-width:0' }, catSel, newTag('pick:catalog')),
-          h('span', { class: 'sm muted', text: 'Те же функции, позиции разреза и способы испортить фейк, что перебирает blockcheck2 из zapret2. Большой набор проверяется параллельно, до 15 стратегий сразу (на роутере со 128 МБ — по 5, чтобы он не тормозил); лучшие находки потом перепроверяются по одной.' })))),
-        h('div', { class: 'frow' }, h('span', { class: 'lbl', text: 'Повторов' }), h('div', { class: 'row' }, repeats, h('span', { class: 'sm muted', text: 'Стратегия засчитывается, если сайт открылся каждый раз.' }))),
+          h('span', { class: 'sm muted', text: PICK_HINT.cat })))),
+        h('div', { class: 'frow' }, h('span', { class: 'lbl', text: 'Повторов' }), h('div', { class: 'row' }, repeats, h('span', { class: 'sm muted', text: PICK_HINT.repeats }))),
         tlsRow,
         oneRow(h('div', { class: 'frow' }, h('span', { class: 'lbl', text: 'Уточнение' }), h('div', { class: 'stack lines' },
           h('label', { class: 'chk' }, refine, 'искать вариант полегче, даже если рабочая стратегия найдена'),
-          h('span', { class: 'sm muted', text: 'Если рабочих стратегий нет, подбор сам пробует довести лучшую: меняет число фейков (до 20), способ их порчи и имя в фейке. Это ещё 2–5 минут.' }))))] :
+          h('span', { class: 'sm muted', text: PICK_HINT.refine }))))] :
         h('p', { class: 'sm muted', text: 'Трассировка открывает сайт через копию текущей конфигурации с подробным журналом nfqws2 — видно, какой профиль сработал и что сделали стратегии.' }),
-      h('div', { class: 'row' }, startBtn, h('span', { class: 'sm muted grow note-wide', text: 'Работает отдельный процесс nfqws2 на очереди 301 только для проверочных соединений роутера. Ваш трафик и основной nfqws2 не затрагиваются.' }))),
+      h('div', { class: 'row' }, startBtn, h('span', { class: 'sm muted grow note-wide', text: PICK_HINT.safe }))),
     out,
     tab === 'pick' && !bare && hist.items.length ? panel('Последние подборы', linkBtn(PAGES.phist[0], 'Вся история'), h('div', { class: 'scroll' }, h('table', { class: 'tbl' },
       h('thead', {}, h('tr', {}, h('th', { text: 'Когда' }), h('th', { text: 'Сайт' }), h('th', { text: 'Без обхода' }), h('th', { class: 'num', text: 'Сработало' }), h('th', { text: 'Лучшая' }))),
       h('tbody', {}, hist.items.slice(0, 5).map((x) => h('tr', {}, h('td', { class: 'date', text: fmtDate(x.ts) }), h('td', { class: 'mono' }, h('a', { href: pickHistHref(x.host), text: x.host })),
         h('td', { text: x.baseline?.ok ? 'открывается' : x.baseline?.reason || '—' }), h('td', { class: 'num', text: `${x.ok} из ${x.total}` }), h('td', { class: 'mono sm', text: x.best || '—' }))))))) : null);
   if (isQuic() || dnsMode) drawMode();   // пришли из диагноза с ?proto=quic
+  if (z) zEstimate();
   poll();
 }

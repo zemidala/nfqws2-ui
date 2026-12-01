@@ -7,8 +7,8 @@ test('подбор запускается, показывает ход и ост
   test.skip(st0.state === 'running', 'на роутере уже идёт подбор — не мешаем');
   await app.open('#/tests/pick?host=rutracker.org');
   await expect(app.page.locator('main input[aria-label]').first()).toBeVisible();
-  await app.page.locator('main').getByRole('button', { name: 'Запустить тест' }).click();
-  const progress = app.page.locator('main .row', { hasText: /\d+ из \d+|запуск…/ }).filter({ has: app.page.getByRole('button', { name: 'Остановить' }) }).first();
+  await app.page.locator('main').getByRole('button', { name: /^(Запустить тест|Подобрать)$/ }).click();
+  const progress = app.page.locator('main :is(.row, .pk-run)', { hasText: /\d+ из \d+|запуск…|проверяю/ }).filter({ has: app.page.getByRole('button', { name: 'Остановить' }) }).first();
   await expect(progress).toBeVisible({ timeout: 30_000 });
   await progress.getByRole('button', { name: 'Остановить' }).click();
   await expect.poll(async () => (await app.api('test_status')).state, { timeout: 60_000 }).not.toBe('running');

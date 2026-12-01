@@ -84,6 +84,66 @@ function picksCandidates(string $host, string $proto, bool $own, bool $other): a
   return array_merge($own ? array_values($mine) : [], $other ? array_values($rest) : []);
 }
 
+function pickGroup(string $from): string
+{
+  return match (true) {
+    str_starts_with($from, 'профиль') => 'config',
+    $from === 'стандартный набор' => 'std',
+    str_starts_with($from, 'история') => 'hist',
+    str_starts_with($from, 'сообщество') => 'community',
+    str_starts_with($from, 'каталог') => 'catalog',
+    str_starts_with($from, 'проба обрыва') => 'freeze',
+    default => 'own',
+  };
+}
+
+function pickGroups(array $cands): array
+{
+  $g = [];
+  foreach ($cands as $c) {
+    $k = pickGroup((string)$c['from']);
+    $g[$k] = ($g[$k] ?? 0) + 1;
+  }
+  return $g;
+}
+
+function pickEstimate(string $host, string $proto, int $repeats, bool $ports): array
+{
+  $seen = [];
+  $count = function (array $cands) use (&$seen): int {
+    $n = 0;
+    foreach ($cands as $c) {
+      $k = implode(' ', $c['steps']);
+      if (!isset($seen[$k])) {
+        $seen[$k] = 1;
+        $n++;
+      }
+    }
+    return $n;
+  };
+  $std = $proto === 'http' ? STD_HTTP : ($proto === 'quic' ? STD_QUIC : STD_TLS);
+  $g = ['config' => $count(configCandidates($proto, $ports)), 'std' => $count(array_map(fn($x) => ['steps' => $x[1]], $std))];
+  $g['hist'] = $host !== '' ? $count(picksCandidates($host, $proto, true, true)) : 0;
+  $asn = myAsn(false);
+  $c = json_decode((string)@file_get_contents(COMMUNITY_FILE), true);
+  $p = $proto === 'http' ? 'http' : 'tls';
+  $items = $asn && is_array($c) && ($c['asn'] ?? 0) === $asn ? array_values(array_filter($c['items'] ?? [], fn($x) => ($x['asn'] ?? 0) === $asn
+    && ($x['proto'] ?? '') === $p && !(($x['fails'] ?? 0) >= 2 && $x['fails'] > ($x['reports'] ?? 0)) && !empty($x['steps']))) : [];
+  $g['community'] = $count(array_slice($items, 0, COMMUNITY_MAX));
+  $per = [];
+  foreach (picksLoad() as $e) {
+    $n = (int)($e['total'] ?? 0);
+    if (($e['state'] ?? '') === 'done' && $n > 0 && $n <= 60 && ($e['dur'] ?? 0) > 0 && (int)($e['repeats'] ?? 3) === $repeats && ($e['proto'] ?? 'https') === $proto) {
+      $per[] = $e['dur'] / $n;
+    }
+    if (count($per) >= 10) {
+      break;
+    }
+  }
+  sort($per);
+  return ['groups' => $g, 'sec' => $per ? round($per[intdiv(count($per), 2)], 1) : null];
+}
+
 // ----- стратегии сообщества: что сработало у абонентов того же провайдера -----
 // База — отдельный репозиторий: файл на провайдера data/AS<номер>.json и сводка index.json; пополняется
 // формой issue (кнопка «Поделиться»), присланное проверяет GitHub Action. Роутер качает только файл своего
