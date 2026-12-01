@@ -686,6 +686,9 @@ function historyScan(string $source, string $note = ''): int
   foreach (trackedFiles() as $f) {
     $cur[$f] = md5_file($f);
   }
+  if ($state === $cur) {
+    return 0;
+  }
   if ($state === null) {
     // Первый запуск: запоминаем текущие версии как исходные
     foreach ($cur as $f => $h) {
