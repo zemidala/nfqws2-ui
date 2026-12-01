@@ -77,11 +77,32 @@ try {
   if (!$snapshot || !$settingsChanged || !$largeChanged || snapshotCreate('тест') !== null) {
     throw new RuntimeException('Snapshots should track settings and large lists');
   }
+  $ui = $src . '/etc/nfqws-ui';
+  mkdir($ui, 0700, true);
+  file_put_contents($ui . '/settings.json', '{"provider":"from-archive"}');
+  file_put_contents($ui . '/dnsset.json', '{"state":"pending"}');
+  file_put_contents(UI_CONF_DIR . '/dnsset.json', '{"state":"done"}');
+  file_put_contents($ui . '/pending-restart.json', '{"id":"archived"}');
+  file_put_contents(UI_CONF_DIR . '/pending-restart.json', '{"id":"current"}');
+  $paths = snapPaths();
+  if (in_array(substr(UI_CONF_DIR . '/dnsset.json', 1), $paths, true)
+    || in_array(substr(UI_CONF_DIR . '/pending-restart.json', 1), $paths, true)) {
+    throw new RuntimeException('Архив включает незавершённые операции');
+  }
+  exec('tar -czf ' . escapeshellarg($archive) . ' -C ' . escapeshellarg($src) . ' etc/nfqws2 etc/nfqws-ui', $out, $rc);
+  if ($rc !== 0) {
+    throw new RuntimeException('Не удалось собрать архив с данными старой версии');
+  }
   rmdir(LISTS_DIR . '/conflict.list');
   restoreArchive($archive, 'тест', false, [], true);
   if (file_get_contents(CONF_FILE) !== "TCP_PORTS=80,443\n" || is_file(LISTS_DIR . '/extra.list')
     || file_get_contents(LISTS_DIR . '/conflict.list') !== "restore.example\n") {
     throw new RuntimeException('Could not restore the archive contents');
+  }
+  if (file_get_contents(UI_SETTINGS) !== '{"provider":"from-archive"}'
+    || file_get_contents(UI_CONF_DIR . '/dnsset.json') !== '{"state":"done"}'
+    || file_get_contents(UI_CONF_DIR . '/pending-restart.json') !== '{"id":"current"}') {
+    throw new RuntimeException('Restore must leave the current DNS and restart jobs intact');
   }
 } finally {
   exec('rm -rf ' . escapeshellarg(ROOT));

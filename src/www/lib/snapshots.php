@@ -186,9 +186,9 @@ function snapPaths(): array
 {
   // пути от корня, как на диске: в Entware (Keenetic) — opt/etc/…
   $p = [substr(CONF_FILE, 1), substr(LISTS_DIR, 1), substr(CONF_DIR, 1) . '/blobs'];
-  // настройки интерфейса — кроме ключа роутера для NAS: закрытый ключ не должен уходить ни на NAS, ни в скачанный архив
-  foreach (glob(UI_CONF_DIR . '/*') ?: [] as $f) {
-    if (is_file($f) && !preg_match('/^(remote_key(\.pub)?|known_hosts|pending-restart\.json)$|\.(tmp|bad)$/', basename($f))) {
+  // Keep runtime state with the router that created it.
+  foreach (snapConfigPaths() as $f) {
+    if (is_file($f) && !is_link($f)) {
       $p[] = substr($f, 1);
     }
   }
@@ -656,8 +656,8 @@ function restoreArchive(string $archive, string $reason, bool $nfqOnly = false, 
         continue;
       }
       $dst = ROOT . '/' . preg_replace('#^opt/#', '', $e);
-      // A snapshot must not reintroduce a timer or replace the active restart journal.
-      if ($dst === UI_CONF_DIR . '/pending-restart.json') {
+      // Older snapshots also contain job state. Leave the current jobs alone.
+      if (dirname($dst) === UI_CONF_DIR && !in_array($dst, snapConfigPaths(), true)) {
         continue;
       }
       $hash = md5_file($src);
