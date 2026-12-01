@@ -188,11 +188,54 @@
 :root:root[data-palette="zd"] .notice.ok { border-color: var(--al-ok); }
 :root:root[data-palette="zd"] .notice.tip { border-color: color-mix(in oklab, var(--al-warn) 45%, var(--tip-soft)); }
 /* overview tiles: the figure in the heading face and, where the data is there, one mark per site or profile */
-:root[data-palette="zd"] .tile small { font-size: var(--fs-sm); text-transform: none; letter-spacing: 0; }
-:root[data-palette="zd"] .tile b { font-family: var(--head); font-weight: 700; font-variant-numeric: tabular-nums; }
-.tile-bars { display: flex; gap: 2px; height: 8px; margin-top: calc(var(--sp-2) - var(--sp-1)); }
-.tile-bars i { flex: 1 1 0; min-width: 2px; border-radius: 1px; background: var(--ok); }
+:root[data-palette="zd"] .tile small { display: flex; align-items: center; gap: var(--sp-2); font-size: var(--fs-sm); text-transform: none; letter-spacing: 0; }
+:root[data-palette="zd"] .tile b { font-family: var(--head); font-weight: 700; font-variant-numeric: tabular-nums; font-size: var(--fs-3xl); line-height: 36px; }
+:root[data-palette="zd"] .tile:is(.ok, .bad, .warn) { --tone: var(--ok-fill); border-color: color-mix(in oklab, var(--tone) 45%, var(--line));
+  background: linear-gradient(180deg, color-mix(in oklab, var(--tone) 20%, var(--surface)) 0%, color-mix(in oklab, var(--tone) 9%, var(--surface)) 100%); }
+:root[data-palette="zd"] .tile.bad { --tone: var(--bad-fill); }
+:root[data-palette="zd"] .tile.warn { --tone: var(--warn-fill); }
+:root[data-palette="zd"] .tile:hover { border-color: var(--accent); }
+:root[data-palette="zd"] .tile { align-content: start; }
+.tile-bars { display: flex; gap: var(--sp-1); height: 8px; margin-top: var(--sp-2); }
+.tile-bars i { flex: 1 1 0; min-width: 2px; border-radius: 2px; background: var(--ok); }
 .tile-bars i.x { background: var(--bad); }
+.zlamp { flex: none; display: block; width: 8px; height: 8px; border-radius: 50%; --c: var(--muted); background: var(--c); box-shadow: 0 0 0 3px color-mix(in oklab, var(--c) 25%, transparent); }
+.zlamp.ok { --c: var(--ok-fill); } .zlamp.bad { --c: var(--bad-fill); } .zlamp:is(.warn, .slow) { --c: var(--warn-fill); }
+:root[data-palette="zd"] .blk.zmon { container-type: inline-size; }
+:root[data-palette="zd"] .zmon > .blk-h { align-items: baseline; gap: var(--sp-3); }
+:root[data-palette="zd"] .zmon > .blk-h h2 { font-size: var(--fs-xl); line-height: 28px; flex: none; }
+:root[data-palette="zd"] .zmon > .blk-h > .btn { align-self: center; margin-left: auto; }
+.zmon-sub { color: var(--muted); font-size: var(--fs-sm); line-height: 20px; }
+.zmon-rows { display: grid; gap: var(--sp-1); }
+.zmon-row { display: grid; grid-auto-flow: row dense; grid-template-columns: 16px 168px minmax(0, 1fr) 152px; align-items: center; column-gap: 12px;
+  padding: var(--sp-2) 12px; margin-inline: -12px; border: 0; border-radius: 4px; background: none; color: inherit; text-align: left; cursor: pointer; min-width: 0; }
+.zmon-row:hover { background: var(--soft); }
+.zmon-row.bad { background: color-mix(in oklab, var(--bad-fill) 14%, var(--surface)); }
+.zmon-row.bad:hover { background: color-mix(in oklab, var(--bad-fill) 20%, var(--surface)); }
+.zmon-row.slow { background: color-mix(in oklab, var(--warn-fill) 14%, var(--surface)); }
+.zmon-row.slow:hover { background: color-mix(in oklab, var(--warn-fill) 20%, var(--surface)); }
+.zmon-row.axis { padding-block: 0; cursor: default; }
+.zmon-row.axis:hover { background: none; }
+.zmon-row > .zlamp { justify-self: center; }
+.zmon-host { font-family: var(--mono); font-size: var(--fs-sm); line-height: 20px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.zmon-cells, .zmon-axis { grid-column: 3; }
+.zmon-res { grid-column: 4; font-size: var(--fs-sm); line-height: 20px; white-space: nowrap; color: var(--muted); }
+.zmon-row.bad .zmon-res { color: var(--bad); font-weight: 600; }
+.zmon-row.slow .zmon-res { color: var(--warn); font-weight: 600; }
+.zmon-cells { display: flex; gap: var(--sp-1); min-width: 0; }
+.zmon-cells i { flex: none; width: var(--zc, 4px); height: 24px; border-radius: 2px; background: var(--ok-fill); }
+.zmon-cells i.bad { background: var(--bad-fill); }
+.zmon-cells i.slow { background: var(--warn-fill); }
+.zmon-cells i.none { background: transparent; box-shadow: inset 0 0 0 1px var(--line); }
+.zmon-axis { display: flex; justify-content: space-between; width: var(--za, auto); color: var(--muted); font-size: var(--fs-xs); line-height: 16px; font-variant-numeric: tabular-nums; }
+:root[data-palette="zd"] .zmon > .zmon-sub2 { display: none; }
+@container (max-width: 785px) {
+  .zmon-row { grid-template-columns: 16px minmax(0, 1fr) auto; row-gap: var(--sp-2); }
+  .zmon-res { grid-column: 3; }
+  .zmon-cells, .zmon-axis { grid-column: 1 / -1; }
+  :root[data-palette="zd"] .zmon > .blk-h > .zmon-sub { display: none; }
+  :root[data-palette="zd"] .zmon > .zmon-sub2 { display: block; }
+}
 .th-z { background: #07080b; } .th-z .tl { background: #12151c; padding: 4px; } .th-z i { background: #262c3a; height: 5px; }
 .th-z .acc { background: #ff6a14; width: 70%; } .th-z i.card { background: #1a1e28; height: 30px; border: 1px solid #262c3a; }
 .look-new { display: grid; position: relative; }
