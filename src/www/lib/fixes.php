@@ -177,34 +177,30 @@ function lastUndoable(): ?array
 // Возвращает файлы к указанным версиям (hash; null — файла не было)
 function restoreVersions(array $versions, string $note, ?string $undoOf = null): array
 {
-  $GLOBALS['UNDO_OF'] = $undoOf;
-  beforeChange($note);
-  $changed = [];
+  $versions = array_filter($versions, fn($path) => in_array(dirname($path), [CONF_DIR, LISTS_DIR], true), ARRAY_FILTER_USE_KEY);
   foreach ($versions as $path => $h) {
-    if (!in_array(dirname($path), [CONF_DIR, LISTS_DIR], true)) {
-      continue;
+    if ($h !== null && (!is_file($path) || md5_file($path) !== $h) && (($c = histObjGet($h)) === null || md5($c) !== $h)) {
+      throw new RuntimeException('Нет прежней версии файла ' . basename($path));
     }
-    if ($h === null) {
-      if (is_file($path)) {
-        @unlink($path);
-        $changed[] = basename($path);
-      }
-      continue;
-    }
-    $c = histObjGet($h);
-    if ($c === null || (is_file($path) && md5_file($path) === $h)) {
-      continue;
-    }
-    file_put_contents($path . '.tmp-ui', $c);
-    if (is_file($path)) {
-      @chmod($path . '.tmp-ui', fileperms($path) & 0777);
-      @chown($path . '.tmp-ui', fileowner($path));
-    }
-    rename($path . '.tmp-ui', $path);
-    $changed[] = basename($path);
   }
-  historyScan('интерфейс', $note);
-  $GLOBALS['UNDO_OF'] = null;
+  $changed = [];
+  beforeChange($note);
+  $GLOBALS['UNDO_OF'] = $undoOf;
+  try {
+    foreach ($versions as $path => $h) {
+      if ($h === null ? !file_exists($path) : is_file($path) && md5_file($path) === $h) {
+        continue;
+      }
+      $ok = $h === null ? @unlink($path) : ($c = histObjGet($h)) !== null && md5($c) === $h && putSafe($path, $c, true);
+      if (!$ok) {
+        throw new RuntimeException('Не удалось вернуть файл ' . basename($path));
+      }
+      $changed[] = basename($path);
+    }
+  } finally {
+    historyScan('интерфейс', $note);
+    $GLOBALS['UNDO_OF'] = null;
+  }
   return $changed;
 }
 
@@ -277,16 +273,31 @@ function pendingSave(array $p): void
 
 function doRollback(array &$p, string $reason): void
 {
-  $changed = restoreVersions($p['versions'], 'откат к рабочему состоянию: ' . $reason);
-  serviceRun('restart');
-  // The restored files are the working state: mark it, so the next rollback does not count this rollback as a
-  // change and bring back the failed config. The process start time alone can read a second before the restore
-  // entries in the history, and then versionsAt() took the rolled-back version as «from».
-  @mkdir(UI_CONF_DIR, 0755, true);
-  putSafe(CONFIRM_FILE, json_encode(['ts' => time() + 1]));
-  $p['state'] = 'rolled_back';
   $p['reason'] = $reason;
-  $p['rolled_files'] = $changed;
+  $p['rolled_files'] = [];
+  unset($p['error']);
+  try {
+    $p['rolled_files'] = restoreVersions($p['versions'], 'откат к рабочему состоянию: ' . $reason);
+    $before = findPid();
+    [$rc] = serviceRun('restart');
+    $pid = findPid();
+    for ($i = 0; $rc === 0 && ($pid === null || $pid === $before) && $i < 6; $i++) {
+      usleep(500000);
+      $pid = findPid();
+    }
+    if ($rc !== 0 || $pid === null || $pid === $before) {
+      throw new RuntimeException('После отката nfqws2 не запустился');
+    }
+    // The restored history entries are newer than the old confirmation point.
+    @mkdir(UI_CONF_DIR, 0755, true);
+    if (!putSafe(CONFIRM_FILE, json_encode(['ts' => time() + 1]))) {
+      throw new RuntimeException('Не удалось записать рабочее состояние');
+    }
+    $p['state'] = 'rolled_back';
+  } catch (RuntimeException $e) {
+    $p['state'] = 'rollback_failed';
+    $p['error'] = $e->getMessage();
+  }
   $p['finished'] = time();
   pendingSave($p);
 }

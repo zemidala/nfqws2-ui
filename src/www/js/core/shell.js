@@ -464,7 +464,7 @@ async function pollPending() {
     renderPending();
     return;
   }
-  if (p?.state === 'rolled_back') S.conf = null;   // конфиг вернулся к прежнему
+  if (['rolled_back', 'rollback_failed'].includes(p?.state)) S.conf = null;   // rollback may have changed the files
   await loadState();
 }
 
@@ -596,10 +596,10 @@ function renderPending() {
   }
   let dismissed = '';
   try { dismissed = localStorage.getItem('nfqws-ui-pending-seen') || ''; } catch { /* нет хранилища */ }
-  if (p.state === 'rolled_back' && p.id !== dismissed && S.state.now - (p.finished || 0) < 1800) {
+  if (['rolled_back', 'rollback_failed'].includes(p.state) && p.id !== dismissed && S.state.now - (p.finished || 0) < 1800) {
     box.replaceChildren(h('div', { class: 'pending bad' }, h('div', { class: 'pending-in' },
-      h('div', { class: 'item-main' }, h('b', { text: 'Изменения откачены: ' + (p.reason || '') }),
-        h('span', { class: 'sm', text: (p.rolled_files?.length ? 'Возвращены: ' + p.rolled_files.join(', ') + '. ' : '') + 'nfqws2 перезапущен с прежними настройками.' })),
+      h('div', { class: 'item-main' }, h('b', { text: p.error ? 'Не удалось откатить изменения' : 'Изменения откачены: ' + (p.reason || '') }),
+        h('span', { class: 'sm', text: p.error || (p.rolled_files?.length ? 'Возвращены: ' + p.rolled_files.join(', ') + '. ' : '') + 'nfqws2 перезапущен с прежними настройками.' })),
       btn('Понятно', () => { try { localStorage.setItem('nfqws-ui-pending-seen', p.id); } catch { /* нет хранилища */ } clearInterval(dnsSetTimer); box.replaceChildren(...dnsSetNodes()); }, 'small'))), ...dnsSetNodes());
     return;
   }

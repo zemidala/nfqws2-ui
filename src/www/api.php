@@ -784,7 +784,11 @@ switch ($cmd) {
         $versions[$e['path']] = $e['from'];
       }
     }
-    $changed = restoreVersions($versions, 'отмена: ' . ($u['note'] ?: implode(', ', $u['files'])), $u['batch']);
+    try {
+      $changed = restoreVersions($versions, 'отмена: ' . ($u['note'] ?: implode(', ', $u['files'])), $u['batch']);
+    } catch (RuntimeException $e) {
+      fail($e->getMessage(), 500);
+    }
     respond(['files' => $changed, 'note' => $u['note'], 'conf' => in_array('nfqws2.conf', $changed, true)]);
 
   case 'safe_restart':
@@ -827,7 +831,7 @@ switch ($cmd) {
   case 'safe_rollback':
     // Откат сейчас: к состоянию до изменений (во время проверки) или к последнему подтверждённому
     $p = pendingGet();
-    if (!$p || !in_array($p['state'], ['checking', 'waiting'], true)) {
+    if (!$p || !in_array($p['state'], ['checking', 'waiting', 'rollback_failed'], true)) {
       $T = confirmPoint();
       $p = ['id' => bin2hex(random_bytes(4)), 'state' => 'manual', 'T' => $T, 'versions' => rollbackVersions($T), 'started' => time()];
       if (!$p['versions']) {
@@ -835,6 +839,9 @@ switch ($cmd) {
       }
     }
     doRollback($p, 'по кнопке');
+    if ($p['state'] === 'rollback_failed') {
+      fail($p['error'], 500);
+    }
     respond(['files' => $p['rolled_files']]);
 
   case 'dup_scan':
@@ -1801,7 +1808,11 @@ switch ($cmd) {
       fail('С начала истории конфиг и списки не менялись — возвращать нечего');
     }
     snapshotCreate('перед изменением', true, 'перед «Вернуть как при установке»');   // крупное изменение — снимок всегда, а не раз в 15 минут
-    $changed = restoreVersions($iv['versions'], 'как при установке (' . ldate('d.m.Y H:i', $iv['at']) . ')');
+    try {
+      $changed = restoreVersions($iv['versions'], 'как при установке (' . ldate('d.m.Y H:i', $iv['at']) . ')');
+    } catch (RuntimeException $e) {
+      fail($e->getMessage(), 500);
+    }
     respond(['files' => $changed]);
 
   case 'history_revert':
