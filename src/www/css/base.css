@@ -55,7 +55,7 @@ html { font-synthesis: none; }
 a { color: var(--accent-ink); text-decoration: none; }
 h1, h2, h3 { margin: 0; --lh: 1.3; text-wrap: balance; }
 /* Typography (approved mockup local/design/typography.html, variant A): one face — Inter — in every style, the code
-   face stays per style; six sizes instead of 21; line height by size — the smaller the text, the tighter the lines,
+   face stays per style; six sizes instead of 21, plus a seventh (28 px) only for the figures of the Z overview tiles; line height by size — the smaller the text, the tighter the lines,
    headings tighter than text. Every font-size in this file takes one of these steps. */
 :root { --fs-xs: 12px; --fs-sm: 13px; --fs-md: 15px; --fs-lg: 17px; --fs-xl: 20px; --fs-2xl: 26px; --fs-3xl: 28px; }
 :root:root:root { --sans: "Inter", "Segoe UI", system-ui, -apple-system, sans-serif; }   /* over each style's own face */
