@@ -269,33 +269,65 @@ generate() {
 
 restart_lighttpd() {
 	svc lighttpd enable 2>/dev/null
-	svc lighttpd restart >/dev/null 2>&1
+	svc lighttpd restart >/dev/null 2>&1 || { say "Не удалось перезапустить lighttpd" >&2; return 1; }
 	sleep 1
 	[ -z "$NFQWS_UI_TEST" ] || return 0
-	pidof lighttpd >/dev/null || die "lighttpd не запустился, проверьте конфиг: lighttpd -tt -f $LMAIN"
+	pidof lighttpd >/dev/null || { say "lighttpd не запустился" >&2; return 1; }
 	# a pid proves little: Keenetic's firmware runs a lighttpd of its own. Our ports must answer (up to 5 s)
 	i=0
 	while [ -n "$(deaf_ports)" ] && [ "$i" -lt 5 ]; do sleep 1; i=$((i + 1)); done
 	d=$(deaf_ports)
-	[ -z "$d" ] || die "lighttpd запущен, но порт $d не слушает — проверьте конфиг: lighttpd -tt -f $LMAIN"
+	[ -z "$d" ] || { say "lighttpd запущен, но порт $d не слушает" >&2; return 1; }
 }
 
 apply_web() {
 	need_managed
 	mkdir -p "$CONF_DIR"
 	old=
+	shared=false
 	if [ -f "$LCONF" ]; then
-		old=/tmp/nfqws-ui-lighttpd.conf.prev
-		cp -p "$LCONF" "$old"
+		old=$(mktemp /tmp/nfqws-ui-lighttpd.XXXXXX) || die "не удалось сохранить конфиг lighttpd"
+		cp -p "$LCONF" "$old" || { rm -f "$old"; die "не удалось сохранить конфиг lighttpd"; }
+	elif foreign_main_port && pidof lighttpd >/dev/null; then
+		shared=true
 	fi
-	generate > "$LCONF.tmp" && mv "$LCONF.tmp" "$LCONF"
-	if ! out=$(lighttpd -tt -f "$LMAIN" 2>&1); then
-		if [ -n "$old" ]; then mv "$old" "$LCONF"; else rm -f "$LCONF"; fi
+	tmp=$LCONF.tmp.$$
+	if ! generate > "$tmp" || ! mv "$tmp" "$LCONF"; then
+		rm -f "$tmp" "$old"
+		die "не удалось записать конфиг lighttpd"
+	fi
+
+	# A valid config may still fail to bind. Keep the copy in /tmp until the ports answer.
+	attempted=false
+	if out=$(lighttpd -tt -f "$LMAIN" 2>&1); then
+		if restart_lighttpd; then
+			rm -f "$old"
+			return 0
+		fi
+		attempted=true
+	else
 		say "$out" >&2
-		die "lighttpd отклонил новый конфиг, прежний возвращён"
+	fi
+
+	if [ -z "$old" ]; then
+		rm -f "$LCONF" || die "не удалось удалить новый конфиг lighttpd"
+		if [ "$attempted" = true ] && [ "$shared" = true ]; then
+			svc lighttpd restart >/dev/null 2>&1 || die "не удалось перезапустить lighttpd без панели"
+		fi
+		die "не удалось применить конфиг lighttpd, проверьте: lighttpd -tt -f $LMAIN"
+	fi
+	# /tmp may be on another filesystem. Replace the active file by rename in its own directory.
+	if ! cp -p "$old" "$tmp" || ! mv "$tmp" "$LCONF"; then
+		rm -f "$tmp"
+		die "не удалось вернуть конфиг lighttpd, копия: $old"
 	fi
 	rm -f "$old"
-	restart_lighttpd
+	[ "$attempted" = true ] || die "lighttpd отклонил новый конфиг, прежний возвращён"
+	# web.json still holds the old ports. A manual config has its own listeners.
+	load
+	[ -f "$WEB_JSON" ] || detect_ports
+	restart_lighttpd || die "прежний конфиг возвращён, но lighttpd не запустился на прежних портах: lighttpd -tt -f $LMAIN"
+	die "не удалось применить новый конфиг, lighttpd работает с прежним"
 }
 
 # ---------- cron ----------
@@ -640,7 +672,7 @@ apply)
 adopt)
 	if [ "$MANAGED" = false ]; then
 		bak="$LCONF.bak-$(date +%Y%m%d-%H%M%S)"
-		mv "$LCONF" "$bak"
+		ln "$LCONF" "$bak" 2>/dev/null || cp -p "$LCONF" "$bak" || die "не удалось сохранить прежний конфиг"
 		say "Прежний конфиг сохранён: $bak"
 		MANAGED=true
 		[ "$PORT" = 90 ] && [ -n "$LEGACY_PORT" ] && TAKEOVER=true

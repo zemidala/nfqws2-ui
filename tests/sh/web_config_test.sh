@@ -1,0 +1,88 @@
+#!/bin/sh
+# Exercise the real config generator and port checks without touching a running service.
+set -eu
+cd "$(dirname "$0")/../.."
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+export NFQWS_UI_CONF_DIR="$work/ui" NFQWS_UI_LIGHTTPD="$work/lighttpd" NFQWS_UI_TEST=
+mkdir -p "$NFQWS_UI_LIGHTTPD/conf.d"
+sed '/^# uid, not the user name/,$d' src/bin/nfqws-ui-setup >"$work/setup-functions"
+. "$work/setup-functions"
+touch "$LMAIN"
+load
+PORT=8100 HTTPS_PORT=8443
+save
+generate >"$LCONF"
+cp "$LCONF" "$work/old"
+cp "$WEB_JSON" "$work/settings"
+
+sleep() { :; }
+lighttpd() { [ "$mode" != syntax ]; }
+pidof() { [ "$mode" != missing ] || [ "$PORT" = 8100 ]; }
+have() { [ "$1" = netstat ]; }
+netstat() {
+	echo 'tcp 0 0 0.0.0.0:8100'
+	echo 'tcp 0 0 0.0.0.0:8443'
+	echo 'tcp 0 0 0.0.0.0:8444'
+	[ "$mode" = silent ] || echo 'tcp 0 0 0.0.0.0:8101'
+}
+svc() {
+	[ "$2" = restart ] || return 0
+	if [ ! -f "$LCONF" ]; then echo shared >>"$work/calls"; return 0; fi
+	echo "$PORT $HTTPS_PORT" >>"$work/calls"
+	[ "$mode" != both ] && { [ "$mode" != restart ] || [ "$PORT" = 8100 ]; }
+}
+
+PORT=8101 HTTPS_PORT=8444
+for mode in syntax restart missing silent both; do
+	: >"$work/calls"
+	if (apply_web; save) >"$work/log" 2>&1; then
+		echo "unexpected success: $mode" >&2
+		exit 1
+	fi
+	cmp "$work/old" "$LCONF"
+	cmp "$work/settings" "$WEB_JSON"
+	if [ "$mode" = syntax ]; then
+		test ! -s "$work/calls"
+	else
+		printf '8101 8444\n8100 8443\n' | cmp - "$work/calls"
+	fi
+	case "$mode" in
+		silent) grep -q 'порт 8101' "$work/log" ;;
+		both) grep -q 'не запустился на прежних портах' "$work/log" ;;
+	esac
+done
+
+# Older installations may only have the include. A manual one is replaced only on adopt.
+rm "$WEB_JSON"
+mode=restart
+for kind in generated manual; do
+	if [ "$kind" = manual ]; then
+		sed '1d' "$work/old" >"$LCONF"
+		(load; test "$MANAGED" = false)
+	fi
+	cp "$LCONF" "$work/current"
+	: >"$work/calls"
+	if (apply_web; save) >"$work/log" 2>&1; then exit 1; fi
+	cmp "$work/current" "$LCONF"
+	test ! -f "$WEB_JSON"
+	printf '8101 8444\n8100 8443\n' | cmp - "$work/calls"
+done
+
+# The first install must leave other sites running without the failed include.
+rm "$LCONF"
+echo 'server.port = 8080' >"$LMAIN"
+mode=restart
+: >"$work/calls"
+if (apply_web) >"$work/log" 2>&1; then exit 1; fi
+test ! -f "$LCONF"
+printf '8101 8444\nshared\n' | cmp - "$work/calls"
+
+mode=ok
+: >"$work/calls"
+apply_web
+save
+grep -q ':8101"' "$LCONF"
+test "$(jget port)" = 8101
+test "$(cat "$work/calls")" = "8101 8444"
+echo 'ok: restore the previous lighttpd config and check the original ports'
