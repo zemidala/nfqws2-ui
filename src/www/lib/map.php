@@ -23,6 +23,7 @@ return array (
       2 => 'picks',
       3 => 'diag',
       4 => 'report',
+      5 => 'share',
     ),
     'asn_set' => array (
     ),
@@ -43,6 +44,7 @@ return array (
       13 => 'diag',
       14 => 'state',
       15 => 'report',
+      16 => 'share',
     ),
     'auto_clear' => array (
       0 => 'auto',
@@ -86,9 +88,13 @@ return array (
       8 => 'state',
     ),
     'community_get' => array (
-      0 => 'picks',
-      1 => 'refine',
-      2 => 'report',
+      0 => 'conf',
+      1 => 'check',
+      2 => 'picks',
+      3 => 'refine',
+      4 => 'diag',
+      5 => 'report',
+      6 => 'share',
     ),
     'conf_adapt' => array (
       0 => 'conf',
@@ -164,6 +170,7 @@ return array (
       9 => 'diag',
       10 => 'state',
       11 => 'report',
+      12 => 'share',
     ),
     'dns_get' => array (
       0 => 'dns',
@@ -453,6 +460,7 @@ return array (
       8 => 'diag',
       9 => 'state',
       10 => 'report',
+      11 => 'share',
     ),
     'monitor_set' => array (
     ),
@@ -529,6 +537,7 @@ return array (
       9 => 'diag',
       10 => 'state',
       11 => 'report',
+      12 => 'share',
     ),
     'problem_hide' => array (
     ),
@@ -537,11 +546,22 @@ return array (
       1 => 'adapt',
       2 => 'report',
     ),
-    'provider_detect' => array (
+    'provider_asn' => array (
       0 => 'picks',
       1 => 'report',
     ),
+    'provider_detect' => array (
+      0 => 'conf',
+      1 => 'check',
+      2 => 'picks',
+      3 => 'diag',
+      4 => 'report',
+      5 => 'share',
+    ),
     'provider_set' => array (
+      0 => 'picks',
+      1 => 'report',
+      2 => 'share',
     ),
     'remote_key' => array (
     ),
@@ -577,6 +597,7 @@ return array (
       20 => 'state',
       21 => 'report',
       22 => 'learn',
+      23 => 'share',
     ),
     'safe_confirm' => array (
       0 => 'fixes',
@@ -628,19 +649,21 @@ return array (
     ),
     'share_info' => array (
       0 => 'service',
-      1 => 'check',
-      2 => 'picks',
-      3 => 'diag',
-      4 => 'report',
-      5 => 'share',
+      1 => 'conf',
+      2 => 'check',
+      3 => 'picks',
+      4 => 'diag',
+      5 => 'report',
+      6 => 'share',
     ),
     'share_send' => array (
       0 => 'service',
-      1 => 'check',
-      2 => 'picks',
-      3 => 'diag',
-      4 => 'report',
-      5 => 'share',
+      1 => 'conf',
+      2 => 'check',
+      3 => 'picks',
+      4 => 'diag',
+      5 => 'report',
+      6 => 'share',
     ),
     'share_set' => array (
     ),

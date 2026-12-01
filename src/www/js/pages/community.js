@@ -67,6 +67,7 @@ function shareRelayDialog(x, s, el, info, { fail, body, send, bg }) {
   const err = h('div');
   send.disabled = false;
   send.onclick = async () => {
+    if (info.hosting && !await ask(`Отправить под AS${info.asn}?\n\nЭто сеть хостинга «${info.provider}», а не провайдер: похоже, роутер ходит в интернет через VPN или туннель. Находка попадёт в базу для этой сети, и абоненты вашего провайдера её не увидят.\n\nЛучше сначала указать провайдера вручную на странице «Стратегии сообщества».`, 'Всё равно отправить', '')) return;
     send.disabled = true;
     err.replaceChildren();
     try {
@@ -176,6 +177,48 @@ function contribPanel(sh) {
 
 const strategyLabel = (x) => x.name || x.steps.map((t) => t.replace('--lua-desync=', '').split(':')[0]).join(' + ');
 
+function asnEditor(cur, saved, detect, cancel) {
+  const input = h('input', { class: 'input mono', value: cur ? String(cur) : '', placeholder: '12389', inputmode: 'numeric', style: 'max-width:120px', 'aria-label': 'Номер AS провайдера' });
+  const found = h('div', { style: 'display:contents' });
+  let ok = null;
+  let seq = 0;
+  const save = btn('Сохранить', async () => {
+    if (!ok) return;
+    save.disabled = true;
+    const r = await guarded(() => api('provider_set', { asn: String(ok), lookup: true }));
+    save.disabled = false;
+    if (!r) return;
+    if (S.state?.ui) S.state.ui.provider = r.provider;
+    saved();
+  }, 'small primary', 'ok', { disabled: true });
+  const check = async () => {
+    const v = input.value.trim().replace(/^AS/i, '');
+    const my = ++seq;
+    ok = null;
+    save.disabled = true;
+    if (!/^\d{1,10}$/.test(v)) { found.replaceChildren(); return; }
+    const r = await api('provider_asn', { asn: v }).catch(() => null);
+    if (my !== seq) return;
+    if (r?.name) {
+      ok = r.asn;
+      save.disabled = false;
+      found.replaceChildren(h('div', { class: 'row sm' }, levelIcon('ok'), h('span', {}, `AS${r.asn} — `, h('b', { text: r.name }))));
+    } else if (r) {
+      found.replaceChildren(notice('warn', `Сети AS${v} нет`, 'Проверьте номер — возможно, ошибка в одной цифре.'));
+    } else {
+      found.replaceChildren(notice('warn', 'Не удалось проверить номер', 'RIPEstat не ответил — попробуйте ещё раз.'));
+    }
+  };
+  let t = null;
+  input.addEventListener('input', () => { clearTimeout(t); ok = null; seq++; save.disabled = true; t = setTimeout(check, 400); });
+  input.addEventListener('keydown', (e) => { if (e.key === 'Enter') { clearTimeout(t); check().then(() => save.click()); } else if (e.key === 'Escape') cancel(); });
+  setTimeout(() => { input.focus(); if (input.value) check(); }, 0);
+  return [h('div', { class: 'row' }, h('span', { class: 'sm muted', text: 'AS' }), input, save,
+    btn('Определить заново', detect, 'small ghost', 'search'), btn('Отмена', cancel, 'small ghost')),
+  found,
+  h('p', { class: 'sm muted', text: 'Нужен только номер — название сети подставится само. Номер видно на bgp.he.net или 2ip.ru, если открыть их с телефона или компьютера дома без VPN. Он сохранится на роутере и пойдёт в подбор и в базу вместо найденного.' })];
+}
+
 async function viewCommunity(main) {
   const site = h('input', { class: 'input mono grow', placeholder: 'сайт для проверки, например rutracker.org', autocapitalize: 'off', spellcheck: 'false', 'aria-label': 'Сайт для проверки', style: 'max-width:320px' });
   const body = h('div', { class: 'stack' }, spinner('Загружаю базу стратегий…'));
@@ -205,12 +248,19 @@ async function viewCommunity(main) {
         h('td', {}, h('div', { class: 'row acts-row' },
           btn('Проверить', () => test(x.steps, x.targets.find((t) => t.host)?.host), 'small', 'play', { title: 'Прогнать эту стратегию на сайте из поля выше (или на сайте, где она работала)' }),
           btn('', () => copyText(x.steps.join('\n')), 'small ghost', 'copy', { title: 'Скопировать', 'aria-label': 'Скопировать' }))))))));
-    const head = !d.asn
-      ? notice('warn', 'Провайдер не определён', 'Стратегии в базе разложены по провайдерам (номер AS). Роутер может узнать его у RIPEstat по вашему внешнему адресу — сам адрес никуда не сохраняется.',
-        btn('Определить', () => load({ detect: true }), 'small', 'search'))
+    const headBox = h('div', { style: 'display:contents' });
+    const edit = () => headBox.replaceChildren(...asnEditor(d.asn, () => load({ force: true }), () => load({ redetect: true }), () => headBox.replaceChildren(...view())));
+    const view = () => [!d.asn
+      ? notice('warn', 'Провайдер не определён', 'Стратегии в базе разложены по провайдерам (номер AS). Роутер может узнать его по своему адресу у провайдера или через RIPEstat — сам адрес никуда не сохраняется. Или впишите номер сами.',
+        h('div', { class: 'vc-act' }, btn('Определить', () => load({ detect: true }), 'small', 'search'), btn('Указать вручную', edit, 'small ghost', 'edit')))
       : h('div', { class: 'row' }, h('b', { text: `AS${d.asn}` }), d.provider ? h('span', { class: 'muted', text: d.provider }) : null, h('span', { class: 'grow' }),
         h('span', { class: 'sm muted', text: d.fetched ? 'база загружена ' + fmtDate(d.fetched) : '' }),
-        btn('Обновить', () => load({ force: true }), 'small', 'refresh'));
+        btn('Изменить', edit, 'small ghost', 'edit'), newTag('comm:asn'),
+        btn('Обновить', () => load({ force: true }), 'small', 'refresh')),
+      d.asn && d.hosting ? notice('warn', 'Похоже, это не провайдер, а VPN или туннель', 'Запросы роутера уходят в интернет через сеть хостинга, поэтому здесь показаны стратегии для неё, а не для вашего провайдера, и ваши находки ушли бы в базу под этой сетью. Укажите номер AS вашего провайдера — название подставится само.',
+        h('div', { class: 'vc-act' }, btn('Указать провайдера', edit, 'small', 'edit'))) : null];
+    headBox.replaceChildren(...view());
+    const head = headBox;
     const link = (href, text) => h('a', { href, target: '_blank', rel: 'noopener', text });
     const whole = d.page ? h('p', { class: 'sm muted' }, d.total ? `Во всей базе ${plural(d.total, 'стратегия', 'стратегии', 'стратегий')} для ${plural(d.providers || 0, 'провайдера', 'провайдеров', 'провайдеров')}. ` : '',
       d.mine ? [link(d.mine, `AS${d.asn} на GitHub`), ' · '] : null, link(d.page, 'все провайдеры')) : null;

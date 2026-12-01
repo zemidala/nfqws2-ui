@@ -151,6 +151,15 @@ function shareStateSave(array $s): void
   putSafe(SHARE_STATE, json_encode($s, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
 }
 
+function shareForgetQueue(): void
+{
+  $st = shareState();
+  if ($st['queue']) {
+    $st['queue'] = [];
+    shareStateSave($st);
+  }
+}
+
 // after a pick: strategies from the base that opened the site every time — «works» marks for the next daily send
 function shareQueueWorks(array $status): void
 {
@@ -219,7 +228,7 @@ function shareLearned(array &$st): array
 // Daily, only with «help the base»: learned strategies and the queued «works» marks, at most SHARE_DAILY_MAX
 function shareDaily(): void
 {
-  if (!shareRelay() || !uiSettings()['share']['auto']) {
+  if (!shareRelay() || !uiSettings()['share']['auto'] || asnIsHosting(myAsn(false))) {
     return;
   }
   $st = shareState();

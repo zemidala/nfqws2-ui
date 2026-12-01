@@ -180,22 +180,91 @@ function communityIndex(bool $force = false): ?array
   return $c;
 }
 
-// Провайдер по внешнему адресу (RIPEstat); сам адрес никуда не сохраняется и не показывается
-function providerDetect(): ?array
+const HOSTING_RE = '/\b(CLOUD|HOSTING|VPS|DATA ?CENT(?:ER|RE)|SERVERS?|COLO(?:CATION)?|DEDICATED|COMPUTE|VPN)\b/i';
+
+function asnHosting(string $name): bool
 {
-  $ip = ripe('whats-my-ip')['ip'] ?? null;
-  $asn = $ip ? (int)(ripe('network-info', $ip)['asns'][0] ?? 0) : 0;
+  return $name !== '' && (bool)preg_match(HOSTING_RE, $name);
+}
+
+function asHolder(int $asn): ?string
+{
+  if ($asn <= 0) {
+    return '';
+  }
+  $file = CACHE_DIR . '/as-holder.json';
+  $c = json_decode((string)@file_get_contents($file), true);
+  $c = is_array($c) ? $c : [];
+  if (!isset($c[$asn]) || time() - $c[$asn][1] > 30 * 86400) {
+    $d = ripe('as-overview', "AS$asn", 8);
+    if ($d === null) {
+      return null;
+    }
+    $c[$asn] = [(string)($d['holder'] ?? ''), time()];
+    @mkdir(CACHE_DIR, 0700, true);
+    @file_put_contents($file, json_encode($c, JSON_UNESCAPED_UNICODE));
+  }
+  return $c[$asn][0];
+}
+
+function asnIsHosting(int $asn): bool
+{
+  return asnHosting((string)asHolder($asn));
+}
+
+function wanPublicIp(): ?string
+{
+  $ifs = array_filter(preg_split('/\s+/', trim(confValues()['ISP_INTERFACE'] ?? '')));
+  if (preg_match('/\bdev (\S+)/', (string)shell_exec('ip -4 route show default 2>/dev/null'), $m)) {
+    $ifs[] = $m[1];
+  }
+  foreach (array_unique($ifs) as $if) {
+    if (!preg_match('/^[A-Za-z0-9_.@-]{1,32}$/', $if)) {
+      continue;
+    }
+    preg_match_all('/\binet (\d+\.\d+\.\d+\.\d+)/', (string)shell_exec('ip -4 -o addr show dev ' . escapeshellarg($if) . ' 2>/dev/null'), $mm);
+    foreach ($mm[1] as $ip) {
+      if (isIp4($ip) && !ipReserved($ip)) {
+        return $ip;
+      }
+    }
+  }
+  return null;
+}
+
+function providerName(string $holder): string
+{
+  return preg_match('/^[^\x00-\x1f"`$\\\\]{0,80}/u', $holder, $m) ? $m[0] : '';
+}
+
+// Провайдер по внешнему адресу (RIPEstat); сам адрес никуда не сохраняется и не показывается
+function providerDetect(bool $explicit = false): ?array
+{
+  $asn = 0;
+  $via = 'wan';
+  $ip = wanPublicIp();
+  if ($ip !== null) {
+    $asn = (int)(ripe('network-info', $ip)['asns'][0] ?? 0);
+  }
+  if (!$asn) {
+    $via = 'ripe';
+    $ip = ripe('whats-my-ip')['ip'] ?? null;
+    $asn = $ip ? (int)(ripe('network-info', $ip)['asns'][0] ?? 0) : 0;
+  }
   if (!$asn) {
     return null;
   }
-  $holder = (string)(ripe('as-overview', "AS$asn")['holder'] ?? '');
+  $holder = (string)asHolder($asn);
   $s = uiSettings();
+  if ($s['provider_asn'] !== $asn) {
+    shareForgetQueue();
+  }
   $s['provider_asn'] = $asn;
-  if ($s['provider'] === '' && $holder !== '') {
-    $s['provider'] = preg_match('/^[^\x00-\x1f"`$\\\\]{0,80}/u', $holder, $m) ? $m[0] : '';
+  if ($holder !== '' && ($explicit || $s['provider'] === '')) {
+    $s['provider'] = providerName($holder);
   }
   saveUiSettings($s);
-  return ['provider' => $holder, 'asn' => $asn];
+  return ['provider' => $holder, 'asn' => $asn, 'via' => $via, 'hosting' => asnHosting($holder)];
 }
 
 // AS провайдера: из настроек; $detect — если не задан, определить (запрос к RIPEstat)

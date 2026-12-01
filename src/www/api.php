@@ -1425,20 +1425,38 @@ switch ($cmd) {
     respond(['ok' => true]);
 
   case 'provider_detect':
-    $p = providerDetect();
+    $p = providerDetect(true);
     if (!$p || $p['provider'] === '') {
-      fail('Не удалось определить провайдера — впишите название вручную');
+      fail('Не удалось определить провайдера — впишите номер AS вручную');
     }
     respond($p);   // внешний адрес наружу интерфейса не отдаём
 
   case 'provider_set':
     $s = uiSettings();
+    $was = (int)$s['provider_asn'];
     $s['provider'] = preg_match('/^[^\x00-\x1f"`$\\\\]{0,80}/u', trim((string)($in['provider'] ?? '')), $pm) ? $pm[0] : '';
     if (isset($in['asn'])) {
       $s['provider_asn'] = preg_match('/^(?:AS)?(\d{1,10})$/i', trim((string)$in['asn']), $am) && (int)$am[1] < 4294967296 ? (int)$am[1] : 0;
+      if (!empty($in['lookup']) && $s['provider_asn']) {
+        $n = asHolder($s['provider_asn']);
+        $n === null && fail('RIPEstat не ответил — попробуйте ещё раз');
+        $n === '' && fail("Сети AS{$s['provider_asn']} нет — проверьте номер");
+        $s['provider'] = providerName($n);
+      }
+    }
+    if ((int)$s['provider_asn'] !== $was) {
+      shareForgetQueue();
     }
     saveUiSettings($s);
-    respond(['provider' => $s['provider'], 'asn' => $s['provider_asn']]);
+    respond(['provider' => $s['provider'], 'asn' => $s['provider_asn'], 'hosting' => asnIsHosting((int)$s['provider_asn'])]);
+
+  case 'provider_asn':
+    session_write_close();
+    $a = preg_match('/^(?:AS)?(\d{1,10})$/i', trim($str('asn')), $am) && (int)$am[1] > 0 && (int)$am[1] < 4294967296 ? (int)$am[1] : 0;
+    $a || fail('Номер AS — только цифры');
+    $n = asHolder($a);
+    $n === null && fail('RIPEstat не ответил — попробуйте ещё раз');
+    respond(['asn' => $a, 'name' => $n, 'hosting' => asnHosting($n)]);
 
   case 'seen_mark':
     // открытые новые функции: метка «новое» у них больше не показывается
@@ -1458,7 +1476,7 @@ switch ($cmd) {
 
   case 'community_get':
     session_write_close();
-    $asn = myAsn(!empty($in['detect']));
+    $asn = !empty($in['redetect']) ? (int)(providerDetect(true)['asn'] ?? myAsn(false)) : myAsn(!empty($in['detect']));
     $d = $asn ? communityLoad($asn, !empty($in['force'])) : ['items' => [], 'fetched' => 0, 'error' => null];
     $idx = communityIndex(!empty($in['force']));
     $items = $d['items'];
@@ -1469,7 +1487,7 @@ switch ($cmd) {
     }
     unset($x);
     usort($items, fn($a, $b) => [$a['skipped'], $b['fresh'], $b['reports'] - $b['fails'], $b['last']] <=> [$b['skipped'], $a['fresh'], $a['reports'] - $a['fails'], $a['last']]);
-    respond(['asn' => $asn, 'provider' => uiSettings()['provider'], 'fetched' => $d['fetched'], 'error' => $d['error'],
+    respond(['asn' => $asn, 'provider' => uiSettings()['provider'], 'hosting' => asnIsHosting($asn), 'fetched' => $d['fetched'], 'error' => $d['error'],
       'total' => $idx['total'] ?? null, 'providers' => $idx['providers'] ?? null, 'items' => $items, 'repo' => COMMUNITY_REPO,
       'page' => COMMUNITY_REPO . '/blob/main/STRATEGIES.md', 'mine' => $items ? COMMUNITY_REPO . "/blob/main/providers/AS$asn.md" : null]);
 
@@ -1478,7 +1496,7 @@ switch ($cmd) {
     session_write_close();
     $host = cleanHost($str('host'));
     $asn = myAsn(true);
-    respond(['asn' => $asn, 'provider' => uiSettings()['provider'], 'target_asn' => validHost($host) && !isIp($host) ? hostAsn($host) : null,
+    respond(['asn' => $asn, 'provider' => uiSettings()['provider'], 'hosting' => asnIsHosting($asn), 'target_asn' => validHost($host) && !isIp($host) ? hostAsn($host) : null,
       'nfqws2' => (string)packageVersion('nfqws2-keenetic'), 'ui' => UI_VERSION, 'repo' => COMMUNITY_REPO,
       // through the relay: whether it is set up, whether the site's name may go, what this router has set
       'relay' => shareRelay(), 'host_known' => validHost($host) && shareRelay() ? shareHostKnown($host) : false,
