@@ -22,10 +22,24 @@ function findPid(): ?int { return $GLOBALS['pid']; }
 function putSafe(string $path, string $data, bool $preserve = false): bool
 {
   $GLOBALS['written'][$path] = $data;
-  return true;
+  return $path !== PENDING_FILE || file_put_contents($path, $data) !== false;
 }
 
+$beforeBoot = ['state' => 'checking', 'boot' => 'boot-one', 'deadline' => time() + 180];
+if (dirname(PENDING_FILE) !== UI_CONF_DIR || pendingDue($beforeBoot, 60, 'boot-one')
+  || !pendingDue($beforeBoot, 60, 'boot-two') || pendingDue(['state' => 'confirmed'] + $beforeBoot, 60, 'boot-two')) {
+  throw new RuntimeException('A reboot should expire only an unconfirmed restart');
+}
+
+mkdir(UI_CONF_DIR, 0700, true);
 try {
+  if (!pendingSave($beforeBoot) || pendingGet() !== $beforeBoot) {
+    throw new RuntimeException('Pending restart should survive a fresh read from disk');
+  }
+  $expired = ['deadline' => time() - 3] + $beforeBoot;
+  if (!pendingDue($expired, 0, 'boot-one') || pendingDue($expired, 60, 'boot-one')) {
+    throw new RuntimeException('The deadline and the cron grace period should be respected');
+  }
   $conf = CONF_DIR . '/nfqws2.conf';
   $old = "TCP_PORTS=443\n";
   foreach ([[null, 'new'], [$old, 'failed'], [$old, 'old'], [$old, 'new']] as [$previous, $restart]) {
@@ -39,6 +53,7 @@ try {
     }
   }
 } finally {
+  @unlink(PENDING_FILE);
   if (is_dir(UI_CONF_DIR)) {
     rmdir(UI_CONF_DIR);
   }

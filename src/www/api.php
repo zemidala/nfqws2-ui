@@ -792,6 +792,10 @@ switch ($cmd) {
     respond(['files' => $changed, 'note' => $u['note'], 'conf' => in_array('nfqws2.conf', $changed, true)]);
 
   case 'safe_restart':
+    $lock = pendingLock();
+    if (!$lock) {
+      fail('Не удалось открыть журнал перезапуска', 500);
+    }
     if (($cur = pendingGet()) && in_array($cur['state'], ['checking', 'waiting'], true)) {
       fail('Проверка уже идёт');
     }
@@ -807,10 +811,19 @@ switch ($cmd) {
     $p = ['id' => bin2hex(random_bytes(4)), 'state' => 'checking', 'T' => $T, 'versions' => rollbackVersions($T), 'started' => time(),
       'deadline' => time() + $minutes * 60, 'before' => $before, 'checks' => null, 'mem' => memFreeMb()];
     $p['mem_low'] = $p['mem'] !== null && $p['mem'] < LOWMEM_RESTART_MB;
-    pendingSave($p);
+    $p['boot'] = pendingBoot();
+    if (!pendingSave($p)) {
+      fail('Не удалось сохранить данные для отката. Перезапуск отменён.', 500);
+    }
+    // Start the deadline before the site checks so a slow or killed worker cannot postpone rollback.
+    exec('(sleep ' . ($minutes * 60) . '; env -i PATH=' . JOB_PATH . ' NFQWS_UI_CLI=guard_deadline php-cgi -q -f ' . escapeshellarg(API_FILE) . ' >/dev/null 2>&1) >/dev/null 2>&1 &');
     [$rc, $out, $fixed] = serviceRun('restart');
+    if ($rc !== 0) {
+      doRollback($p, 'nfqws2 не перезапустился');
+      fail($p['error'] ?? 'Не удалось перезапустить nfqws2 — изменения откачены.', 500);
+    }
     exec('(env -i PATH=' . JOB_PATH . ' NFQWS_UI_CLI=guard php-cgi -q -f ' . escapeshellarg(API_FILE) . ' >/dev/null 2>&1 &)');
-    respond(['ok' => $rc === 0, 'output' => $out, 'fixed' => $fixed, 'files' => array_map('basename', array_keys($p['versions']))]);
+    respond(['ok' => true, 'output' => $out, 'fixed' => $fixed, 'files' => array_map('basename', array_keys($p['versions']))]);
 
   case 'pending_get':
     // Опрос плашки «проверяю сайты»: раньше раз в 3 с шёл полный state — самый тяжёлый запрос
@@ -818,17 +831,33 @@ switch ($cmd) {
     respond(['pending' => pendingView(), 'now' => time()]);
 
   case 'safe_confirm':
-    $p = pendingGet();
-    if ($p && in_array($p['state'], ['checking', 'waiting'], true)) {
-      $p['state'] = 'confirmed';
-      $p['finished'] = time();
-      pendingSave($p);
+    $lock = pendingLock();
+    if (!$lock) {
+      fail('Не удалось открыть журнал перезапуска', 500);
     }
-    @mkdir(UI_CONF_DIR, 0755, true);
-    file_put_contents(CONFIRM_FILE, json_encode(['ts' => time()]));
+    $p = pendingGet();
+    if (!$p || !in_array($p['state'], ['checking', 'waiting'], true)) {
+      fail('Проверка уже завершилась', 409);
+    }
+    if (pendingDue($p, 0, pendingBoot())) {
+      doRollback($p, 'подтверждение пришло после окончания проверки');
+      fail('Срок подтверждения прошёл');
+    }
+    $p['state'] = 'confirmed';
+    $p['finished'] = time();
+    if (!putSafe(CONFIRM_FILE, json_encode(['ts' => $p['finished']]))) {
+      fail('Не удалось записать рабочее состояние', 500);
+    }
+    if (!pendingSave($p)) {
+      fail('Не удалось подтвердить изменения', 500);
+    }
     respond(['ok' => true]);
 
   case 'safe_rollback':
+    $lock = pendingLock();
+    if (!$lock) {
+      fail('Не удалось открыть журнал перезапуска', 500);
+    }
     // Откат сейчас: к состоянию до изменений (во время проверки) или к последнему подтверждённому
     $p = pendingGet();
     if (!$p || !in_array($p['state'], ['checking', 'waiting', 'rollback_failed'], true)) {

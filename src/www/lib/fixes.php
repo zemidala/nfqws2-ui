@@ -206,7 +206,7 @@ function restoreVersions(array $versions, string $note, ?string $undoOf = null):
 
 // ---------- перезапуск с проверкой и автооткатом ----------
 
-const PENDING_FILE = '/tmp/nfqws-ui-pending.json';
+define('PENDING_FILE', UI_CONF_DIR . '/pending-restart.json');
 define('CONFIRM_FILE', UI_CONF_DIR . '/confirmed.json');
 
 // Момент последнего подтверждённого рабочего состояния: подтверждение пользователя или запуск nfqws2
@@ -262,13 +262,40 @@ function initialVersions(): ?array
 
 function pendingGet(): ?array
 {
-  $p = json_decode((string)@file_get_contents(PENDING_FILE), true);
+  $file = PENDING_FILE;
+  if (!file_exists($file)) {
+    // An upgrade can leave an in-flight check in the previous version’s state file.
+    $legacy = '/tmp/nfqws-ui-pending.json';
+    $st = @lstat($legacy);
+    if ($st && $st['uid'] === getmyuid() && ($st['mode'] & 0170022) === 0100000) {
+      $file = $legacy;
+    }
+  }
+  $p = json_decode((string)@file_get_contents($file), true);
   return is_array($p) ? $p : null;
 }
 
-function pendingSave(array $p): void
+function pendingSave(array $p): bool
 {
-  putSafe(PENDING_FILE, json_encode($p, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
+  return putSafe(PENDING_FILE, json_encode($p, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
+}
+
+function pendingBoot(): string
+{
+  return trim((string)@file_get_contents('/proc/sys/kernel/random/boot_id'));
+}
+
+function pendingDue(array $p, int $grace, string $boot): bool
+{
+  return in_array($p['state'], ['checking', 'waiting'], true)
+    && (($boot !== '' && !empty($p['boot']) && $p['boot'] !== $boot) || time() >= (int)$p['deadline'] + $grace);
+}
+
+function pendingLock(int $mode = LOCK_EX)
+{
+  @mkdir(UI_CONF_DIR, 0700, true);
+  $l = @fopen(UI_CONF_DIR . '/.pending-restart.lock', 'ce');
+  return $l && flock($l, $mode) ? $l : null;
 }
 
 function doRollback(array &$p, string $reason): void
@@ -309,10 +336,11 @@ function guardJob(): void
   if (!$p || $p['state'] !== 'checking') {
     return;
   }
+  $id = $p['id'];
   set_time_limit(1200);
   sleep(6);
   $p = pendingGet();
-  if (!$p || $p['state'] !== 'checking') {
+  if (!$p || $p['id'] !== $id || $p['state'] !== 'checking') {
     return;
   }
   $running = findPid() !== null;
@@ -336,41 +364,40 @@ function guardJob(): void
     }
     $checks[] = ['host' => $host, 'ok' => $r['ok'], 'ms' => $r['ms'], 'reason' => $r['reason'], 'was_ok' => $before, 'regressed' => $before === 1 && !$r['ok']];
   }
-  if (!$ours()) {
+  $lock = pendingLock();
+  if (!$lock || !$ours()) {
     return;
   }
   $p['checks'] = $checks;
   $p['running'] = $running;
-  $p['state'] = 'waiting';
-  pendingSave($p);
   if (!$running) {
     doRollback($p, 'nfqws2 не запустился');
-    return;
+  } else {
+    $p['state'] = 'waiting';
+    pendingSave($p);
   }
-  // Срок ждёт оболочка со sleep, а не этот процесс: PHP занимает 10–15 МБ, и на роутере со 128 МБ три минуты
-  // ожидания вместе с открытой страницей уводили память в ноль (NFQ-L130)
-  $left = max(1, $p['deadline'] - time());
-  exec('(sleep ' . $left . '; env -i PATH=' . JOB_PATH . ' NFQWS_UI_CLI=guard_deadline php-cgi -q -f ' . escapeshellarg(API_FILE) . ' >/dev/null 2>&1) >/dev/null 2>&1 &');
+  fclose($lock);
 }
 
-// Откат, если срок вышел, а изменения так и не подтвердили. $grace — запас после срока: оболочка со sleep
-// откатывает ровно в срок (0), а state и cron — только если она не справилась (задание убила нехватка памяти)
+// The config survives reboot, but the timer does not. Recover on the first cron or UI check.
 function pendingExpire(int $grace): void
 {
   $p = pendingGet();
-  if (!$p || !in_array($p['state'], ['checking', 'waiting'], true) || time() < (int)($p['deadline'] ?? 0) + $grace) {
+  $boot = pendingBoot();
+  if (!$p || !pendingDue($p, $grace, $boot)) {
     return;
   }
-  $l = @fopen('/tmp/nfqws-ui-pending.lock', 'c');
-  if (!$l || !flock($l, LOCK_EX | LOCK_NB)) {
-    return;   // откатывает другой процесс
+  $lock = pendingLock(LOCK_EX | LOCK_NB);
+  if (!$lock) {
+    return;
   }
   $p = pendingGet();
-  if ($p && in_array($p['state'], ['checking', 'waiting'], true) && time() >= (int)($p['deadline'] ?? 0) + $grace) {
-    doRollback($p, $p['state'] === 'checking' ? 'проверка сайтов не завершилась (возможно, роутеру не хватило памяти)'
-      : 'изменения не подтверждены за отведённое время');
+  if ($p && pendingDue($p, $grace, $boot)) {
+    $rebooted = $boot !== '' && !empty($p['boot']) && $p['boot'] !== $boot;
+    doRollback($p, $rebooted ? 'роутер перезагрузился до подтверждения'
+      : ($p['state'] === 'checking' ? 'проверка сайтов не завершилась' : 'изменения не подтверждены за отведённое время'));
   }
-  flock($l, LOCK_UN);
+  fclose($lock);
 }
 
 // Состояние проверки для страницы — без списка версий и прежних итогов
@@ -381,7 +408,7 @@ function pendingView(): ?array
     return null;
   }
   $p['files'] = array_map('basename', array_keys($p['versions'] ?? []));
-  unset($p['versions'], $p['before']);
+  unset($p['versions'], $p['before'], $p['boot']);
   return $p;
 }
 
