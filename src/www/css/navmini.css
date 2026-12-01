@@ -6,7 +6,7 @@
   :root[data-layout="menu"]:not([data-simple]) .nav-mini { display: flex; align-items: center; gap: 8px; width: 100%; margin-top: var(--sp-3); padding: 12px 16px; border: 0; border-top: 1px solid var(--line); background: none; color: var(--accent-ink); font: inherit; font-size: var(--fs-md); cursor: pointer; text-align: left; }
   :root[data-layout="menu"]:not([data-simple]) .nav-mini:hover { background: var(--soft); }
   :root[data-navmini][data-layout="menu"]:not([data-simple]) { --side-w: 64px !important; }
-  :root[data-navmini][data-layout="menu"]:not([data-simple]) #side { overflow: visible; }
+  :root[data-navmini][data-layout="menu"]:not([data-simple]) #side { overflow: visible; z-index: 25; }
   :root[data-navmini]:not([data-simple]) .mnav { padding: 8px 0; }
   :root[data-navmini]:not([data-simple]) .mnav .nh-t, :root[data-navmini]:not([data-simple]) .mtop .nm, :root[data-navmini]:not([data-simple]) .mtop .tail, :root[data-navmini]:not([data-simple]) .mtop .tag { display: none; }
   :root[data-navmini]:not([data-simple]) .nav-h > svg, :root[data-navmini]:not([data-simple]) .mnav .k-ic { display: inline-flex; }
