@@ -1203,11 +1203,18 @@ switch ($cmd) {
     historyScan('auto');
     $idx = array_reverse(snapIndex());
     $cur = snapHashes();
+    $dest = remoteDest(remoteCfg());
+    $on = remoteOn();
     $rbSnap = nfqUpdData()['result']['snap'] ?? null;
     foreach ($idx as &$e) {
       // что отличается от текущего состояния; у снимков только на NAS хешей нет — неизвестно
       $e['local'] = $e['local'] ?? true;
-      $e['remote'] = !empty($e['remote']);
+      $remote = snapOnNas($e, $dest);
+      $e['remote_unknown'] = !$remote && snapLegacyOnNas($e, $dest);
+      $e['remote_elsewhere'] = !$remote && !$e['remote_unknown'] && snapHasNas($e);
+      $e['remote'] = $remote;
+      $e['available'] = $e['local'] || ($on && ($remote || $e['remote_unknown']));
+      unset($e['remote_dests'], $e['remote_legacy']);
       $e['partial'] = ROOT && empty($e['full']);   // Keenetic, до 1.15.4: без конфига и списков
       $e['rollback'] = $e['id'] === $rbSnap;   // nfqws2 rollback restores config and lists from it
       unset($e['full']);
@@ -1230,7 +1237,7 @@ switch ($cmd) {
   // Копии на NAS: настройки, ключ, проверка связи, отправка сейчас
   case 'remote_set':
     $s = uiSettings();
-    $r = $s['snapshots']['remote'];
+    $old = $r = $s['snapshots']['remote'];
     $host = trim($str('host'));
     $user = trim($str('user'));
     $dir = rtrim(trim($str('dir')), '/');
@@ -1240,6 +1247,9 @@ switch ($cmd) {
     $r = array_merge($r, ['host' => $host, 'user' => $user, 'dir' => $dir, 'port' => max(1, min(65535, (int)($in['port'] ?? 22))),
       'enabled' => !empty($in['enabled']), 'keep_local' => max(1, min(50, (int)($in['keep_local'] ?? $r['keep_local'])))]);
     ($r['enabled'] && ($host === '' || $user === '')) && fail('Чтобы включить отправку, укажите адрес и пользователя');
+    if (remoteDest($old) !== remoteDest($r) && !snapRememberNas($old)) {
+      fail('Не удалось сохранить привязку старых снимков к NAS', 500);
+    }
     $s['snapshots']['remote'] = $r;
     saveUiSettings($s);
     remoteKick();
@@ -1256,13 +1266,10 @@ switch ($cmd) {
     $c = remoteCfg();
     ($c['host'] !== '' && $c['user'] !== '') || fail('Сначала укажите адрес и пользователя');
     is_file(REMOTE_KEY) || fail('Сначала создайте ключ роутера');
-    [$ok, $msg] = remoteCall('ping', '', null, null, 20);
-    if (!$ok || trim($msg) !== 'ok') {
-      $hint = preg_match('/denied|authenticat/i', $msg) ? ' — ключ роутера не добавлен на NAS или добавлен не тому пользователю'
-        : (preg_match('/refused|timed out|нет ответа|No route|unreachable/i', $msg) ? ' — NAS не отвечает по ssh: адрес, порт, включён ли SSH' : '');
-      fail('Нет связи: ' . trim($msg) . $hint);
+    if (($error = remoteCheck($c)) !== null) {
+      fail('Нет связи: ' . $error);
     }
-    [$ok, $list] = remoteCall('list', '', null, null, 20);
+    [$ok, $list] = remoteCall('list', '', null, null, 20, $c);
     respond(['ok' => true, 'count' => $ok ? count(array_filter(explode("
 ", trim($list)))) : null]);
 
@@ -1314,7 +1321,7 @@ switch ($cmd) {
       $freed += is_file($f) ? filesize($f) : 0;
       @unlink($f);
       $deleted++;
-      if (!empty($e['remote'])) {
+      if (snapHasNas($e)) {
         $e['local'] = false;
         unset($e['files'], $e['pinned']);
         $keep[] = $e;
