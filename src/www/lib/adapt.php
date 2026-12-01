@@ -271,12 +271,13 @@ function lintValues(array $raw, string $text, array $exp, bool $checkBinary): ar
     $issues[] = ['var' => $var, 'tok' => $tok, 'level' => $level, 'msg' => $msg] + ($fix ? ['fix' => $fix] : []) + ($at ? ['at' => $at] : []);
   };
 
-  // Переменная присвоена несколько раз (VAR="$VAR --new …"): nfqws2 получит всё, а интерфейс видит и меняет
-  // только последнее присваивание — кнопки, меняющие её, откажут, чтобы не потерять остальные части
+  // A plain assignment replaces the earlier value. A self-reference still needs the full editor.
   foreach (ARG_VARS as $var) {
-    if (preg_match_all('/^[ \t]*' . $var . '=/m', $text) > 1) {
-      $add($var, null, 'warning', "$var присвоена в конфиге несколько раз ($var=\"\$$var …\"). nfqws2 получит все части, но интерфейс видит только последнюю: "
-        . 'профили из остальных частей в конструкторе не показываются, а «Применить», «Добавить профиль» и правки этой переменной откажут. Соберите всё в одно присваивание, профили — через --new.');
+    if (preg_match_all('/^[ \t]*(?:export[ \t]+)?' . $var . '=/m', $text) > 1) {
+      $self = preg_match('/\$\{?' . $var . '\b/', $raw[$var] ?? '');
+      $add($var, null, 'warning', "$var присвоена в конфиге несколько раз. " . ($self
+        ? 'Соберите части в одно присваивание через --new в «Конфиге целиком», чтобы их можно было править кнопками.'
+        : 'При запуске используется последнее присваивание.'));
     }
   }
 

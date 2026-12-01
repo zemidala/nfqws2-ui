@@ -241,15 +241,16 @@ function learnConvert(string $var, int $n): string
 // the spaces in front of the i-th argument of a variable when it starts its own line; null — it shares a line
 function tokenIndent(string $text, string $var, int $i): ?string
 {
-  if (!preg_match('/^' . preg_quote($var, '/') . '="([^"]*)"/m', $text, $m, PREG_OFFSET_CAPTURE)) {
+  $m = confVarMatch($text, $var);
+  if (!$m || ($val = confQuotedValue($m[0])) === null) {
     return null;
   }
-  preg_match_all('/\S+/', preg_replace('/\\\\(?=[ \t]*\r?\n)/', ' ', $m[1][0]), $tm, PREG_OFFSET_CAPTURE);
+  preg_match_all('/\S+/', preg_replace('/\\\\(?=[ \t]*\r?\n)/', ' ', $val), $tm, PREG_OFFSET_CAPTURE);
   $off = $tm[0][$i][1] ?? null;
   if ($off === null) {
     return null;
   }
-  $before = substr($m[1][0], 0, $off);
+  $before = substr($val, 0, $off);
   $nl = strrpos($before, "\n");
   $lead = $nl === false ? null : substr($before, $nl + 1);
   return $lead !== null && trim($lead) === '' ? $lead : null;

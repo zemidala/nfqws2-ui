@@ -19,12 +19,13 @@ function blobFiles(): array
 // $new === null — удалить аргумент вместе с пробелами перед ним.
 function editTokenInText(string $text, string $var, int $i, ?string $new): string
 {
-  if (!preg_match('/^' . preg_quote($var, '/') . '="([^"]*)"/m', $text, $m, PREG_OFFSET_CAPTURE)) {
+  $m = confVarMatch($text, $var);
+  if (!$m || ($val = confQuotedValue($m[0])) === null) {
     fail("Переменная $var не найдена");
   }
-  $base = $m[1][1];
+  $base = $m[1] + 1;
   // «\» перед переводом строки — перенос, а не аргумент (см. tokens()); длина не меняется — смещения те же
-  preg_match_all('/\S+/', preg_replace('/\\\\(?=[ \t]*\r?\n)/', ' ', $m[1][0]), $tm, PREG_OFFSET_CAPTURE);
+  preg_match_all('/\S+/', preg_replace('/\\\\(?=[ \t]*\r?\n)/', ' ', $val), $tm, PREG_OFFSET_CAPTURE);
   if (!isset($tm[0][$i])) {
     fail('Замечание устарело — обновите страницу');
   }
@@ -56,13 +57,13 @@ function ctype_space_(string $c): bool
 // Дописывает аргумент в конец многострочной переменной, повторяя отступ её строк
 function appendTokenInText(string $text, string $var, string $tok): string
 {
-  if (!preg_match('/^' . preg_quote($var, '/') . '="([^"]*)"/m', $text, $m, PREG_OFFSET_CAPTURE)) {
-    return confSetVar($text, $var, $tok);
+  $m = confVarMatch($text, $var);
+  if (!$m || ($val = confQuotedValue($m[0])) === null) {
+    return confSetVar($text, $var, trim(($m[0] ?? '') . ' ' . $tok));
   }
-  $val = $m[1][0];
   $indent = preg_match('/\n([ \t]*)\S[^\n]*$/', $val, $im) ? $im[1] : str_repeat(' ', strlen($var) + 2);
   $insert = trim($val) === '' ? $tok : "\n" . $indent . $tok;
-  $pos = $m[1][1] + strlen(rtrim($val));
+  $pos = $m[1] + 1 + strlen(rtrim($val));
   return substr($text, 0, $pos) . $insert . substr($text, $pos);
 }
 

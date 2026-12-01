@@ -1,9 +1,13 @@
 <?php
 // Offline draft parsing: php tests/php/conf_test.php
 define('API_FILE', __FILE__);
-const CONF_VARS = ['NFQWS_ARGS_CUSTOM', 'NFQWS_EXTRA_ARGS', 'MODE_LIST', 'LOG_LEVEL'];
+const CONF_VARS = ['NFQWS_ARGS_CUSTOM', 'NFQWS_EXTRA_ARGS', 'MODE_LIST', 'LOG_LEVEL', 'TCP_PORTS'];
+const UI_CONF_DIR = __DIR__;
+const CONF_DIR = __DIR__;
 require __DIR__ . '/../../src/www/lib/conf.php';
 require __DIR__ . '/../../src/www/lib/adapt.php';
+require __DIR__ . '/../../src/www/lib/fixes.php';
+require __DIR__ . '/../../src/www/lib/learn.php';
 
 $text = <<<'CONF'
 # A multiline value followed by a reference to the previous assignment.
@@ -52,5 +56,30 @@ foreach ([false, true] as $checkBinary) {
   if ($result['dry_run'] !== null || !str_contains($result['issues'][0]['msg'], 'Строка 1')) {
     throw new RuntimeException('An unsupported draft or import must stop before shell and binary checks');
   }
+}
+$ports = "TCP_PORTS=80\nTCP_PORTS=443 # https\n";
+$changed = confSetVar($ports, 'TCP_PORTS', '8443');
+if ($changed !== "TCP_PORTS=80\nTCP_PORTS=8443 # https\n" || confParse($changed)['TCP_PORTS'] !== '8443') {
+  throw new RuntimeException('Update only the last assignment and keep the trailing comment');
+}
+$profiles = <<<'CONF'
+NFQWS_ARGS_CUSTOM="first"
+  NFQWS_ARGS_CUSTOM="second
+    third" # keep
+CONF;
+$name = 'NFQWS_ARGS_CUSTOM';
+if (confRawVars($profiles)[$name] !== "second\n    third" || tokenIndent($profiles, $name, 1) !== '    '
+  || editTokenInText($profiles, $name, 1, 'last') !== str_replace('third', 'last', $profiles)
+  || appendTokenInText($profiles, $name, 'last') !== str_replace('third', "third\n    last", $profiles)) {
+  throw new RuntimeException('Read and edit tokens and indentation in the same assignment');
+}
+if (confSetVar("TCP_PORTS=80\nTCP_PORTS=\"44\"3 # keep\n", 'TCP_PORTS', '8443') !== "TCP_PORTS=80\nTCP_PORTS=8443 # keep\n") {
+  throw new RuntimeException('Replace the whole value even if only part of it was quoted');
+}
+$legacy = "LOG_LEVEL=1\n  export LOG_LEVEL=0; # log\nTCP_PORTS=443; # ports\n";
+if (confRawVars($legacy)['LOG_LEVEL'] !== '0' || confRawVars($legacy)['TCP_PORTS'] !== '443'
+  || confSetVar($legacy, 'LOG_LEVEL', '2') !== str_replace('LOG_LEVEL=0', 'LOG_LEVEL=2', $legacy)
+  || confSetVar($legacy, 'TCP_PORTS', '8443') !== str_replace('TCP_PORTS=443', 'TCP_PORTS=8443', $legacy)) {
+  throw new RuntimeException('Keep export, indentation, semicolons and comments on the effective line');
 }
 echo "ok: config assignments\n";

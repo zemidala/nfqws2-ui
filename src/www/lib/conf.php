@@ -105,13 +105,26 @@ function blobsUsed(): array
   return array_map('strval', array_keys($used));   // PHP turns numeric keys into numbers
 }
 
-// Сырые (не раскрытые) значения из текста конфига: NAME="..." (многострочно) или NAME=value
+const CONF_ASSIGN = <<<'RE'
+~^[ \t]*(?:export[ \t]+)?([A-Z_][A-Z0-9_]*)=((?:"(?:[^"\\]++|\\[\s\S])*+"|'[^']*'|\\[\s\S]|[^ \t\r\n;'"\\]++)*+)~m
+RE;
+
+// Token offsets are relative to the inside of a single pair of quotes.
+function confQuotedValue(string $value): ?string
+{
+  $quoted = <<<'RE'
+~^(?:"(?:[^"\\]++|\\[\s\S])*+"|'[^']*')$~D
+RE;
+  return preg_match($quoted, $value) ? substr($value, 1, -1) : null;
+}
+
+// Keep references as written in the last assignment for the form.
 function confRawVars(string $text): array
 {
   $r = [];
-  preg_match_all('/^([A-Z_][A-Z0-9_]*)=("([^"]*)"|[^\n]*)/m', $text, $m, PREG_SET_ORDER);
+  preg_match_all(CONF_ASSIGN, $text, $m, PREG_SET_ORDER);
   foreach ($m as $x) {
-    $r[$x[1]] = isset($x[3]) && $x[2] !== '' && $x[2][0] === '"' ? $x[3] : trim($x[2]);
+    $r[$x[1]] = confQuotedValue($x[2]) ?? $x[2];
   }
   return $r;
 }
@@ -172,14 +185,26 @@ function confFormat(string $text): ?string
   return $sig($text) === $sig($out) ? $out : null;
 }
 
+// Replace only the last value, leaving indentation and trailing comments intact.
+function confVarMatch(string $text, string $name): ?array
+{
+  preg_match_all(CONF_ASSIGN, $text, $matches, PREG_SET_ORDER | PREG_OFFSET_CAPTURE);
+  $found = null;
+  foreach ($matches as $m) {
+    if ($m[1][0] === $name) {
+      $found = $m[2];
+    }
+  }
+  return $found;
+}
+
 function confSetVar(string $text, string $name, string $value): string
 {
   $quoted = preg_match('/^[A-Za-z0-9_.:,\/-]*$/', $value) && !str_contains($value, "\n") && $value !== ''
     && in_array($name, ['TCP_PORTS', 'UDP_PORTS', 'IPV6_ENABLED', 'LOG_LEVEL'], true)
     ? $value : '"' . $value . '"';
-  $re = '/^' . $name . '=("[^"]*"|[^\n]*)/m';
-  if (preg_match($re, $text)) {
-    return preg_replace_callback($re, fn() => "$name=$quoted", $text, 1);
+  if (($m = confVarMatch($text, $name)) !== null) {
+    return substr_replace($text, $quoted, $m[1], strlen($m[0]));
   }
   return rtrim($text, "\n") . "\n$name=$quoted\n";
 }
