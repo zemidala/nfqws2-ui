@@ -45,6 +45,7 @@ function mangleRules(bool $fresh = false): array
 
 // Сколько секунд цепочки должны быть «не подключены», чтобы это считалось поломкой, а не перестройкой правил
 define('INTERCEPT_OFF_GRACE', 20);
+define('INTERCEPT_HOOKS', ['nfqws_post' => ['POSTROUTING'], 'nfqws_pre' => ['PREROUTING', 'INPUT', 'FORWARD']]);
 define('INTERCEPT_OFF_FILE', '/tmp/nfqws-ui-intercept-off');
 
 function interceptInfo(bool $full = false): array
@@ -142,13 +143,15 @@ function interceptRead(array $all): array
   $policy = null;
   $empty = false;
   $of = fn(string $c) => array_values(preg_grep('/^-[NAP] ' . $c . '( |$)/', $all));
-  foreach (['nfqws_post' => 'POSTROUTING', 'nfqws_pre' => 'PREROUTING'] as $chain => $hook) {
+  $hooks = [];
+  foreach (INTERCEPT_HOOKS as $chain => $from) {
     $out = $of($chain);
     if (!$out) {
       $refs[$chain] = null;   // цепочки нет
       continue;
     }
-    $refs[$chain] = count(preg_grep('/-j ' . $chain . '\b/', $of($hook)));
+    $hooks[$chain] = array_values(array_filter($from, fn($h) => preg_grep('/-j ' . $chain . '\b/', $of($h))));
+    $refs[$chain] = array_sum(array_map(fn($h) => count(preg_grep('/-j ' . $chain . '\b/', $of($h))), $from));
     $empty = $empty || !preg_grep('/^-A /', $out);
     foreach ($out as $l) {
       if (!str_starts_with($l, '-A ')) {
@@ -167,7 +170,7 @@ function interceptRead(array $all): array
   }
   // цепочка есть, но без перехода или пустая — так бывает и посреди перестройки правил
   $unhooked = in_array(0, $refs, true);
-  return ['refs' => $refs, 'policy' => $policy, 'rules' => $rules, 'broken' => $unhooked || $empty, 'unhooked' => $unhooked];
+  return ['refs' => $refs, 'hooks' => $hooks, 'policy' => $policy, 'rules' => $rules, 'broken' => $unhooked || $empty, 'unhooked' => $unhooked];
 }
 
 function restartNeeded(?array $proc): bool
@@ -227,8 +230,9 @@ function state(): array
   $proc = $pid ? processInfo($pid) : null;
   $expected = expectedProfiles(confValues());
   $globals = [];
-  $profiles = loadProfiles($pid, $expected, $globals);
+  $profiles = loadProfiles($pid, $expected, $globals, $cut);
   return [
+    'cmdline_cut' => $cut,
     'now' => time(),
     'running' => $pid !== null,
     'stop' => $pid === null ? stopReason() : null,

@@ -256,7 +256,7 @@ function problemItems() {
   // off — переходов нет дольше 20 с; одно чтение посреди перестройки правил (Keenetic) ошибкой не считается
   // the router puts the jumps back by itself (once a minute at most); the error stays only when that did not help
   if (st.running && st.intercept?.off) {
-    items.push({ level: 'error', title: 'Правила перехвата не подключены', text: 'Цепочки nfqws2 в iptables есть, но переходов в них из POSTROUTING / PREROUTING нет — пакеты до nfqws2 не доходят, обход не работает. '
+    items.push({ level: 'error', title: 'Правила перехвата не подключены', text: 'Цепочки nfqws2 в iptables есть, но переходов в них из POSTROUTING и PREROUTING (у новых версий — INPUT и FORWARD) нет — пакеты до nfqws2 не доходят, обход не работает. '
       + (st.intercept.heal_failed ? 'Подключить их заново не получилось. ' : '') + 'Перезапустите nfqws2; если повторяется — пришлите «Отчёт для помощи».', href: PAGES.log[0] });
   } else if (st.running && st.intercept?.healed) {
     const hd = st.intercept.healed;

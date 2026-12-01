@@ -222,6 +222,9 @@ function reportText(array $sites, bool $hide, string $build): string
     foreach ($st['restart_why'] as $w) {
       $L[] = '  причина: ' . $w;
     }
+    if ($st['cmdline_cut']) {
+      $L[] = 'строка запуска: ядро отдаёт только первые 4096 байт' . ($st['in_sync'] ? ', начало совпадает с конфигом — профили взяты из конфига' : '');
+    }
     if (ROOT !== '') {
       $L[] = 'файл PID: ' . ($st['pid_lost'] ? 'не совпадает с работающим nfqws2 (PID ' . $st['process']['pid'] . ', в файле: ' . (trim((string)@file_get_contents(PID_FILE)) ?: 'пусто или нет файла') . ') — скрипт запуска его не видит, перезапуск не сработает' : 'совпадает');
     }
@@ -269,9 +272,10 @@ function reportText(array $sites, bool $hide, string $build): string
         . (policyProbeEnsure($pol) ? 'идут как от устройства политики (цепочка ' . PROBE_CHAIN . ', порты ' . PROBE_PORTS . ')' : 'идут МИМО nfqws2 — пометить их меткой политики не удалось')
       : 'её устройства исключены из обработки')
       . ($pol['passed'] !== null ? '; мимо по этому правилу прошло пакетов: ' . $pol['passed'] : ''));
-  foreach (['nfqws_post' => 'POSTROUTING', 'nfqws_pre' => 'PREROUTING'] as $chain => $hook) {
+  foreach (INTERCEPT_HOOKS as $chain => $from) {
     $n = $ic['refs'][$chain];
-    $L[] = "цепочка $chain: " . ($n === null ? 'НЕТ' : ($n ? "подключена к $hook" : ($ic['off']
+    $hook = implode(' / ', $from);
+    $L[] = "цепочка $chain: " . ($n === null ? 'НЕТ' : ($n ? 'подключена к ' . implode(', ', $ic['hooks'][$chain] ?? []) : ($ic['off']
       ? "есть, но к $hook НЕ подключена — пакеты в неё не попадают (уже " . (time() - $ic['off_since']) . ' с)'
       : "есть, но к $hook в момент чтения не подключена — вероятно, правила перестраивались")));
   }

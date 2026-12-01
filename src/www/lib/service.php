@@ -101,9 +101,11 @@ function processInfo(int $pid): array
   return ['pid' => $pid, 'started' => $started, 'rss_kb' => isset($m[1]) ? (int)$m[1] : null];
 }
 
-function runningArgs(int $pid): array
+function runningArgs(int $pid, ?bool &$cut = null): array
 {
-  $argv = explode("\0", rtrim((string)@file_get_contents("/proc/$pid/cmdline"), "\0"));
+  $raw = (string)@file_get_contents("/proc/$pid/cmdline");
+  $cut = strlen($raw) === 4096;
+  $argv = explode("\0", rtrim($raw, "\0"));
   array_shift($argv);
   return $argv;
 }

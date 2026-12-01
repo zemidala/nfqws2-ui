@@ -379,13 +379,37 @@ function analyzeShadowing(array &$profiles): void
   unset($pj);
 }
 
-function loadProfiles(?int $pid, array $expected, array &$globals): array
+function cmdlineFill(array $run, array $exp): ?array
 {
+  $n = count($run);
+  if (!$n || $n > count($exp)) {
+    return null;
+  }
+  for ($i = 0; $i < $n - 1; $i++) {
+    if ($run[$i] !== $exp[$i]) {
+      return null;
+    }
+  }
+  $last = $run[$n - 1];
+  $e = $exp[$n - 1];
+  $k = count($last);
+  if ($k > count($e)) {
+    return $k === count($e) + 1 && array_slice($last, 0, -1) === $e && str_starts_with('--new', (string)end($last)) ? $exp : null;
+  }
+  if ($k && (array_slice($last, 0, $k - 1) !== array_slice($e, 0, $k - 1) || !str_starts_with($e[$k - 1], $last[$k - 1]))) {
+    return null;
+  }
+  return $exp;
+}
+
+function loadProfiles(?int $pid, array $expected, array &$globals, ?bool &$cut = null): array
+{
+  $cut = false;
   if ($pid === null) {
     $argsList = array_column($expected, 'tokens');
   } else {
     $argsList = [];
-    foreach (splitNew(runningArgs($pid)) as $part) {
+    foreach (splitNew(runningArgs($pid, $cut)) as $part) {
       $prof = [];
       foreach ($part as $a) {
         if (in_array(optName($a), GLOBAL_OPTS, true)) {
@@ -395,6 +419,9 @@ function loadProfiles(?int $pid, array $expected, array &$globals): array
         }
       }
       $argsList[] = $prof;
+    }
+    if ($cut) {
+      $argsList = cmdlineFill($argsList, array_column($expected, 'tokens')) ?? $argsList;
     }
   }
   $profiles = [];
