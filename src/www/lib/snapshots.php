@@ -198,49 +198,73 @@ function snapPaths(): array
 // Создаёт снимок. $ifChanged — не создавать, если с прошлого снимка ничего не поменялось
 function snapshotCreate(string $reason, bool $ifChanged = true, string $note = ''): ?array
 {
-  @mkdir(SNAP_DIR, 0700, true);
-  $idx = snapIndex();
-  $hashes = snapHashes();
-  // full — снимок с конфигом и списками; на Keenetic до 1.15.4 в снимки попадали только настройки интерфейса
-  if ($ifChanged && $idx && (end($idx)['hash_version'] ?? 0) === SNAP_HASH_VERSION && end($idx)['files'] === $hashes) {
-    return null;
-  }
-  $id = ldate('Ymd-His');
-  for ($n = 2; is_file(SNAP_DIR . "/$id.tar.gz"); $n++) {
-    $id = ldate('Ymd-His') . "-$n";
-  }
-  $file = SNAP_DIR . "/$id.tar.gz";
-  exec('tar -czf ' . escapeshellarg($file) . ' -C / ' . implode(' ', array_map('escapeshellarg', snapPaths())) . ' 2>&1', $out, $rc);
-  if ($rc !== 0 || !is_file($file)) {
-    @unlink($file);
-    return null;
-  }
-  $entry = ['id' => $id, 'ts' => time(), 'reason' => $reason, 'note' => $note, 'size' => filesize($file), 'files' => $hashes, 'full' => true, 'hash_version' => SNAP_HASH_VERSION];
   $lock = snapLock();
-  $idx = snapIndex();   // перечитываем под замком: отправка на NAS могла поменять отметки
-  $idx[] = $entry;
-  if (!snapSaveIndex($idx)) {
-    fclose($lock);
-    @unlink($file);
+  if (!$lock) {
     return null;
   }
-  $saved = $idx;
-  snapPrune($idx);
-  if ($idx !== $saved) {
-    snapSaveIndex($idx);
+  $part = null;
+  try {
+    $idx = snapIndex();
+    $hashes = snapHashes();
+    // Legacy indexes do not cover every file that can trigger a snapshot.
+    if ($ifChanged && $idx && (end($idx)['hash_version'] ?? 0) === SNAP_HASH_VERSION && end($idx)['files'] === $hashes) {
+      return null;
+    }
+    if (!is_file(CONF_FILE)) {
+      return null;
+    }
+    // A stopped request can leave an archive here without publishing it.
+    foreach (glob(SNAP_DIR . '/.snapshot-*') ?: [] as $old) {
+      @unlink($old);
+    }
+    $part = @tempnam(SNAP_DIR, '.snapshot-');
+    if ($part === false) {
+      return null;
+    }
+    if (dirname($part) !== realpath(SNAP_DIR)) {
+      return null;
+    }
+    exec('tar -czf ' . escapeshellarg($part) . ' -C / ' . implode(' ', array_map('escapeshellarg', snapPaths())) . ' 2>&1', $out, $rc);
+    if ($rc !== 0 || !is_file($part) || !($size = filesize($part))) {
+      return null;
+    }
+    $used = array_fill_keys(array_column($idx, 'id'), true);
+    $base = $id = ldate('Ymd-His');
+    for ($n = 2; isset($used[$id]) || file_exists(snapFileOf($id)); $n++) {
+      $id = "$base-$n";
+    }
+    $file = snapFileOf($id);
+    if (!@rename($part, $file)) {
+      return null;
+    }
+    $part = null;
+    $entry = ['id' => $id, 'ts' => time(), 'reason' => $reason, 'note' => $note, 'size' => $size, 'files' => $hashes, 'full' => true, 'hash_version' => SNAP_HASH_VERSION];
+    $idx[] = $entry;
+    if (!snapSaveIndex($idx)) {
+      @unlink($file);
+      return null;
+    }
+    $saved = $idx;
+    snapPrune($idx);
+    if ($idx !== $saved) {
+      snapSaveIndex($idx);
+    }
+  } finally {
+    if (is_string($part)) {
+      @unlink($part);
+    }
+    fclose($lock);
   }
-  fclose($lock);
   remoteKick();
   return $entry;
 }
 
-// Замок на index.json: снимок создаёт запрос интерфейса или cron, а отметки «на NAS» ставит фоновая отправка
+// Snapshot creation, pinning and NAS uploads all update the same index.
 function snapLock()
 {
   @mkdir(SNAP_DIR, 0700, true);
-  $l = fopen(SNAP_DIR . '/.lock', 'c');
-  flock($l, LOCK_EX);
-  return $l;
+  $l = @fopen(SNAP_DIR . '/.lock', 'ce');
+  return $l && flock($l, LOCK_EX) ? $l : false;
 }
 
 // Без копий на NAS: хранить по сроку и числу, пять последних и закреплённые — всегда.
@@ -459,6 +483,10 @@ function remotePush(): array
     }
     $sent++;
     $lock = snapLock();
+    if (!$lock) {
+      $error = 'Не удалось открыть список снимков';
+      break;
+    }
     $idx = snapIndex();
     foreach ($idx as &$x) {
       if ($x['id'] === $e['id']) {
@@ -466,17 +494,29 @@ function remotePush(): array
       }
     }
     unset($x);
-    snapSaveIndex($idx);
+    $saved = snapSaveIndex($idx);
     fclose($lock);
+    if (!$saved) {
+      $error = 'Не удалось сохранить отметку о копии на NAS';
+      break;
+    }
   }
   if (!$error) {
     $lock = snapLock();
-    $idx = snapIndex();
-    snapPrune($idx);
-    snapSaveIndex($idx);
-    fclose($lock);
-    [$ok, $msg] = remoteCall('put', 'index.json', SNAP_DIR . '/index.json');
-    $error = $ok ? null : 'список снимков: ' . trim($msg);
+    if ($lock) {
+      $idx = snapIndex();
+      snapPrune($idx);
+      $saved = snapSaveIndex($idx);
+      fclose($lock);
+      if ($saved) {
+        [$ok, $msg] = remoteCall('put', 'index.json', SNAP_DIR . '/index.json');
+        $error = $ok ? null : 'список снимков: ' . trim($msg);
+      } else {
+        $error = 'Не удалось записать список снимков';
+      }
+    } else {
+      $error = 'Не удалось открыть список снимков';
+    }
   }
   remoteState($error ? ['error' => $error, 'error_ts' => time()] : ['ok' => time(), 'error' => null]);
   flock($l, LOCK_UN);

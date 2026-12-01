@@ -353,9 +353,9 @@ function nfqUpdateJob(): void
   $snap = null;
   if (!$job['rollback']) {
     $snap = snapshotCreate('перед обновлением nfqws2', false, "nfqws2 $from → $to");
-    if ($snap) {
+    $lock = $snap ? snapLock() : false;
+    if ($lock) {
       // закрепляем: при откате из этого снимка вернутся конфиг и списки
-      $lock = snapLock();
       $idx = snapIndex();
       // закреплённым держим только снимок последнего обновления
       foreach ($idx as &$e) {
@@ -369,6 +369,8 @@ function nfqUpdateJob(): void
       snapSaveIndex($idx);
       fclose($lock);
       nfqLog('Снимок конфига и списков: ' . $snap['id']);
+    } elseif ($snap) {
+      nfqLog('Не удалось закрепить снимок: ' . $snap['id']);
     } else {
       nfqLog('Снимок сделать не удалось — продолжаю без него');
     }
