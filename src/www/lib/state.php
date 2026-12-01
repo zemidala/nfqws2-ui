@@ -359,7 +359,7 @@ function saveConf(string $text, array $raw, bool $force, string $note = 'пра�
 {
   $lint = lintConf($raw, $text);
   $errors = array_filter($lint['issues'], fn($x) => $x['level'] === 'error');
-  // Отказ nfqws2 или ошибка sh — сервис не запустится, такое не сохраняем даже с force
+  // A parse error or failed dry run blocks saving even with force.
   $fatal = !$lint['dry_run'] || !$lint['dry_run']['ok'];
   if ($errors && (!$force || $fatal)) {
     respond(['error' => 'В конфиге есть ошибки', 'issues' => lintMark($lint)['issues'], 'fatal' => $fatal, 'dry_run' => $lint['dry_run']], 422);

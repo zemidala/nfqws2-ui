@@ -210,7 +210,54 @@ function adaptConf(string $text): array
   return ['text' => normalizeText($text), 'changes' => $changes, 'from' => array_keys($from), 'added' => $added];
 }
 
+function lintConfError(string $message): array
+{
+  return ['issues' => [['var' => null, 'tok' => null, 'level' => 'error', 'msg' => $message]], 'dry_run' => null];
+}
+
+// Previews and imported configs never fall back to sourcing text in the shell.
+function lintDraft(array $raw, string $text, bool $checkBinary = false): array
+{
+  $exp = confParse($text, $errorLine);
+  if ($exp === null) {
+    return lintConfError("Строка $errorLine: проверьте синтаксис. Предпросмотр поддерживает только присваивания и комментарии.");
+  }
+  return lintValues($raw, $text, $exp, $checkBinary);
+}
+
+// Keep the existing shell and nfqws2 checks for installed configs and saves.
 function lintConf(array $raw, string $text): array
+{
+  $exp = checkedConfValues($text, $error);
+  return $exp === null ? lintConfError($error) : lintValues($raw, $text, $exp, true);
+}
+
+function checkedConfValues(string $text, ?string &$error): ?array
+{
+  $tmp = tempnam('/tmp', 'nfqlint');
+  if ($tmp === false || file_put_contents($tmp, $text) !== strlen($text)) {
+    if ($tmp !== false) {
+      unlink($tmp);
+    }
+    $error = 'Не удалось подготовить конфиг для проверки';
+    return null;
+  }
+  exec('sh -n ' . escapeshellarg($tmp) . ' 2>&1', $shOut, $rc);
+  // a shell without «-n» (Keenetic firmware's /bin/sh: «Invalid option "-n"») cannot check: no word on the config
+  if ($rc !== 0 && preg_match('/(invalid|illegal|unknown) option\W+-?n\b/i', implode(' ', $shOut))) {
+    $rc = 0;
+  }
+  if ($rc !== 0) {
+    unlink($tmp);
+    $error = 'Ошибка синтаксиса конфига: ' . preg_replace('#^/tmp/\S+: #', '', implode(' ', $shOut));
+    return null;
+  }
+  $exp = confValues($tmp);
+  unlink($tmp);
+  return $exp;
+}
+
+function lintValues(array $raw, string $text, array $exp, bool $checkBinary): array
 {
   $issues = [];
   // $at — where a whole-config note points in the text ({var, tok}): the note itself stays without var, so its
@@ -223,21 +270,6 @@ function lintConf(array $raw, string $text): array
     }
     $issues[] = ['var' => $var, 'tok' => $tok, 'level' => $level, 'msg' => $msg] + ($fix ? ['fix' => $fix] : []) + ($at ? ['at' => $at] : []);
   };
-
-  $tmp = tempnam('/tmp', 'nfqlint');
-  file_put_contents($tmp, $text);
-  exec('sh -n ' . escapeshellarg($tmp) . ' 2>&1', $shOut, $rc);
-  // a shell without «-n» (Keenetic firmware's /bin/sh: «Invalid option "-n"») cannot check: no word on the config
-  if ($rc !== 0 && preg_match('/(invalid|illegal|unknown) option\W+-?n\b/i', implode(' ', $shOut))) {
-    $rc = 0;
-  }
-  if ($rc !== 0) {
-    unlink($tmp);
-    $add(null, null, 'error', 'Ошибка синтаксиса конфига: ' . preg_replace('#^/tmp/\S+: #', '', implode(' ', $shOut)));
-    return ['issues' => $issues, 'dry_run' => null];
-  }
-  $exp = confValues($tmp);
-  unlink($tmp);
 
   // Переменная присвоена несколько раз (VAR="$VAR --new …"): nfqws2 получит всё, а интерфейс видит и меняет
   // только последнее присваивание — кнопки, меняющие её, откажут, чтобы не потерять остальные части
@@ -614,6 +646,10 @@ function lintConf(array $raw, string $text): array
       ['op' => 'set_var', 'var' => 'IPV6_ENABLED', 'value' => '1', 'label' => 'Включить IPv6']);
   }
 
+  // Even a dry run can open files for writing. Defer it while typing.
+  if (!$checkBinary) {
+    return ['issues' => $issues, 'dry_run' => null, 'dry_run_pending' => true];
+  }
   // Окончательная проверка — самим nfqws2
   $dry = dryRun($exp);
   if (!$dry['ok']) {
