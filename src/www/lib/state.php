@@ -317,10 +317,11 @@ function state(): array
     })(),
     'snap' => (function () {
       $idx = snapIndex();
+      $dest = remoteDest(remoteCfg());
       // count — все снимки, где бы ни лежали; local — на роутере; remote — на NAS
       $loc = array_filter($idx, fn($e) => $e['local'] ?? true);
       return ['count' => count($idx), 'last' => $idx ? end($idx)['ts'] : null, 'local' => count($loc),
-        'remote' => remoteOn() ? count(array_filter($idx, fn($e) => !empty($e['remote']))) : null,
+        'remote' => remoteOn() ? count(array_filter($idx, fn($e) => snapOnNas($e, $dest))) : null,
         'size' => array_sum(array_map(fn($e) => $e['size'], $loc))];
     })(),
   ];
