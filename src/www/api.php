@@ -1847,12 +1847,18 @@ switch ($cmd) {
 
   case 'history_log':
     historyScan('auto');
-    $log = array_reverse(histLog());
-    $file = $in['file'] ?? null;
-    if (is_string($file) && $file !== '') {
-      $log = array_values(array_filter($log, fn($e) => $e['file'] === $file));
+    $file = $in['file'] ?? '';
+    $limit = max(1, min(1000, (int)($in['limit'] ?? 200)));
+    $items = [];
+    foreach (histLog(true) as $e) {
+      if (!is_string($file) || $file === '' || $e['file'] === $file) {
+        $items[] = $e;
+        if (count($items) >= $limit) {
+          break;
+        }
+      }
     }
-    respond(['items' => array_slice($log, 0, max(1, min(1000, (int)($in['limit'] ?? 200))))]);
+    respond(['items' => $items]);
 
   case 'history_diff':
     foreach (histLog() as $e) {

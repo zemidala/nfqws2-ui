@@ -149,27 +149,27 @@ function applyConfFix(array $x, ?string $choice): string
 
 function lastUndoable(): ?array
 {
-  $log = histLog();
   $undone = [];
-  foreach ($log as $e) {
-    if (!empty($e['undo_of'])) {
+  $batch = null;
+  $events = [];
+  // An undo follows its batch in the log. Other requests can interleave with that batch.
+  foreach (histLog(true) as $e) {
+    if ($batch === null && !empty($e['undo_of'])) {
       $undone[$e['undo_of']] = true;
     }
-  }
-  $batch = null;
-  for ($k = count($log) - 1; $k >= 0; $k--) {
-    $e = $log[$k];
-    if (($e['source'] ?? '') === 'интерфейс' && !empty($e['batch']) && !empty($e['path']) && empty($e['undo_of']) && !isset($undone[$e['batch']])) {
-      $batch = $e['batch'];
-      break;
+    // historyScan('auto') can record external edits in the same request. Never undo those.
+    if (($e['source'] ?? '') !== 'интерфейс' || empty($e['batch']) || empty($e['path']) || !empty($e['undo_of']) || isset($undone[$e['batch']])) {
+      continue;
+    }
+    $batch ??= $e['batch'];
+    if ($e['batch'] === $batch) {
+      $events[] = $e;
     }
   }
-  if (!$batch) {
+  if (!$events) {
     return null;
   }
-  // в том же запросе historyScan('auto') записывает правки, сделанные мимо интерфейса, —
-  // их не отменяем (иначе список, созданный по ssh, удалился бы целиком)
-  $events = array_values(array_filter($log, fn($e) => ($e['batch'] ?? '') === $batch && !empty($e['path']) && ($e['source'] ?? '') === 'интерфейс'));
+  $events = array_reverse($events);
   return ['batch' => $batch, 'ts' => end($events)['ts'], 'events' => $events,
     'files' => array_values(array_unique(array_map(fn($e) => $e['file'], $events))),
     'note' => implode('; ', array_unique(array_filter(array_map(fn($e) => $e['note'], $events))))];
@@ -245,18 +245,17 @@ function rollbackVersions(int $T): array
 // null — истории нет. at — время начала истории
 function initialVersions(): ?array
 {
-  $log = histLog();
-  if (!$log) {
-    return null;
-  }
   $T = null;
-  foreach ($log as $e) {
+  foreach (histLog() as $e) {
+    $T ??= (int)$e['ts'] - 1;
     if (($e['file'] ?? '') === '*' && ($e['note'] ?? '') === 'История изменений начата') {
       $T = (int)$e['ts'];
       break;
     }
   }
-  $T ??= (int)$log[0]['ts'] - 1;
+  if ($T === null) {
+    return null;
+  }
   $v = array_filter(versionsAt($T), fn($h, $path) => $h !== null && (!is_file($path) || md5_file($path) !== $h), ARRAY_FILTER_USE_BOTH);
   return ['at' => $T, 'versions' => $v];
 }
