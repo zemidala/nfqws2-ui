@@ -757,7 +757,7 @@ async function viewTests(main, r, bare = false) {
       panel('Что произошло', null,
         h('div', { class: 'frow' }, h('span', { class: 'lbl', text: 'Имя сайта' }), h('span', { class: 'mono', text: hostname || 'не определено (нет SNI/Host)' })),
         h('div', { class: 'frow' }, h('span', { class: 'lbl', text: 'Профиль' }), profile ? h('a', { href: `#/settings/p${profile}`, text: `#${profile} ${p ? profName(p) : ''}` }) : h('span', { text: 'ни один — соединение прошло без обработки' })),
-        actions.length ? h('div', { class: 'frow' }, h('span', { class: 'lbl', text: 'Действия' }), h('ol', { class: 'sm mono', style: 'margin:0;padding-left:18px;display:grid;gap:var(--sp-1)' }, actions.map((a) => h('li', { text: a })))) : null,
+        actions.length ? h('div', { class: 'frow' }, h('span', { class: 'lbl', text: 'Действия' }), h('ol', { class: 'sm mono trace-acts', style: `--n:${String(actions.length).length + 1}ch` }, actions.map((a) => h('li', { text: a })))) : null,
         warnings.length ? h('div', { class: 'frow' }, h('span', { class: 'lbl', text: 'Предупреждения' }), h('div', { class: 'stack items' }, warnings.map((w) => h('div', { class: 'help-iss warning' }, levelIcon('warning'), h('span', { class: 'mono sm', text: w }))))) : null),
       panel('Журнал обработки', h('span', { class: 'row', style: 'gap:8px' }, h('span', { class: 'sm muted num', text: plural(work.length, 'строка', 'строки', 'строк') }), copyBtn(() => preText(pre))),
         h('input', { class: 'input', placeholder: 'Фильтр', 'aria-label': 'Фильтр журнала', oninput: (e) => { q = e.target.value.toLowerCase(); draw(); } }), pre,

@@ -106,6 +106,9 @@
 .vc-checks b { font-weight: 600; }
 .vc-checks .r { display: grid; gap: 2px; }
 .vc-act { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.trace-acts { margin: 0; padding: 0; list-style: none; display: grid; gap: var(--sp-1); counter-reset: act; min-width: 0; }
+.trace-acts > li { display: grid; grid-template-columns: var(--n, 3ch) minmax(0, 1fr); column-gap: var(--sp-2); counter-increment: act; overflow-wrap: anywhere; }
+.trace-acts > li::before { content: counter(act) "."; text-align: right; color: var(--muted); }
 @media (max-width: 600px) { .vc-checks li { grid-template-columns: 24px minmax(0, 1fr); } .vc-checks .r { grid-column: 2; } }
 .yt-addr { display: grid; margin: 0; padding: 0; list-style: none; width: 100%; }
 .yt-addr li { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr); gap: 4px 12px; align-items: center; padding: 8px 0; border-top: 1px solid var(--line); font-size: var(--fs-sm); line-height: 20px; }
