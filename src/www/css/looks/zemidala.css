@@ -45,7 +45,7 @@
 @media (prefers-color-scheme: dark) { :root[data-palette="zd"]:not([data-mode="light"]) .ed { --code-bg: #0d1117; --code-fg: #c9d1d9; --tk-opt: #ff7b72; --tk-fn: #d2a8ff; --tk-key: #79c0ff; --tk-val: #a5d6ff; --tk-var: #ffa657; --tk-com: #8b949e; --tk-p: #c9d1d9; --tk-str: #a5d6ff; } }
 /* the open page: the fill and the orange bar say it; the weight stays — bold letters ran together and the line changed width */
 :root[data-palette="zd"] .mnav a.on { background: var(--k-active); color: var(--fg); font-weight: 400; box-shadow: inset 3px 0 #ff6a14; }
-:root[data-palette="zd"] .mnav .tag.new { background: var(--zd-blue-soft); color: var(--fg); }
+:root[data-palette="zd"] .mnav .tag.new { background: var(--new-bg); color: var(--new-fg); }
 /* K paints table heads and the overview backdrop with the menu colour, so they get their own */
 :root[data-palette="zd"] .ov { background: transparent; }
 /* K panels are flat and flush with the page; in Z every block is a visible card with room inside */

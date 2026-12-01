@@ -110,7 +110,7 @@
 }
 :root[data-variant="k"] .top .btn.ghost.danger { color: var(--bad); }
 /* у Keenetic меню узкое: «новое» в нём — точка, чтобы названия не обрезались */
-:root[data-variant="k"] .mnav .tag.new { font-size: 0; padding: 0; width: 8px; height: 8px; border-radius: 50%; background: var(--accent); border: 0; display: inline-block; }
+:root[data-variant="k"] .mnav .tag.new { font-size: 0; padding: 0; width: 8px; height: 8px; border-radius: 50%; background: var(--new-bg); border: 0; display: inline-block; }
 /* страница — белая, формы прямо на ней, без рамок: у Keenetic карточки только на «Системном мониторе» */
 :root[data-variant="k"] { --bg: #ffffff; }
 :root[data-variant="k"][data-mode="dark"] { --bg: #222428; --muted: #b7bcbf; --faint: #adb3b9; --accent-ink: #75c4e6; --ok: #65cd91; --bad: #ffa09b; --bad-fg: #2a0b0a; --tk-key: #d0ade5; }

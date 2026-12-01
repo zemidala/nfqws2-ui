@@ -33,7 +33,7 @@
 :root[data-variant="b"] .mnav :is(.mlinks, .mtop) > a { min-height: 38px; padding: 8px 16px; border-radius: 999px; }
 :root[data-variant="b"] .mnav :is(.mlinks, .mtop) > a.on { background: var(--sel); color: var(--sel-fg); }   /* the chosen fill, as everywhere (components.css) */
 :root[data-variant="b"] .mnav :is(.mlinks, .mtop) > a.on > svg { color: var(--sel-fg); }
-:root[data-variant="b"] .mnav :is(.mlinks, .mtop) > a.on :is(.tail, .tag) { color: var(--sel-fg); border-color: currentColor; }   /* the count on the filled pill: faint grey on the accent read at Lc 0–9 */
+:root[data-variant="b"] .mnav :is(.mlinks, .mtop) > a.on :is(.tail, .tag:not(.new)) { color: var(--sel-fg); border-color: currentColor; }   /* the count on the filled pill: faint grey on the accent read at Lc 0–9 */
 :root[data-variant="b"] .mon-tiles { gap: 16px; }
 :root[data-variant="b"] .mon-tile { border: 0; border-radius: 14px; background: var(--accent-soft); }
 :root[data-variant="b"] .mon-tile b { font-size: var(--fs-2xl); font-weight: 700; }

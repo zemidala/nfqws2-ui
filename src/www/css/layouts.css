@@ -315,7 +315,11 @@ details.dns-more-panel > summary { cursor: pointer; color: var(--accent-ink); }
 .dstep > :first-child { align-self: center; justify-self: center; }
 .dstep.skip b { color: var(--faint); font-weight: 500; }
 @media (max-width: 759px) { .dstep { grid-template-columns: 22px minmax(0, 1fr); } .dstep > :last-child { grid-column: 2; } }
-.tag.new { border-color: var(--accent); color: var(--accent-ink); }
+:root { --new-bg: #6d3fd1; --new-fg: #ffffff; }
+@media (prefers-color-scheme: dark) { :root:not([data-mode="light"]) { --new-bg: #7c4ce8; } }
+:root[data-mode="dark"] { --new-bg: #7c4ce8; }
+.tag.new { background: var(--new-bg); color: var(--new-fg); border: 0; padding: 0 6px; height: 18px; display: inline-flex; align-items: center; line-height: 1; font-weight: 600; }
+.tag.new > .tag-t { text-box: trim-both cap alphabetic; }
 /* «Обрыв на 16 КБ»: строки сетей; на телефоне — карточки */
 .frz-row { display: grid; grid-template-columns: minmax(0, 1.3fr) 80px minmax(0, 2fr) 240px; gap: 8px 16px; align-items: center; padding: 12px 0; border-top: 1px solid var(--line); }
 .frz-row:first-child { border-top: 0; }

@@ -105,7 +105,7 @@ function isNewF(id) {
 }
 const pageFeatures = (page) => FEATURES.map((f) => f[0]).filter((id) => (id === page || id.startsWith(page + ':')) && isNewF(id));
 const pageNew = (page) => pageFeatures(page).length > 0;
-const NEW_TAG = () => h('span', { class: 'tag new', text: 'новое', title: 'Появилось в последнем обновлении' });
+const NEW_TAG = () => h('span', { class: 'tag new', title: 'Появилось в последнем обновлении' }, h('span', { class: 'tag-t', text: 'новое' }));
 // метка у функции внутри страницы: видна весь этот заход на страницу, при следующем — уже нет
 const newTag = (id) => S.newHere?.has(id) ? NEW_TAG() : null;
 
