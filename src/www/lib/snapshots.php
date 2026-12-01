@@ -143,14 +143,43 @@ function snapFileOf(string $id): string
   return SNAP_DIR . "/$id.tar.gz";
 }
 
+const SNAP_HASH_VERSION = 2;
+const SNAP_DIFF_MAX = 2 * 1048576;
+
+function snapConfigPaths(): array
+{
+  return [UI_SETTINGS, UI_CONF_DIR . '/web.json', UI_CONF_DIR . '/https.crt', UI_CONF_DIR . '/https.key'];
+}
+
 function snapHashes(): array
 {
   $h = [];
-  foreach (array_merge(trackedFiles(), glob(CONF_DIR . '/blobs/*') ?: []) as $f) {
-    $h[substr($f, 1)] = md5_file($f);
+  $paths = array_merge([CONF_FILE], glob(LISTS_DIR . '/*') ?: [], glob(CONF_DIR . '/blobs/*') ?: [], snapConfigPaths());
+  foreach ($paths as $f) {
+    if (is_file($f) && !is_link($f) && !str_contains($f, '.restore-ui-') && !str_contains($f, '.tmp')) {
+      $h[substr($f, 1)] = md5_file($f);
+    }
   }
   ksort($h);
   return $h;
+}
+
+function snapDiff(array $entry, array $cur): ?array
+{
+  if (!isset($entry['files'])) {
+    return null;
+  }
+  $files = $entry['files'];
+  $full = ($entry['hash_version'] ?? 0) === SNAP_HASH_VERSION;
+  $names = $full ? array_unique(array_merge(array_keys($files), array_keys($cur))) : array_keys($files);
+  $diff = [];
+  foreach ($names as $f) {
+    if (($files[$f] ?? null) !== ($cur[$f] ?? null)) {
+      $diff[] = $f;
+    }
+  }
+  // A legacy index can confirm only the differences it recorded.
+  return $full || $diff ? $diff : null;
 }
 
 function snapPaths(): array
@@ -173,7 +202,7 @@ function snapshotCreate(string $reason, bool $ifChanged = true, string $note = '
   $idx = snapIndex();
   $hashes = snapHashes();
   // full — снимок с конфигом и списками; на Keenetic до 1.15.4 в снимки попадали только настройки интерфейса
-  if ($ifChanged && $idx && end($idx)['files'] === $hashes && (!ROOT || !empty(end($idx)['full']))) {
+  if ($ifChanged && $idx && (end($idx)['hash_version'] ?? 0) === SNAP_HASH_VERSION && end($idx)['files'] === $hashes) {
     return null;
   }
   $id = ldate('Ymd-His');
@@ -186,7 +215,7 @@ function snapshotCreate(string $reason, bool $ifChanged = true, string $note = '
     @unlink($file);
     return null;
   }
-  $entry = ['id' => $id, 'ts' => time(), 'reason' => $reason, 'note' => $note, 'size' => filesize($file), 'files' => $hashes, 'full' => true];
+  $entry = ['id' => $id, 'ts' => time(), 'reason' => $reason, 'note' => $note, 'size' => filesize($file), 'files' => $hashes, 'full' => true, 'hash_version' => SNAP_HASH_VERSION];
   $lock = snapLock();
   $idx = snapIndex();   // перечитываем под замком: отправка на NAS могла поменять отметки
   $idx[] = $entry;
@@ -542,8 +571,16 @@ function snapReadFile(string $id, string $rel): ?string
   if (!is_file($file) || !preg_match('#^(opt/)?etc/nfqws2/(nfqws2\.conf|lists/[A-Za-z0-9_.-]+|blobs/[A-Za-z0-9_.-]+)$#', $rel)) {
     return null;
   }
-  $out = shell_exec('tar -xzOf ' . escapeshellarg($file) . ' ' . escapeshellarg($rel) . ' 2>/dev/null');
-  return $out === null ? null : $out;
+  $p = popen('tar -xzOf ' . escapeshellarg($file) . ' ' . escapeshellarg($rel) . ' 2>/dev/null', 'r');
+  if (!$p) {
+    return null;
+  }
+  $out = stream_get_contents($p, SNAP_DIFF_MAX + 1);
+  $rc = pclose($p);
+  if ($out !== false && strlen($out) > SNAP_DIFF_MAX) {
+    fail('Файл слишком большой для сравнения', 413);
+  }
+  return $rc === 0 && $out !== false ? $out : null;
 }
 
 // Проверяет архив и раскладывает его поверх текущих файлов (файлы, которых нет в архиве, не трогает).
@@ -564,7 +601,7 @@ function snapExtra(array $snapFiles, ?array $cur = null): array
   $cur ??= array_flip(array_map(fn($f) => substr($f, 1), array_merge(glob(LISTS_DIR . '/*.list') ?: [], glob(CONF_DIR . '/blobs/*') ?: [])));
   foreach (array_keys($cur) as $f) {
     $inDir = array_filter($dirs, fn($d) => str_starts_with($f, $d));
-    if ($inDir && !isset($snapFiles[$f]) && !in_array($f, $auto, true)) {
+    if ($inDir && (!str_starts_with($f, $dirs[0]) || str_ends_with($f, '.list')) && !isset($snapFiles[$f]) && !in_array($f, $auto, true)) {
       $extra[] = $f;
     }
   }
