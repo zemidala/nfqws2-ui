@@ -130,9 +130,9 @@ function snapIndex(): array
   return is_array($i) ? $i : [];
 }
 
-function snapSaveIndex(array $idx): void
+function snapSaveIndex(array $idx): bool
 {
-  putSafe(SNAP_DIR . '/index.json', json_encode(array_values($idx), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
+  return putSafe(SNAP_DIR . '/index.json', json_encode(array_values($idx), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
 }
 
 function snapFileOf(string $id): string
@@ -190,8 +190,16 @@ function snapshotCreate(string $reason, bool $ifChanged = true, string $note = '
   $lock = snapLock();
   $idx = snapIndex();   // перечитываем под замком: отправка на NAS могла поменять отметки
   $idx[] = $entry;
+  if (!snapSaveIndex($idx)) {
+    fclose($lock);
+    @unlink($file);
+    return null;
+  }
+  $saved = $idx;
   snapPrune($idx);
-  snapSaveIndex($idx);
+  if ($idx !== $saved) {
+    snapSaveIndex($idx);
+  }
   fclose($lock);
   remoteKick();
   return $entry;
@@ -574,46 +582,84 @@ function restoreArchive(string $archive, string $reason, bool $nfqOnly = false, 
   $allowed = '#^(opt/?|(opt/)?(etc/?|etc/nfqws2/?|etc/nfqws2/(nfqws2\.conf|lists/?|blobs/?|lists/[A-Za-z0-9_.-]+|blobs/[A-Za-z0-9_.-]+)|etc/nfqws-ui/?|etc/nfqws-ui/[A-Za-z0-9_.-]+))$#';
   $conf = false;
   foreach ($list as $e) {
-    if (!preg_match($allowed, $e)) {
+    if (!preg_match($allowed, $e) || in_array(basename($e), ['.', '..'], true)) {
       fail("В архиве лишний файл: $e — восстановление отменено");
     }
     $conf = $conf || preg_match('#^(opt/)?etc/nfqws2/nfqws2\.conf$#', $e);
   }
   // our snapshots hold plain files and folders only. A link (etc/nfqws2/lists → /etc) would let tar write through it
   // outside the temporary folder while unpacking, and a linked file would be copied into a readable list
-  exec('tar -tvzf ' . escapeshellarg($archive) . ' 2>/dev/null', $tv);
-  if (preg_grep('/^[lh]/', $tv)) {
-    fail('В архиве есть ссылки на другие файлы — восстановление отменено');
+  exec('tar -tvzf ' . escapeshellarg($archive) . ' 2>/dev/null', $tv, $rc);
+  if ($rc !== 0 || count($tv) !== count($list) || preg_grep('/^[^-d]/', $tv)) {
+    fail('В архиве должны быть только обычные файлы и папки — восстановление отменено');
   }
   if (!$conf) {
     fail('В архиве нет конфига nfqws2 — только настройки интерфейса. Так собирались копии на Keenetic до версии 1.15.4: конфиг, списки и блобы в них не попадали. Восстановить из такой копии нечего — сделайте новый снимок.');
   }
-  historyScan('auto');
-  snapshotCreate('перед восстановлением', false, $reason);
-  $tmp = '/tmp/nfqws-ui-restore-' . bin2hex(random_bytes(4));
-  mkdir($tmp, 0700);
-  exec('tar -xzf ' . escapeshellarg($archive) . ' -C ' . escapeshellarg($tmp) . ' 2>&1', $o, $rc);
-  if ($rc !== 0) {
-    // a half-unpacked archive (/tmp is memory and may run out) would restore some files and report the rest as unchanged
+  $tmp = '/tmp/nfqws-ui-restore-' . bin2hex(random_bytes(6));
+  if (!mkdir($tmp, 0700)) {
+    fail('Не удалось создать временную папку', 500);
+  }
+  $staged = $changed = [];
+  $error = null;
+  try {
+    exec('tar -xzf ' . escapeshellarg($archive) . ' -C ' . escapeshellarg($tmp) . ' 2>&1', $o, $rc);
+    if ($rc !== 0 || (!is_file("$tmp/etc/nfqws2/nfqws2.conf") && !is_file("$tmp/opt/etc/nfqws2/nfqws2.conf"))) {
+      throw new RuntimeException('Архив не распаковался: ' . (trim(implode(' ', array_slice($o, -3))) ?: 'нет файла конфига'));
+    }
+    historyScan('auto');
+    $backup = snapshotCreate('перед восстановлением', false, $reason);
+    if (!$backup) {
+      throw new RuntimeException('Не удалось сделать снимок перед восстановлением');
+    }
+    // Stage files on the destination filesystem before replacing any live files.
+    foreach ($list as $e) {
+      $src = "$tmp/$e";
+      if (!is_file($src) || ($nfqOnly && !preg_match('#^(opt/)?etc/nfqws2/#', $e))) {
+        continue;
+      }
+      $dst = ROOT . '/' . preg_replace('#^opt/#', '', $e);
+      // A snapshot must not reintroduce a timer or replace the active restart journal.
+      if ($dst === UI_CONF_DIR . '/pending-restart.json') {
+        continue;
+      }
+      $hash = md5_file($src);
+      if (in_array($dst, $keep, true) || ($hash !== false && is_file($dst) && md5_file($dst) === $hash)) {
+        continue;
+      }
+      $dir = dirname($dst);
+      if (isset($staged[$dst]) || is_link($dst) || (file_exists($dst) && !is_file($dst))
+        || (!is_dir($dir) && !@mkdir($dir, $dir === UI_CONF_DIR ? 0700 : 0755, true))) {
+        throw new RuntimeException("Не удалось подготовить файл $e");
+      }
+      $stage = $dst . '.restore-ui-' . basename($tmp);
+      $staged[$dst] = [$stage, $e];
+      $mode = is_file($dst) ? fileperms($dst) & 0777 : ($dir === UI_CONF_DIR ? 0600 : 0644);
+      if ($hash === false || !@copy($src, $stage) || md5_file($stage) !== $hash || !@chmod($stage, $mode)
+        || (is_file($dst) && (!@chown($stage, fileowner($dst)) || !@chgrp($stage, filegroup($dst))))) {
+        throw new RuntimeException("Не удалось подготовить файл $e");
+      }
+    }
+    foreach ($staged as $dst => [$stage, $e]) {
+      if (!@rename($stage, $dst)) {
+        throw new RuntimeException("Не удалось заменить $e. Прежние файлы есть в снимке {$backup['id']}.");
+      }
+      $changed[] = $e;
+    }
+  } catch (RuntimeException $e) {
+    $error = $e->getMessage();
+  } finally {
+    foreach ($staged as [$stage]) {
+      @unlink($stage);
+    }
     exec('rm -rf ' . escapeshellarg($tmp));
-    fail('Архив не распаковался: ' . (trim(implode(' ', array_slice($o, -3))) ?: "tar $rc") . '. Ничего не изменено.');
   }
-  $changed = [];
-  foreach ($list as $e) {
-    $src = "$tmp/$e";
-    if (!is_file($src) || ($nfqOnly && !preg_match('#^(opt/)?etc/nfqws2/#', $e))) {
-      continue;
+  if ($error !== null) {
+    if ($changed) {
+      historyScan('восстановление', $reason);
     }
-    $dst = ROOT . '/' . preg_replace('#^opt/#', '', $e);
-    // A snapshot must not reintroduce a timer or replace the active restart journal.
-    if ($dst === UI_CONF_DIR . '/pending-restart.json' || in_array($dst, $keep, true) || (is_file($dst) && md5_file($dst) === md5_file($src))) {
-      continue;
-    }
-    @mkdir(dirname($dst), 0755, true);
-    copy($src, $dst);
-    $changed[] = $e;
+    fail($error, 500);
   }
-  exec('rm -rf ' . escapeshellarg($tmp));
   $removed = [];
   if ($prune) {
     $have = [];

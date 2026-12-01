@@ -1,0 +1,72 @@
+<?php
+// Exercise restore failures without touching the actual router configuration.
+define('API_FILE', __FILE__);
+define('ROOT', sys_get_temp_dir() . '/nfqws-ui-restore-test-' . bin2hex(random_bytes(6)));
+define('CONF_DIR', ROOT . '/etc/nfqws2');
+define('CONF_FILE', CONF_DIR . '/nfqws2.conf');
+define('LISTS_DIR', CONF_DIR . '/lists');
+define('SNAP_DIR', CONF_DIR . '/.snapshots');
+define('HIST_DIR', CONF_DIR . '/.history');
+define('UI_CONF_DIR', ROOT . '/etc/nfqws-ui');
+define('UI_SETTINGS', UI_CONF_DIR . '/settings.json');
+const REQUEST_BATCH = 'test';
+function ldate(string $fmt): string { return date($fmt); }
+function currentProfiles(): array { return []; }
+function fail(string $msg, int $code = 400): void { throw new RuntimeException($msg, $code); }
+require __DIR__ . '/../../src/www/lib/snapshots.php';
+
+mkdir(LISTS_DIR . '/conflict.list', 0700, true);
+try {
+  file_put_contents(CONF_FILE, "TCP_PORTS=443\n");
+  file_put_contents(LISTS_DIR . '/extra.list', "keep.example\n");
+  $src = ROOT . '/source';
+  mkdir($src . '/etc/nfqws2/lists', 0700, true);
+  file_put_contents($src . '/etc/nfqws2/nfqws2.conf', "TCP_PORTS=80,443\n");
+  file_put_contents($src . '/etc/nfqws2/lists/conflict.list', "restore.example\n");
+  $archive = ROOT . '/backup.tar.gz';
+  exec('tar -czf ' . escapeshellarg($archive) . ' -C ' . escapeshellarg($src) . ' etc/nfqws2/nfqws2.conf etc/nfqws2/lists', $out, $rc);
+  if ($rc !== 0) {
+    throw new RuntimeException('Could not build the test archive');
+  }
+  try {
+    restoreArchive($archive, 'тест', false, [], true);
+    throw new LogicException('Restore reported success despite the staging failure');
+  } catch (RuntimeException $e) {
+    if (!str_contains($e->getMessage(), 'conflict.list')) {
+      throw $e;
+    }
+  }
+  if (file_get_contents(CONF_FILE) !== "TCP_PORTS=443\n" || !is_file(LISTS_DIR . '/extra.list')) {
+    throw new RuntimeException('A failed restore changed the live files');
+  }
+  $index = SNAP_DIR . '/index.json';
+  $indexData = file_get_contents($index);
+  $archives = glob(SNAP_DIR . '/*.tar.gz');
+  unlink($index);
+  mkdir($index);
+  rmdir(LISTS_DIR . '/conflict.list');
+  try {
+    restoreArchive($archive, 'тест', false, [], true);
+    throw new LogicException('Restore ran without a registered backup');
+  } catch (RuntimeException $e) {
+    if (!str_contains($e->getMessage(), 'Не удалось сделать снимок')) {
+      throw $e;
+    }
+  }
+  if (file_get_contents(CONF_FILE) !== "TCP_PORTS=443\n" || !is_file(LISTS_DIR . '/extra.list')
+    || file_exists(LISTS_DIR . '/conflict.list') || glob(SNAP_DIR . '/*.tar.gz') !== $archives) {
+    throw new RuntimeException('An index write failure left changes on disk');
+  }
+  rmdir($index);
+  file_put_contents($index, $indexData);
+  mkdir(LISTS_DIR . '/conflict.list');
+  rmdir(LISTS_DIR . '/conflict.list');
+  restoreArchive($archive, 'тест', false, [], true);
+  if (file_get_contents(CONF_FILE) !== "TCP_PORTS=80,443\n" || is_file(LISTS_DIR . '/extra.list')
+    || file_get_contents(LISTS_DIR . '/conflict.list') !== "restore.example\n") {
+    throw new RuntimeException('Could not restore the archive contents');
+  }
+} finally {
+  exec('rm -rf ' . escapeshellarg(ROOT));
+}
+echo "ok: restore staging and pruning\n";
