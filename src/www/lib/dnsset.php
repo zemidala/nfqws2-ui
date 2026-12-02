@@ -194,14 +194,17 @@ function dnsSetStart(string $name, array $remove): void
   dnsSetCli('dnsset');
 }
 
-function dnsSetAsk(int $port): bool
+function dnsSetAsk(string $server, int $port = 53, int $tries = 1): bool
 {
-  for ($i = 0; $i < 6; $i++) {
-    $r = dnsUdp('127.0.0.1', bin2hex(random_bytes(5)) . '.google.com', 3.0, $port);
-    if ($r['ok']) {
+  for ($i = 0; $i < $tries; $i++) {
+    // Ответ с ошибкой DNS означает, что порт открыт, но сайты через него не разрешаются.
+    $r = dnsUdp($server, 'example.com', 3.0, $port);
+    if ($r['ok'] && $r['rcode'] === 0 && $r['ips']) {
       return true;
     }
-    sleep(2);
+    if ($i + 1 < $tries) {
+      sleep(2);
+    }
   }
   return false;
 }
@@ -223,6 +226,7 @@ function dnsSetKeeneticPorts(array $t): array
 function dnsSetResolves(array $d): bool
 {
   $t = $d['target'];
+  $router = dnsLocalServers()['router'];
   if ($d['kind'] === 'keenetic') {
     $ports = [];
     for ($i = 0; $i < 5 && !$ports; $i++) {
@@ -230,17 +234,13 @@ function dnsSetResolves(array $d): bool
       $ports || sleep(2);
     }
     foreach ($ports as $p) {
-      if (dnsSetAsk($p)) {
-        return true;
+      if (dnsSetAsk('127.0.0.1', $p, 6)) {
+        return dnsSetAsk($router);
       }
     }
     return false;
   }
-  if (!dnsSetAsk(DNSSET_PORT)) {
-    return false;
-  }
-  $r = dnsUdp(dnsLocalServers()['router'], bin2hex(random_bytes(5)) . '.google.com', 3.0);
-  return $r['ok'];
+  return dnsSetAsk('127.0.0.1', DNSSET_PORT, 6) && dnsSetAsk($router);
 }
 
 function dnsSetJob(): void
@@ -335,7 +335,7 @@ function dnsSetJob(): void
   if ($ok) {
     $step('проверяю, что новый сервер отвечает');
     if (!dnsSetResolves($d)) {
-      [$ok, $err] = [false, 'После изменения сервер не ответил — всё возвращено как было.'];
+      [$ok, $err] = [false, 'После изменения DNS не прошёл проверку разрешения имён — запущен возврат настроек.'];
     }
   }
   if (!$ok) {
