@@ -62,8 +62,9 @@ for (const [w, hgt] of [[390, 844], [1366, 900]]) {
     await expect(vd.getByRole('link', { name: 'Профиль #7' })).toBeVisible();
     await expect(vd).not.toContainText('Подобрать для QUIC');
     await expect(tiles(page)).toHaveText([/Блокировкапо имени \(SNI\)с именем ya\.ru/, /Где рвётсяпри шифровании/, /Обычный HTTPSчерез профиль #7HTTP 301, 629 мс/, /QUIC \(HTTP\/3\)через профиль #16без обхода режут, 119 мс/]);
-    const rows = page.locator('main .dg-row');
+    const rows = page.locator('main .dg-steps:not(.dg-first) .dg-row');
     await expect(rows).toHaveCount(7);
+    await expect(page.locator('main .dg-first')).toBeHidden();
     await expect(rows.nth(1).locator('.vl')).toHaveText('113 мс, адрес открыт');
     await expect(rows.nth(2)).toHaveClass(/open/);
     await expect(rows.nth(2).locator('.dg-more')).toHaveText('Не открывается: нет ответа при установке шифрования.');
@@ -73,10 +74,57 @@ for (const [w, hgt] of [[390, 844], [1366, 900]]) {
     await expect(page.locator('main form .btn.primary svg')).toHaveCount(0);
     await clean(page, 'rutracker');
     await page.screenshot({ path: test.info().outputPath(`zdiag-rt-${w}.png`), fullPage: true });
+    await expect(page.locator('main .dg-hrow.on')).toContainText('rutracker.org');
+  });
+
+  test(`Z, диагноз: первый раз, история, сохранённый итог и «было», ${w}`, async ({ app, page }) => {
+    await page.setViewportSize({ width: w, height: hgt });
+    await mockCase(app, 'rutracker.org');
+    await app.open('#/diag', { variant: 'z' });
+    const first = page.locator('main .dg-first');
+    await expect(first).toBeVisible();
+    await expect(first.locator('.dg-row')).toHaveCount(7);
+    await expect(first.locator('.dg-row').nth(3)).toContainText('режут по имени сайта или по адресу');
+    await expect(page.locator('main .dg-hist')).toHaveCount(0);
+    await clean(page, 'первый раз');
+
+    await page.fill('#d-host', 'rutracker.org');
+    await page.locator('main form .btn.primary').click();
+    await expect(page.locator('main .dg-vd.ok')).toBeVisible({ timeout: 30_000 });
+    await expect(first).toBeHidden();
+
+    await app.open('#/diag', { variant: 'z' });
     await page.reload();
-    await expect(page.locator('main .dg-recent .btn.on')).toHaveText('rutracker.org');
-    await expect(vd).toHaveClass(/\bok\b/, { timeout: 30_000 });
-    await clean(page, 'недавние');
+    await expect(first).toBeHidden();
+    const row = page.locator('main .dg-hrow');
+    await expect(row).toHaveCount(1);
+    await expect(row).toContainText('rutracker.org');
+    await expect(row).toContainText('Заблокирован, но nfqws2 справляется');
+    if (w > 760) {
+      await expect(row.locator('.dg-mini .zlamp')).toHaveCount(4);
+      const mid = (loc) => loc.evaluateAll((els) => els.map((e) => { const b = e.getBoundingClientRect(); return Math.round(b.left + b.width / 2); }));
+      const cols = await mid(page.locator('main .dg-cols > span')), lamps = await mid(row.locator('.dg-mini .zlamp'));
+      cols.forEach((x, i) => expect(Math.abs(x - lamps[i]), `колонка ${i + 1} над своей лампочкой`).toBeLessThanOrEqual(1));
+    }
+    await clean(page, 'история');
+
+    await row.click();
+    const vd = page.locator('main .dg-vd');
+    await expect(vd.locator('.dg-eye')).toContainText(/Итог, проверено сегодня в \d\d:\d\d/);
+    await expect(page.locator('main .dg-k').nth(2)).toContainText('через профиль #7');
+    await expect(page.locator('main .dg-row').nth(2)).toHaveClass(/open/);
+    await expect(page.locator('main .dg-adv')).toBeVisible();
+    await clean(page, 'сохранённый итог');
+
+    await page.unrouteAll({ behavior: 'ignoreErrors' });
+    await app.mock((b) => b.cmd !== 'diag' ? undefined : b.step === 'via' ? { ok: false, reason: 'нет ответа (тайм-аут)', profile: 7, running: true }
+      : b.step === 'verdict' ? { code: 'sni_block', pick: true, profile: 7 } : CASES['rutracker.org'][b.step]);
+    await vd.getByRole('button', { name: 'Ещё раз' }).click();
+    await expect(vd.locator('.dg-title')).toHaveText('Блокировка по имени сайта (DPI)', { timeout: 30_000 });
+    await expect(page.locator('main .dg-k').nth(2).locator('b')).toHaveText('не открывается');
+    await expect(page.locator('main .dg-k').nth(2).locator('.was')).toHaveText('было: через профиль #7');
+    await expect(page.locator('main .dg-k').nth(1).locator('.was')).toHaveCount(0);
+    await clean(page, 'было');
   });
 
   test(`Z, диагноз: QUIC не отвечает и podkop, ${w}`, async ({ app, page }) => {
