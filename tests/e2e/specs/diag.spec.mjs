@@ -6,7 +6,7 @@ const run = async (app, host) => {
   await app.page.fill('#d-host', host);
   await app.page.locator('main').getByRole('button', { name: /^Проверить/ }).click();
 };
-const verdict = (app) => app.page.locator('main .notice').filter({ hasText: /./ }).first();
+const verdict = (app) => app.page.locator('main :is(.notice, .dg-vd)').filter({ hasText: /./ }).first();
 
 test('настоящий диагноз: сайт доходит до итога, «с роутера открывается» и что проверить на устройстве', async ({ app }) => {
   await app.open('#/diag');

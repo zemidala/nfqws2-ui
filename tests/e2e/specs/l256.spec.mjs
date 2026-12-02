@@ -59,7 +59,7 @@ for (const [w, mode, variant] of [[1366, 'dark', 'z'], [390, 'light', 'z'], [136
         doh_answered: 1, podkop: false, ips: ['93.184.215.14'], alt: [] }
         : b.step === 'verdict' ? { code: 'dns_fake', pick: false, profile: null } : undefined);
     await app.open('#/diag?host=example.com', { variant, mode });
-    await expect(page.locator('main .notice', { hasText: 'DNS роутера блокирует это имя' })).toContainText('Резолвер роутера отвечает 0.0.0.0', { timeout: 90_000 });
+    await expect(page.locator('main :is(.notice, .dg-vd)', { hasText: 'DNS роутера блокирует это имя' })).toContainText('Резолвер роутера отвечает 0.0.0.0', { timeout: 90_000 });
     await expect(page.locator('main')).toContainText('так DNS сам блокирует имя');
     await expect(page.locator('main')).not.toContainText('часто так выглядит заглушка провайдера');
     await page.waitForTimeout(1000);
