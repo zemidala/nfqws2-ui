@@ -92,9 +92,19 @@ for (const [w, hgt] of [[390, 844], [1366, 900]]) {
     await page.locator('main form .btn.primary').click();
     await expect(page.locator('main .dg-vd.ok')).toBeVisible({ timeout: 30_000 });
     await expect(first).toBeHidden();
-
-    await app.open('#/diag', { variant: 'z' });
+    await expect(page).toHaveURL(/#\/diag\?host=rutracker\.org&saved=1$/);
+    const asked = [];
+    page.on('request', (q) => { if (q.method() === 'POST' && q.url().includes('api.php') && /"cmd":"diag"/.test(q.postData() || '')) asked.push(q.postData()); });
     await page.reload();
+    await expect(page.locator('main .dg-vd .dg-eye')).toContainText('проверено сегодня');
+    await page.waitForTimeout(1000);
+    expect(asked, 'перезагрузка не запускает диагноз заново').toEqual([]);
+    await page.fill('#d-host', '');
+    await expect(page).toHaveURL(/#\/diag$/);
+    await page.reload();
+    await expect(page.locator('#d-host')).toHaveValue('');
+    await expect(page.locator('main .dg-vd')).toHaveCount(0);
+    expect(asked, 'пустое поле после перезагрузки — без диагноза').toEqual([]);
     await expect(first).toBeHidden();
     const row = page.locator('main .dg-hrow');
     await expect(row).toHaveCount(1);

@@ -189,6 +189,8 @@ async function viewDiag(main, r, bare = false) {
     DIAG_STEPS.map(([, title], i) => h('div', { class: 'dg-row' }, h('div', { class: 'dg-st' }, h('i', { class: 'zlamp skip' }), h('span', { class: 'nm', text: title }), h('span', { class: 'vl', text: DIAG_LEARN[i] })))));
   const histEl = h('div', { class: 'dg-histbox' });
   const savedHref = (e) => { const u = diagHref(e.host); return tlsHref(u + (u.includes('?') ? '&' : '?') + 'saved=1', e.tls12); };
+  const zUrl = (hash) => { if (!z || bare || !main.isConnected || location.hash === hash) return; history.replaceState(null, '', hash); S.shownHash = location.hash; };
+  if (z && !bare) input.addEventListener('input', () => { if (!input.value.trim()) zUrl('#/diag'); });
   const zHist = (cur) => {
     const list = diagHistGet();
     firstEl.hidden = !!list.length || !panelEl.hidden;
@@ -329,6 +331,7 @@ async function viewDiag(main, r, bare = false) {
       const tiles = diagTiles(R, true);
       diagHistPut({ host, t: routerNow(), tls12: old, lvl, title, text, code: R.verdict.code, pick: !!R.verdict.pick, profile: R.verdict.profile || null,
         quicBlocked: !!R.quic?.blocked, tiles, steps: DIAG_STEPS.map(([id]) => snap[id]) });
+      if (z && stepsEl.isConnected) zUrl(savedHref({ host, tls12: old }));
       if (z) {
         zTileEls(tiles);
         verdictBox.replaceChildren(zVerdict(lvl, title, text, acts, old));
