@@ -13,11 +13,14 @@ async function viewVoice(main, r) {
     h('span', { class: 'sm muted', text: 'Вставляйте как есть, каждая строка — отдельная стратегия (до 10). Они проверяются первыми, если голос режут и конфиг не помогает.' }), ownOut);
   const serverDet = h('details', { class: 'own-st', open: !!r.q.get('server') }, h('summary', {}, 'Сервер для проверки'), h('div', { class: 'row' }, serverIn),
     h('span', { class: 'sm muted', text: 'Голосовой сервер Discord, который отвечает без звонка. Можно вписать адрес из «Соединений устройства», записанных во время звонка.' }));
+  const z = getLook().variant === 'z';
   const box = h('div', { class: 'stack' });
   main.append(
     h('div', { class: 'vh' }, h('h1', { text: 'Голос Discord' })),
-    h('p', { class: 'muted dns-lead', text: 'Для случая, когда в голосовом канале через 10–20 секунд пинг 5000 мс и отключение или висит «Подключение к RTC». Обычно это провайдер режет голосовой поток. Роутер проверит голос сам, без звонка, и, если нужно, подберёт настройку nfqws2. Это эксперимент: проверяется начало голосового соединения, в звонке всё может быть иначе.' }),
-    h('section', { class: 'panel' }, h('div', { class: 'panel-h' }, h('h2', { text: 'Проверка голоса' })), box, ownDet, serverDet));
+    h('p', { class: 'muted dns-lead', text: z ? 'Для случая, когда в голосовом канале через 10–20 секунд пинг 5000 мс и отключение или висит «Подключение к RTC». Роутер проверит голос сам, без звонка, и, если нужно, подберёт настройку nfqws2.'
+      : 'Для случая, когда в голосовом канале через 10–20 секунд пинг 5000 мс и отключение или висит «Подключение к RTC». Обычно это провайдер режет голосовой поток. Роутер проверит голос сам, без звонка, и, если нужно, подберёт настройку nfqws2. Это эксперимент: проверяется начало голосового соединения, в звонке всё может быть иначе.' }),
+    z ? box : h('section', { class: 'panel' }, h('div', { class: 'panel-h' }, h('h2', { text: 'Проверка голоса' })), box, ownDet, serverDet),
+    z ? h('section', { class: 'panel' }, ownDet, serverDet) : null);
 
   const fmtS = (ms) => String(Math.round(ms / 100) / 10).replace('.', ',');
   const passText = (x) => `проходит: ${x.secs} с, ${plural(x.got, 'ответ', 'ответа', 'ответов')}`;
@@ -71,6 +74,11 @@ async function viewVoice(main, r) {
   }
 
   function note(s) {
+    const t = noteText(s);
+    return t ? h('p', { class: 'sm', text: t }) : null;
+  }
+
+  function noteText(s) {
     const p = voiceProf(s);
     const t = {
       idle: 'Проверка займёт около 30 секунд. Если провайдер режет голос или подключение к голосовому серверу, роутер сам подберёт настройку — это ещё пара минут.',
@@ -87,7 +95,7 @@ async function viewVoice(main, r) {
       stopped: 'Проверка остановлена.',
       error: s.error || 'Проверка прервалась. Повторите; если не выходит — пришлите «Отчёт для помощи».',
     }[['stopped', 'idle', 'error'].includes(s.state) ? s.state : s.verdict];
-    return t ? h('p', { class: 'sm', text: t }) : null;
+    return t || null;
   }
 
   function triedList(s) {
@@ -104,6 +112,111 @@ async function viewVoice(main, r) {
     return h('details', { class: 'own-st' }, h('summary', {}, `Что пробовали — ${plural(res.length, 'настройка', 'настройки', 'настроек')}`), h('ul', { class: 'vc-checks' }, res.map(item)));
   }
 
+  const canEnable = (s) => s.state === 'done' && ['found', 'none'].includes(s.verdict) && !!(best(s) || s.tcp?.best);
+
+  function actList(s) {
+    return s.state === 'idle' ? [btn('Проверить голос', () => start(true), 'primary', 'play')]
+      : canEnable(s) ? [btn('Включить для голоса Discord', () => enable(best(s), s), 'primary', 'ok'), btn('Проверить ещё раз', () => start(true), '', 'refresh')]
+      : ['blocked', 'harm', 'tcp_blocked'].includes(s.verdict) && s.state === 'done' ? [btn('Подобрать настройку', () => start(true), 'primary', 'play'), btn('Проверить ещё раз', () => start(false), '', 'refresh')]
+      : [btn('Проверить ещё раз', () => start(true), '', 'refresh')];
+  }
+
+  function profNoteText(s) {
+    if (!canEnable(s)) return null;
+    const what = [best(s) ? 'профиль «Discord-голос» первым: UDP 19294–19344 и 50000–65535, только пакеты голоса Discord' : null,
+      s.tcp?.best ? `профиль «${VOICE_PROFILE_TCP}» для discord.media на портах ${s.tcp.closed.join(', ')}` : null].filter(Boolean);
+    return `Добавится ${what.join(', и ')}. Перед изменением делается снимок, nfqws2 перезапустится с проверкой и после этого голос проверится ещё раз.`;
+  }
+
+  const VC_HEAD = { idle: ['skip', 'Голос ещё не проверялся'], works: ['ok', 'Голос проходит через ваш конфиг'], open: ['ok', 'Голос не режут'],
+    none: ['bad', 'Подобрать не вышло'], blocked: ['bad', 'Провайдер режет голос'], harm: ['warn', 'Голос ломает ваш конфиг'],
+    tcp_blocked: ['bad', 'Закрыто подключение к голосовому серверу'], tcp_none: ['bad', 'Подключение по TCP не открыть'],
+    unreachable: ['warn', 'Сервер не отвечает'], stopped: ['skip', 'Проверка остановлена'], error: ['bad', 'Проверка прервалась'] };
+
+  function zHead(s) {
+    const x = best(s);
+    if (s.state === 'done' && s.verdict === 'found') {
+      return ['warn', s.harm || x ? 'Нашлась настройка для голоса' : 'Нашлась настройка для подключения',
+        noteText(s) || (x ? `Провайдер режет голосовой поток, и ваш конфиг его не пропускает. С настройкой ${x.name} поток шёл ${x.long.secs} с без обрыва.`
+          : 'Голосовой поток проходит, а подключение к голосовому серверу по TCP открывается с найденной настройкой.')];
+    }
+    const [tone, title] = VC_HEAD[['stopped', 'idle', 'error'].includes(s.state) ? s.state : s.verdict] || ['skip', 'Проверка голоса'];
+    return [tone, title, noteText(s)];
+  }
+
+  function zTileData(s, running) {
+    const b = s.baseline, c = s.config, x = best(s), p = voiceProf(s);
+    const flow = (d, label, wait, extra) => !d ? [wait ? 'run' : 'skip', label, wait ? 'проверяю…' : 'не проверялось', '']
+      : d.ok ? ['ok', label, `проходит ${d.secs} с`, `${plural(d.got, 'ответ', 'ответа', 'ответов')} из ${d.sent}` + (extra || '')]
+        : ['bad', label, d.got ? `замирает через ${fmtS(d.froze_ms ?? 0)} с` : 'нет ответа', d.got ? `после ${plural(d.got, 'ответа', 'ответов', 'ответов')} из ${d.sent}` : d.reason || ''];
+    const t = s.tcp, T = 'Подключение (TCP)';
+    const tcp = running && s.phase === 'tcp' ? ['run', T, `пробую ${s.done} из ${s.total}`, String(s.current || '').replace(/^подключение \(TCP \d+\): /, '')]
+      : !t ? [running ? 'run' : 'skip', T, running ? 'ждёт' : 'не проверялось', '']
+      : !t.ip ? ['skip', T, 'не проверялось', 'discord.media идёт через podkop или не находится']
+      : !t.closed?.length ? ['ok', T, 'порты открыты', Object.keys(t.ports || {}).filter((q) => !t.ports[q].base).length ? `${Object.keys(t.ports).filter((q) => !t.ports[q].base).join(', ')} открывается через ваш конфиг` : 'и без обхода']
+      : ['bad', T, `${t.closed.join(', ')} закрыт`, t.closed.every((q) => t.ports[q].base) ? 'discord.media, закрывает ваш конфиг' : 'discord.media, и через ваш конфиг'];
+    const tried = (s.results || []).length, L = 'Настройка';
+    const pick = running && ['pick', 'confirm'].includes(s.phase) ? ['run', L, `пробую ${s.done} из ${s.total}`, s.current || '']
+      : s.state === 'stopped' ? ['skip', L, 'не подбиралась', tried ? `остановлено после ${plural(tried, 'настройки', 'настроек', 'настроек')}` : '']
+      : s.state === 'error' ? ['bad', L, 'не подбиралась', 'проверка прервалась']
+      : s.state === 'done' && s.udp_need === false && !t?.best && !t?.closed?.length || ['open', 'works'].includes(s.verdict) ? ['ok', L, 'не нужна', b?.ok ? '' : 'конфиг уже справляется']
+      : x ? ['ok', 'Настройка для голоса', x.name, `поток шёл ${x.long.secs} с без обрыва`, true]
+      : t?.best ? ['ok', `Настройка для TCP ${t.closed.join(', ')}`, t.best.name, `подошла ${t.results.findIndex((r) => r.ok) + 1}-я из ${t.results.length}`, true]
+      : s.verdict === 'none' && tried || s.verdict === 'tcp_none' ? ['bad', L, 'не нашлась', `ни одна из ${tried || t?.results?.length || 0} не помогла`]
+      : ['blocked', 'harm', 'tcp_blocked'].includes(s.verdict) ? ['skip', L, 'не подбиралась', 'подбор — пара минут']
+      : ['skip', L, running ? 'ждёт' : 'не подбиралась', running ? '' : 'подбирается, если голос режут'];
+    return [flow(b, 'Голос без обхода', running), flow(c, 'Голос через ваш конфиг', running && b, p ? `, профиль #${p.index}` : ''), tcp, pick];
+  }
+
+  function zStream(s, running) {
+    const x = best(s);
+    const lines = [['Без обхода', s.baseline, running], ['Через конфиг', s.config, running && s.baseline], x?.long ? ['С настройкой', x.long, false] : null].filter(Boolean);
+    if (!s.baseline && !running) return null;
+    const T = Math.max(8, ...lines.map(([, d]) => d?.secs || 0));
+    const row = ([label, d, wait]) => {
+      if (!d) return h('div', { class: 'zv-row' }, h('b', { text: label }), h('div', { class: 'zv-track' }, h('em', { text: wait ? 'проверяю…' : 'не проверялось' })), h('span', { text: '—' }));
+      const end = d.ok ? d.secs : d.got ? (d.froze_ms ?? 0) / 1000 : 0;
+      const pct = Math.round(Math.min(end / T, 1) * 1000) / 10;
+      return h('div', { class: 'zv-row' }, h('b', { text: label }),
+        h('div', { class: 'zv-track' }, h('i', { class: d.ok ? 'ok' : 'bad', style: `width:${pct}%` }), d.ok ? null : h('em', { style: `left:${pct}%`, text: d.got ? 'дальше тишина' : 'нет ответа' })),
+        h('span', { class: d.ok ? 'ok' : 'bad', text: `${d.got} из ${d.sent}` }));
+    };
+    const ticks = Array.from({ length: Math.floor(T / 2) + 1 }, (_, i) => i * 2);
+    return h('section', { class: 'zy-box' }, h('div', { class: 'zy-h' }, h('h2', { text: `Голосовой поток, ${T} секунд` }), h('span', { text: `сервер ${s.server || '—'}, ответы сервера` })),
+      h('div', { class: 'zv' }, lines.map(row), h('div', { class: 'zv-axis', 'aria-hidden': 'true' }, h('span'), h('div', {}, ticks.map((v, i) => h('span', { text: i === ticks.length - 1 ? `${v} с` : String(v) }))), h('span'))));
+  }
+
+  function zPorts(s) {
+    const t = s.tcp;
+    if (!t?.ip || !t.ports) return null;
+    const cell = (q) => {
+      const st = t.ports[q], closed = (t.closed || []).map(String).includes(String(q));
+      const fixed = closed && t.best;
+      const tone = closed ? (fixed ? 'ok' : 'bad') : !st.base ? 'ok' : '';
+      return h('div', { class: 'zv-pc ' + tone }, h('b', { text: q }),
+        h('span', {}, h('i', { class: 'zlamp ' + (st.base ? 'ok' : 'bad') }), 'без обхода'),
+        h('span', {}, h('i', { class: 'zlamp ' + (fixed || st.conf ? 'ok' : 'bad') }), fixed ? 'с настройкой' : 'через конфиг'));
+    };
+    return h('section', { class: 'zy-box' }, h('div', { class: 'zy-h' }, h('h2', { text: 'Подключение к discord.media' }), h('span', { text: `${t.ip}, TCP` })),
+      h('div', { class: 'zv-ports' }, Object.keys(t.ports).map(cell)));
+  }
+
+  function zDraw(s, running) {
+    const picking = running && s.pick && ['pick', 'confirm', 'tcp'].includes(s.phase);
+    let vd;
+    if (running) {
+      vd = zCheckVerdict('now', s.total ? `${s.done} из ${s.total}` : 'запуск…', picking ? 'Подбираю настройку для голоса' : 'Проверяю голос Discord',
+        `Сейчас: ${s.current || 'запуск'}. ${picking ? 'Подбор занимает пару минут.' : 'Около 30 секунд.'}`, [btn('Остановить', () => api('test_stop'), 'danger', 'stop')],
+        s.total ? h('div', { class: 'dg-prog' }, h('i', { style: `width:${Math.round(s.done / s.total * 100)}%` })) : null);
+    } else {
+      const [tone, title, desc] = zHead(s);
+      const pn = profNoteText(s);
+      vd = zCheckVerdict(tone, 'Итог', title, desc, actList(s), pn ? h('p', { class: 'dg-note', text: pn }) : null);
+    }
+    morphKids(box, [keyed(vd, 'vd'), keyed(zCheckTiles(zTileData(s, running)), 'tiles'), keyed(zStream(s, running), 'stream'), keyed(zPorts(s), 'ports'),
+      keyed(running ? null : triedList(s), 'tried')].filter(Boolean));
+  }
+
   function draw(s) {
     const running = ['running', 'starting'].includes(s.state);
     const x = best(s);
@@ -111,15 +224,10 @@ async function viewVoice(main, r) {
       h('span', { class: 'sm muted num', text: s.total ? `${s.done} из ${s.total}` : 'запуск…' }), btn('Остановить', () => api('test_stop'), 'small danger', 'stop')),
       s.total ? h('div', { class: 'progress', style: 'height:6px;border-radius:99px;background:var(--soft);overflow:hidden' }, h('i', { style: `display:block;height:100%;width:${Math.round(s.done / s.total * 100)}%;background:var(--accent)` })) : null,
       h('p', { class: 'sm muted', text: `Сейчас: ${s.current || 'запуск'}. ${s.pick && ['pick', 'confirm', 'tcp'].includes(s.phase) ? 'Подбор занимает пару минут.' : 'Около 30 секунд.'}` })] : [];
-    const canEnable = s.state === 'done' && ['found', 'none'].includes(s.verdict) && !!(x || s.tcp?.best);
-    const acts = running ? null : h('div', { class: 'vc-act' },
-      s.state === 'idle' ? btn('Проверить голос', () => start(true), 'primary', 'play')
-        : canEnable ? [btn('Включить для голоса Discord', () => enable(x, s), 'primary', 'ok'), btn('Проверить ещё раз', () => start(true), '', 'refresh')]
-        : ['blocked', 'harm', 'tcp_blocked'].includes(s.verdict) && s.state === 'done' ? [btn('Подобрать настройку', () => start(true), 'primary', 'play'), btn('Проверить ещё раз', () => start(false), '', 'refresh')]
-        : btn('Проверить ещё раз', () => start(true), '', 'refresh'));
-    const what = [x ? 'профиль «Discord-голос» первым: UDP 19294–19344 и 50000–65535, только пакеты голоса Discord' : null,
-      s.tcp?.best ? `профиль «${VOICE_PROFILE_TCP}» для discord.media на портах ${s.tcp.closed.join(', ')}` : null].filter(Boolean);
-    const profNote = !running && canEnable ? h('p', { class: 'sm muted', text: `Добавится ${what.join(', и ')}. Перед изменением делается снимок, nfqws2 перезапустится с проверкой и после этого голос проверится ещё раз.` }) : null;
+    if (z) { zDraw(s, running); return; }
+    const acts = running ? null : h('div', { class: 'vc-act' }, actList(s));
+    const pn = running ? null : profNoteText(s);
+    const profNote = pn ? h('p', { class: 'sm muted', text: pn }) : null;
     morphKids(box, [...runBlock.map((el, i) => keyed(el, 'run' + i)), keyed(rows(s, running), 'rows'), keyed(running ? null : note(s), 'note'),
       keyed(acts, 'acts'), keyed(profNote, 'prof'), keyed(running ? null : triedList(s), 'tried')].filter(Boolean));
   }

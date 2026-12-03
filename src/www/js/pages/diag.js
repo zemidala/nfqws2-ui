@@ -128,7 +128,7 @@ async function viewDiag(main, r, bare = false) {
   const tls12 = h('input', { type: 'checkbox', id: 'd-tls12', checked: r.q.get('tls12') === '1' });
   const tlsHref = (href, on) => on ? href + (href.includes('?') ? '&' : '?') + 'tls12=1' : href;
   const z = getLook().variant === 'z';
-  const verdictBox = h('div', { class: 'stack' });
+  const verdictBox = h('div', { class: 'stack dg-vbox' });
   const rows = {};
   const zToggle = (row) => { const open = row.classList.toggle('open'); row.firstChild.setAttribute('aria-expanded', open); row.lastChild.hidden = !open; };
   const stepsEl = h('div', { class: 'dsteps' }, DIAG_STEPS.map(([id, title]) => (rows[id] = z

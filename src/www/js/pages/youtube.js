@@ -5,11 +5,13 @@ const YT_LIST = 'youtube-nodes.list';
 const YT_FIXED = ['www.youtube.com', 'redirector.googlevideo.com', 'i.ytimg.com'];
 
 async function viewYoutube(main) {
+  const z = getLook().variant === 'z';
   const box = h('div', { class: 'stack' });
+  const lead = 'Для случая, когда YouTube не открывается, ролики не начинаются или долго грузятся в самом начале. Роутер проверит адреса YouTube сам: отвечают ли они без обхода и через ваш конфиг. Если нет, подберёт настройку nfqws2 и включит её профилем только на эти адреса.';
   main.append(
     h('div', { class: 'vh' }, h('h1', { text: 'YouTube' })),
-    h('p', { class: 'muted dns-lead', text: 'Для случая, когда YouTube не открывается, ролики не начинаются или долго грузятся в самом начале. Роутер проверит адреса YouTube сам: отвечают ли они без обхода и через ваш конфиг. Если нет, подберёт настройку nfqws2 и включит её профилем только на эти адреса. От равномерного замедления, когда видео идёт, но медленно, эта страница не поможет.' }),
-    h('section', { class: 'panel' }, h('div', { class: 'panel-h' }, h('h2', { text: 'Проверка YouTube' })), box));
+    h('p', { class: 'muted dns-lead', text: z ? lead : lead + ' От равномерного замедления, когда видео идёт, но медленно, эта страница не поможет.' }),
+    z ? box : h('section', { class: 'panel' }, h('div', { class: 'panel-h' }, h('h2', { text: 'Проверка YouTube' })), box));
 
   const sec = (ms) => String(Math.round(ms / (ms < 1000 ? 10 : 100)) / (ms < 1000 ? 100 : 10)).replace('.', ',');
   const mb = (kb) => String(Math.round(kb / 1024 * 100) / 100).replace('.', ',');
@@ -77,7 +79,7 @@ async function viewYoutube(main) {
     return h('ul', { class: 'vc-checks' }, r1, r2, r3, r4);
   }
 
-  function head(s, k) {
+  function headText(s, k) {
     const prof = ownProf();
     const un = (s.unreach || []).length;
     const unNote = un ? ` Ещё ${plural(un, 'адрес недоступен', 'адреса недоступны', 'адресов недоступно')} даже по TCP: их закрывают по IP или они не отдают видео вашей сети. Видео пойдёт с остальных.` : '';
@@ -106,6 +108,11 @@ async function viewYoutube(main) {
       stopped: ['Проверка остановлена', ''],
       error: ['Проверка прервалась', s.error || 'Повторите; если не выходит — пришлите «Отчёт для помощи».'],
     }[k];
+    return t || null;
+  }
+
+  function head(s, k) {
+    const t = headText(s, k);
     if (!t || k === 'run') return null;
     return h('p', { class: 'sm' }, h('b', { text: t[0] + '.' }), t[1] ? ' ' + t[1] : '');
   }
@@ -138,6 +145,124 @@ async function viewYoutube(main) {
     return h('details', { class: 'own-st' }, h('summary', {}, `Что пробовали — ${plural(res.length, 'настройка', 'настройки', 'настроек')}`), h('ul', { class: 'vc-checks' }, res.map(item)));
   }
 
+  function actList(s, k) {
+    const canEnable = ['found', 'slow', 'harm'].includes(k) && s.profile;
+    const again = btn('Проверить ещё раз', () => start(true), '', 'refresh');
+    return k === 'idle' ? [btn('Проверить YouTube', () => start(true), 'primary', 'play')]
+      : canEnable ? [k === 'slow' ? btn('Всё равно включить', () => enable(s), '', 'ok') : btn(listOnly(s) ? 'Добавить адреса в список' : 'Включить для YouTube', () => enable(s), 'primary', 'ok'), again]
+      : k === 'freeze' ? [btn('Подобрать на странице «Обрыв»', () => { location.hash = PAGES.frz[0]; }, 'primary', 'play'), again]
+      : k === 'blocked' || k === 'harmb' ? [btn('Подобрать настройку', () => start(true), 'primary', 'play'), btn('Проверить ещё раз', () => start(false), '', 'refresh')]
+      : k === 'works' && ownProf() && !s.manual ? [again, btn('Убрать профиль', () => remove(), 'danger', 'undo')]
+      : [again];
+  }
+
+  function profNoteText(s, k) {
+    if (!(['found', 'slow', 'harm'].includes(k) && s.profile)) return null;
+    return listOnly(s) ? `Настройка профиля «${YT_PROFILE}» не меняется, в списке ${YT_LIST} станет ${plural(s.profile.ips.length, 'адрес', 'адреса', 'адресов')}. nfqws2 перезапустится с проверкой, и адреса проверятся ещё раз.`
+      : `Добавится профиль «${YT_PROFILE}» первым: TCP 443, только адреса из списка ${YT_LIST} (сейчас ${s.profile.ips.length}). Перед изменением делается снимок, nfqws2 перезапустится с проверкой, и адреса проверятся ещё раз. QUIC профиль не касается: если браузер ходит к YouTube по QUIC и ваш конфиг его не обрабатывает, ролики пойдут мимо профиля.`;
+  }
+
+  const YT_TONE = { idle: 'skip', unreach: 'bad', slow: 'warn', works: 'ok', open: 'ok', tunnel: 'info', freeze: 'bad', harm: 'warn', none: 'bad', blocked: 'bad', harmb: 'bad',
+    offline: 'warn', manual: 'info', foreign: 'info', unresolved: 'warn', stopped: 'skip', error: 'bad' };
+  const size = (kb) => kb < 1024 ? `${kb} КБ` : `${mb(kb)} МБ`;
+
+  function zTileData(s, k) {
+    const t = s.targets || [], n = t.length, run = k === 'run';
+    const prof = ownProf();
+    const fb = fail(t, 'base'), fc = fail(t, 'conf').filter((x) => x.tcp !== false);
+    const unreach = t.filter((x) => x.tcp === false).length;
+    const why = (list, key) => reasonOf(list, key).replace(/^: /, '');
+    const adr = (m) => `${m} из ${plural(n, 'адреса', 'адресов', 'адресов')}`;
+    const base = k === 'tunnel' ? ['skip', 'Без обхода', 'не проверялось', 'YouTube идёт через туннель']
+      : !n ? [run ? 'run' : 'skip', 'Без обхода', run ? 'проверяю…' : 'не проверялось', '']
+        : [fb.length ? 'bad' : 'ok', 'Без обхода', adr(n - fb.length), fb.length ? why(fb, 'base') : 'отвечают без обхода'];
+    const conf = k === 'tunnel' ? ['skip', 'Через ваш конфиг', 'не проверялось', '']
+      : !n || !t[0].conf ? [run && n ? 'run' : 'skip', 'Через ваш конфиг', run && n ? 'проверяю…' : 'не проверялось', '']
+        : [!fc.length && unreach < n ? 'ok' : fc.length + unreach < n ? 'warn' : 'bad', 'Через ваш конфиг', adr(n - fc.length - unreach),
+          unreach ? `${plural(unreach, 'адрес недоступен', 'адреса недоступны', 'адресов недоступно')} даже по TCP` : fc.length ? why(fc, 'conf') : prof ? `профиль #${prof.index} «${YT_PROFILE}»` : ''];
+    const b = s.best, res = s.results || [], tried = res.length;
+    const good = res.filter((x) => x.ok).length;
+    const L = 'Настройка для YouTube';
+    const pick = run && ['pick', 'confirm'].includes(s.phase) ? ['run', L, `пробую ${s.done} из ${s.total}`, s.current || '']
+      : k === 'found' && listOnly(s) ? ['ok', L, b.name, 'открывает и новые адреса', true]
+      : k === 'found' || k === 'harm' ? ['ok', L, b.name, `подошли ${good} из ${tried}, повторная проверка тоже`, true]
+      : k === 'slow' ? ['warn', L, b.name, 'быстрых настроек не нашлось', true]
+      : k === 'unreach' ? ['bad', L, 'не поможет', 'адреса закрыты по IP']
+      : k === 'open' || k === 'tunnel' ? ['ok', L, 'не нужна', '']
+      : k === 'works' ? ['ok', L, 'не нужна', 'конфиг уже справляется']
+      : k === 'freeze' ? ['skip', L, 'здесь не подбирается', 'обрыв на 16 КБ']
+      : k === 'foreign' ? ['skip', L, 'не подбирается', 'есть схема с yt_cdn_observe']
+      : k === 'manual' ? ['skip', L, 'не подбирается', 'профиль настроен вручную']
+      : k === 'offline' ? ['skip', L, 'не подбиралась', 'пропала связь']
+      : k === 'none' ? ['bad', L, 'не нашлась', `ни одна из ${tried} не помогла`]
+      : k === 'stopped' ? ['skip', L, 'не подбиралась', tried ? `остановлено после ${plural(tried, 'настройки', 'настроек', 'настроек')}` : '']
+      : k === 'error' ? ['bad', L, 'не подбиралась', 'проверка прервалась']
+      : k === 'blocked' || k === 'harmb' ? ['skip', L, 'не подбиралась', 'подбор — одна-две минуты']
+      : ['skip', L, 'не подбиралась', 'подбирается, если адреса не отвечают'];
+    const sp = (b && (b.confirm_speed || b.speed)) || s.speed?.conf || (run ? res.find((x) => x.ok && x.speed?.ok)?.speed : null);
+    const via = b ? 'с этой настройкой' : run && sp ? 'с первой подошедшей' : 'через ваш конфиг';
+    const P = 'Страница YouTube';
+    const page = sp?.freeze ? ['bad', P, 'замирает после 16 КБ', via]
+      : sp?.ok && sp.ms ? [b?.slow ? 'warn' : 'ok', P, `${size(sp.kb)} за ${sec(sp.ms)} с`, via + (b?.slow ? ', медленно' : '')]
+      : sp && !sp.ok ? ['bad', P, 'не грузится', `${via}: ${sp.reason}`]
+      : sp?.ok && sp.reason ? ['skip', P, 'не замерялась', sp.reason]
+      : ['skip', P, 'не проверялась', run ? 'проверится с найденной настройкой' : ''];
+    return [base, conf, pick, page];
+  }
+
+  function zAddr(s, k, running) {
+    const t = s.targets?.length ? s.targets : [...YT_FIXED.map((h0) => ({ host: h0, ip: '', from: 'fixed' })), ...(s.recorded?.nodes || [])];
+    const rec = (s.recorded?.nodes || []).length;
+    const cell = (label, r, x) => {
+      const [lv, text] = s.verdict === 'tunnel' ? ['skip', 'через туннель'] : x.tcp === false ? ['bad', 'недоступен по TCP'] : !r ? ['skip', running ? 'ждёт' : '—'] : r.ok ? ['ok', `отвечает, ${sec(r.ms)} с`] : ['bad', 'нет ответа'];
+      return h('span', { class: 'zy-c ' + lv, 'data-l': label + ': ' }, h('i', { class: 'zlamp ' + lv }), text);
+    };
+    const checked = new Set((s.targets || []).map((x) => x.ip));
+    const fresh = (s.recorded?.nodes || []).filter((x) => !checked.has(x.ip));
+    const foot = running || k === 'tunnel' ? null
+      : s.targets?.length && fresh.length ? h('div', { class: 'zy-foot' }, h('p', { text: `В записи ${plural(fresh.length, 'узел', 'узла', 'узлов')} видео, ещё не проверены. Проверка возьмёт их вместе с постоянными адресами YouTube.` }),
+        btn('Проверить узлы', () => start(true), 'small', 'refresh'))
+      : !rec ? h('div', { class: 'zy-foot' }, h('p', { text: 'Чтобы проверить серверы, с которых идёт видео, запишите соединения устройства, пока смотрите ролик, и вернитесь сюда.' }),
+        btn('Открыть «Соединения устройства»', () => { location.hash = PAGES.conns[0]; }, 'small', 'pulse')) : null;
+    return h('section', { class: 'zy-box' }, h('div', { class: 'zy-h' }, h('h2', { text: `Адреса YouTube, ${t.length}` }), h('span', { text: rec ? `из них ${rec} из записи соединений` : 'постоянные, узлов видео из записи нет' })),
+      h('div', { class: 'zy-a h', 'aria-hidden': 'true' }, h('span', { text: 'Адрес' }), h('span', { text: 'Без обхода' }), h('span', { text: 'Через конфиг' })),
+      t.map((x) => h('div', { class: 'zy-a', 'data-key': x.ip || x.host }, h('span', { class: 'zy-host' }, h('b', { text: x.host }),
+        h('span', { text: [x.ip, { record: 'из записи', list: 'из списка' }[x.from]].filter(Boolean).join(', ') || ' ' })), cell('Без обхода', x.base, x), cell('Через конфиг', x.conf, x))), foot);
+  }
+
+  function zTried(s, running) {
+    const res = s.results || [];
+    if (!res.length) return null;
+    const max = Math.max(...res.map((x) => x.speed?.ms || 0), 1);
+    return h('section', { class: 'zy-box zy-tried' }, h('div', { class: 'zy-h' }, h('h2', { text: `Что пробовали, ${res.length}` + (running && s.total ? ` из ${s.total}` : '') }), h('span', { text: 'полоса — время загрузки страницы YouTube' })),
+      res.map((x) => {
+        const lv = !x.ok ? 'bad' : x.slow ? 'warn' : 'ok';
+        const ms = x.speed?.ok && x.speed.ms;
+        return h('div', { class: 'zy-t' + (s.best && x.name === s.best.name ? ' best' : ''), 'data-key': x.steps.join(' ') }, h('i', { class: 'zlamp ' + lv }),
+          h('span', { class: 'zy-n' }, h('b', { text: x.name }), h('code', { text: x.steps.filter((t) => t.startsWith('--lua-desync=')).map((t) => t.replace('--lua-desync=', '')).join('  ') })),
+          !x.ok ? h('span', { class: 'zy-v bad', text: x.reason || 'не помогла' })
+            : ms ? h('span', { class: 'zy-v' }, `${sec(ms)} с, ${size(x.speed.kb)}`, h('span', { class: 'zy-bar' + (x.slow ? ' slow' : '') }, h('i', { style: `width:${Math.max(4, Math.round(ms / max * 100))}%` })))
+              : h('span', { class: 'zy-v', text: 'все адреса отвечают' + (x.speed?.reason ? `, ${x.speed.reason}` : '') }));
+      }));
+  }
+
+  function zDraw(s, k) {
+    const running = k === 'run';
+    const picking = running && s.pick && ['pick', 'confirm'].includes(s.phase);
+    const vd = running
+      ? zCheckVerdict('now', (picking ? 'Подбор, ' : '') + (s.total ? `${s.done} из ${s.total}` : 'запуск…'), picking ? 'Подбираю настройку для YouTube' : 'Проверяю YouTube',
+        `Сейчас: ${s.current || 'запуск'}. ${picking ? 'Всего около двух минут.' : 'Около 30 секунд.'}`, [btn('Остановить', () => api('test_stop'), 'danger', 'stop')],
+        s.total ? h('div', { class: 'dg-prog' }, h('i', { style: `width:${Math.round(s.done / s.total * 100)}%` })) : null)
+      : (() => {
+        const t = headText(s, k) || ['Проверка YouTube', ''];
+        const tone = k === 'found' ? (listOnly(s) ? 'ok' : 'warn') : YT_TONE[k] || 'skip';
+        const note = profNoteText(s, k);
+        return zCheckVerdict(tone, 'Итог', t[0], t[1], actList(s, k), note ? h('p', { class: 'dg-note', text: note }) : null);
+      })();
+    morphKids(box, [keyed(vd, 'vd'), keyed(zCheckTiles(zTileData(s, k)), 'tiles'),
+      keyed(h('div', { class: 'zy-two' }, zAddr(s, k, running), zTried(s, running)), 'two')]);
+  }
+
   function draw(s) {
     const k = kind(s);
     const running = k === 'run';
@@ -145,17 +270,10 @@ async function viewYoutube(main) {
       h('span', { class: 'sm muted num', text: s.total ? `${s.done} из ${s.total}` : 'запуск…' }), btn('Остановить', () => api('test_stop'), 'small danger', 'stop')),
       s.total ? h('div', { class: 'progress', style: 'height:6px;border-radius:99px;background:var(--soft);overflow:hidden' }, h('i', { style: `display:block;height:100%;width:${Math.round(s.done / s.total * 100)}%;background:var(--accent)` })) : null,
       h('p', { class: 'sm muted', text: `Сейчас: ${s.current || 'запуск'}. ${s.pick && ['pick', 'confirm'].includes(s.phase) ? 'Всего около двух минут.' : 'Около 30 секунд.'}` })] : [];
-    const canEnable = ['found', 'slow', 'harm'].includes(k) && s.profile;
-    const again = btn('Проверить ещё раз', () => start(true), '', 'refresh');
-    const acts = running ? null : h('div', { class: 'vc-act' },
-      k === 'idle' ? btn('Проверить YouTube', () => start(true), 'primary', 'play')
-        : canEnable ? [k === 'slow' ? btn('Всё равно включить', () => enable(s), '', 'ok') : btn(listOnly(s) ? 'Добавить адреса в список' : 'Включить для YouTube', () => enable(s), 'primary', 'ok'), again]
-        : k === 'freeze' ? [btn('Подобрать на странице «Обрыв»', () => { location.hash = PAGES.frz[0]; }, 'primary', 'play'), again]
-        : k === 'blocked' || k === 'harmb' ? [btn('Подобрать настройку', () => start(true), 'primary', 'play'), btn('Проверить ещё раз', () => start(false), '', 'refresh')]
-        : k === 'works' && ownProf() && !s.manual ? [again, btn('Убрать профиль', () => remove(), 'danger', 'undo')]
-        : again);
-    const profNote = canEnable && listOnly(s) ? h('p', { class: 'sm muted', text: `Настройка профиля «${YT_PROFILE}» не меняется, в списке ${YT_LIST} станет ${plural(s.profile.ips.length, 'адрес', 'адреса', 'адресов')}. nfqws2 перезапустится с проверкой, и адреса проверятся ещё раз.` })
-      : canEnable ? h('p', { class: 'sm muted', text: `Добавится профиль «${YT_PROFILE}» первым: TCP 443, только адреса из списка ${YT_LIST} (сейчас ${s.profile.ips.length}). Перед изменением делается снимок, nfqws2 перезапустится с проверкой, и адреса проверятся ещё раз. QUIC профиль не касается: если браузер ходит к YouTube по QUIC и ваш конфиг его не обрабатывает, ролики пойдут мимо профиля.` }) : null;
+    if (z) { zDraw(s, k); return; }
+    const acts = running ? null : h('div', { class: 'vc-act' }, actList(s, k));
+    const pn = profNoteText(s, k);
+    const profNote = pn ? h('p', { class: 'sm muted', text: pn }) : null;
     const hint = !running && k !== 'tunnel' && !(s.recorded?.nodes || []).length
       ? [notice('info', 'Узлов видео из записи нет', 'Проверены только постоянные адреса YouTube. Чтобы проверить серверы, с которых идёт видео: «Соединения устройства» → устройство, с которого смотрите YouTube → «Записать» и смотрите ролик, пока идёт запись. Потом вернитесь сюда и нажмите «Проверить ещё раз»: узлы из записи проверятся вместе с остальными.'),
         h('div', { class: 'vc-act' }, btn('Открыть «Соединения устройства»', () => { location.hash = PAGES.conns[0]; }, '', 'pulse'))] : [];
