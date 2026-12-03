@@ -58,7 +58,7 @@ test('профиль с circular → «Перевести на обучение�
   const text = ssh(target, `cat ${conf}`);
   expect(text).toContain('--lua-desync=learn:fails=2:time=300');
   expect(text).not.toContain('--lua-desync=circular:fails=2:time=300');
-  expect(text).toMatch(/--payload=all\s+--in-range=-s34228\s+--lua-desync=learn:fails=2:time=300\s+--payload=tls_client_hello/);
+  expect(text).toMatch(/--payload=all\s+--in-range=-s34228\s+--lua-desync=learn:fails=2:time=300\s+--in-range=x\s+--payload=tls_client_hello/);
   // the old --payload= right above circular became --payload=all in place: no dead line above the new one
   const mine = (await app.api('conf_get')).vars.NFQWS_ARGS_CUSTOM.split(/\n--new\n/)[0];
   expect(mine).toContain('--name=Перебор');

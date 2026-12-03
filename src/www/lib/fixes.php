@@ -113,6 +113,9 @@ function applyConfFix(array $x, ?string $choice): string
       return $text;
     case 'replace':
       return editTokenInText($text, $var, $i, $f['to']);
+    case 'insert_after':
+      $indent = tokenIndent($text, $var, $i);
+      return editTokenInText($text, $var, $i, $t . ($indent === null ? ' ' : "\n$indent") . $f['tok']);
     case 'move':
       return appendTokenInText(editTokenInText($text, $var, $i, null), $f['to_var'], $t);
     case 'remove_param':
