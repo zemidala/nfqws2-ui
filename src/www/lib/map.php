@@ -261,6 +261,7 @@ return array (
       2 => 'adapt',
       3 => 'fixes',
       4 => 'state',
+      5 => 'learn',
     ),
     'freeze_get' => array (
       0 => 'service',

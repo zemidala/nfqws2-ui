@@ -213,7 +213,14 @@ function learnConvert(string $var, int $n): string
   $swap = $payload !== null && $payload !== 'all';
   $inPlace = $swap && !$between;
   $learn = '--lua-desync=learn' . substr($toks[$at], strlen('--lua-desync=circular'));
-  $seq = array_merge($swap && !$inPlace ? ['--payload=all'] : [], $range ? [] : ['--in-range=-s34228'], [$learn], $swap ? ["--payload=$payload"] : []);
+  $closed = false;
+  for ($i = $at + 1; $i < count($toks) && !isNewArg($toks[$i]); $i++) {
+    if (str_starts_with($toks[$i], '--in-range=')) {
+      $closed = true;
+      break;
+    }
+  }
+  $seq = array_merge($swap && !$inPlace ? ['--payload=all'] : [], $range ? [] : ['--in-range=-s34228'], [$learn], $closed ? [] : ['--in-range=x'], $swap ? ["--payload=$payload"] : []);
   $indent = tokenIndent($text, $var, $at);
   $text = editTokenInText($text, $var, $at, implode($indent === null ? ' ' : "\n$indent", $seq));
   if ($inPlace) {

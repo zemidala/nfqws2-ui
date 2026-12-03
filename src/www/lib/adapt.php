@@ -288,6 +288,30 @@ function lintConf(array $raw, string $text): array
     $add('ISP_INTERFACE', null, 'error', 'Не задан интерфейс провайдера');
   }
 
+  foreach (ARG_VARS as $var) {
+    $toks = tokens($raw[$var] ?? '');
+    $comment = commentTokens($raw[$var] ?? '');
+    $in = null;
+    $open = null;
+    foreach ($toks as $i => $t) {
+      if (isset($comment[$i])) {
+        continue;
+      }
+      if (isNewArg($t)) {
+        $in = $open = null;
+      } elseif (str_starts_with($t, '--in-range=')) {
+        $in = substr($t, 11);
+        $open = null;
+      } elseif ($open !== null && str_starts_with($t, '--lua-desync=')) {
+        $add($var, $open[0], 'info', "Ответы сервера получает не только {$open[1]}, но и стратегии после него: --in-range=$in действует до конца профиля. Стратегиям ответы не нужны, а nfqws2 вызывает их на каждый входящий пакет. Сразу после {$open[1]} нужен --in-range=x",
+          ['op' => 'insert_after', 'tok' => '--in-range=x', 'label' => 'Добавить --in-range=x']);
+        $in = $open = null;
+      } elseif ($in !== null && $in !== 'x' && preg_match('/^--lua-desync=(circular|learn)(:|$)/', $t, $m)) {
+        $open = [$i, $m[1]];
+      }
+    }
+  }
+
   $comments = 0;
   $commentAt = null;   // the first comment — the single note points there
   foreach (ARG_VARS as $var) {
