@@ -52,8 +52,10 @@ async function viewYoutube(main) {
       : row('error', 'Через ваш конфиг', `не отвечают ${fc.length + unreach} из ${n}` + unreachTail);
     const tried = (s.results || []).length;
     const b = s.best;
+    const missed = (s.missed || []).length;
     const r3 = k === 'run' && ['pick', 'confirm'].includes(s.phase) ? row('run', 'Настройка для YouTube', `пробую ${s.current || '…'} — ${s.done} из ${s.total}`)
       : k === 'found' && listOnly(s) ? row('ok', 'Настройка для YouTube', `${b.name} открывает и новые адреса — менять её не нужно`)
+      : k === 'found' && missed ? row('warning', 'Настройка для YouTube', `${b.name} — отвечают ${(s.blocked || []).length - missed} из ${(s.blocked || []).length}, повторная проверка тоже`)
       : k === 'found' ? row('ok', 'Настройка для YouTube', `${b.name} — отвечают все ${plural((s.blocked || []).length, 'адрес', 'адреса', 'адресов')}, повторная проверка тоже`)
       : k === 'unreach' ? row('error', 'Настройка для YouTube', 'не поможет: адреса закрыты по IP')
       : k === 'slow' ? row('warning', 'Настройка для YouTube', `${b.name} — адреса отвечают, быстрых настроек не нашлось`)
@@ -86,12 +88,14 @@ async function viewYoutube(main) {
     const manualWhere = s.manual === 'список не задан' ? 'в NFQWS_ARGS_CUSTOM без списка адресов (--ipset)'
       : s.manual?.startsWith('список') ? `в NFQWS_ARGS_CUSTOM, но читает ${s.manual.replace('список ', '')}, а не ${YT_LIST}` : `в ${s.manual}`;
     const someConf = (s.targets || []).some((x) => x.conf?.ok);
+    const ms = (s.missed || []).length;
+    const msNote = ms ? ` ${plural(ms, 'адрес не открыла', 'адреса не открыла', 'адресов не открыла')} ни одна настройка: провайдер режет приветствие к ${ms === 1 ? 'нему' : 'ним'}, видео с ${ms === 1 ? 'него' : 'них'} может замирать. В список профиля ${ms === 1 ? 'он не попадёт' : 'они не попадут'}.` : '';
     const t = {
       idle: ['YouTube ещё не проверялся', 'Проверка займёт около 30 секунд. Если адреса не отвечают, роутер сам подберёт настройку — это ещё одна-две минуты.'],
       found: listOnly(s) ? ['Новые адреса YouTube не входят в список профиля', `Настройка профиля «${YT_PROFILE}» их открывает, менять её не нужно: адреса только добавятся в список.${unNote}`]
-        : [someConf ? 'Часть адресов YouTube не открывается' : 'YouTube сейчас не открывается', `Провайдер не пропускает приветствие TLS к ${someConf ? 'части адресов' : 'адресам'} YouTube, и ваш конфиг с этим не справляется. Нашлась настройка, с которой они отвечают и страница грузится быстро.${unNote}`],
+        : [someConf ? 'Часть адресов YouTube не открывается' : 'YouTube сейчас не открывается', `Провайдер не пропускает приветствие TLS к ${someConf ? 'части адресов' : 'адресам'} YouTube, и ваш конфиг с этим не справляется. Нашлась настройка, с которой ${ms ? 'отвечает большинство из них' : 'они отвечают'} и страница грузится быстро.${msNote}${unNote}`],
       unreach: ['Адреса YouTube недоступны', 'До адресов YouTube не устанавливается даже соединение TCP — их закрывают по IP. nfqws2 меняет пакеты, а не маршрут, и тут не поможет: нужен туннель (podkop, VPN).'],
-      slow: ['YouTube откроется, но медленно', 'Быстрые настройки не помогли. Сработала только wssize: она уменьшает окно TCP на всё соединение, и страница грузится в 15–20 раз дольше. Видео пойдёт, но может буферизоваться.' + unNote],
+      slow: ['YouTube откроется, но медленно', 'Быстрые настройки не помогли. Сработала только wssize: она уменьшает окно TCP на всё соединение, и страница грузится в 15–20 раз дольше. Видео пойдёт, но может буферизоваться.' + msNote + unNote],
       works: ['YouTube открывается', `Провайдер не пропускает адреса YouTube напрямую, но ваш конфиг справляется${prof ? ` (профиль #${prof.index} «${YT_PROFILE}», в списке ${plural((s.listed || []).length, 'адрес', 'адреса', 'адресов')})` : ''}.${unNote}`],
       open: ['YouTube не блокируют', (un ? 'Доступные адреса YouTube отвечают и без обхода' : 'Адреса YouTube отвечают и без обхода') + ', nfqws2 для них не нужен. Если ролики всё равно тормозят, это замедление или сеть устройства — настройкой nfqws2 его обычно не снять.' + unNote],
       tunnel: ['YouTube идёт через туннель', 'DNS отдаёт для YouTube адреса podkop (198.18.x.x): трафик уходит в туннель, nfqws2 в нём не участвует. Если видео тормозит, дело в туннеле или его сервере.'],
@@ -136,8 +140,10 @@ async function viewYoutube(main) {
     const res = s.results || [];
     if (!res.length) return null;
     const item = (x) => {
-      const lv = !x.ok ? 'error' : x.slow ? 'warning' : 'ok';
-      const text = !x.ok ? x.reason || 'не помогла' : x.speed?.ms ? `все адреса отвечают, ${x.slow ? 'но ' : ''}страница ${mb(x.speed.kb)} МБ за ${sec(x.speed.ms)} с` : 'все адреса отвечают' + (x.speed?.reason ? `, ${x.speed.reason}` : '');
+      const part = x.opened && x.all === false;
+      const lv = !x.ok ? 'error' : x.slow || part ? 'warning' : 'ok';
+      const answer = part ? `отвечают ${x.opened.length} из ${(s.blocked || []).length}` : 'все адреса отвечают';
+      const text = !x.ok ? x.reason || 'не помогла' : x.speed?.ms ? `${answer}, ${x.slow ? 'но ' : ''}страница ${mb(x.speed.kb)} МБ за ${sec(x.speed.ms)} с` : answer + (x.speed?.reason ? `, ${x.speed.reason}` : '');
       return h('li', { 'data-key': x.steps.join(' ') }, levelIcon(lv),
         h('span', { class: 'r' }, h('b', { text: x.name }), h('code', { class: 'sm muted', style: 'overflow-wrap:anywhere', text: x.steps.filter((t) => t.startsWith('--lua-desync=')).map((t) => t.replace('--lua-desync=', '')).join('  ') })),
         h('span', { class: 'r sm', text }));
