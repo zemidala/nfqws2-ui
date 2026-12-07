@@ -266,9 +266,10 @@ async function viewMonitor(main) {
     policyNote(), policyProbeHint(), sumBox,
     h('section', { class: 'zy-box zm-box' },
       h('div', { class: 'zy-h zm-h' }, sitesH, h('div', { class: 'row zm-sched' }, sw, interval, ownBox)),
+      h('div', { class: 'zm-addbar' }, h('div', { class: 'zm-add' }, add, btn('Добавить', addSite, 'primary', 'plus')), addNote),
       h('div', { class: 'row zm-bar mon-viewrow' }, viewSeg, newTag('mon:view'), chartSeg, newTag('mon:chart')),
       listBox,
-      h('div', { class: 'zm-foot' }, h('div', { class: 'zm-add' }, add, btn('Добавить', addSite, 'primary', 'plus')), addNote, h('p', { text: hint }))));
+      h('div', { class: 'zm-foot' }, h('p', { text: hint }))));
   else main.append(
     policyNote(), policyProbeHint(),
     panel('Сайты', h('div', { class: 'row mon-ctrls' }, sw, interval, ownBox,

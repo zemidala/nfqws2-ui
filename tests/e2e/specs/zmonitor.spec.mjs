@@ -49,7 +49,9 @@ for (const [w, hgt] of [[390, 844], [1366, 900]]) {
     await expect(box.locator('.zm-bar .seg')).toHaveCount(2);
     await expect(box.locator('table.zmon tbody tr')).toHaveCount(4);
     await expect(box.locator('table.zmon tbody tr.mon-down')).toHaveCount(3);
-    await expect(box.locator('.zm-foot #mon-add')).toBeVisible();
+    if (w > 600) await expect(box.locator('.zm-addbar #mon-add')).toBeInViewport();
+    else await expect(box.locator('.zm-addbar #mon-add')).toBeVisible();
+    expect(await box.locator('.zm-addbar').evaluate((e) => e.getBoundingClientRect().top < e.parentElement.querySelector('.mon-box').getBoundingClientRect().top)).toBe(true);
     await expect(box.locator('.zm-foot p')).toContainText('История — последние 96 проверок');
     await expect(page.locator('main .mon-tiles, main .panel .mon-ctrls')).toHaveCount(0);
     await clean(page, 'не открываются');
