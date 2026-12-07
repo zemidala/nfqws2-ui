@@ -93,9 +93,55 @@ async function viewMonitor(main) {
   const drawChartSeg = () => chartSeg.replaceChildren(...MON_CHARTS.map(([k, t]) => h('button', { type: 'button', class: monChart() === k ? 'on' : '', 'aria-pressed': String(monChart() === k), text: t,
     onclick: () => { setLook({ monChart: k }); drawChartSeg(); draw(); updateSide(); } })));
   drawChartSeg();
-  const sumBox = h('div', { class: 'mon-tiles' });
+  const z = getLook().variant === 'z';
+  const sumBox = h('div', { class: z ? 'zm-top' : 'mon-tiles' });
+  const sitesH = h('h2');
   const tile = (big, lbl, cls = '') => h('div', { class: 'mon-tile' }, h('b', { class: cls, text: big }), h('span', { text: lbl }));
+  const checkAll = async () => { toast('Проверяю…'); const r = await guarded(() => api('monitor_run')); if (r) { m.data = r.data; draw(); await loadState(); } };
+  const andList = (a) => a.length > 1 ? a.slice(0, -1).join(', ') + ' и ' + a.at(-1) : a[0];
+  const zSum = () => {
+    const now = nowS(), span = spanText();
+    const S = sites.map((host) => { const hist = histOf(host).slice(-96); return { host, hist, last: hist.at(-1), fails: hist.filter((x) => !x[1]).length }; });
+    const checked = S.filter((s) => s.last);
+    const down = checked.filter((s) => kindOf(s.last) === 'bad'), slow = checked.filter((s) => kindOf(s.last) === 'slow'), failed = checked.filter((s) => s.fails);
+    const eye = !on ? 'Сейчас, расписание выключено' : m.data.last ? 'Сейчас, проверка ' + fmtAgo(now - m.data.last) : 'Сейчас';
+    const acts = [btn('Проверить все', checkAll, '', 'refresh')];
+    const ofN = `из ${sites.length} ${sites.length % 10 === 1 && sites.length % 100 !== 11 ? 'сайта' : 'сайтов'}`;
+    const allOk = sites.length === 1 ? 'Сайт открывается' : `Все ${plural(sites.length, 'сайт', 'сайта', 'сайтов')} открываются`;
+    let vd;
+    if (!sites.length) vd = zCheckVerdict('skip', eye, 'Сайтов нет', 'Добавьте сайт в поле внизу списка.', null);
+    else if (!checked.length) vd = zCheckVerdict('skip', eye, 'Сайты ещё не проверялись', 'Нажмите «Проверить все» или дождитесь проверки по расписанию.', acts);
+    else if (down.length) {
+      const reasons = [...new Set(down.map((s) => s.last[3]))];
+      const run = Math.min(...down.map((s) => { let n = 0; for (let i = s.hist.length - 1; i >= 0 && !s.hist[i][1]; i--) n++; return n; }));
+      vd = zCheckVerdict('bad', eye, `${down.length} ${ofN} ${down.length === 1 ? 'не открывается' : 'не открываются'}`,
+        `${andList(down.map((s) => s.host))}: ${reasons.length === 1 ? reasons[0] : 'причины разные, они под именем сайта'}. `
+        + (down.every((s) => s.hist.every((x) => !x[1]))
+          ? `Не ${down.length === 1 ? 'открылся' : 'открылись'} ни разу за ` + (Math.min(...down.map((s) => s.hist.length)) >= 96 ? span + '.' : `${plural(Math.min(...down.map((s) => s.hist.length)), 'проверку', 'проверки', 'проверок')}.`)
+          : `${down.length === 1 ? 'Не открывается' : 'Не открываются'} ${plural(run, 'проверку', 'проверки', 'проверок')} подряд.`), acts);
+    } else if (slow.length) vd = zCheckVerdict('warn', eye, `${slow.length} ${ofN} ${slow.length === 1 ? 'открывается' : 'открываются'} медленно`, `${andList(slow.map((s) => s.host))}: ответ дольше 5 секунд.`, acts);
+    else if (failed.length) {
+      const lastFail = Math.max(...failed.map((s) => s.hist.filter((x) => !x[1]).at(-1)[0]));
+      vd = zCheckVerdict('ok', eye, allOk, `За ${span} сбои были ` + (failed.length === 1
+        ? `только у ${failed[0].host}: ${plural(failed[0].fails, 'проверка', 'проверки', 'проверок')} из ${failed[0].hist.length}`
+        : `у ${plural(failed.length, 'сайта', 'сайтов', 'сайтов')}`) + `, последний ${fmtDate(lastFail)}.`, acts);
+    } else vd = zCheckVerdict('ok', eye, allOk, `За ${span} сбоев не было.`, acts);
+    if (!checked.length) return [vd];
+    const pcts = sites.map((s) => pctOf(histOf(s))).filter((x) => x !== null);
+    const avg = Math.round(pcts.reduce((a, b) => a + b, 0) / pcts.length);
+    const fails = checked.reduce((a, s) => a + s.fails, 0);
+    const mins = Math.max(0, Math.round(((m.data.last || 0) + ivl() * 60 - now) / 60));
+    const ivlT = ivl() < 60 ? `каждые ${ivl()} мин` : `каждые ${String(Math.round(ivl() / 6) / 10).replace('.', ',')} ч`;
+    return [vd, zCheckTiles([
+      [down.length ? 'bad' : 'ok', 'Открываются сейчас', `${sites.length - down.length} из ${sites.length}`,
+        down.length ? `не открываются: ${plural(down.length, 'сайт', 'сайта', 'сайтов')}` : slow.length ? `медленно: ${slow.length}` : 'все отвечают быстрее 5 с'],
+      [avg >= 99 ? 'ok' : avg >= 90 ? 'warn' : 'bad', `Доступность за ${span}`, avg + ' %', 'в среднем по сайтам'],
+      [!fails ? 'ok' : down.length ? 'bad' : 'warn', `Сбои за ${span}`, fails ? String(fails) : 'нет',
+        !fails ? '' : failed.length === 1 ? `все у ${failed[0].host}` : failed.length === sites.length ? `у всех ${sites.length} сайтов` : `у ${plural(failed.length, 'сайта', 'сайтов', 'сайтов')}`],
+      ['', 'Следующая проверка', !on ? 'выкл.' : mins <= 1 ? '≈ 10 мин' : `≈ ${mins} мин`, !on ? 'сайты проверяются только кнопками' : ivlT]])];
+  };
   const drawSum = () => {
+    if (z) { sumBox.replaceChildren(...zSum()); return; }
     const lasts = sites.map((s) => histOf(s).at(-1));
     const n = { ok: 0, slow: 0, bad: 0, none: 0 };
     lasts.forEach((x) => n[kindOf(x)]++);
@@ -121,7 +167,7 @@ async function viewMonitor(main) {
         try { localStorage.setItem('nfqws-ui-mon-sort', JSON.stringify(sort)); } catch { /* no storage */ }
         draw();
       } }, k === 'pct' ? [h('span', { class: 'mon-wide', text: t }), h('span', { class: 'mon-narrow', text: '%' })] : t, sort.key === k ? icon(sort.dir > 0 ? 'up' : 'down') : null));
-    return h('div', { class: 'scroll' }, h('table', { class: 'tbl mon-tbl ch-fixed' }, h('thead', {}, h('tr', {}, heads.map(th))),
+    return h('div', { class: 'scroll' }, h('table', { class: 'tbl mon-tbl ch-fixed' + (z ? ' zmon' : '') }, h('thead', {}, h('tr', {}, heads.map(th))),
       h('tbody', {}, sorted().map((host) => {
         const hist = histOf(host), x = hist.at(-1), p = pctOf(hist);
         const down = x && !x[1] && !checking.has(host);
@@ -182,6 +228,7 @@ async function viewMonitor(main) {
   };
   const draw = () => {
     drawSum();
+    sitesH.textContent = 'Сайты, ' + sites.length;
     listBox.replaceChildren(!sites.length ? h('p', { class: 'muted', text: 'Сайтов нет — добавьте хотя бы один.' }) : view === 'tl' ? drawTimeline() : drawTable());
   };
   const addNote = h('div', { class: 'mon-note' });
@@ -213,12 +260,20 @@ async function viewMonitor(main) {
   add.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); addSite(); } });
   add.addEventListener('input', () => { if (!addNote.childElementCount && !dupHosts.size) return; addNote.replaceChildren(); dupHosts = new Set(); draw(); });
   draw();
-  main.append(
+  const hint = 'Сайты открываются с самого роутера через основной nfqws2. История — последние 96 проверок: красное — сайт не открылся, жёлтое — ответ дольше 5 секунд. При смене «открывается ↔ нет» может прийти сообщение в Telegram — см. «Уведомления».';
+  const sw = h('label', { class: 'mon-sw', for: 'mon-on' }, enabled, h('span', { text: 'Проверять' }));
+  if (z) main.append(
+    policyNote(), policyProbeHint(), sumBox,
+    h('section', { class: 'zy-box zm-box' },
+      h('div', { class: 'zy-h zm-h' }, sitesH, h('div', { class: 'row zm-sched' }, sw, interval, ownBox)),
+      h('div', { class: 'row zm-bar mon-viewrow' }, viewSeg, newTag('mon:view'), chartSeg, newTag('mon:chart')),
+      listBox,
+      h('div', { class: 'zm-foot' }, h('div', { class: 'zm-add' }, add, btn('Добавить', addSite, 'primary', 'plus')), addNote, h('p', { text: hint }))));
+  else main.append(
     policyNote(), policyProbeHint(),
-    panel('Сайты', h('div', { class: 'row mon-ctrls' },
-      h('label', { class: 'mon-sw', for: 'mon-on' }, enabled, h('span', { text: 'Проверять' })), interval, ownBox,
-      btn('Проверить все', async () => { toast('Проверяю…'); const r = await guarded(() => api('monitor_run')); if (r) { m.data = r.data; draw(); await loadState(); } }, 'small', 'refresh')),
-      h('p', { class: 'sm muted', text: 'Сайты открываются с самого роутера через основной nfqws2. История — последние 96 проверок: красное — сайт не открылся, жёлтое — ответ дольше 5 секунд. При смене «открывается ↔ нет» может прийти сообщение в Telegram — см. «Уведомления».' }),
+    panel('Сайты', h('div', { class: 'row mon-ctrls' }, sw, interval, ownBox,
+      btn('Проверить все', checkAll, 'small', 'refresh')),
+      h('p', { class: 'sm muted', text: hint }),
       sumBox,
       h('div', { class: 'row' }, add, btn('Добавить', addSite, 'primary', 'plus')), addNote,
       h('div', { class: 'row mon-viewrow' }, viewSeg, newTag('mon:view'), chartSeg, newTag('mon:chart')), listBox));

@@ -457,6 +457,26 @@
 @media (max-width: 599px) {
   .zf-cells { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+.zm-top { display: grid; gap: var(--sp-3); min-width: 0; }
+.zm-top:empty { display: none; }
+.zy-h.zm-h { align-items: center; gap: var(--sp-2) var(--sp-3); }
+.zm-sched { flex-wrap: wrap; gap: var(--sp-2) 12px; }
+.zm-bar { flex-wrap: wrap; gap: var(--sp-2) var(--sp-3); padding: 12px var(--sp-3); border-bottom: 1px solid var(--line); }
+.zm-box .mon-box > p.muted { margin: 0; padding: var(--sp-3); }
+.zm-box .mon-box > .mtl { padding: 12px var(--sp-3); }
+.zm-box .mon-box > .scroll { max-height: none; }
+:root:root:root .tbl.zmon th { padding: var(--sp-2) var(--sp-3); }
+:root:root:root .tbl.zmon td { padding: 12px var(--sp-3); vertical-align: middle; }
+.tbl.zmon .mst { padding: 0; background: none; font-size: var(--fs-sm); line-height: 20px; border-radius: 0; }
+.tbl.zmon .mst::before { --c: currentColor; background: var(--c); box-shadow: 0 0 0 3px color-mix(in oklab, var(--c) 25%, transparent); }
+.tbl.zmon .mst.ok::before { --c: var(--ok-fill); } .tbl.zmon .mst.bad::before { --c: var(--bad-fill); } .tbl.zmon .mst.slow::before { --c: var(--warn-fill); }
+.tbl.zmon .mst.none::before { --c: transparent; box-shadow: inset 0 0 0 1.5px var(--line); }
+.tbl.zmon tr.mon-down :is(td.mon-when, .ch-axis) { color: var(--fg); }
+.zm-foot { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; padding: 12px var(--sp-3); border-top: 1px solid var(--line); }
+.zm-foot > p { margin: 0; color: var(--muted); font-size: var(--fs-xs); line-height: 16px; max-width: 860px; }
+.zm-foot > .mon-note:empty { display: none; }
+.zm-add { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--sp-2); align-items: center; }
+.zm-add > .input { width: 100%; min-width: 0; }
 .dg-k > .was { color: var(--muted); }
 .dg-k:is(.ok, .bad, .warn, .info) > .was { color: var(--fg); }
 .dg-first .dg-st { cursor: default; grid-template-columns: 16px minmax(0, 1fr) minmax(0, 1.4fr); }
