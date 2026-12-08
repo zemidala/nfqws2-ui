@@ -147,6 +147,22 @@ for (const [w, hgt] of [[390, 844], [1366, 900]]) {
   });
 }
 
+test('Z, YouTube: настройка открыла часть адресов, но не прошла повторную проверку — «ненадёжна»', async ({ app, page }) => {
+  const partial = targets.map((t, i) => ({ ...t, conf: i === 0 ? { ok: true, ms: 120, reason: null } : no }));
+  await app.mock((b) => b.cmd === 'yt_get' ? { ...ytBase, pick: true, verdict: 'unstable', targets: partial, blocked: [targets[1].ip, targets[2].ip],
+    speed: { conf: { ok: false, kb: 0, ms: null, reason: TLS, nohs: true } },
+    results: [{ ...results[0], opened: [targets[1].ip], all: false }],
+    unstable: { name: results[0].name, opened: 1, total: 2, why: 'redirector.googlevideo.com (64.233.162.102) не ответил' } } : undefined);
+  await app.open('#/tests/youtube', { variant: 'z' });
+  const vd = page.locator('main .dg-vd');
+  await expect(vd.locator('.dg-title')).toHaveText('Часть адресов YouTube не открывается, и надёжной настройки нет');
+  await expect(vd).toHaveClass(/\bbad\b/);
+  await expect(tiles(page).nth(2)).toHaveText(/Настройка для YouTubeненадёжнаmultidisorder pos=midsld: 1 из 2, повторно — нет/);
+  await expect(tiles(page).nth(3)).toHaveText(/Страница YouTubeто отвечает, то нетчерез ваш конфиг/);
+  await expect(page.locator('main')).not.toContainText('не помогла');
+  await clean(page, 'ненадёжна');
+});
+
 test('K: YouTube и голос — прежний вид', async ({ app, page }) => {
   await app.mock((b) => b.cmd === 'yt_get' ? YT.found : b.cmd === 'voice_get' ? VC.tcp : undefined);
   await app.open('#/tests/youtube', { variant: 'k' });

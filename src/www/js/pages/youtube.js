@@ -174,7 +174,7 @@ async function viewYoutube(main) {
       : `Добавится профиль «${YT_PROFILE}» первым: TCP 443, только адреса из списка ${YT_LIST} (сейчас ${s.profile.ips.length}). Перед изменением делается снимок, nfqws2 перезапустится с проверкой, и адреса проверятся ещё раз. QUIC профиль не касается: если браузер ходит к YouTube по QUIC и ваш конфиг его не обрабатывает, ролики пойдут мимо профиля.`;
   }
 
-  const YT_TONE = { idle: 'skip', unreach: 'bad', slow: 'warn', works: 'ok', open: 'ok', tunnel: 'info', freeze: 'bad', harm: 'warn', none: 'bad', blocked: 'bad', harmb: 'bad',
+  const YT_TONE = { idle: 'skip', unreach: 'bad', slow: 'warn', works: 'ok', open: 'ok', tunnel: 'info', freeze: 'bad', harm: 'warn', none: 'bad', unstable: 'bad', blocked: 'bad', harmb: 'bad',
     offline: 'warn', manual: 'info', foreign: 'info', unresolved: 'warn', stopped: 'skip', error: 'bad' };
   const size = (kb) => kb < 1024 ? `${kb} КБ` : `${mb(kb)} МБ`;
 
@@ -206,6 +206,7 @@ async function viewYoutube(main) {
       : k === 'foreign' ? ['skip', L, 'не подбирается', 'есть схема с yt_cdn_observe']
       : k === 'manual' ? ['skip', L, 'не подбирается', 'профиль настроен вручную']
       : k === 'offline' ? ['skip', L, 'не подбиралась', 'пропала связь']
+      : k === 'unstable' ? ['bad', L, 'ненадёжна', `${s.unstable.name}: ${s.unstable.opened} из ${s.unstable.total}, повторно — нет`]
       : k === 'none' ? ['bad', L, 'не нашлась', `ни одна из ${tried} не помогла`]
       : k === 'stopped' ? ['skip', L, 'не подбиралась', tried ? `остановлено после ${plural(tried, 'настройки', 'настроек', 'настроек')}` : '']
       : k === 'error' ? ['bad', L, 'не подбиралась', 'проверка прервалась']
@@ -216,6 +217,8 @@ async function viewYoutube(main) {
     const P = 'Страница YouTube';
     const page = sp?.freeze ? ['bad', P, 'замирает после 16 КБ', via]
       : sp?.ok && sp.ms ? [b?.slow ? 'warn' : 'ok', P, `${size(sp.kb)} за ${sec(sp.ms)} с`, via + (b?.slow ? ', медленно' : '')]
+      : sp && !sp.ok && sp.slow && b?.slow ? ['warn', P, 'медленно', `${via}: ${sp.reason}`]
+      : sp && !sp.ok && sp.nohs && !b ? ['warn', P, 'то отвечает, то нет', via]
       : sp && !sp.ok ? ['bad', P, 'не грузится', `${via}: ${sp.reason}`]
       : sp?.ok && sp.reason ? ['skip', P, 'не замерялась', sp.reason]
       : ['skip', P, 'не проверялась', run ? 'проверится с найденной настройкой' : ''];
