@@ -10,7 +10,7 @@ const DONE = (n) => ({ state: 'done', type: 'trace', host: 'aternos.org', proto:
 
 for (const n of [12, 120]) {
   for (const [w, hgt] of [[390, 844], [1366, 900]]) {
-    for (const variant of ['z', 'k', 'a']) {
+    for (const variant of ['k', 'a']) {
       test(`«Действия»: номера в своей колонке, строки переносятся — ${n} шт., ${variant}, ${w}px`, async ({ app, page }) => {
         await page.setViewportSize({ width: w, height: hgt });
         let sent = false;

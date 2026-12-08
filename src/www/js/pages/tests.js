@@ -460,6 +460,7 @@ async function viewTests(main, r, bare = false) {
   }
   if (tab === 'notify') return viewNotify(main);
   const z = tab === 'pick' && getLook().variant === 'z';
+  const zt = tab === 'trace' && getLook().variant === 'z';
   let zUser = false;
   let zStarted = false;
   let zTlsRow = null;
@@ -685,11 +686,19 @@ async function viewTests(main, r, bare = false) {
         h('span', { text: [{ http: 'HTTP', quic: 'QUIC' }[s.proto] || 'HTTPS', s.total > 1 ? plural(s.total - 1, 'стратегия', 'стратегии', 'стратегий') : null, s.repeats ? plural(s.repeats, 'повтор', 'повтора', 'повторов') : null].filter(Boolean).join(', ') }));
       zFold(mine && !zUser && !ownOut.children.length && (zStarted || ['running', 'starting'].includes(s.state)));
     }
-    if (s.state === 'idle') { put(); return; }
+    const zIdle = () => put(...(zt ? [keyed(zCheckVerdict('skip', 'Итог', 'Трассировка ещё не запускалась', 'Впишите сайт и нажмите «Запустить трассировку». Здесь появится, открылся ли он через текущую конфигурацию, какой профиль его взял, что сделала стратегия и полный журнал nfqws2.', null), 'idle')] : []));
+    if (s.state === 'idle') { zIdle(); return; }
     if (s.type === 'freeze') { put(keyed(running ? notice('info', 'Идёт проба «Обрыв на 16 КБ»', 'Подбор можно запустить, когда она закончится.', h('a', { class: 'btn small', href: PAGES.frz[0] }, 'Открыть')) : null, 'other')); return; }
     if (s.type === 'cfg') { put(keyed(running ? notice('info', 'Идёт проверка чужих конфигов', 'Подбор можно запустить, когда она закончится.', h('a', { class: 'btn small', href: PAGES.cfg[0] }, 'Открыть')) : null, 'other')); return; }
     if (other) { put(keyed(running ? notice('info', s.type === 'youtube' ? 'Идёт проверка YouTube' : 'Идёт проверка голоса Discord', 'Подбор можно запустить, когда она закончится.', h('a', { class: 'btn small', href: PAGES[s.type === 'youtube' ? 'yt' : 'voice'][0] }, 'Открыть')) : null, 'other')); return; }
-    if ((s.type === 'trace') !== (tab === 'trace') && !running) { put(); return; }
+    if ((s.type === 'trace') !== (tab === 'trace') && !running) { zIdle(); return; }
+    if (zt && running) {
+      const trace = s.type === 'trace';
+      put(keyed(zCheckVerdict('now', trace ? `Трассировка, ${s.total ? `${s.done} из ${s.total}` : 'запуск…'}` : s.total ? `${s.done} из ${s.total}` : 'запуск…',
+        trace ? `Открываю ${s.host} с журналом nfqws2` : `${s.type === 'multi' ? 'Подбор для' : 'Тест'} ${s.host}`, s.current ? `Сейчас: ${s.current}.` : null,
+        [btn('Остановить', () => api('test_stop'), 'danger', 'stop')]), 'run'));
+      return;
+    }
     const head = running ? h('section', { class: 'panel', 'data-key': 'run' },
       h('div', { class: 'row' }, h('span', { class: 'spin' }), h('b', { text: `${s.type === 'trace' ? 'Трассировка' : s.type === 'multi' ? 'Подбор для' : 'Тест'} ${s.host}` }), h('span', { class: 'grow' }),
         h('span', { class: 'sm muted num', text: s.total ? `${s.done} из ${s.total}` : 'запуск…' }), btn('Остановить', () => api('test_stop'), 'small danger', 'stop')),
@@ -707,6 +716,10 @@ async function viewTests(main, r, bare = false) {
       const rows = multi && s.sites?.length ? h('div', { class: 'stack lines' }, s.sites.map((r) => h('div', { class: 'sm' }, ...who(r), ' — ' + (r.skip || 'закрыт, без обхода не открывается')))) : null;
       put(keyed(notice(s.all_open ? 'ok' : 'bad', s.title || 'Тест не удался', s.error || '', !multi && s.host && s.title ? btn('Подробный диагноз', () => go(diagHref(s.host)), 'small', 'search') : null), 'error'),
         keyed(rows ? panel(null, null, rows) : null, 'error-sites'));
+      return;
+    }
+    if (s.type === 'trace' && zt) {
+      put(...(s.state === 'done' ? zTrace(s) : [keyed(zCheckVerdict('skip', 'Итог', s.state === 'stopped' ? 'Трассировка остановлена' : 'Трассировка не закончилась', 'Запустите её ещё раз.', null), 'idle')]));
       return;
     }
     if (s.type === 'trace') { put(head, keyed(s.state === 'done' ? traceResult(s) : null, 'trace')); return; }
@@ -816,7 +829,7 @@ async function viewTests(main, r, bare = false) {
       rf.final ? h('p', { class: 'sm' }, 'Итог уточнения: ', h('b', { class: 'mono', text: rf.final }), ' — он есть в таблице ниже.') : rf.state === 'done' ? h('p', { class: 'sm muted', text: 'Лучше исходной стратегии ничего не нашлось.' }) : null);
   }
 
-  function traceResult(s) {
+  function traceParse(s) {
     const lines = s.trace || [];
     const first = lines.findIndex((l) => l.startsWith('packet:'));
     const setup = first >= 0 ? lines.slice(0, first) : lines;
@@ -836,6 +849,50 @@ async function viewTests(main, r, bare = false) {
       if (lm) (/not inside|not found|skipped|error|cannot|fail/i.test(lm[1]) ? warnings : actions).push(lm[1]);
       if (/^LUA ERROR|error/i.test(l) && !lm) warnings.push(l);
     }
+    return { setup, work, hostname, profile, actions, warnings };
+  }
+
+  function traceVerdict(s) {
+    const r = s.result || {};
+    const quic = s.proto === 'quic';
+    return [r.ok ? 'ok' : 'bad',
+      quic ? (r.ok ? 'Ответил по QUIC через текущую конфигурацию' : 'Не ответил по QUIC через текущую конфигурацию') : (r.ok ? 'Открылся через текущую конфигурацию' : 'Не открылся через текущую конфигурацию'),
+      r.ok ? (quic ? `${r.ms} мс.` : `HTTP ${r.code}, ${r.ms} мс.`)
+        : (r.reason ? `${r.reason.charAt(0).toUpperCase() + r.reason.slice(1)}.` : '') + (quic ? (r.reason ? ' ' : '') + 'Сам сайт при этом может открываться: браузер ждёт ответа по QUIC и потом переходит на обычное соединение.' : '')];
+  }
+
+  function zTrace(s) {
+    const { setup, work, hostname, profile, actions, warnings } = traceParse(s);
+    const p = profile ? prof(profile) : null;
+    const [tone, title, desc] = traceVerdict(s);
+    const vd = zCheckVerdict(tone, `Итог${s.finished ? ', ' + fmtDate(s.finished) : ''}, ${s.host}`, title, desc, null);
+    const by = new Map();
+    for (const a of actions) by.set(a, (by.get(a) || 0) + 1);
+    const tiles = zCheckTiles([
+      ['', 'Имя сайта', hostname || 'не определено', hostname ? 'по SNI/Host' : 'нет SNI/Host', true],
+      ['', 'Профиль', profile ? h('a', { href: `#/settings/p${profile}`, text: `#${profile}${p ? ' ' + profName(p) : ''}` }) : 'ни один', profile ? 'взял соединение' : 'соединение прошло без обработки'],
+      ['', 'Действия стратегии', String(actions.length), actions.length ? `разных ${by.size}` : 'стратегия ничего не делала'],
+      [warnings.length ? 'warn' : 'ok', 'Предупреждения lua', String(warnings.length), warnings.length ? 'строки над действиями' : 'нет'],
+    ]);
+    const fn = (a) => { const i = a.indexOf(':'); return i > 0 ? [h('b', { text: a.slice(0, i) }), a.slice(i)] : [a]; };
+    const acts = h('section', { class: 'zy-box zt-box' },
+      h('div', { class: 'zy-h' }, h('h2', { text: 'Что сделала стратегия' }), h('span', { text: actions.length ? `${by.size} разных из ${actions.length}, в порядке первого появления` : '' })),
+      ...warnings.map((w) => h('div', { class: 'zt-a warn' }, h('code', { text: w }), h('span'))),
+      ...(actions.length ? [...by].map(([a, n]) => h('div', { class: 'zt-a' + (n === 1 ? ' once' : '') }, h('code', {}, ...fn(a)), h('span', { text: '× ' + n })))
+        : [h('p', { class: 'zt-none', text: 'Стратегия к этому соединению ничего не применила.' })]));
+    let q = '';
+    const pre = h('pre', { class: 'box', style: 'max-height:60vh' });
+    const draw = () => drawLog(pre, work.filter((l) => !q || l.toLowerCase().includes(q)));
+    draw();
+    const log = h('section', { class: 'zy-box' },
+      h('div', { class: 'zy-h' }, h('h2', { text: 'Журнал обработки' }), h('span', { class: 'row zt-lh' }, h('span', { text: plural(work.length, 'строка', 'строки', 'строк') }), copyBtn(() => preText(pre)))),
+      h('div', { class: 'zt-log' }, h('input', { class: 'input', placeholder: 'Фильтр', 'aria-label': 'Фильтр журнала', oninput: (e) => { q = e.target.value.toLowerCase(); draw(); } }), pre,
+        h('details', {}, h('summary', { text: `запуск nfqws2 (${setup.length} строк)` }), (() => { const p2 = h('pre', { class: 'box', style: 'max-height:40vh' }); drawLog(p2, setup); return copyBox(p2); })())));
+    return [keyed(vd, 'vd'), keyed(tiles, 'tiles'), keyed(acts, 'acts'), keyed(log, 'log')];
+  }
+
+  function traceResult(s) {
+    const { setup, work, hostname, profile, actions, warnings } = traceParse(s);
     const p = profile ? prof(profile) : null;
     let q = '';
     const pre = h('pre', { class: 'box', style: 'max-height:60vh' });
@@ -1407,7 +1464,10 @@ async function viewTests(main, r, bare = false) {
   const hist = await api('tests_history').catch(() => ({ items: [] }));
   main.append(
     bare ? null : h('div', { class: 'vh' }, h('h1', { text: tab === 'trace' ? 'Трассировка' : 'Подбор стратегии' })),
-    z ? [zForm, zMini] : panel(null, null,
+    z ? [zForm, zMini] : zt ? h('section', { class: 'zy-box' }, h('div', { class: 'zf-form' },
+      h('p', { text: 'Трассировка открывает сайт через копию текущей конфигурации с подробным журналом nfqws2 — видно, какой профиль сработал и что сделали стратегии.' }),
+      h('div', { class: 'zf-row' }, h('div', { class: 'row zf-in' }, host), proto, newTag('trace:quic')),
+      h('div', { class: 'zf-foot' }, startBtn, h('span', { text: PICK_HINT.safe })))) : panel(null, null,
       tab === 'pick' ? h('div', { class: 'frow' }, h('span', { class: 'lbl', text: 'Подбирать' }), h('div', { class: 'row' }, modeSeg, newTag('pick:multi'), newTag('pick:dns'))) : null,
       protoRow,
       tab === 'pick' ? [multiRow, dnsSrvRow, dnsRow, dnsNote, quicNote,

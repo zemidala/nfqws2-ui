@@ -555,6 +555,17 @@
 :root:root:root .zc-foot > .conn-x { border: 0; border-radius: 0; background: none; }
 :root:root:root .zc-foot > .conn-x > summary { padding: 0; background: none; }
 :root:root:root .zc-foot > .conn-x .conn-xb { padding: var(--sp-2) 0 0; border-top: 0; }
+.zt-a { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px; align-items: baseline; padding: var(--sp-2) var(--sp-3); border-top: 1px solid var(--line); }
+.zy-h + .zt-a { border-top: 0; }
+.zt-a.warn { background: var(--warn-soft); }
+.zt-a > code { font-family: var(--mono); font-size: var(--fs-xs); line-height: 20px; overflow-wrap: anywhere; }
+.zt-a > code b { font-weight: 600; }
+.zt-a > span { color: var(--muted); font-size: var(--fs-xs); line-height: 20px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.zt-a.once > span { color: var(--fg); font-weight: 600; }
+.zt-none { margin: 0; padding: 12px var(--sp-3); color: var(--muted); font-size: var(--fs-sm); line-height: 20px; }
+.zt-lh { gap: var(--sp-2); }
+.zt-log { display: grid; gap: 12px; padding: 12px var(--sp-3) var(--sp-3); }
+.zt-log pre.box { margin: 0; }
 @container main (max-width: 680px) {
   .zc-box > .zc-scroll { display: none; }
   .zc-list { display: block; }
