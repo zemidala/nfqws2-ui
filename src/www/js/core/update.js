@@ -225,7 +225,7 @@ function openDiff(title, a, b) {
   modal(title, h('div', { class: 'modal-b' }, h('p', { class: 'sm muted', text: 'Красным — как сохранено, зелёным — как сейчас в редакторе.' }), renderDiff(diffLines(a, b))), []);
 }
 
-async function openHistory(name, onRestored) {
+async function openHistory(name, onRestored, template) {
   const isConf = name === 'nfqws2.conf';
   const body = h('div', { class: 'modal-b' }, skel(1, 4));
   const restoreBtn = btn('Восстановить эту версию', null, 'warn', 'history', { disabled: true });
@@ -245,7 +245,9 @@ async function openHistory(name, onRestored) {
     const v = await api('history_get', { name, id: item.id }).catch((e) => { diffBox.replaceChildren(notice('bad', e.message)); });
     if (!v || selected !== item) return;
     const same = v.content === cur.content;
-    diffBox.replaceChildren(h('p', { class: 'sm muted', text: same ? 'Эта версия совпадает с текущей.' : 'Красным — как было в выбранной версии, зелёным — как сейчас.' }), same ? null : renderDiff(diffLines(v.content, cur.content)));
+    const tpl = item.kind === 'template';
+    diffBox.replaceChildren(h('p', { class: 'sm muted', text: same ? (tpl ? 'Шаблон совпадает с вашим файлом.' : 'Эта версия совпадает с текущей.')
+      : tpl ? 'Красным — как в шаблоне, зелёным — как в вашем файле сейчас.' : 'Красным — как было в выбранной версии, зелёным — как сейчас.' }), same ? null : renderDiff(diffLines(v.content, cur.content)));
     restoreBtn.disabled = same;
     restoreBtn.onclick = async () => {
       if (!await ask('Заменить файл выбранной версией? Текущая версия останется в истории.', 'Заменить')) return;
@@ -262,9 +264,11 @@ async function openHistory(name, onRestored) {
   };
   hist.items.forEach((it) => versions.append(h('button', { class: 'version', type: 'button', 'data-id': it.id + it.mtime, onclick: () => select(it) },
     h('b', { text: it.kind === 'history' ? fmtDate(it.mtime) : kinds[it.kind] }),
-    h('small', { text: it.kind === 'history' ? `${it.source}${it.name && it.name !== it.source ? ' · ' + it.name : ''}` : `${it.name} · ${fmtDate(it.mtime)}` }))));
+    h('small', { text: it.kind === 'history' ? `${it.source}${it.name && it.name !== it.source ? ' · ' + it.name : ''}` : [it.name, it.mtime ? fmtDate(it.mtime) : null].filter(Boolean).join(' · ') }))));
   body.replaceChildren(h('div', { class: 'hist' }, versions, diffBox));
-  select(hist.items[0]);
+  const first = (template && hist.items.find((it) => it.kind === 'template' && template.split('/').pop() === it.name)) || hist.items[0];
+  select(first);
+  versions.querySelector('.version.on')?.scrollIntoView({ block: 'nearest' });
   // шаблон пакета (имя-opkg, имя.apk-new) можно удалить прямо отсюда
   const leftover = (it) => it.kind === 'template' && /(-opkg|\.apk-new)$/.test(it.name) ? (isConf ? '' : 'lists/') + it.name : null;
   const delBtn = btn('Удалить шаблон', async () => {
@@ -279,7 +283,7 @@ async function openHistory(name, onRestored) {
   }, 'ghost', 'trash', { hidden: true });
   restoreBtn.before(delBtn);
   versions.addEventListener('click', () => { delBtn.hidden = !(selected && leftover(selected)); });
-  delBtn.hidden = !leftover(hist.items[0]);
+  delBtn.hidden = !leftover(first);
 }
 
 // Файлы, которые менеджер пакетов положил при обновлении nfqws2 рядом с изменёнными вами: новые стандартные версии
@@ -300,9 +304,9 @@ async function openLeftovers() {
     const state = !x.own ? 'вашего файла с таким именем нет' : x.same ? 'совпадает с вашим' : 'отличается от вашего';
     return h('div', { class: 'item' }, h('div', { class: 'item-main' },
       h('span', { class: 'item-title', text: x.name }),
-      h('span', { class: 'sm muted', text: `${fmtDate(x.mtime)} · ${fmtBytes(x.size)} · ${state}` }),
+      h('span', { class: 'sm muted', text: [x.mtime ? fmtDate(x.mtime) : null, fmtBytes(x.size), state].filter(Boolean).join(' · ') }),
       h('div', { class: 'row' },
-        editable && x.own && !x.same ? btn('Сравнить', () => { bg.close(); openHistory(x.base, () => route()); }, 'small', 'history', { title: `Открыть историю ${x.base} — там шаблон можно сравнить с вашим файлом` }) : null,
+        editable && x.own && !x.same ? btn('Сравнить', () => { bg.close(); openHistory(x.base, () => route(), x.name); }, 'small', 'history', { title: `Открыть историю ${x.base} — там шаблон можно сравнить с вашим файлом` }) : null,
         btn('Удалить', () => del([x.name]), 'small', 'trash'))));
   };
   const draw = async () => {

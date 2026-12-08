@@ -13,9 +13,9 @@
 .modal-f { display: flex; gap: 8px; justify-content: flex-end; padding: 12px 16px calc(12px + env(safe-area-inset-bottom)); border-top: 1px solid var(--line); flex-wrap: wrap; }
 .hist { display: grid; gap: 16px; }
 @media (min-width: 760px) { .hist { grid-template-columns: 260px 1fr; } }
-.versions { display: grid; gap: 4px; align-content: start; max-height: 30vh; overflow: auto; }
+.versions { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; align-content: start; max-height: 30vh; overflow: auto; }
 @media (min-width: 760px) { .versions { max-height: 62vh; } }
-.version { text-align: left; border: 1px solid var(--line); background: var(--surface); border-radius: 8px; padding: 8px 12px; cursor: pointer; display: grid; gap: 1px; }
+.version { text-align: left; border: 1px solid var(--line); background: var(--surface); border-radius: 8px; padding: 8px 12px; cursor: pointer; display: grid; grid-template-columns: minmax(0, 1fr); gap: 1px; min-width: 0; white-space: normal; overflow-wrap: break-word; }
 .version.on { border-color: var(--accent); background: var(--accent-soft); }
 .version small { color: var(--muted); font-size: var(--fs-xs); }
 #toasts { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(70px + env(safe-area-inset-bottom)); z-index: 60; display: grid; gap: 8px; width: min(460px, calc(100% - 32px)); }

@@ -199,6 +199,10 @@
 .tile-bars { display: flex; gap: var(--sp-1); height: 8px; margin-top: var(--sp-2); }
 .tile-bars i { flex: 1 1 0; min-width: 2px; border-radius: 2px; background: var(--ok); }
 .tile-bars i.x { background: var(--bad); }
+:root[data-palette="zd"] .modal { border: 1px solid var(--line); }
+@media (max-width: 759px) { :root[data-palette="zd"] .modal { border-width: 1px 0 0; } }
+:root[data-palette="zd"][data-mode="dark"] .modal-bg { background: rgba(0, 0, 0, .72); }
+@media (prefers-color-scheme: dark) { :root[data-palette="zd"]:not([data-mode="light"]) .modal-bg { background: rgba(0, 0, 0, .72); } }
 .zv-top { display: grid; grid-template-columns: minmax(0, 1fr) 248px; gap: var(--sp-3); align-items: stretch; }
 .zv-flow { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); column-gap: 24px; }
 .zv-flow > .tile { position: relative; }
