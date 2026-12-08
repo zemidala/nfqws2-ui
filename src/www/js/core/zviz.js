@@ -49,9 +49,23 @@ const zvObserver = new ResizeObserver((es) => es.forEach(({ target }) => {
   if (!target.isConnected) { zvObserver.unobserve(target); zvWidth.delete(target); return; }
   const w = Math.round(target.getBoundingClientRect().width);
   if (zvWidth.get(target) === w) return;
-  zvFit(target);
+  if (target._zstrip) zvStrip(target); else zvFit(target);
   zvWidth.set(target, w);
 }));
+
+function zvStrip(s) {
+  const cs = getComputedStyle(s), n = s.children.length;
+  const W = s.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+  const g = parseFloat(cs.columnGap) || 0;
+  if (!n || W <= 0) return;
+  const w = Math.max(2, Math.floor((W - (n - 1) * g) / n));
+  for (const i of s.children) i.style.width = w + 'px';
+}
+function zFitStrip(s) {
+  s._zstrip = true;
+  zvObserver.observe(s);
+  return s;
+}
 
 function zSpark(items, cls = '') {
   const s = h('div', { class: ('zv-spark ' + cls).trim(), 'aria-hidden': 'true' });
