@@ -79,6 +79,8 @@ for (const [w, hgt] of [[390, 844], [1366, 900]]) {
     } else {
       await expect(srvBox.locator('.zd-list')).toBeHidden();
       await expect(srvBox.locator('table.dnsx-tbl tbody tr.best td').first()).toHaveCSS('display', 'table-cell');
+      const [rowBg, cellBg] = await page.evaluate(() => [getComputedStyle(document.querySelector('main .zd-srv tr.best td')).backgroundColor, getComputedStyle(document.querySelector('main .zd-bc.top')).backgroundColor]);
+      expect(rowBg, 'лучший сервер в таблице — того же цвета, что его клетка «Быстрее всех»').toBe(cellBg);
       await expect(srvBox.locator('table.dnsx-tbl thead th')).toHaveCount(7);
     }
     await expect(page.locator('main .dns-tiles, main .dns-adv')).toHaveCount(0);
