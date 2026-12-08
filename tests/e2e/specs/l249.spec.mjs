@@ -64,11 +64,12 @@ for (const [w, mode, variant] of RUNS) {
     let tcpdump = true;
     await app.mock((b) => b.cmd === 'conns_get' ? CONNS : b.cmd === 'conns_devices' ? DEVICES(tcpdump) : undefined);
     await app.open('#/tests/conns', { variant, mode });
-    const row = (ip) => page.locator('main .conn-b tr', { hasText: ip });
+    const zList = variant === 'z' && w < 600;
+    const row = (ip) => page.locator(variant !== 'z' ? 'main .conn-b tr' : zList ? 'main .zc-sr' : 'main .zc-tbl tr', { hasText: ip });
     await expect(row('198.51.100.7')).toBeVisible({ timeout: 20_000 });
     // the site's name first, the address under it
-    await expect(row('198.51.100.7').locator('.c-host')).toHaveText('gateway.discord.gg');
-    await expect(row('198.51.100.7').locator('.c-ip')).toHaveText('198.51.100.7');
+    await expect(row('198.51.100.7').locator(variant !== 'z' ? '.c-host' : zList ? 'b' : '.zc-host')).toHaveText('gateway.discord.gg');
+    await expect(row('198.51.100.7').locator(variant !== 'z' ? '.c-ip' : '.zc-ip')).toHaveText(zList ? '198.51.100.7, ' : '198.51.100.7');
     // «Подобрать»: a named web connection with a problem; not for UDP, not for one that answers
     await expect(row('198.51.100.7').getByRole('link', { name: 'Подобрать' })).toHaveAttribute('href', /host=gateway\.discord\.gg/);
     await expect(row('203.0.113.80').getByRole('link', { name: 'Подобрать' })).toHaveAttribute('href', /host=example\.com&proto=http/);
