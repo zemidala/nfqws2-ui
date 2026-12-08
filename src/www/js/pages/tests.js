@@ -909,7 +909,7 @@ async function viewTests(main, r, bare = false) {
       h('div', { class: 'zy-h' }, h('h2', { text: 'Журнал обработки' }), h('span', { class: 'row zt-lh' }, h('span', { text: plural(work.length, 'строка', 'строки', 'строк') }), copyBtn(() => preText(pre)))),
       h('div', { class: 'zt-log' }, h('input', { class: 'input', placeholder: 'Фильтр', 'aria-label': 'Фильтр журнала', oninput: (e) => { q = e.target.value.toLowerCase(); draw(); } }), pre,
         h('details', {}, h('summary', { text: `запуск nfqws2 (${setup.length} строк)` }), (() => { const p2 = h('pre', { class: 'box', style: 'max-height:40vh' }); drawLog(p2, setup); return copyBox(p2); })())));
-    return [keyed(vd, 'vd'), keyed(tiles, 'tiles'), keyed(acts, 'acts'), keyed(log, 'log')];
+    return [keyed(vd, 'vd'), keyed(tiles, 'tiles'), keyed(zRuler(work), 'ruler'), keyed(acts, 'acts'), keyed(log, 'log')];
   }
 
   function traceResult(s) {

@@ -84,3 +84,102 @@ const zvAgoWords = (min) => {
 
 const zvCheckCol = (ok, n, tip) => !n ? { k: 'none', t: tip }
   : ok === n ? { k: 'ok', v: 1, t: tip } : { k: 'stack', v: ok / n, t: tip };
+
+const ZR_PAYLOAD = { tls_client_hello: 'ClientHello', quic_initial: 'QUIC Initial', http_req: 'HTTP-запрос' };
+const ZR_SEND = /^LUA: (\w+): sending (.*?)(?: :)? (\d+)-(\d+) len=(\d+)(?: seqovl=(\d+))?(?: : (.*))?$/;
+const ZR_FAKE = /^LUA: fake: /;
+const zrLabel = (fn, what) => {
+  if (/^before_host/.test(what)) return ['до имени', 'real'];
+  if (/^fake host/.test(what)) return ['ложное имя', 'fake'];
+  if (/^real host/.test(what)) return ['имя сайта', 'host'];
+  if (/^after_host/.test(what)) return ['после имени', 'real'];
+  const m = what.match(/^(fake )?(?:real )?part (\d+)/);
+  if (m) return [(m[1] ? 'ложный кусок ' : 'кусок ') + m[2], m[1] ? 'fake' : 'real'];
+  return [fn === 'tcpseg' ? 'сегмент' : what, 'real'];
+};
+const zrAscii = (rest) => { const m = (rest || '').match(/^(?:[0-9A-F]{2} )+\s(.*)$/); return m && !m[1].includes('...') ? m[1].trim() : null; };
+
+function zRulerParse(lines) {
+  const start = lines.findIndex((l) => ZR_SEND.test(l) || ZR_FAKE.test(l));
+  if (start < 0) return null;
+  let len = 0, type = '';
+  for (let i = start; i >= 0 && (!len || !type); i--) {
+    const lm = !len && lines[i].match(/^(?:TCP|UDP): len=(\d+)/); if (lm) len = Number(lm[1]);
+    const tm = !type && lines[i].match(/payload_type=(\w+)/); if (tm) type = tm[1];
+  }
+  const conn = (from) => {
+    for (let i = from; i >= 0; i--) { const m = lines[i].match(/^IP[46]: .* sport=(\d+)(?: .*? seq=(\d+))?/); if (m) return m[1] + ':' + (m[2] || ''); }
+    return '';
+  };
+  const group = (from) => {
+    const p = [];
+    let host = null, fn = null, i = from;
+    while (i > 0 && !lines[i - 1].startsWith('packet:')) i--;
+    for (; i < lines.length && !lines[i].startsWith('packet:'); i++) {
+      const l = lines[i];
+      const hm = l.match(/^LUA: \w+: resolved host range: (\d+) (\d+)/);
+      if (hm) host = [Number(hm[1]), Number(hm[2])];
+      if (ZR_FAKE.test(l)) { p.push({ name: 'ложный пакет', kind: 'fake', whole: true }); fn = fn || 'fake'; continue; }
+      const m = l.match(ZR_SEND);
+      if (!m) continue;
+      fn = m[1];
+      const [name, kind] = zrLabel(m[1], m[2]);
+      p.push({ name, kind, a: Number(m[3]), b: Number(m[4]), ovl: Number(m[6] || 0), text: kind !== 'real' && /host/.test(m[2]) ? zrAscii(m[7]) : null });
+    }
+    if (p.length && !p.some((x) => !x.whole)) p.push({ name: 'сам пакет, целиком', kind: 'real', a: 0, b: len ? len - 1 : 0, all: true });
+    return { p, host, fn, end: i };
+  };
+  const g = group(start);
+  if (!g.p.length) return null;
+  len = len || Math.max(...g.p.map((x) => (x.b ?? 0) + 1));
+  const sig = (q) => q.map((x) => x.whole ? 'f' : `${x.a}-${x.b}`).join(' ');
+  const key = conn(start);
+  let repeats = 0;
+  for (let i = g.end; i < lines.length; i++) {
+    if (!(ZR_SEND.test(lines[i]) || ZR_FAKE.test(lines[i]))) continue;
+    const k = group(i);
+    if (k.p.length && conn(i) === key && sig(k.p) === sig(g.p)) repeats++;
+    i = k.end;
+  }
+  return { len, type: ZR_PAYLOAD[type] || 'Пакет', fn: g.fn, host: g.host, pieces: g.p, repeats };
+}
+
+function zRulerSum(r) {
+  const fakes = r.pieces.filter((x) => x.kind === 'fake');
+  const real = r.pieces.length - fakes.length;
+  const hostP = r.pieces.find((x) => x.kind === 'host');
+  const fakeName = fakes.find((x) => x.text)?.text;
+  const code = (t) => h('code', { text: t });
+  if (r.fn === 'hostfakesplit' && hostP) {
+    return [`${r.type} ушёл ${plural(r.pieces.length, 'куском', 'кусками', 'кусками')}. Имя сайта `, hostP.text ? code(hostP.text) : null,
+      ` отправлено между ${fakes.length === 2 ? 'двумя ложными именами' : plural(fakes.length, 'ложным именем', 'ложными именами', 'ложными именами')}`, fakeName ? ' ' : null, fakeName ? code(fakeName) : null, '.'];
+  }
+  if (r.pieces.every((x) => x.whole || x.all)) return [`Перед пакетом ${fakes.length === 1 ? 'ушёл ложный' : 'ушли ' + plural(fakes.length, 'ложный', 'ложных', 'ложных')}, сам ${r.type} ушёл целиком.`];
+  const reals = r.pieces.filter((x) => x.kind !== 'fake');
+  const cuts = [...new Set(reals.filter((x) => x.a > 0).map((x) => x.a))].sort((a, b) => a - b);
+  const back = reals.some((x, i) => i && x.a < reals[i - 1].a);
+  return [`${r.type} ушёл ${plural(real, 'куском', 'кусками', 'кусками')}${back ? ' в обратном порядке' : ''}`
+    + (cuts.length ? `, ${cuts.length === 1 ? 'разрез на байте' : 'разрезы на байтах'} ${cuts.join(', ').replace(/, (\d+)$/, ' и $1')}` : '')
+    + (fakes.length ? `, ${plural(fakes.length, 'ложный кусок', 'ложных куска', 'ложных кусков')}` : '') + '.'];
+}
+
+// The first packet the strategy cut, as a byte ruler: a row per piece in send order, the bar on its bytes (NFQ-L378, stage 2)
+function zRuler(lines) {
+  const r = zRulerParse(lines || []);
+  if (!r) return null;
+  const pc = (b) => (b / r.len * 100).toFixed(3) + '%';
+  const band = r.host ? `--g: linear-gradient(90deg, transparent ${pc(r.host[0])}, var(--zr-band) ${pc(r.host[0])}, var(--zr-band) ${pc(r.host[1] + 1)}, transparent ${pc(r.host[1] + 1)})` : null;
+  const rows = r.pieces.map((x, i) => h('div', { class: 'zr-r ' + x.kind },
+    h('span', { class: 'zr-n', text: String(i + 1) }),
+    h('span', { class: 'zr-l' }, h('span', { text: x.name }), ...(x.text ? [h('code', { text: x.text })] : [])),
+    h('span', { class: 'zr-t', style: band },
+      h('i', { style: x.whole ? 'left:0;width:100%' : `left:${pc(x.a)};width:${pc(x.b - x.a + 1)}` }, ...(x.ovl ? [h('s')] : []))),
+    h('span', { class: 'zr-b', text: (x.whole ? 'весь' : x.a === x.b ? String(x.a) : `${x.a}–${x.b}`) + (x.ovl ? ` +${x.ovl}` : '') })));
+  const axis = h('div', { class: 'zr-ax' }, h('span', { text: '0' }),
+    ...(r.host ? [h('em', { style: `left:${pc((r.host[0] + r.host[1] + 1) / 2)}`, text: 'имя' })] : []), h('span', { text: String(r.len - 1) }));
+  return h('section', { class: 'zy-box zr-box' },
+    h('div', { class: 'zy-h' }, h('h2', { text: 'Как ушёл первый пакет' }), h('span', { text: `${r.type}, ${plural(r.len, 'байт', 'байта', 'байт')}, ${r.fn}` })),
+    h('div', { class: 'zr-rows' }, ...rows, axis),
+    h('div', { class: 'zr-sum' }, h('span', {}, ...zRulerSum(r).filter((x) => x != null)),
+      ...(r.repeats ? [h('span', { class: 'zr-rep' }, h('i', { class: 'zlamp warn' }), `Ядро отправляло этот пакет повторно ${r.repeats === 1 ? 'ещё раз' : 'ещё ' + plural(r.repeats, 'раз', 'раза', 'раз')}: ответа не было.`)] : [])));
+}
