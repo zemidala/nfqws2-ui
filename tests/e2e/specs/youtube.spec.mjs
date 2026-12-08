@@ -76,6 +76,37 @@ test('YouTube: недоступные постоянные адреса — бе
   await expect(main).not.toContainText('из записи недоступны');
 });
 
+const WSS = { name: 'wssize + multidisorder pos=midsld', steps: ['--lua-desync=wssize:wsize=1:scale=1', '--payload=tls_client_hello', '--lua-desync=multidisorder:pos=midsld'], slow: true };
+const PARTIAL = () => [T('www.youtube.com', '203.0.113.1', 'fixed', false, true), T('redirector.googlevideo.com', '203.0.113.2', 'fixed', false, false), T('rr1---sn-x.googlevideo.com', '203.0.113.4', 'record', false, false)];
+
+test('YouTube: настройка открыла часть адресов, но не прошла повторную проверку — не «ни одна не помогла»', async ({ app, page }) => {
+  const main = await open(app, page, { ...DONE, verdict: 'unstable', targets: PARTIAL(), blocked: ['203.0.113.2', '203.0.113.4'],
+    speed: { conf: { ok: false, kb: 0, ms: null, reason: 'нет ответа на приветствие TLS', nohs: true } },
+    results: [{ ...WSS, ok: true, opened: ['203.0.113.2'], all: false, ms: 300, speed: { ok: true, kb: 942, ms: 14200 } }],
+    unstable: { name: WSS.name, opened: 1, total: 2, why: 'redirector.googlevideo.com (203.0.113.2) не ответил' } });
+  await expect(main).toContainText('Часть адресов YouTube не открывается, и надёжной настройки нет');
+  await expect(main).toContainText('wssize + multidisorder pos=midsld открыла 1 из 2, при повторной проверке — нет');
+  await expect(main).toContainText('при подборе открыла 1 адрес из 2, а при повторной проверке redirector.googlevideo.com (203.0.113.2) не ответил');
+  await expect(main).toContainText('через ваш конфиг: адрес то отвечает, то нет');
+  await expect(main).not.toContainText('не помогла');
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.waitForTimeout(300);
+  const over = await page.evaluate(() => [...document.querySelectorAll('.vc-checks li, .vc-checks li > *')].filter((el) => el.scrollWidth > el.clientWidth + 1 || el.getBoundingClientRect().right > innerWidth).length);
+  expect(over).toBe(0);
+});
+
+test('YouTube: wssize не уложилась в 15 с — медленно, а не отказ', async ({ app, page }) => {
+  const slowSpeed = { ok: false, kb: 870, ms: 15000, reason: 'за 15 с пришло только 870 КБ', slow: true };
+  const best = { ...WSS, ok: true, opened: ['203.0.113.2', '203.0.113.4'], all: true, ms: 300, speed: slowSpeed, confirm_speed: slowSpeed };
+  const main = await open(app, page, { ...DONE, verdict: 'found', best, targets: PARTIAL(), blocked: ['203.0.113.2', '203.0.113.4'], missed: [],
+    results: [best], profile: { tokens: ['--name=YouTube-узлы'], list: 'youtube-nodes.list', ips: ['203.0.113.2', '203.0.113.4'] } });
+  await expect(main).toContainText('YouTube откроется, но медленно');
+  await expect(main).toContainText('с этой настройкой: за 15 с пришло только 870 КБ — медленно');
+  await main.getByText('Что пробовали').click();
+  await expect(main).toContainText('все адреса отвечают, но за 15 с пришло только 870 КБ');
+  await expect(main.getByRole('button', { name: 'Всё равно включить' })).toBeVisible();
+});
+
 function YT_ALL_DOWN() {
   return [T('www.youtube.com', '203.0.113.1', 'fixed', false, false, false), T('redirector.googlevideo.com', '203.0.113.2', 'fixed', false, false, false), T('i.ytimg.com', '203.0.113.3', 'fixed', false, false, false)];
 }
