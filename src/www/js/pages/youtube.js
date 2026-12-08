@@ -26,6 +26,7 @@ async function viewYoutube(main) {
     if (s.verdict === 'offline') return 'offline';
     if (s.foreign && !['open', 'unresolved'].includes(s.verdict)) return 'foreign';
     if (s.manual && ['blocked', 'harm', 'found'].includes(s.verdict)) return 'manual';
+    if (s.verdict === 'unstable') return s.unstable ? 'unstable' : 'none';
     if (s.verdict === 'found' && s.best) return s.best.slow ? 'slow' : s.harm ? 'harm' : 'found';
     if (['blocked', 'harm', 'found'].includes(s.verdict)) return s.harm || s.verdict === 'harm' ? 'harmb' : 'blocked';
     return s.verdict || 'idle';
@@ -50,8 +51,10 @@ async function viewYoutube(main) {
       : row('error', 'Через ваш конфиг', `не отвечают ${fc.length + unreach} из ${n}` + unreachTail);
     const tried = (s.results || []).length;
     const b = s.best;
+    const missed = (s.missed || []).length;
     const r3 = k === 'run' && ['pick', 'confirm'].includes(s.phase) ? row('run', 'Настройка для YouTube', `пробую ${s.current || '…'} — ${s.done} из ${s.total}`)
       : k === 'found' && listOnly(s) ? row('ok', 'Настройка для YouTube', `${b.name} открывает и новые адреса — менять её не нужно`)
+      : k === 'found' && missed ? row('warning', 'Настройка для YouTube', `${b.name} — отвечают ${(s.blocked || []).length - missed} из ${(s.blocked || []).length}, повторная проверка тоже`)
       : k === 'found' ? row('ok', 'Настройка для YouTube', `${b.name} — отвечают все ${plural((s.blocked || []).length, 'адрес', 'адреса', 'адресов')}, повторная проверка тоже`)
       : k === 'unreach' ? row('error', 'Настройка для YouTube', 'не поможет: адреса закрыты по IP')
       : k === 'slow' ? row('warning', 'Настройка для YouTube', `${b.name} — адреса отвечают, быстрых настроек не нашлось`)
@@ -62,6 +65,7 @@ async function viewYoutube(main) {
       : k === 'foreign' ? row('info', 'Настройка для YouTube', 'не подбирается: на роутере уже есть схема с yt_cdn_observe')
       : k === 'manual' ? row('info', 'Настройка для YouTube', `не подбирается: профиль «${YT_PROFILE}» настроен вручную`)
       : k === 'offline' ? row('info', 'Настройка для YouTube', 'не подбиралась: пропала связь')
+      : k === 'unstable' ? row('error', 'Настройка для YouTube', `${s.unstable.name} открыла ${s.unstable.opened} из ${s.unstable.total}, при повторной проверке — нет`)
       : k === 'none' ? row('error', 'Настройка для YouTube', `ни одна из ${tried} не помогла`)
       : k === 'stopped' ? row('info', 'Настройка для YouTube', tried ? `проверка остановлена после ${plural(tried, 'настройки', 'настроек', 'настроек')}` : 'не подбиралась')
       : k === 'error' ? row('error', 'Настройка для YouTube', 'проверка прервалась')
@@ -71,6 +75,8 @@ async function viewYoutube(main) {
     const via = b ? 'с этой настройкой' : 'через ваш конфиг';
     const r4 = sp?.freeze ? row('error', 'Страница YouTube', 'замирает после 16 КБ')
       : sp?.ok && sp.ms ? row(b?.slow ? 'warning' : 'ok', 'Страница YouTube', `${via} ${mb(sp.kb)} МБ за ${sec(sp.ms)} с${b?.slow ? ' — медленно' : ''}`)
+      : sp && !sp.ok && sp.slow && b?.slow ? row('warning', 'Страница YouTube', `${via}: ${sp.reason} — медленно`)
+      : sp && !sp.ok && sp.nohs && !b ? row('warning', 'Страница YouTube', `${via}: адрес то отвечает, то нет`)
       : sp && !sp.ok ? row('error', 'Страница YouTube', `${via}: ${sp.reason}`)
       : sp?.ok && sp.reason ? row('info', 'Страница YouTube', `${via}: ${sp.reason}`)
       : row('info', 'Страница YouTube', k === 'run' ? 'проверится с найденной настройкой' : 'не проверялась');
@@ -84,12 +90,14 @@ async function viewYoutube(main) {
     const manualWhere = s.manual === 'список не задан' ? 'в NFQWS_ARGS_CUSTOM без списка адресов (--ipset)'
       : s.manual?.startsWith('список') ? `в NFQWS_ARGS_CUSTOM, но читает ${s.manual.replace('список ', '')}, а не ${YT_LIST}` : `в ${s.manual}`;
     const someConf = (s.targets || []).some((x) => x.conf?.ok);
+    const ms = (s.missed || []).length;
+    const msNote = ms ? ` ${plural(ms, 'адрес не открыла', 'адреса не открыла', 'адресов не открыла')} ни одна настройка: провайдер режет приветствие к ${ms === 1 ? 'нему' : 'ним'}, видео с ${ms === 1 ? 'него' : 'них'} может замирать. В список профиля ${ms === 1 ? 'он не попадёт' : 'они не попадут'}.` : '';
     const t = {
       idle: ['YouTube ещё не проверялся', 'Проверка займёт около 30 секунд. Если адреса не отвечают, роутер сам подберёт настройку — это ещё одна-две минуты.'],
       found: listOnly(s) ? ['Новые адреса YouTube не входят в список профиля', `Настройка профиля «${YT_PROFILE}» их открывает, менять её не нужно: адреса только добавятся в список.${unNote}`]
-        : [someConf ? 'Часть адресов YouTube не открывается' : 'YouTube сейчас не открывается', `Провайдер не пропускает приветствие TLS к ${someConf ? 'части адресов' : 'адресам'} YouTube, и ваш конфиг с этим не справляется. Нашлась настройка, с которой они отвечают и страница грузится быстро.${unNote}`],
+        : [someConf ? 'Часть адресов YouTube не открывается' : 'YouTube сейчас не открывается', `Провайдер не пропускает приветствие TLS к ${someConf ? 'части адресов' : 'адресам'} YouTube, и ваш конфиг с этим не справляется. Нашлась настройка, с которой ${ms ? 'отвечает большинство из них' : 'они отвечают'} и страница грузится быстро.${msNote}${unNote}`],
       unreach: ['Адреса YouTube недоступны', 'До адресов YouTube не устанавливается даже соединение TCP — их закрывают по IP. nfqws2 меняет пакеты, а не маршрут, и тут не поможет: нужен туннель (podkop, VPN).'],
-      slow: ['YouTube откроется, но медленно', 'Быстрые настройки не помогли. Сработала только wssize: она уменьшает окно TCP на всё соединение, и страница грузится в 15–20 раз дольше. Видео пойдёт, но может буферизоваться.' + unNote],
+      slow: ['YouTube откроется, но медленно', 'Быстрые настройки не помогли. Сработала только wssize: она уменьшает окно TCP на всё соединение, и страница грузится в 15–20 раз дольше. Видео пойдёт, но может буферизоваться.' + msNote + unNote],
       works: ['YouTube открывается', `Провайдер не пропускает адреса YouTube напрямую, но ваш конфиг справляется${prof ? ` (профиль #${prof.index} «${YT_PROFILE}», в списке ${plural((s.listed || []).length, 'адрес', 'адреса', 'адресов')})` : ''}.${unNote}`],
       open: ['YouTube не блокируют', (un ? 'Доступные адреса YouTube отвечают и без обхода' : 'Адреса YouTube отвечают и без обхода') + ', nfqws2 для них не нужен. Если ролики всё равно тормозят, это замедление или сеть устройства — настройкой nfqws2 его обычно не снять.' + unNote],
       tunnel: ['YouTube идёт через туннель', 'DNS отдаёт для YouTube адреса podkop (198.18.x.x): трафик уходит в туннель, nfqws2 в нём не участвует. Если видео тормозит, дело в туннеле или его сервере.'],
@@ -97,6 +105,8 @@ async function viewYoutube(main) {
       harm: ['YouTube ломает ваш конфиг', `Провайдер адреса YouTube не трогает — их ломает ваш конфиг. Профиль «${YT_PROFILE}» заберёт эти адреса себе и пропустит их без обхода.${unNote}`],
       none: [someConf ? 'Часть адресов YouTube не открывается, и подобрать не вышло' : 'YouTube не открывается, и подобрать не вышло',
         `Ни одна из ${(s.results || []).length} настроек не открыла ${plural((s.blocked || []).length, 'адрес', 'адреса', 'адресов')}${s.harm ? ': без обхода они отвечают, а через ваш конфиг нет — мешает его стратегия. Уберите эти адреса из профиля, который их ловит. ' : ': соединение с ними устанавливается, а приветствие TLS режется. '}${someConf ? 'Остальные адреса отвечают через ваш конфиг, видео может идти с них, поэтому оно то идёт, то замирает. ' : ''}${s.harm ? '' : 'Настройкой nfqws2 это не снять. Стабильно работает только туннель: YouTube и googlevideo через VPN (podkop на OpenWrt, WireGuard на Keenetic), остальное напрямую.'}${unNote}`],
+      unstable: s.unstable ? [someConf ? 'Часть адресов YouTube не открывается, и надёжной настройки нет' : 'YouTube не открывается, и надёжной настройки нет',
+        `${s.unstable.name} при подборе открыла ${plural(s.unstable.opened, 'адрес', 'адреса', 'адресов')} из ${s.unstable.total}, а при повторной проверке ${s.unstable.why}. Настройка, которая срабатывает через раз, видео не спасёт: оно будет то идти, то замирать. Стабильно работает только туннель: YouTube и googlevideo через VPN (podkop на OpenWrt, WireGuard на Keenetic), остальное напрямую.${unNote}`] : null,
       blocked: ['YouTube сейчас не открывается', 'Адреса YouTube не отвечают, и ваш конфиг с этим не справляется. Подбор найдёт настройку, это одна-две минуты.'],
       harmb: ['YouTube ломает ваш конфиг', 'Провайдер адреса YouTube не трогает, а через ваш конфиг они не отвечают. Подбор найдёт настройку, которая не мешает, это одна-две минуты.'],
       offline: ['Во время проверки пропала связь с интернетом', 'Через ваш конфиг YouTube не ответил, и контрольные адреса Яндекса, Google и Cloudflare тоже не ответили даже по TCP. Это не блокировка YouTube: проверьте подключение роутера к интернету и повторите проверку.'],
@@ -129,8 +139,10 @@ async function viewYoutube(main) {
     const res = s.results || [];
     if (!res.length) return null;
     const item = (x) => {
-      const lv = !x.ok ? 'error' : x.slow ? 'warning' : 'ok';
-      const text = !x.ok ? x.reason || 'не помогла' : x.speed?.ms ? `все адреса отвечают, ${x.slow ? 'но ' : ''}страница ${mb(x.speed.kb)} МБ за ${sec(x.speed.ms)} с` : 'все адреса отвечают' + (x.speed?.reason ? `, ${x.speed.reason}` : '');
+      const part = x.opened && x.all === false;
+      const lv = !x.ok ? 'error' : x.slow || part ? 'warning' : 'ok';
+      const answer = part ? `отвечают ${x.opened.length} из ${(s.blocked || []).length}` : 'все адреса отвечают';
+      const text = !x.ok ? x.reason || 'не помогла' : x.speed?.ms && !x.speed.ok ? `${answer}, но ${x.speed.reason}` : x.speed?.ms ? `${answer}, ${x.slow ? 'но ' : ''}страница ${mb(x.speed.kb)} МБ за ${sec(x.speed.ms)} с` : answer + (x.speed?.reason ? `, ${x.speed.reason}` : '');
       return h('li', { 'data-key': x.steps.join(' ') }, levelIcon(lv),
         h('span', { class: 'r' }, h('b', { text: x.name }), h('code', { class: 'sm muted', style: 'overflow-wrap:anywhere', text: x.steps.filter((t) => t.startsWith('--lua-desync=')).map((t) => t.replace('--lua-desync=', '')).join('  ') })),
         h('span', { class: 'r sm', text }));

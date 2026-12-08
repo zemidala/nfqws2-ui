@@ -122,7 +122,7 @@ function ytSpeed(string $ip): array
   $kb = (int)round($r['size'] / 1024);
   $ms = (int)round($r['total'] * 1000);
   if ($r['hs'] <= 0) {
-    return ['ok' => false, 'kb' => 0, 'ms' => null, 'reason' => 'нет ответа на приветствие TLS'];
+    return ['ok' => false, 'kb' => 0, 'ms' => null, 'reason' => 'нет ответа на приветствие TLS', 'nohs' => true];
   }
   if ($r['rc'] === 0 && $r['code'] === 200 && $kb >= YT_SPEED_MIN_KB) {
     return ['ok' => true, 'kb' => $kb, 'ms' => $ms, 'reason' => null];
@@ -137,6 +137,11 @@ function ytSpeed(string $ip): array
     return ['ok' => false, 'kb' => $kb, 'ms' => $ms, 'reason' => sprintf('за %d с пришло только %d КБ', YT_SPEED_SECS, $kb), 'slow' => true];
   }
   return ['ok' => false, 'kb' => $kb, 'ms' => $ms, 'reason' => "ошибка curl {$r['rc']}"];
+}
+
+function ytSpeedFits(array $speed, bool $slow): bool
+{
+  return $speed['ok'] || ($slow && !empty($speed['slow']));
 }
 
 function ytRecorded(): array
@@ -233,7 +238,7 @@ function ytJob(array $job, array &$status, ?array &$nfq, string $iface, array $b
     $status['finished'] = time();
     $status['current'] = null;
     testSaveStatus($status);
-    putSafe(YT_FILE, json_encode(array_intersect_key($status, array_flip(['state', 'started', 'finished', 'verdict', 'targets', 'speed', 'results', 'best', 'blocked', 'stale', 'unreach', 'foreign', 'profile', 'harm', 'pick'])), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
+    putSafe(YT_FILE, json_encode(array_intersect_key($status, array_flip(['state', 'started', 'finished', 'verdict', 'targets', 'speed', 'results', 'best', 'blocked', 'missed', 'stale', 'unreach', 'foreign', 'profile', 'harm', 'pick', 'unstable'])), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
   };
 
   $status['phase'] = 'targets';
@@ -377,10 +382,12 @@ function ytJob(array $job, array &$status, ?array &$nfq, string $iface, array $b
   $status['results'] = [];
   $status['total'] = $status['done'] + count($cands) + 1;
   testSaveStatus($status);
-  $first = $blocked[0];
+  $total = count($blocked);
+  $bestN = 0;
   $fast = 0;
+  $fastBest = 0;
   foreach ($cands as $c) {
-    if (is_file(TEST_DIR . '/stop') || ($c['slow'] && $fast > 0) || $fast >= YT_GOOD) {
+    if (is_file(TEST_DIR . '/stop') || ($c['slow'] && $fast > 0) || $fast >= YT_GOOD || (!$c['slow'] && $fastBest >= YT_GOOD)) {
       continue;
     }
     $status['current'] = $c['name'];
@@ -388,20 +395,29 @@ function ytJob(array $job, array &$status, ?array &$nfq, string $iface, array $b
     $nfq = testNfqwsStart(array_merge($baseArgs, ['--filter-tcp=443'], $c['steps']));
     $r = ['ok' => false, 'reason' => 'nfqws2 не принял параметры: ' . trim((string)@file_get_contents(TEST_DIR . '/nfqws.out'))];
     if ($nfq) {
-      $hs = ytHandshake($first['host'], $first['ip']);
-      $r = ['ok' => $hs['ok'], 'ms' => $hs['ms'], 'reason' => $hs['reason']];
-      foreach (array_slice($blocked, 1) as $b) {
-        if (!$r['ok']) {
+      $opened = [];
+      $ms = null;
+      $miss = null;
+      $short = false;
+      foreach ($blocked as $j => $b) {
+        if (count($opened) + $total - $j < $bestN) {
+          $short = true;
           break;
         }
         $h = ytHandshake($b['host'], $b['ip']);
-        if (!$h['ok']) {
-          $r = ['ok' => false, 'reason' => "{$b['host']} ({$b['ip']}): {$h['reason']}"];
+        if ($h['ok']) {
+          $opened[] = $b['ip'];
+          $ms ??= $h['ms'];
+        } else {
+          $miss ??= "{$b['host']} ({$b['ip']}): {$h['reason']}";
         }
       }
-      if ($r['ok'] && $page) {
+      $r = $short ? ['ok' => false, 'opened' => $opened, 'reason' => $opened ? 'открывает меньше адресов, чем уже найденная' : $miss]
+        : ['ok' => (bool)$opened, 'ms' => $ms, 'opened' => $opened, 'all' => count($opened) === $total, 'reason' => $opened ? null : $miss];
+      $pageShut = $page && in_array($page['ip'], $status['blocked'], true) && !in_array($page['ip'], $opened, true);
+      if ($r['ok'] && $page && !$pageShut) {
         $r['speed'] = ytSpeed($page['ip']);
-        if (!$r['speed']['ok']) {
+        if (!ytSpeedFits($r['speed'], $c['slow'])) {
           $r['ok'] = false;
           $r['reason'] = 'приветствие проходит, но страница YouTube: ' . $r['speed']['reason'];
         }
@@ -411,7 +427,14 @@ function ytJob(array $job, array &$status, ?array &$nfq, string $iface, array $b
     $nfq = null;
     $status['results'][] = $c + $r;
     $status['done']++;
-    if ($r['ok'] && !$c['slow']) {
+    if ($r['ok'] && count($r['opened']) > $bestN) {
+      $bestN = count($r['opened']);
+      $fastBest = 0;
+    }
+    if ($r['ok'] && !$c['slow'] && count($r['opened']) === $bestN) {
+      $fastBest++;
+    }
+    if ($r['ok'] && !empty($r['all']) && !$c['slow']) {
       $fast++;
     }
     testSaveStatus($status);
@@ -421,6 +444,7 @@ function ytJob(array $job, array &$status, ?array &$nfq, string $iface, array $b
     $finish('none');
     return;
   }
+  $good = array_values(array_filter($good, fn($r) => count($r['opened']) === $bestN));
   $fastOnes = array_values(array_filter($good, fn($r) => !$r['slow'])) ?: $good;
   $ms = array_filter(array_map(fn($r) => $r['speed']['ms'] ?? null, $fastOnes));
   $limit = $ms ? min($ms) * 1.5 : PHP_INT_MAX;
@@ -442,8 +466,13 @@ function ytJob(array $job, array &$status, ?array &$nfq, string $iface, array $b
     testSaveStatus($status);
     $nfq = testNfqwsStart(array_merge($baseArgs, ['--filter-tcp=443'], $cand['steps']));
     $confirm = (bool)$nfq;
-    foreach ($nfq ? $blocked : [] as $b) {
-      $confirm = $confirm && ytHandshake($b['host'], $b['ip'])['ok'];
+    $why = null;
+    foreach ($nfq ? array_filter($blocked, fn($b) => in_array($b['ip'], $cand['opened'], true)) : [] as $b) {
+      if (!ytHandshake($b['host'], $b['ip'])['ok']) {
+        $confirm = false;
+        $why = "{$b['host']} ({$b['ip']}) не ответил";
+        break;
+      }
     }
     $keep = [];
     foreach ($confirm && !$status['harm'] ? array_diff($listed, $status['stale'], $status['blocked'], $status['unreach']) : [] as $ip) {
@@ -451,22 +480,31 @@ function ytJob(array $job, array &$status, ?array &$nfq, string $iface, array $b
         $keep[] = $ip;
       }
     }
-    $again = $confirm && $page ? ytSpeed($page['ip']) : null;
+    $again = $confirm && $page && (!in_array($page['ip'], $status['blocked'], true) || in_array($page['ip'], $cand['opened'], true)) ? ytSpeed($page['ip']) : null;
     testNfqwsStop($nfq);
     $nfq = null;
     $status['done']++;
-    if ($confirm && !($again && !$again['ok'])) {
+    if ($confirm && $again && !ytSpeedFits($again, $cand['slow'])) {
+      $confirm = false;
+      $why = 'не загрузилась страница YouTube: ' . $again['reason'];
+    }
+    if ($confirm) {
       $best = $cand;
       break;
     }
+    if ($why) {
+      $status['unstable'] ??= ['name' => $cand['name'], 'opened' => count($cand['opened']), 'total' => $total, 'why' => $why];
+    }
   }
   if (!$best) {
-    $finish('none');
+    $finish(empty($status['unstable']) ? 'none' : 'unstable');
     return;
   }
+  unset($status['unstable']);
   $best['confirm_speed'] = $again;
   $status['best'] = $best;
-  $status['profile'] = ['tokens' => ytProfileTokens($best['steps']), 'list' => YT_LIST, 'ips' => array_slice(array_values(array_unique(array_merge($status['blocked'], $keep))), 0, YT_LIST_MAX)];
+  $status['missed'] = array_values(array_diff($status['blocked'], $best['opened']));
+  $status['profile'] = ['tokens' => ytProfileTokens($best['steps']), 'list' => YT_LIST, 'ips' => array_slice(array_values(array_unique(array_merge($best['opened'], $keep))), 0, YT_LIST_MAX)];
   $finish('found');
 }
 
