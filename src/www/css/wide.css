@@ -31,7 +31,7 @@ main { container: main / inline-size; }   /* at every width: the narrow-table ru
 @container main (min-width: 1500px) {
   .ov-masonry { columns: 360px; }
   .ov-tiles { display: block; columns: 380px; column-gap: 16px; }
-  .ov-tiles > .tiles { column-span: all; margin-bottom: 16px; }
+  .ov-tiles > :is(.tiles, .zv-top) { column-span: all; margin-bottom: 16px; }
   .ov-tiles .ov-cols, .ov-tiles .ov-cols > .stack, .ov-tiles .ov-pair { display: contents; }
   .ov-tiles .blk { break-inside: avoid; margin-bottom: 16px; }
   .ov-panel { grid-template-columns: repeat(auto-fill, minmax(400px, 1fr)); }

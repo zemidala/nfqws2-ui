@@ -758,11 +758,9 @@ function overviewBrief(B) {
 
 // Плитки с главными цифрами — состояние читается с одного взгляда
 function overviewTiles() {
+  if (getLook().variant === 'z') return zOverviewTop();
   const st = S.state;
-  // in Z a tile also shows what stands behind its figure: one mark per site or profile, red where it fails
-  const z = getLook().variant === 'z';
-  const tile = (cls, href, label, value, sub, marks, lamp) => h('a', { class: 'tile ' + cls, href }, h('small', {}, z ? h('i', { class: 'zlamp ' + (lamp || cls || 'ok') }) : null, label), h('b', { text: value }), h('span', { text: sub }),
-    marks?.length && z ? h('div', { class: 'tile-bars' }, marks.map((ok) => h('i', { class: ok ? '' : 'x' }))) : null);
+  const tile = (cls, href, label, value, sub) => h('a', { class: 'tile ' + cls, href }, h('small', {}, label), h('b', { text: value }), h('span', { text: sub }));
   const m = st.monitor?.sites || [];
   const okN = m.filter((x) => x.last && x.last[1]).length;
   const problems = visibleProblems().filter((x) => x.level !== 'info');
@@ -771,12 +769,53 @@ function overviewTiles() {
   const used = st.lists.filter((l) => l.used.length);
   return h('div', { class: 'tiles' },
     tile(svcState(st)[0], '#/', 'Сервис', svcState(st)[1], st.running && st.process?.started ? 'запущен ' + fmtAgo(st.now - st.process.started) : 'обход не работает'),
-    tile(!m.length ? '' : okN === m.length ? 'ok' : 'bad', PAGES.mon[0], 'Сайты', m.length ? `${okN} из ${m.length}` : '—', m.length ? (st.monitor.last ? 'проверены ' + fmtAgo(st.now - st.monitor.last) : 'ещё не проверялись') : 'мониторинг пуст', m.map((x) => x.last && x.last[1]), m.length ? '' : 'none'),
+    tile(!m.length ? '' : okN === m.length ? 'ok' : 'bad', PAGES.mon[0], 'Сайты', m.length ? `${okN} из ${m.length}` : '—', m.length ? (st.monitor.last ? 'проверены ' + fmtAgo(st.now - st.monitor.last) : 'ещё не проверялись') : 'мониторинг пуст'),
     tile(problems.length ? 'bad' : 'ok', problems[0]?.href || PAGES.raw[0], 'Проблемы', String(problems.length), problems.length ? problems[0].title : 'конфиг и списки в порядке'),
-    tile(bad ? 'bad' : '', PAGES.prof[0], 'Профили', String(profs.length), bad ? `${bad} с проблемами` : 'все срабатывают', profs.map((p) => worst(profIssues(p)) !== 'error' && !['dead', 'excludes-only'].includes(p.state))),
-    tile('', PAGES.lists[0], 'Списки', `${used.length} из ${st.lists.length}`, ((n) => fmtNum(n) + ' ' + (n >= 1e4 ? 'записей' : plural(n, 'запись', 'записи', 'записей').split(' ').pop()))(used.reduce((a, l) => a + l.entries, 0)), null, used.length ? 'ok' : 'none'),
-    tile('', PAGES.backup[0], 'Копии', String(st.snap?.count || 0), st.snap?.last ? 'последняя ' + fmtAgo(st.now - st.snap.last) : 'снимков нет', null, 'none'));
+    tile(bad ? 'bad' : '', PAGES.prof[0], 'Профили', String(profs.length), bad ? `${bad} с проблемами` : 'все срабатывают'),
+    tile('', PAGES.lists[0], 'Списки', `${used.length} из ${st.lists.length}`, listEntriesText(used)),
+    tile('', PAGES.backup[0], 'Копии', String(st.snap?.count || 0), st.snap?.last ? 'последняя ' + fmtAgo(st.now - st.snap.last) : 'снимков нет'));
 }
+const listEntriesText = (used) => ((n) => fmtNum(n) + ' ' + (n >= 1e4 ? 'записей' : plural(n, 'запись', 'записи', 'записей').split(' ').pop()))(used.reduce((a, l) => a + l.entries, 0));
+const profBroken = (p) => worst(profIssues(p)) === 'error' || ['dead', 'excludes-only'].includes(p.state);
+
+function zOverviewTop() {
+  const st = S.state;
+  const m = st.monitor?.sites || [];
+  const okN = m.filter((x) => x.last && x.last[1]).length;
+  const down = m.filter((x) => x.last && !x.last[1]);
+  const problems = visibleProblems().filter((x) => x.level !== 'info');
+  const profs = st.conf_profiles;
+  const bad = profs.filter(profBroken).length;
+  const used = st.lists.filter((l) => l.used.length);
+  const pkts = (st.iptables || []).reduce((a, r) => a + r.pkts, 0);
+  const icpt = !!st.intercept && !st.intercept.off && Object.values(st.intercept.refs || {}).some(Boolean);
+  const [svcK, svcT] = svcState(st);
+  const node = (k, href, label, value, sub, ...extra) => h('a', { class: 'tile ' + k, href },
+    h('small', {}, h('i', { class: 'zlamp ' + (k || 'none') }), label), h('b', { text: value }), h('span', { text: sub }), ...extra);
+  const N = 24;
+  const hist = Array.from({ length: N }, (_, i) => {
+    const xs = m.map((s) => s.recent[s.recent.length - N + i]).filter((x) => x !== undefined);
+    return zvCheckCol(xs.filter(Boolean).length, xs.length, xs.length ? `${xs.filter(Boolean).length} из ${xs.length}` : 'не проверялись');
+  });
+  const sitesSub = !m.length ? 'мониторинг пуст' : down.length === 1 ? `${down[0].host} не открывается`
+    : down.length ? 'не открываются: ' + plural(down.length, 'сайт', 'сайта', 'сайтов')
+    : st.monitor.last ? 'проверены ' + fmtAgo(st.now - st.monitor.last) : 'ещё не проверялись';
+  const fact = (k, href, label, value, sub) => h('a', { class: 'zv-fact ' + k, href },
+    h('i', { class: 'zlamp ' + (k || 'ok') }), h('span', {}, h('small', { text: label }), h('em', { text: sub })), h('b', { text: value }));
+  return h('div', { class: 'zv-top' },
+    h('div', { class: 'zv-flow' },
+      node(icpt ? 'ok' : 'bad', PAGES.basic[0], 'Перехват', st.iptables?.length ? fmtBig(pkts) : '—', icpt ? 'пакетов отдано nfqws2' : 'правила перехвата не стоят'),
+      node(svcK, '#/', 'nfqws2', svcT, st.running ? (st.version ? `v${st.version}, ` : '') + (st.process?.started ? 'запущен ' + fmtAgo(st.now - st.process.started) : 'работает') : 'обход не работает'),
+      node(bad ? 'bad' : 'ok', PAGES.prof[0], 'Профили', String(profs.length), bad ? `${bad} с проблемами` : 'все срабатывают',
+        h('div', { class: 'tile-bars' }, profs.map((p) => h('i', { class: profBroken(p) ? 'x' : '' })))),
+      node(!m.length ? '' : okN === m.length ? 'ok' : 'bad', PAGES.mon[0], 'Сайты', m.length ? `${okN} из ${m.length}` : '—', sitesSub,
+        ...(m.length ? [zSpark(hist), zSparkCap(zvAgoWords(N * (Number(st.monitor.interval) || 30)))] : []))),
+    h('div', { class: 'zv-facts' },
+      fact(problems.length ? 'bad' : 'ok', problems[0]?.href || PAGES.raw[0], 'Проблемы', String(problems.length), problems.length ? problems[0].title : 'конфиг и списки в порядке'),
+      fact(used.length ? '' : 'none', PAGES.lists[0], 'Списки', `${used.length} из ${st.lists.length}`, listEntriesText(used)),
+      fact('none', PAGES.backup[0], 'Копии', String(st.snap?.count || 0), st.snap?.last ? 'последняя ' + fmtAgo(st.now - st.snap.last) : 'снимков нет')));
+}
+const fmtBig = (n) => n >= 1e6 ? String(Math.round(n / 1e5) / 10).replace('.', ',') + ' млн' : n >= 1e4 ? Math.round(n / 1e3) + ' тыс.' : String(n);
 
 function overviewExtra() {
   const st = S.state;

@@ -76,6 +76,8 @@ async function viewMonitor(main) {
   const histBar = (hist) => {
     const items = [...Array(Math.max(0, 96 - hist.length)).fill(null), ...hist.slice(-96).map(item)];
     const k = monChart();
+    if (z && k === 'ticks') return h('div', { class: 'ch-wrap' }, zSpark([...Array(Math.max(0, 96 - hist.length)).fill({ k: 'none', t: 'не проверялся' }),
+      ...hist.slice(-96).map((x) => ({ k: !x[1] ? 'bar' : x[2] > SLOW_MS ? 'warn' : 'ok', v: 1, t: cellTitle(x) }))], 'zv-ticks'), axisRow());
     if (k === 'hours') return chHours(hist.map(item));
     if (k === 'words') return chWords(hist.slice(-96).map(item));
     // ticks and columns carry their time axis under them, as in the mockup
@@ -132,13 +134,32 @@ async function viewMonitor(main) {
     const fails = checked.reduce((a, s) => a + s.fails, 0);
     const mins = Math.max(0, Math.round(((m.data.last || 0) + ivl() * 60 - now) / 60));
     const ivlT = ivl() < 60 ? `каждые ${ivl()} мин` : `каждые ${String(Math.round(ivl() / 6) / 10).replace('.', ',')} ч`;
-    return [vd, zCheckTiles([
+    const kpi = zCheckTiles([
       [down.length ? 'bad' : 'ok', 'Открываются сейчас', `${sites.length - down.length} из ${sites.length}`,
         down.length ? `не открываются: ${plural(down.length, 'сайт', 'сайта', 'сайтов')}` : slow.length ? `медленно: ${slow.length}` : 'все отвечают быстрее 5 с'],
       [avg >= 99 ? 'ok' : avg >= 90 ? 'warn' : 'bad', `Доступность за ${span}`, avg + ' %', 'в среднем по сайтам'],
       [!fails ? 'ok' : down.length ? 'bad' : 'warn', `Сбои за ${span}`, fails ? String(fails) : 'нет',
         !fails ? '' : failed.length === 1 ? `все у ${failed[0].host}` : failed.length === sites.length ? `у всех ${sites.length} сайтов` : `у ${plural(failed.length, 'сайта', 'сайтов', 'сайтов')}`],
-      ['', 'Следующая проверка', !on ? 'выкл.' : mins <= 1 ? '≈ 10 мин' : `≈ ${mins} мин`, !on ? 'сайты проверяются только кнопками' : ivlT]])];
+      ['', 'Следующая проверка', !on ? 'выкл.' : mins <= 1 ? '≈ 10 мин' : `≈ ${mins} мин`, !on ? 'сайты проверяются только кнопками' : ivlT]]);
+    const n = Math.max(...S.map((s) => s.hist.length));
+    const per = Array.from({ length: 96 }, (_, i) => {
+      const xs = i < 96 - n ? [] : S.map((s) => s.hist[s.hist.length - 96 + i]).filter(Boolean);
+      const ok = xs.filter((x) => x[1]).length;
+      return zvCheckCol(ok, xs.length, xs.length ? `${fmtDate(xs[0][0])}: открылись ${ok} из ${xs.length}` : 'проверок не было');
+    });
+    const bucket = Math.max(60, ivl()) * 60, cnt = Math.ceil(96 * ivl() * 60 / bucket), end = m.data.last || now;
+    const hours = Array.from({ length: cnt }, (_, i) => {
+      const t0 = end - (cnt - i) * bucket;
+      const xs = S.flatMap((s) => s.hist.filter((x) => x[0] > t0 && x[0] <= t0 + bucket));
+      return { t0, n: xs.length, bad: xs.filter((x) => !x[1]).length };
+    });
+    const maxBad = Math.max(1, ...hours.map((x) => x.bad));
+    const cap = () => zSparkCap(span + ' назад');
+    kpi.children[0].append(zSpark(per), cap());
+    kpi.children[1].append(zSpark(hours.map((x) => { const p = x.n ? 1 - x.bad / x.n : 0;
+      return !x.n ? { k: 'none', t: `${fmtDate(x.t0)}: проверок не было` } : { k: p >= 0.99 ? 'ok' : p >= 0.9 ? 'warn' : 'bar', v: p, w: 1 - p, t: `${fmtDate(x.t0)}: ${Math.round(p * 100)} %` }; })), cap());
+    kpi.children[2].append(zSpark(hours.map((x) => x.bad ? { k: 'bar', v: x.bad / maxBad, t: `${fmtDate(x.t0)}: ${plural(x.bad, 'сбой', 'сбоя', 'сбоев')}` } : { k: 'z', t: `${fmtDate(x.t0)}: сбоев нет` })), cap());
+    return [vd, kpi];
   };
   const drawSum = () => {
     if (z) { sumBox.replaceChildren(...zSum()); return; }
