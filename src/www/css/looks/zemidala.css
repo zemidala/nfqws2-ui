@@ -478,6 +478,48 @@
 .zm-addbar > .mon-note:empty { display: none; }
 .zm-add { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--sp-2); align-items: center; }
 .zm-add > .input { width: 100%; min-width: 0; }
+.zd-best { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--sp-2); padding: var(--sp-3); }
+.zd-bc { display: grid; gap: var(--sp-1); align-content: start; padding: 12px var(--sp-3); border-radius: var(--radius); border: 1px solid var(--line); min-width: 0; }
+.zd-bc.top { border-color: var(--ok-fill); background: var(--ok-soft); }
+.zd-bc > b { font-size: var(--fs-sm); line-height: 20px; font-weight: 600; overflow-wrap: anywhere; }
+.zd-ms { font-family: var(--head); font-weight: 700; font-size: var(--fs-xl); line-height: 28px; font-variant-numeric: tabular-nums; }
+.zd-bc.top .zd-ms { color: var(--ok); }
+.zd-bc > span { color: var(--muted); font-family: var(--mono); font-size: var(--fs-xs); line-height: 16px; }
+.zd-bc.top > span { color: var(--fg); }
+.zd-set { margin-top: var(--sp-2); }
+.zd-foot { display: grid; gap: var(--sp-2); padding: 12px var(--sp-3); border-top: 1px solid var(--line); }
+.zd-foot p { margin: 0; color: var(--muted); font-size: var(--fs-xs); line-height: 16px; max-width: 860px; }
+.zd-sites { display: grid; grid-template-columns: repeat(auto-fill, minmax(176px, 1fr)); gap: var(--sp-2); padding: var(--sp-3); }
+.zd-sc { display: grid; gap: var(--sp-1); align-content: start; padding: var(--sp-2) 12px; border-radius: var(--radius); border: 1px solid var(--line); min-width: 0; }
+.zd-sc.bad { border-color: var(--bad-fill); background: var(--bad-soft); }
+.zd-sc > b { font-family: var(--mono); font-weight: 500; font-size: var(--fs-sm); line-height: 20px; overflow-wrap: anywhere; }
+.zd-sc > span { display: flex; align-items: center; gap: var(--sp-2); font-size: var(--fs-xs); line-height: 16px; }
+.zd-sc > small { font-size: var(--fs-xs); line-height: 16px; overflow-wrap: anywhere; }
+.zd-srv > .dns-ic { margin: 0; padding: 12px var(--sp-3); border-bottom: 1px solid var(--line); max-width: none; }
+.zd-srv > .scroll { max-height: none; }
+.zd-srv > .row { padding: 12px var(--sp-3); border-top: 1px solid var(--line); margin: 0; }
+.zd-srv > .dnsx-legend { padding: 12px var(--sp-3); border-top: 1px solid var(--line); margin: 0; }
+:root:root:root .zd-srv .tbl.dnsx-tbl :is(th, td) { padding-inline: var(--sp-3); }
+.zd-list { display: none; }
+.zd-sr { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--sp-1) 12px; align-items: baseline; padding: 12px var(--sp-3); border-top: 1px solid var(--line); }
+.zd-sr:first-child { border-top: 0; }
+.zd-sr.best { background: var(--ok-soft); }
+.zd-sr.cap { display: block; padding-block: var(--sp-2); color: var(--muted); font-size: var(--fs-xs); line-height: 16px; }
+.zd-sr > b { font-size: var(--fs-sm); line-height: 20px; font-weight: 600; min-width: 0; overflow-wrap: anywhere; }
+.zd-bm { font-family: var(--head); font-weight: 700; font-size: var(--fs-lg); line-height: 24px; text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; color: var(--muted); }
+.zd-bm.ok { color: var(--ok); }
+.zd-bm small { margin-left: var(--sp-1); font-family: var(--sans); font-weight: 400; font-size: var(--fs-xs); color: var(--muted); }
+.zd-sr > span { grid-column: 1 / -1; color: var(--muted); font-size: var(--fs-xs); line-height: 16px; font-variant-numeric: tabular-nums; }
+.zd-sr > span.ip { grid-column: 1; margin-top: calc(var(--sp-1) * -1); font-family: var(--mono); }
+.zd-sr > span.ip:empty { display: none; }
+.zd-sr > span em { font-style: normal; color: var(--bad); }
+.zd-sr.best > span, .zd-sr.best .zd-bm small { color: var(--fg); }
+@container main (max-width: 680px) {
+  .zd-srv > .scroll { display: none; }
+  .zd-list { display: block; }
+}
+@media (max-width: 899px) { .zd-best { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 599px) { .zd-sites { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .dg-k > .was { color: var(--muted); }
 .dg-k:is(.ok, .bad, .warn, .info) > .was { color: var(--fg); }
 .dg-first .dg-st { cursor: default; grid-template-columns: 16px minmax(0, 1fr) minmax(0, 1.4fr); }

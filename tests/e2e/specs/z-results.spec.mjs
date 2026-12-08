@@ -14,7 +14,7 @@ test('Z: результаты проверок', async ({ app, page }) => {
   await scan('диагноз');
   await app.open('#/tests/dns', { variant: 'z', mode: 'dark' });
   await page.locator('main').getByRole('button', { name: 'Проверить' }).first().click();
-  await expect(page.locator('main .dns-tile').first()).toBeVisible({ timeout: 60_000 });
+  await expect(page.locator('main .dg-k').first()).toBeVisible({ timeout: 60_000 });
   await page.waitForTimeout(20_000);
   await scan('DNS');
   for (const [where, hash] of [['подборы', '#/tests/history'], ['снимки', '#/settings/backup'], ['журнал', '#/log'], ['устройства', '#/devices'], ['обучение', '#/tests/learn'], ['изменения', '#/settings/history'], ['отчёт', '#/settings/report']]) {
