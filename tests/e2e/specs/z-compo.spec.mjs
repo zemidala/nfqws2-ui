@@ -4,7 +4,7 @@ import { auditLayout } from 'pw-lib/layout.mjs';
 import { signs, tightButtons, rows, topBar } from '../z-checks.mjs';
 
 const LAYOUTS = ['menu', 'tabs', 'site'];
-const OVERVIEWS = ['brief', 'groups', 'tiles', 'masonry', 'panel'];
+const OVERVIEWS = ['tiles'];
 
 for (const [w, ht] of [[390, 844], [1100, 800], [1280, 800], [1366, 900], [1697, 922]]) {
   test(`Z: все компоновки, ${w}px`, async ({ app, page }) => {

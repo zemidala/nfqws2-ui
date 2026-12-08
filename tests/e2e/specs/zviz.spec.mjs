@@ -98,6 +98,18 @@ for (const [w, hgt] of [[390, 844], [1366, 900], [1697, 922]]) {
   });
 }
 
+test('Z, обзор: только плитки, без переключателя видов, даже если в браузере сохранён другой вид', async ({ app, page }) => {
+  await page.setViewportSize({ width: 1366, height: 900 });
+  const st = monState(await app.api('state'));
+  await app.mock((b) => b.cmd === 'state' ? st : undefined);
+  for (const overview of ['brief', 'groups', 'masonry', 'panel']) {
+    await app.open('#/', { variant: 'z', overview });
+    await expect(page.locator('main .ov-tiles > .zv-top'), overview).toBeVisible();
+    await expect(page.getByRole('radiogroup', { name: 'Вид обзора' })).toHaveCount(0);
+    await expect(page.locator('main .ov-brief, main .ov-groups, main .ov-masonry, main .ov-panel')).toHaveCount(0);
+  }
+});
+
 test('Z, обзор: окно сужают и расширяют — графики остаются в плитках', async ({ app, page }) => {
   await page.setViewportSize({ width: 1697, height: 922 });
   await openOverview(app, 'z');
@@ -144,6 +156,7 @@ test('K: обзор и мониторинг — без визуального с
   await expect(page.locator('main .zv-top, main .zv-spark')).toHaveCount(0);
   await expect(page.locator('main .ov-tiles > .tiles > .tile')).toHaveCount(6);
   await expect(page.locator('main .tiles .zlamp, main .tiles .tile-bars')).toHaveCount(0);
+  await expect(page.getByRole('radiogroup', { name: 'Вид обзора' }).getByRole('radio')).toHaveText(['Кратко', 'Группы', 'Плитки', 'Кладка', 'Панель']);
   await page.unrouteAll({ behavior: 'ignoreErrors' });
   await app.mock((b) => b.cmd === 'monitor_get' ? monGet() : undefined);
   await page.goto(page.url().replace(/#.*$/, '#/tests/monitor'));
