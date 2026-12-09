@@ -590,7 +590,7 @@
 .zd-srv > .dns-ic { margin: 0; padding: 12px var(--sp-3); border-bottom: 1px solid var(--line); max-width: none; }
 .zd-srv > .scroll { max-height: none; }
 .zd-srv > .row { padding: 12px var(--sp-3); border-top: 1px solid var(--line); margin: 0; }
-.zd-srv > .dnsx-legend { padding: 12px var(--sp-3); border-top: 1px solid var(--line); margin: 0; }
+:root[data-palette="zd"] main .zd-srv > .dnsx-legend { padding: 12px var(--sp-3); border-top: 1px solid var(--line); border-radius: 0; background: none; margin: 0; }
 :root:root:root .zd-srv .tbl.dnsx-tbl :is(th, td) { padding-inline: var(--sp-3); }
 :root:root:root .zd-srv .tbl.dnsx-tbl tr.best td { background: var(--ok-soft); }
 .zd-list { display: none; }
@@ -611,7 +611,7 @@
   .zd-srv > .scroll { display: none; }
   .zd-list { display: block; }
 }
-@media (max-width: 899px) { .zd-best { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 899px) { .zd-best { grid-template-columns: minmax(0, 1fr); gap: 12px; } }
 .zc-f { text-align: left; cursor: pointer; }
 .zc-f:hover:not(:disabled) { border-color: var(--accent); }
 .zc-f[aria-pressed="true"] { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }

@@ -37,7 +37,7 @@ const audit = ({ expl, zd }) => {
     if (!boxed || pad < 8 || e.getBoundingClientRect().height < 24) continue;
     for (const dir of [-1, 1]) {
       const n = flowSib(e, dir);
-      if (n && n.gap === 0 && parseFloat(getComputedStyle(e.parentElement).rowGap || '0') === 0 && n.s.className === e.className) continue;
+      if (n && n.gap === 0 && (parseFloat(getComputedStyle(e.parentElement).rowGap) || 0) === 0 && n.s.classList[0] === e.classList[0]) continue;
       if (n && n.gap + 0.5 < pad - 1) out.push(`внутри ${pad} > снаружи ${n.gap}: ${name(e)} «${txt(e)}» ${dir < 0 ? 'под' : 'над'} ${name(n.s)}`);
     }
   }
