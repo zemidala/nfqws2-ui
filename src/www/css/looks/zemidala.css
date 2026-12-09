@@ -832,6 +832,9 @@
   }
 }
 :root[data-palette="zd"] .mnav .mpin:is(:hover, .on) { color: var(--accent-ink); }
+:root:root:root[data-palette="zd"][data-navmini]:not([data-simple]) .mnav :is(.nav-h > svg, .k-ic) { color: var(--muted); }
+:root:root:root[data-palette="zd"][data-navmini]:not([data-simple]) .mnav :is(.mgrp.here > .nav-h > svg, .mtop > a.on .k-ic),
+.zk .zk-card:has(.zn-row.on) > .zk-head > svg:first-child, .zk .zn-top.on > svg { color: var(--accent-ink); }
 :root:root:root[data-palette="zd"] :is(.dd-pop, .modal), :root:root:root[data-palette="zd"][data-navmini]:not([data-simple]) .mlinks {
   --surface: var(--pop); --soft: var(--pop-soft); --line: var(--pop-line); --accent-soft: var(--pop-sel);
   background: var(--pop); border-color: var(--pop-line); box-shadow: var(--pop-shadow);
