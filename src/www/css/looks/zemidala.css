@@ -906,3 +906,56 @@
   .ph-tbl td:nth-child(6) .ph-acts { justify-content: flex-start; }
   .ph-tbl .ph-st-name { min-width: 0; }
 }
+
+/* Z «Стратегии сообщества» (NFQ-L384): marks as cells, where it worked, the contribution card */
+.cm-box > .scroll.scroll:has(> table.cm-tbl) { max-height: none; overflow-y: visible; }
+.cm-box .cm-tbl :is(th, td):first-child { padding-left: var(--sp-3); }
+.cm-box .cm-tbl :is(th, td):last-child { padding-right: var(--sp-3); }
+.cm-tbl td { vertical-align: top; }
+.cm-tbl .ph-lamp { margin-top: -2px; }
+.cm-name { display: grid; gap: 2px; min-width: 200px; }
+.cm-name code { color: var(--muted); font-size: var(--fs-xs); line-height: 16px; word-break: break-all; }
+.cm-where { display: flex; flex-wrap: wrap; gap: 2px 12px; font-size: var(--fs-xs); line-height: 20px; }
+.cm-where > span { font-family: var(--mono); white-space: nowrap; }
+.cm-where > span > small { color: var(--muted); font-size: inherit; }
+.cm-where > em { font-style: normal; color: var(--muted); cursor: default; }
+.cm-marks { display: grid; gap: 4px; }
+.cm-cells { display: inline-flex; gap: 2px; margin-top: 2px; }
+.cm-cells > i { flex: none; width: 8px; height: 12px; border-radius: 2px; }
+.cm-cells > i.ok { background: var(--ok-fill); } .cm-cells > i.bad { background: var(--bad-fill); }
+.cm-marks > span { color: var(--muted); font-size: var(--fs-xs); line-height: 16px; white-space: nowrap; }
+.cm-acts { display: flex; gap: 8px; justify-content: flex-end; }
+.cm-row { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; padding: 12px var(--sp-3); }
+.cm-row .input { max-width: 320px; flex: 1 1 220px; }
+.cm-box > .cm-note { margin: 0; padding: 0 var(--sp-3) 12px; color: var(--muted); font-size: var(--fs-xs); line-height: 16px; }
+.cb-nums { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; padding: 12px var(--sp-3) 0; }
+.cb-n { display: grid; gap: 2px; }
+.cb-n b { font-family: var(--head); font-weight: 700; font-size: var(--fs-lg); line-height: 24px; }
+.cb-n span { color: var(--muted); font-size: var(--fs-xs); line-height: 16px; }
+.cm-box > .cb-wait { margin: 0; padding: 8px var(--sp-3) 0; color: var(--muted); font-size: var(--fs-xs); line-height: 16px; }
+.cb-sw { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 12px; align-items: start; padding: 12px var(--sp-3); }
+.cb-sw b { font-weight: 600; line-height: 22px; }
+.cb-sw span { grid-column: 2; color: var(--muted); font-size: var(--fs-xs); line-height: 16px; }
+.cm-box > .cb-dl { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 4px 12px; margin: 0; padding: 12px var(--sp-3); border-top: 1px solid var(--line); font-size: var(--fs-sm); line-height: 20px; }
+.cb-dl dt { color: var(--muted); } .cb-dl dd { margin: 0; }
+.cb-sign { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; padding: 12px var(--sp-3); border-top: 1px solid var(--line); font-size: var(--fs-sm); }
+.cb-sign .input { max-width: 220px; }
+.cb-sign small { color: var(--muted); font-size: var(--fs-xs); }
+.cm-box > .hw { margin: 0; padding: 12px var(--sp-3) 12px calc(var(--sp-3) + 18px); display: grid; gap: 8px; font-size: var(--fs-sm); line-height: 20px; }
+@media (max-width: 720px) {
+  .cm-box > .scroll:has(> .cm-tbl) { overflow: visible; }
+  .cm-tbl, .cm-tbl tbody { display: block; min-width: 0 !important; width: auto !important; }
+  .cm-tbl thead { display: none; }
+  .cm-tbl tr { display: grid; grid-template-columns: 24px minmax(0, 1fr) auto; gap: 8px; padding: 12px var(--sp-3); border-top: 1px solid var(--line); }
+  .cm-tbl tr:first-child { border-top: 0; }
+  .cm-tbl td { display: block; padding: 0 !important; border: 0 !important; min-width: 0; }
+  .cm-tbl td:nth-child(1) { grid-row: 1; grid-column: 1; }
+  .cm-tbl td:nth-child(2) { grid-row: 1; grid-column: 2 / 4; }
+  .cm-tbl td:nth-child(3) { grid-row: 2; grid-column: 2 / 4; }
+  .cm-tbl td:nth-child(4) { grid-row: 3; grid-column: 2; }
+  .cm-tbl td:nth-child(5) { grid-row: 3; grid-column: 3; text-align: right; height: 20px; line-height: 20px; }
+  .cm-tbl td:nth-child(6) { grid-row: 4; grid-column: 2 / 4; }
+  .cm-tbl td:nth-child(6) .cm-acts { justify-content: flex-start; }
+  .cm-name { min-width: 0; }
+  .cb-nums { grid-template-columns: minmax(0, 1fr); }
+}
