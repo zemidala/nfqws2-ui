@@ -601,7 +601,12 @@ return array (
       23 => 'share',
     ),
     'safe_confirm' => array (
-      0 => 'fixes',
+      0 => 'service',
+      1 => 'conf',
+      2 => 'devices',
+      3 => 'fixes',
+      4 => 'tests',
+      5 => 'state',
     ),
     'safe_restart' => array (
       0 => 'service',

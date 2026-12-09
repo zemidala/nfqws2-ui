@@ -88,7 +88,7 @@ function putSynced(string $file, string $data): bool
 
 // A temporary file of its own for every write: cron and a page request saving the same file at once would otherwise
 // share one, and one could rename the other's half-written copy into place (settings.json — the token, the sites)
-function putSafe(string $path, string $data): bool
+function putSafe(string $path, string $data, bool $preserve = false): bool
 {
   // what a write cut off by a power loss left behind (older than a minute: a write going on now is not touched)
   foreach (glob("$path.tmp*") ?: [] as $old) {
@@ -97,7 +97,9 @@ function putSafe(string $path, string $data): bool
     }
   }
   $tmp = "$path.tmp" . getmypid() . bin2hex(random_bytes(3));
-  if (putSynced($tmp, $data) && rename($tmp, $path)) {
+  if (putSynced($tmp, $data)
+    && (!$preserve || !is_file($path) || (@chown($tmp, fileowner($path)) && @chgrp($tmp, filegroup($path)) && @chmod($tmp, fileperms($path) & 0777)))
+    && @rename($tmp, $path)) {
     return true;
   }
   @unlink($tmp);
@@ -157,7 +159,7 @@ function snapPaths(): array
   $p = [substr(CONF_FILE, 1), substr(LISTS_DIR, 1), substr(CONF_DIR, 1) . '/blobs'];
   // настройки интерфейса — кроме ключа роутера для NAS: закрытый ключ не должен уходить ни на NAS, ни в скачанный архив
   foreach (glob(UI_CONF_DIR . '/*') ?: [] as $f) {
-    if (is_file($f) && !preg_match('/^(remote_key(\.pub)?|known_hosts)$|\.(tmp|bad)$/', basename($f))) {
+    if (is_file($f) && !preg_match('/^(remote_key(\.pub)?|known_hosts|pending-restart\.json)$|\.(tmp|bad)$/', basename($f))) {
       $p[] = substr($f, 1);
     }
   }
@@ -603,7 +605,8 @@ function restoreArchive(string $archive, string $reason, bool $nfqOnly = false, 
       continue;
     }
     $dst = ROOT . '/' . preg_replace('#^opt/#', '', $e);
-    if (in_array($dst, $keep, true) || (is_file($dst) && md5_file($dst) === md5_file($src))) {
+    // A snapshot must not reintroduce a timer or replace the active restart journal.
+    if ($dst === UI_CONF_DIR . '/pending-restart.json' || in_array($dst, $keep, true) || (is_file($dst) && md5_file($dst) === md5_file($src))) {
       continue;
     }
     @mkdir(dirname($dst), 0755, true);
@@ -654,7 +657,8 @@ function histObjGet(?string $h): ?string
     return null;
   }
   $c = @file_get_contents(HIST_DIR . "/obj/$h.gz");
-  return $c === false ? null : gzdecode($c);
+  $text = $c === false ? false : @gzdecode($c);
+  return $text === false ? null : $text;
 }
 
 function lineDelta(string $a, string $b): array
@@ -761,16 +765,8 @@ function writeWithBackup(string $path, string $content, string $note = ''): bool
     return true;
   }
   beforeChange($note);
-  $tmp = $path . '.tmp-ui';
-  if (!putSynced($tmp, $content)) {
-    return false;
-  }
-  if (is_file($path)) {
-    // сохраняем владельца/права (auto.list, например, пишет nobody)
-    @chmod($tmp, fileperms($path) & 0777);
-    @chown($tmp, fileowner($path));
-  }
-  if (!rename($tmp, $path)) {
+  // auto.list can belong to nobody and must remain writable by it.
+  if (!putSafe($path, $content, true)) {
     return false;
   }
   historyScan('интерфейс', $note);
