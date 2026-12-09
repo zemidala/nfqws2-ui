@@ -67,6 +67,33 @@ function zFitStrip(s) {
   return s;
 }
 
+function zvSnap(box) {
+  const els = [...box.querySelectorAll(box._zsnap)];
+  els.forEach((e) => { e.style.translate = ''; });
+  const at = els.map((e) => e.getBoundingClientRect());
+  els.forEach((e, i) => {
+    const dx = Math.round(at[i].left) - at[i].left, dy = Math.round(at[i].top) - at[i].top;
+    if (Math.abs(dx) > 0.01 || Math.abs(dy) > 0.01) e.style.translate = `${dx.toFixed(2)}px ${dy.toFixed(2)}px`;
+  });
+}
+const zvSnapped = new Set();
+let zvSnapFrame = 0;
+const zvSnapAll = () => {
+  cancelAnimationFrame(zvSnapFrame);
+  zvSnapFrame = requestAnimationFrame(() => zvSnapped.forEach((b) => { if (b.isConnected) zvSnap(b); else { zvSnapped.delete(b); zvSnapObserver.unobserve(b); } }));
+};
+const zvSnapObserver = new ResizeObserver(zvSnapAll);
+document.fonts?.addEventListener('loadingdone', zvSnapAll);
+function zSnap(box, sel) {
+  box._zsnap = sel;
+  zvSnapped.add(box);
+  zvSnapObserver.observe(box);
+  const main = document.getElementById('main');
+  if (main) zvSnapObserver.observe(main);
+  document.fonts?.ready.then(zvSnapAll);
+  return box;
+}
+
 function zSpark(items, cls = '') {
   const s = h('div', { class: ('zv-spark ' + cls).trim(), 'aria-hidden': 'true' });
   s._zv = items;
