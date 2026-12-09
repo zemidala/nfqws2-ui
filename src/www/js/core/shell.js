@@ -230,6 +230,7 @@ function menuNav() {
   // pins and unpins (the same list with its order is on the look page — for the keyboard too)
   const pins = menuPins();
   const menu = pins.length ? [MENU[0], [PIN_HEAD, pins], ...MENU.slice(1)] : MENU;
+  if (getLook().variant === 'z' && !mini) return zMenuNav(menu, cur, pins);
   const star = (id) => mini ? null : h('span', { class: 'mpin' + (pins.includes(id) ? ' on' : ''), 'aria-hidden': 'true', 'data-tip': pins.includes(id) ? 'Открепить' : 'Закрепить наверху меню',
     text: pins.includes(id) ? '★' : '☆', onclick: (e) => { e.preventDefault(); e.stopPropagation(); pinPage(id, !pins.includes(id)); } });
   return h('nav', { class: 'nav mnav', 'aria-label': 'Разделы' }, menu.map(([head, ids]) => h('div', { class: 'mgrp' + (ids.some((id) => id === cur || (id === 'pick' && cur === 'site')) ? ' here' : '') + (ids.some(pageNew) ? ' has-new' : '') },
@@ -242,7 +243,59 @@ function menuNav() {
         : soonItem(id))))),
   // свернуть меню в полоску значков — как «Скрыть меню» у Keenetic; только на широком экране
   h('button', { type: 'button', class: 'nav-mini', title: mini ? 'Развернуть меню' : 'Свернуть меню в полоску значков — больше места под страницу', 'aria-label': mini ? 'Развернуть меню' : 'Свернуть меню',
-    onclick: () => { setLook({ navmini: !mini }); placeSide(); } }, icon(mini ? 'menu' : 'back'), h('span', { class: 'nh-t', text: 'Свернуть меню' })));
+    onclick: () => { setLook({ navmini: !mini }); placeSide(); } }, icon(mini ? 'menu' : 'back'), h('span', { class: 'nh-t', text: mini ? 'Развернуть меню' : 'Свернуть меню' })));
+}
+
+function zNavMark(id) {
+  if (pageNew(id)) return { text: 'новое', cls: 'zn-new', title: 'Появилось в последнем обновлении' };
+  const t = pageTail(id)?.firstChild;
+  if (!t) return null;
+  const c = t.classList;
+  const lamp = c.contains('errdot') || c.contains('bad') ? 'bad' : c.contains('warndot') || c.contains('warn') ? 'warn' : c.contains('ok') ? 'ok' : null;
+  return { lamp, text: t.textContent, title: t.title || null };
+}
+const zNavTail = (m) => h('span', { class: 'zn-tail', title: m.title || null }, m.lamp ? h('i', { class: 'zlamp ' + m.lamp, 'aria-hidden': 'true' }) : null,
+  m.text ? h('span', { class: m.cls || (m.lamp ? 'zn-t-' + m.lamp : ''), text: m.text }) : null);
+const ZNAV_KEY = 'nfqws-ui-znav-open';
+
+function zMenuNav(menu, cur, pins) {
+  let opened = [];
+  try { opened = JSON.parse(localStorage.getItem(ZNAV_KEY)) || []; } catch { /* no storage */ }
+  const isOn = (id) => id === cur || (id === 'pick' && cur === 'site');
+  const marks = Object.fromEntries(menu.flatMap(([, ids]) => ids).map((id) => [id, zNavMark(id)]));
+  const row = (id) => {
+    if (!PAGES[id][0]) return h('span', { class: 'zn-row soon', title: SOON_HINT, 'aria-disabled': 'true' }, h('span', { class: 'nm', text: PAGES[id][1] }), h('span', { class: 'zn-tail', text: 'скоро' }));
+    const pinned = pins.includes(id);
+    return h('a', { href: PAGES[id][0], 'data-pages': id === 'pick' ? 'pick site' : id, class: 'zn-row' + (isOn(id) ? ' on' : '') + (pinned ? ' pinned' : '') },
+      h('span', { class: 'zn-pin', 'aria-hidden': 'true', 'data-tip': pinned ? 'Открепить' : 'Закрепить наверху меню',
+        onclick: (e) => { e.preventDefault(); e.stopPropagation(); pinPage(id, !pinned); } }, icon('pin')),
+      h('span', { class: 'nm', text: PAGES[id][1] }), marks[id] ? zNavTail(marks[id]) : null);
+  };
+  const card = ([head, ids]) => {
+    const open = head === PIN_HEAD || ids.some(isOn) || opened.includes(head);
+    const bad = ids.map((id) => marks[id]?.lamp).filter((k) => k === 'bad' || k === 'warn');
+    const worstK = bad.includes('bad') ? 'bad' : bad[0];
+    const strip = h('div', { class: 'zk-strip', 'aria-hidden': 'true' }, ids.map((id) => h('i', {
+      class: isOn(id) ? 'zk-here' : !PAGES[id][0] ? 'zk-soon' : ['bad', 'warn'].includes(marks[id]?.lamp) ? 'zk-' + marks[id].lamp : null })));
+    zFitStrip(strip);
+    const sec = h('section', { class: 'zk-card' + (open ? ' open' : '') },
+      h('button', { type: 'button', class: 'zk-head', 'aria-expanded': String(open), onclick: () => {
+        const now = !sec.classList.contains('open');
+        sec.classList.toggle('open', now);
+        sec.querySelector('.zk-head').setAttribute('aria-expanded', String(now));
+        opened = now ? [...new Set([...opened, head])] : opened.filter((x) => x !== head);
+        try { localStorage.setItem(ZNAV_KEY, JSON.stringify(opened)); } catch { /* no storage */ }
+      } }, icon(NAV_ICON[head] || 'settings'), h('span', { text: head }),
+        worstK ? zNavTail({ lamp: worstK, text: String(bad.length) }) : h('span'), icon('chev')),
+      strip, ids.map(row));
+    return sec;
+  };
+  const [, topIds] = menu[0];
+  return h('nav', { class: 'nav zk', 'aria-label': 'Разделы' },
+    topIds.map((id) => h('a', { href: PAGES[id][0], 'data-pages': id, class: 'zn-row zn-top' + (isOn(id) ? ' on' : '') }, icon('dash'), h('span', { class: 'nm', text: PAGES[id][1] }))),
+    menu.slice(1).map(card),
+    h('button', { type: 'button', class: 'nav-mini', title: 'Свернуть меню в полоску значков — больше места под страницу', 'aria-label': 'Свернуть меню',
+      onclick: () => { setLook({ navmini: true }); placeSide(); } }, icon('menu'), h('span', { class: 'nh-t', text: 'Свернуть меню' })));
 }
 
 // Пункт для ещё не сделанной страницы: виден, но не нажимается

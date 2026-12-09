@@ -27,7 +27,7 @@ const collect = () => {
   const vis = (e) => { const r = e.getBoundingClientRect(); if (!r.width || !r.height) return false; const s = getComputedStyle(e); return s.visibility !== 'hidden' && s.opacity !== '0'; };
   const out = new Set();
   for (const e of document.querySelectorAll('button, a[href], [role=button], [role=switch], input:not([type=hidden]), textarea, summary')) {
-    if (e.closest('.dd-sz, .dd-native, .mnav, .tabs, .bottom, .mfly, #banner') || !vis(e)) continue;   // navigation is laid out per width by design
+    if (e.closest('.dd-sz, .dd-native, .mnav, .zk, .tabs, .bottom, .mfly, #banner') || !vis(e)) continue;   // navigation is laid out per width by design
     out.add(`${e.closest('header, .top') ? 'top' : 'page'}: ${e.tagName.toLowerCase()}${e.tagName === 'INPUT' ? '[' + e.type + ']' : ''} «${name(e)}»`);
   }
   return [...out];

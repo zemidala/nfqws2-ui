@@ -28,7 +28,7 @@
 :root:root:root .ov-masonry { column-gap: var(--sp-3); }
 :root:root:root .ov-masonry > .blk { margin-bottom: var(--sp-3); }
 @container main (min-width: 1500px) {
-  :root:root:root .ov-tiles .blk, :root:root:root .ov-tiles > .tiles { margin-bottom: var(--sp-3); }
+  :root:root:root .ov-tiles .blk, :root:root:root .ov-tiles > :is(.tiles, .zv-top) { margin-bottom: var(--sp-3); }
 }
 /* panels wherever they stand (a page may hold them in a .stack, not in its column) */
 :root:root:root :is(main, .modal) :is(.stack, .mcol, .mwrap):has(> :is(.panel, .blk)) { row-gap: var(--sp-3); }

@@ -220,6 +220,7 @@ function asnEditor(cur, saved, detect, cancel) {
 }
 
 async function viewCommunity(main) {
+  if (getLook().variant === 'z') return zViewCommunity(main);
   const site = h('input', { class: 'input mono grow', placeholder: 'сайт для проверки, например rutracker.org', autocapitalize: 'off', spellcheck: 'false', 'aria-label': 'Сайт для проверки', style: 'max-width:320px' });
   const body = h('div', { class: 'stack' }, spinner('Загружаю базу стратегий…'));
   main.append(h('div', { class: 'vh' }, h('h1', { text: 'Стратегии сообщества' })), body);
@@ -281,6 +282,136 @@ async function viewCommunity(main) {
         h('li', { text: 'Поделиться: после подбора у стратегии, открывшей сайт каждый раз, — кнопка «Поделиться» (в результатах и в «Истории подборов»). У стратегии из базы, которая сработала и у вас, — «Подтвердить», которая не сработала, — «Не сработала».' + (sh?.relay ? ' Аккаунт GitHub не нужен: роутер отправляет сам, а новая стратегия попадает в подбор у других после второго подтверждения.' : '') }),
         h('li', { text: 'Порядок: сначала подтверждённые за последние 60 дней; среди них — открывавшие тот же сайт, затем ту же сеть, затем по числу «подтвердили» за вычетом «не сработала». Стратегию, которая не сработала у большинства (и хотя бы у двоих), подбор не пробует.' }),
         h('li', {}, 'База — открытый репозиторий ', h('a', { href: d.repo, target: '_blank', rel: 'noopener', text: 'zemidala/nfqws2-strategies' }), '. Присланное проверяет GitHub Action: принимаются только шаги --lua-desync без путей к файлам.'))));
+  };
+  await load();
+}
+
+// ============ Z: Стратегии сообщества ============
+
+const cmDay = (s) => s ? `${s.slice(8, 10)}.${s.slice(5, 7)}.${s.slice(0, 4)}` : '—';
+const cmLamp = (x) => x.skipped ? ['bad', 'Не сработала у большинства роутеров, подбор её не пробует']
+  : !x.fresh ? ['warn', 'Давно не подтверждалась: последний раз больше 60 дней назад, подбор пробует её после свежих']
+  : ['ok', 'Подтверждена за последние 60 дней: подбор пробует её среди первых'];
+const cmCells = (x) => {
+  const ok = Math.min(x.reports, 12), bad = Math.min(x.fails || 0, 12 - ok);
+  const tip = `${plural(x.reports, 'роутер подтвердил', 'роутера подтвердили', 'роутеров подтвердили')}, что она открыла сайт` + (x.fails ? `\n${x.fails} — что не сработала, последний раз ${cmDay(x.last_fail)}` : '') + (x.first ? `\nВ базе с ${cmDay(x.first)}` : '');
+  return h('div', { class: 'cm-marks' }, h('span', { class: 'cm-cells', title: tip }, Array.from({ length: ok }, () => h('i', { class: 'ok' })), Array.from({ length: bad }, () => h('i', { class: 'bad' }))),
+    h('span', { text: `${x.reports} подтвердили` + (x.fails ? `, ${x.fails} не сработала` : '') }));
+};
+function cmWhere(x) {
+  if (!x.targets.length) return h('span', { class: 'muted sm', text: 'сайт не указан' });
+  const named = x.targets.filter((t) => t.host), rest = [...named.slice(5), ...x.targets.filter((t) => !t.host)];
+  return h('div', { class: 'cm-where' }, named.slice(0, 5).map((t) => h('span', {}, t.host, t.asn ? [' ', h('small', { text: 'AS' + t.asn })] : null)),
+    rest.length ? h('em', { title: 'Ещё сайты и сети, где она открывала:\n' + rest.map((t) => t.host ? `${t.host}, AS${t.asn}` : `сеть AS${t.asn}`).join('\n'), text: `и ещё ${rest.length}` }) : null);
+}
+
+function zContrib(sh) {
+  const st = sh.stats || { live: 0, waiting: 0, confirmed: 0, providers: 0 };
+  const sent = st.live + st.waiting;
+  const num = (n, label) => h('div', { class: 'cb-n' }, h('b', { text: String(n) }), h('span', { text: label }));
+  const save = async (data, ok) => { if (await guarded(() => api('share_set', data), ok)) Object.assign(sh, data); };
+  const sw = h('button', { class: 'sw', type: 'button', role: 'switch', 'aria-checked': String(!!sh.auto), 'aria-label': 'Помогать базе', onclick: () => {
+    const on = sw.getAttribute('aria-checked') !== 'true';
+    sw.setAttribute('aria-checked', String(on));
+    save({ auto: on }, on ? 'Роутер будет помогать базе' : 'Помощь базе выключена');
+  } });
+  const name = h('input', { class: 'input', value: sh.name || '', placeholder: 'аноним', maxlength: 24, 'aria-label': 'Подпись в базе' });
+  name.addEventListener('change', () => save({ name: name.value.trim() }, 'Подпись сохранена'));
+  const last = sh.last ? (sh.last.error ? `${fmtDate(sh.last.t)}: не отправилось, ${sh.last.error}`
+    : `${fmtDate(sh.last.t)}: ${plural(sh.last.learned || 0, 'стратегия', 'стратегии', 'стратегий')}, ${plural(sh.last.works || 0, 'отметка', 'отметки', 'отметок')}`) : 'ещё не было';
+  return h('section', { class: 'zy-box cm-box' }, h('div', { class: 'zy-h' }, h('h2', { text: 'Ваш вклад' }), newTag('comm:share')),
+    h('div', { class: 'cb-nums' },
+      num(sent, plural(sent, 'стратегия отправлена', 'стратегии отправлено', 'стратегий отправлено').replace(/^\d+\s/, '')),
+      num(st.confirmed, plural(st.confirmed, 'роутер подтвердил', 'роутера подтвердили', 'роутеров подтвердили').replace(/^\d+\s/, '')),
+      num(st.providers, plural(st.providers, 'провайдер', 'провайдера', 'провайдеров').replace(/^\d+\s/, ''))),
+    st.waiting ? h('p', { class: 'cb-wait', text: `${plural(st.waiting, 'стратегия ждёт', 'стратегии ждут', 'стратегий ждут')} второго подтверждения: в подбор у других она попадёт, когда её подтвердит ещё один роутер.` }) : null,
+    h('div', { class: 'cb-sw' }, sw, h('b', { text: 'Помогать базе' }),
+      h('span', { text: 'Раз в сутки роутер отправляет стратегии, которые обучение уверенно выучило, и отметки «сработала» для стратегий из базы.' })),
+    h('dl', { class: 'cb-dl' },
+      h('dt', { text: 'Уходит' }), h('dd', { text: 'провайдер, стратегия, сеть сайта; имя сайта — только известных (YouTube, Discord и подобных)' }),
+      h('dt', { text: 'Не уходит' }), h('dd', { text: 'адреса, устройства, ваши списки, остальные сайты' }),
+      h('dt', { text: 'Последняя' }), h('dd', { text: last + (sh.queued ? `, в очереди ${sh.queued}` : '') }),
+      sh.ready?.length ? [h('dt', { text: 'Готово' }), h('dd', {}, sh.ready.slice(0, 5).map((r) => h('div', { class: 'mono', text: `${r.host}${r.known ? '' : ' (имя не уйдёт, только сеть)'}: ${r.name}` })),
+        sh.ready.length > 5 ? h('div', { text: `и ещё ${sh.ready.length - 5}` }) : null,
+        h('div', { class: 'muted', text: sh.auto ? 'уйдёт с ближайшей ночной отправкой' : 'уйдёт, если включить «Помогать базе»' }))] : null),
+    h('div', { class: 'cb-sign' }, h('span', { text: 'Подпись в базе' }), name, h('small', { text: 'необязательно, до 24 знаков' })));
+}
+
+async function zViewCommunity(main) {
+  const body = h('div', { class: 'stack' }, spinner('Загружаю базу стратегий…'));
+  main.append(h('div', { class: 'vh' }, h('h1', { text: 'Стратегии сообщества' })), body);
+  const site = h('input', { class: 'input mono', placeholder: 'сайт для проверки, например rutracker.org', autocapitalize: 'off', spellcheck: 'false', 'aria-label': 'Сайт для проверки' });
+  const host = () => site.value.trim().replace(/^[a-z]+:\/\//i, '').replace(/[/?#].*$/, '');
+  const test = async (steps, h0) => {
+    const hh = host() || h0;
+    if (!hh) { toast('Укажите сайт для проверки', { err: true }); site.focus(); return; }
+    if (!await guarded(() => api('test_start', steps ? { host: hh, sets: [], steps, repeats: 3 } : { host: hh, sets: ['community'], repeats: 3 }))) return;
+    go(pickHref(hh));
+  };
+  const load = async (opts = {}) => {
+    const [d, sh] = await Promise.all([api('community_get', opts).catch((e) => ({ error: e.message, items: [] })),
+      api('share_get', { force: !!opts.force }).catch(() => null)]);
+    const items = d.items || [];
+    const based = d.fetched ? ` База загружена ${fmtDate(d.fetched)}.` : '';
+    const head = d.asn ? `AS${d.asn}${d.provider ? ', ' + d.provider : ''}` : 'База сообщества';
+    const vdBox = h('div', { style: 'display:contents' });
+    const edit = () => vdBox.replaceChildren(zCheckVerdict('skip', head, 'Номер AS вашего провайдера', null, null,
+      ...asnEditor(d.asn, () => load({ force: true }), () => load({ redetect: true }), () => vdBox.replaceChildren(verdict()))));
+    const tools = () => [btn('Обновить', () => load({ force: true }), '', 'refresh'), btn('Изменить провайдера', edit, 'ghost', 'edit'), newTag('comm:asn')].filter(Boolean);
+    const verdict = () => {
+      if (!d.asn) return zCheckVerdict('warn', head, 'Провайдер не определён', 'Стратегии в базе разложены по провайдерам (номер AS). Роутер может узнать его по своему адресу у провайдера или через RIPEstat — сам адрес никуда не сохраняется. Или впишите номер сами.',
+        [btn('Определить', () => load({ detect: true }), 'primary', 'search'), btn('Указать вручную', edit, '', 'edit')]);
+      if (d.error) return zCheckVerdict('bad', head, 'База не загрузилась', `${d.error} — попробуйте позже.`, tools());
+      if (d.hosting) return zCheckVerdict('warn', head, 'Похоже, это не провайдер, а VPN или туннель', 'Запросы роутера уходят в интернет через сеть хостинга, поэтому здесь показаны стратегии для неё, а не для вашего провайдера, и ваши находки ушли бы в базу под этой сетью. Укажите номер AS вашего провайдера — название подставится само.',
+        [btn('Указать провайдера', edit, 'primary', 'edit'), btn('Обновить', () => load({ force: true }), '', 'refresh')]);
+      if (!items.length) return zCheckVerdict('skip', head, `Для AS${d.asn} в базе пока ничего нет`, `${d.total ? `Всего в базе ${plural(d.total, 'стратегия', 'стратегии', 'стратегий')}. ` : ''}Станьте первым: после удачного подбора нажмите «Поделиться».${based}`, tools());
+      const fresh = items.filter((x) => x.fresh && !x.skipped).length;
+      return zCheckVerdict(fresh ? 'ok' : 'warn', head, `Для вашего провайдера ${plural(items.length, 'стратегия', 'стратегии', 'стратегий')}`,
+        `${fresh === items.length ? (items.length === 1 ? 'Подтверждена' : 'Все подтверждены') + ' за последние 60 дней.' : `Свежих — ${fresh}.`} Подбор пробует их вместе с остальными, применяется только то, что открыло сайт у вас.${based}`, tools());
+    };
+    vdBox.replaceChildren(verdict());
+    const ok = d.asn && !d.error;
+    const rep = items.reduce((s, x) => s + x.reports, 0), fail = items.reduce((s, x) => s + (x.fails || 0), 0);
+    const tls = items.filter((x) => x.proto === 'tls'), http = items.filter((x) => x.proto === 'http');
+    const tiles = ok ? zCheckTiles([
+      [items.length ? 'ok' : 'skip', 'Для вашего провайдера', String(items.length), `${tls.length} для HTTPS, ${http.length} для HTTP`],
+      ['', 'Подтвердили', String(rep), 'отметок «сработала» от роутеров'],
+      [fail ? 'bad' : 'skip', 'Не сработала', String(fail), fail ? 'отметок от роутеров' : 'жалоб не было'],
+      ['', 'Во всей базе', String(d.total || 0), 'для ' + plural(d.providers || 0, 'провайдера', 'провайдеров', 'провайдеров')],
+    ]) : null;
+    const check = ok && items.length ? h('section', { class: 'zy-box cm-box' }, h('div', { class: 'zy-h' }, h('h2', { text: 'Проверить на своём сайте' })),
+      h('div', { class: 'cm-row' }, site, btn('Проверить все на сайте', () => test(null), 'primary', 'play')),
+      h('p', { class: 'cm-note', text: 'Подбор только по стратегиям из базы — до восьми, сначала открывавшие этот сайт или его сеть. Ваш трафик не затрагивается.' })) : null;
+    const table = (title, list) => h('section', { class: 'zy-box cm-box' }, h('div', { class: 'zy-h' }, h('h2', { text: `${title}, ${list.length}` })),
+      h('div', { class: 'scroll' }, h('table', { class: 'tbl cm-tbl' },
+        h('thead', {}, h('tr', {}, h('th'), h('th', { text: 'Стратегия' }), h('th', { class: 'wide', text: 'Где работала' }), h('th', { text: 'Отметки' }), h('th', { text: 'Последний раз' }), h('th'))),
+        h('tbody', {}, list.map((x) => {
+          const [k, tip] = cmLamp(x);
+          return h('tr', {},
+            h('td', {}, phLamp(k, tip)),
+            h('td', {}, h('div', { class: 'cm-name' }, h('span', {}, strategyLabel(x),
+              x.skipped ? phChip('подбор не пробует', 'Не сработала у большинства роутеров') : !x.fresh ? phChip('давно не подтверждалась', 'Последнее подтверждение больше 60 дней назад') : null),
+              h('code', { text: x.steps.map((t) => t.replace('--lua-desync=', '')).join('  ') }))),
+            h('td', {}, cmWhere(x)),
+            h('td', {}, cmCells(x)),
+            h('td', { class: 'date', text: cmDay(x.last) }),
+            h('td', {}, h('div', { class: 'cm-acts' },
+              btn('Проверить', () => test(x.steps, x.targets.find((t) => t.host)?.host), 'small', 'play', { title: 'Прогнать эту стратегию на сайте из поля выше или на сайте, где она работала' }),
+              btn('', () => copyText(x.steps.join('\n')), 'small ghost', 'copy', { title: 'Скопировать', 'aria-label': 'Скопировать' }))));
+        })))));
+    const link = (href, text) => h('a', { href, target: '_blank', rel: 'noopener', text });
+    body.replaceChildren(vdBox, tiles, check,
+      ok && tls.length ? table('HTTPS (TLS)', tls) : null,
+      ok && http.length ? table('HTTP', http) : null,
+      sh?.relay ? zContrib(sh) : null,
+      h('section', { class: 'zy-box cm-box' }, h('div', { class: 'zy-h' }, h('h2', { text: 'Как это устроено' })), h('ul', { class: 'hw' },
+        h('li', { text: 'DPI у провайдеров разный, поэтому стратегии собраны по номеру AS провайдера: здесь только те, что сработали у абонентов вашего.' }),
+        h('li', { text: 'Подбор пробует их вместе с остальными (галочка «стратегии сообщества») — и автоподбор при поломке тоже. Применяется только то, что открыло сайт на вашем роутере.' }),
+        h('li', { text: 'Поделиться: после подбора у стратегии, открывшей сайт каждый раз, — кнопка «Поделиться» (в результатах и в «Истории подборов»). У стратегии из базы, которая сработала и у вас, — «Подтвердить», которая не сработала, — «Не сработала».' + (sh?.relay ? ' Аккаунт GitHub не нужен: роутер отправляет сам, а новая стратегия попадает в подбор у других после второго подтверждения.' : '') }),
+        h('li', { text: 'Порядок: сначала подтверждённые за последние 60 дней; среди них — открывавшие тот же сайт, затем ту же сеть, затем по числу «подтвердили» за вычетом «не сработала». Стратегию, которая не сработала у большинства (и хотя бы у двоих), подбор не пробует.' }),
+        h('li', {}, 'База — открытый репозиторий ', link(d.repo, 'zemidala/nfqws2-strategies'),
+          d.mine && d.asn ? [', ', link(d.mine, `AS${d.asn} на GitHub`)] : null, d.page ? [', ', link(d.page, 'все провайдеры')] : null,
+          '. Присланное проверяет GitHub Action: принимаются только шаги --lua-desync без путей к файлам.'))));
   };
   await load();
 }

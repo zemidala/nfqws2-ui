@@ -15,14 +15,15 @@ const DIAG_KIND = { timeout: 'нет ответа при установке ши
 // Диагноз: уровень плашки, заголовок, пояснение
 // Строка ступени QUIC: уровень и текст
 function quicStepText(q, qp) {
-  if (q.direct.ok) return ['ok', `Отвечает без обхода за ${q.direct.ms} мс — QUIC не заблокирован.`];
-  if (q.direct.reason !== 'нет ответа') return ['warn', `Проверить не удалось: ${q.direct.reason}.`];
-  if (q.via?.ok) return ['ok', `Без обхода ответа нет — QUIC этого сайта режут. Через ${qp || 'nfqws2'} отвечает за ${q.via.ms} мс: nfqws2 справляется.`];
-  if (q.h3 === false) return ['info', 'По QUIC не отвечает, и HTTP/3 сайт не объявляет — похоже, он работает только по обычному соединению. Это не блокировка.'];
-  if (q.policy) return ['warn', 'Без обхода ответа нет. Через nfqws2 с роутера не проверить: включена политика доступа Keenetic, запросы самого роутера идут мимо nfqws2.'];
-  if (!q.running) return ['warn', 'Без обхода ответа нет, а nfqws2 сейчас остановлен — через него не проверить.'];
-  if (q.h3 === null) return ['warn', 'По QUIC не отвечает ни без обхода, ни через nfqws2; объявляет ли сайт HTTP/3, узнать не удалось.'];
-  return ['bad', `Сайт объявляет HTTP/3, но по QUIC не отвечает ни без обхода, ни через nfqws2 (${qp ? qp + ' не помогает' : 'QUIC-профиля для него нет'}). Браузер ждёт ответа и только потом переходит на обычное соединение — страницы и видео стартуют с задержкой.`];
+  if (q.direct.ok) return ['ok', `Отвечает без обхода за ${q.direct.ms} мс — QUIC не заблокирован.`, `${q.direct.ms} мс без обхода`];
+  if (q.direct.reason !== 'нет ответа') return ['warn', `Проверить не удалось: ${q.direct.reason}.`, 'проверить не удалось'];
+  if (q.via?.ok) return ['ok', `Без обхода ответа нет — QUIC этого сайта режут. Через ${qp || 'nfqws2'} отвечает за ${q.via.ms} мс: nfqws2 справляется.`, `${qp || 'nfqws2'}, ${q.via.ms} мс`];
+  if (q.h3 === false) return ['info', 'По QUIC не отвечает, и HTTP/3 сайт не объявляет — похоже, он работает только по обычному соединению. Это не блокировка.', 'HTTP/3 не объявлен'];
+  if (q.policy) return ['warn', 'Без обхода ответа нет. Через nfqws2 с роутера не проверить: включена политика доступа Keenetic, запросы самого роутера идут мимо nfqws2.', 'не проверить: политика доступа'];
+  if (!q.running) return ['warn', 'Без обхода ответа нет, а nfqws2 сейчас остановлен — через него не проверить.', 'nfqws2 остановлен'];
+  if (q.h3 === null) return ['warn', 'По QUIC не отвечает ни без обхода, ни через nfqws2; объявляет ли сайт HTTP/3, узнать не удалось.', 'не отвечает'];
+  return ['bad', `Сайт объявляет HTTP/3, но по QUIC не отвечает ни без обхода, ни через nfqws2 (${qp ? qp + ' не помогает' : 'QUIC-профиля для него нет'}). Браузер ждёт ответа и только потом переходит на обычное соединение — страницы и видео стартуют с задержкой.`,
+    qp ? `не отвечает, ${qp} не помогает` : 'не отвечает, профиля нет'];
 }
 
 function diagVerdictText(R) {
@@ -58,18 +59,66 @@ function diagVerdictText(R) {
 // TLS 1.3 from the router itself: a service's video and pictures come from other names, a browser may go over QUIC,
 // a TV may speak only TLS 1.2, a device may use its own DNS
 function deviceNext(host, R) {
+  return h('div', { class: 'notice info diag-next' }, icon('info'), h('div', { class: 'grow' },
+    h('b', { text: 'Если на устройстве всё равно не открывается' }), deviceNextList(host, R)));
+}
+
+function deviceNextList(host, R) {
   const q = encodeURIComponent(host);
   const quicBad = R.quic?.blocked;
-  return h('div', { class: 'notice info diag-next' }, icon('info'), h('div', { class: 'grow' },
-    h('b', { text: 'Если на устройстве всё равно не открывается' }),
-    h('ul', { class: 't sm' },
+  return h('ul', { class: 't sm' },
       h('li', {}, 'Сервис может брать видео и картинки с других адресов (у YouTube — googlevideo.com, ytimg.com). ', h('a', { href: '#/tests/conns', text: 'Соединения устройства' }), ' покажут, куда оно ходит и где нет ответа.'),
       h('li', {}, quicBad ? 'По QUIC (HTTP/3) сайт не отвечает — браузер ждёт и только потом уходит на обычное соединение. ' : 'Браузер мог пойти по QUIC (HTTP/3). ',
         h('a', { href: `#/tests?host=${q}&proto=quic`, text: 'Подбор для QUIC' }), '.'),
       h('li', {}, 'Программа (игровой клиент, лаунчер) может качать с других серверов, и соединения с ними замирают после 16–20 КБ. ', h('a', { href: PAGES.frz[0], text: 'Обрыв на 16 КБ' }), ' проверит крупные зарубежные сети.'),
       h('li', {}, 'Смарт-ТВ и приставки часто умеют только TLS 1.2. ', h('a', { href: `#/tests?host=${q}&tls12=1`, text: 'Подбор как для старых устройств (TLS 1.2)' }), '.'),
-      h('li', { text: 'У устройства может быть свой DNS (защищённый DNS в браузере) или IPv6 — тогда оно ходит другими адресами, чем роутер.' }))));
+      h('li', { text: 'У устройства может быть свой DNS (защищённый DNS в браузере) или IPv6 — тогда оно ходит другими адресами, чем роутер.' }));
 }
+
+const DIAG_BREAK = { timeout: 'при шифровании', reset: 'сброс соединения', tls: 'при шифровании', alert: 'отказ сервера', stall: 'после шифрования',
+  freeze: 'на 16–20 КБ', connect: 'при подключении', empty: 'пустой ответ', dns: 'в DNS', other: 'ошибка соединения' };
+function diagTiles(R, done) {
+  const wait = (label) => ['skip', label, done ? 'не проверялось' : 'ждёт', ''];
+  const d = R.dns, dr = R.direct, tunnel = d?.podkop;
+  const bypass = tunnel ? 'напрямую, мимо туннеля' : 'мимо nfqws2';
+  let block = wait('Блокировка');
+  if (d?.status === 'nxdomain') block = ['warn', 'Блокировка', 'имени нет', 'ни у роутера, ни у защищённого DNS'];
+  else if (d?.status === 'fake') block = ['bad', 'Блокировка', 'в DNS', `роутер получил ${d.system[0]}`];
+  else if (R.sni) block = ['warn', 'Блокировка', R.sni.by_name ? 'по имени (SNI)' : 'есть',
+    R.sni.foreign_addr?.blocked ? 'имя рвётся и на чужом адресе' : R.sni.foreign_name?.reached ? 'с именем ya.ru адрес отвечает' : 'по имени или по адресу — не показательно'];
+  else if (dr?.isp_page) block = ['bad', 'Блокировка', 'страница провайдера', bypass];
+  else if (dr?.ok) block = ['ok', 'Блокировка', 'нет', `${bypass} сайт отвечает`];
+  else if (dr) block = ['bad', 'Блокировка', 'есть', DIAG_KIND[dr.kind] || 'не открывается'];
+  else if (R.tcp && !R.tcp.some((x) => x.ok)) block = R.other?.ok ? ['warn', 'Блокировка', 'адрес от вашего DNS', `${R.other.ip} от ${R.other.from} отвечает`] : ['bad', 'Блокировка', 'по адресу (IP)', 'пакеты не доходят'];
+  let brk = wait('Где рвётся');
+  if (d?.status === 'nxdomain') brk = ['skip', 'Где рвётся', 'не проверялось', 'имени нет'];
+  else if (dr?.isp_page) brk = ['bad', 'Где рвётся', 'подмена ответа', bypass];
+  else if (dr?.ok) brk = ['ok', 'Где рвётся', 'нигде', `HTTP ${dr.code}, ${dr.ms} мс ${bypass}`];
+  else if (dr) brk = ['bad', 'Где рвётся', DIAG_BREAK[dr.kind] || 'не открывается', bypass];
+  else if (R.tcp && !R.tcp.some((x) => x.ok)) brk = ['bad', 'Где рвётся', 'при подключении', 'нет ответа на TCP 443'];
+  const v = R.via;
+  const where = tunnel ? 'через podkop' : v?.profile ? `через профиль #${v.profile}` : 'без обхода';
+  const https = !v ? wait('Обычный HTTPS') : v.ok ? ['ok', 'Обычный HTTPS', where, `HTTP ${v.code}, ${v.ms} мс`] : ['bad', 'Обычный HTTPS', 'не открывается', v.reason];
+  let quic = wait('QUIC (HTTP/3)');
+  if (tunnel) quic = ['skip', 'QUIC (HTTP/3)', 'не проверялся', 'сайт идёт через podkop'];
+  else if (R.quic) {
+    const q = R.quic, qp = q.profile ? `профиль #${q.profile}` : null;
+    const [lvl] = quicStepText(q, qp);
+    quic = q.direct.ok ? ['ok', 'QUIC (HTTP/3)', 'не заблокирован', `${q.direct.ms} мс без обхода`]
+      : q.via?.ok ? ['ok', 'QUIC (HTTP/3)', `через ${qp || 'nfqws2'}`, `без обхода режут, ${q.via.ms} мс`]
+        : q.h3 === false ? ['info', 'QUIC (HTTP/3)', 'не нужен', 'сайт не объявляет HTTP/3']
+          : lvl === 'bad' ? ['bad', 'QUIC (HTTP/3)', 'нет ответа', qp ? `${qp} не помогает` : 'QUIC-профиля для сайта нет']
+            : ['warn', 'QUIC (HTTP/3)', 'не проверить', q.policy ? 'политика доступа Keenetic' : !q.running ? 'nfqws2 остановлен' : 'нет ответа'];
+  }
+  return [block, brk, https, quic];
+}
+
+const DIAG_LEARN = ['не подменяет ли DNS адрес сайта', 'доходят ли пакеты до адреса', 'открывается ли сайт без обхода', 'режут по имени сайта или по адресу',
+  'отвечает ли сайт без шифрования', 'через что сайт открывается сейчас: nfqws2, podkop или напрямую', 'отвечает ли сайт по HTTP/3'];
+const DIAG_HIST = 'nfqws-ui-diag-hist';
+const diagHistGet = () => { try { const a = JSON.parse(localStorage.getItem(DIAG_HIST)); return Array.isArray(a) ? a.filter((e) => e && e.host && Array.isArray(e.tiles) && Array.isArray(e.steps)) : []; } catch { return []; } };
+const diagHistPut = (e) => { try { localStorage.setItem(DIAG_HIST, JSON.stringify([e, ...diagHistGet().filter((x) => x.host !== e.host || x.tls12 !== e.tls12)].slice(0, 8))); } catch { /* нет хранилища */ } };
+const diagWhen = (t) => `${fmtDay(t).toLowerCase()}, ${fmtTime(t)}`;
 
 async function viewDiag(main, r, bare = false) {
   const KEY = 'nfqws-ui-recent';
@@ -78,13 +127,92 @@ async function viewDiag(main, r, bare = false) {
   // «as old devices»: every request of the diagnosis over TLS 1.2, and «Подобрать стратегию» opens the pick the same way
   const tls12 = h('input', { type: 'checkbox', id: 'd-tls12', checked: r.q.get('tls12') === '1' });
   const tlsHref = (href, on) => on ? href + (href.includes('?') ? '&' : '?') + 'tls12=1' : href;
-  const verdictBox = h('div', { class: 'stack' });
+  const z = getLook().variant === 'z';
+  const verdictBox = h('div', { class: 'stack dg-vbox' });
   const rows = {};
-  const stepsEl = h('div', { class: 'dsteps' }, DIAG_STEPS.map(([id, title]) => (rows[id] = h('div', { class: 'dstep' }, h('span', { class: 'lvl' }), h('b', { text: title }), h('span', { class: 'sm muted' })))));
-  const panelEl = panel('Что проверено', null, stepsEl);
+  const zToggle = (row) => { const open = row.classList.toggle('open'); row.firstChild.setAttribute('aria-expanded', open); row.lastChild.hidden = !open; };
+  const stepsEl = h('div', { class: 'dsteps' }, DIAG_STEPS.map(([id, title]) => (rows[id] = z
+    ? h('div', { class: 'dg-row' }, h('button', { type: 'button', class: 'dg-st', 'aria-expanded': 'false', onclick: () => zToggle(rows[id]) },
+      h('i', { class: 'zlamp skip' }), h('span', { class: 'nm', text: title }), h('span', { class: 'vl' }), h('span', { class: 'car', 'aria-hidden': 'true' })), h('p', { class: 'dg-more', hidden: true }))
+    : h('div', { class: 'dstep' }, h('span', { class: 'lvl' }), h('b', { text: title }), h('span', { class: 'sm muted' })))));
+  const panelEl = z ? h('section', { class: 'panel dg-steps' }, h('div', { class: 'panel-h' }, h('h2', { text: 'Что проверено' }), h('span', { class: 'dg-tap', text: 'нажмите на шаг' })), stepsEl)
+    : panel('Что проверено', null, stepsEl);
   panelEl.hidden = true;
+  const tilesEl = h('div', { class: 'dg-kpi', hidden: true });
+  const sideEl = h('div', { class: 'dg-side' });
+  const intro = h('p', { class: 'sm muted', text: z ? 'Семь шагов, 10–30 секунд. Ваш трафик и основной nfqws2 не затрагиваются.'
+    : 'Роутер по шагам выясняет, почему сайт не открывается: DNS, блокировка по имени или по адресу, заморозка — и поможет ли подбор стратегии. Занимает 10–30 секунд. Ваш трафик и основной nfqws2 не затрагиваются.' });
   const ICON = { ok: () => levelIcon('ok'), bad: () => levelIcon('error'), warn: () => levelIcon('warning'), info: () => levelIcon('info'), run: () => h('span', { class: 'spin' }), skip: () => h('span', { class: 'lvl faint', text: '–' }) };
-  const set = (id, state, text) => { rows[id].firstChild.replaceWith(ICON[state]()); rows[id].lastChild.textContent = text; rows[id].classList.toggle('skip', state === 'skip'); };
+  let R = {}, stepNo = 0, done = false, prev = null, snap = {};
+  const zTileEls = (list) => tilesEl.replaceChildren(...list.map(([lvl, label, value, sub], i) => {
+    const was = prev?.tiles[i]?.[2];
+    return h('div', { class: 'dg-k ' + lvl }, h('small', { text: label }), h('b', { text: value }), sub ? h('span', { text: sub }) : null,
+      was && was !== value ? h('span', { class: 'was', text: 'было: ' + was }) : null);
+  }));
+  const zTiles = () => zTileEls(diagTiles(R, done));
+  const set = (id, state, text, short) => {
+    snap[id] = [state, text, short || ''];
+    if (z) {
+      const [btnEl, more] = rows[id].children;
+      btnEl.firstChild.replaceWith(state === 'run' ? h('span', { class: 'spin' }) : h('i', { class: 'zlamp ' + state }));
+      btnEl.children[2].textContent = short || text;
+      btnEl.children[2].className = 'vl ' + state;
+      more.textContent = text;
+      rows[id].classList.toggle('skip', state === 'skip');
+      zTiles();
+      return;
+    }
+    rows[id].firstChild.replaceWith(ICON[state]()); rows[id].lastChild.textContent = text; rows[id].classList.toggle('skip', state === 'skip');
+  };
+  const zRun = (host, old) => verdictBox.replaceChildren(h('section', { class: 'dg-vd now' },
+    h('div', { class: 'dg-vd-main' }, h('div', { class: 'dg-eye' }, h('span', { class: 'spin' }), h('span', { text: `Шаг ${Math.max(stepNo, 1)} из ${DIAG_STEPS.length}` + (old ? ', по TLS 1.2' : '') })),
+      h('div', { class: 'dg-title', text: `Проверяю ${host}` }), h('p', { class: 'dg-desc', text: 'Роутер по шагам выясняет, почему сайт не открывается. Ваш трафик и основной nfqws2 не затрагиваются.' }),
+      h('div', { class: 'dg-prog' }, h('i', { style: `width:${Math.round(Math.max(stepNo - 1, 0) / DIAG_STEPS.length * 100)}%` })))));
+  const zVerdict = (lvl, title, text, acts, old, t) => h('section', { class: 'dg-vd ' + lvl },
+    h('div', { class: 'dg-vd-main' }, h('div', { class: 'dg-eye' }, h('i', { class: 'zlamp ' + lvl }),
+      h('span', { text: (t ? `Итог, проверено ${fmtDay(t).toLowerCase()} в ${fmtTime(t)}` : 'Итог') + (old ? ', по TLS 1.2' : '') })),
+      h('div', { class: 'dg-title', text: title }), text ? h('p', { class: 'dg-desc', text }) : null), acts);
+  const makeActs = (host, v, quicBlocked, old) => {
+    const prof = v.profile;
+    return h('div', { class: z ? 'dg-acts' : 'notice-actions' },
+      prof && v.code === 'broken_by_nfqws' ? btn(`Исключить из профиля #${prof}`, () => excludeDialog(host, prof), 'small primary') : null,
+      prof && v.code === 'broken_by_nfqws' ? newTag('diag:exclude') : null,
+      v.pick ? btn('Подобрать стратегию', () => go(tlsHref(pickHref(host), old)), 'small primary', 'tests', old ? { title: 'Подбор тоже по TLS 1.2 — как для старых устройств' } : {}) : null,
+      quicBlocked ? btn('Подобрать для QUIC', () => go('#/tests?host=' + encodeURIComponent(host) + '&proto=quic'), 'small', 'tests', { title: 'По QUIC (HTTP/3) сайт не отвечает ни без обхода, ни через nfqws2 — подобрать стратегию для UDP 443' }) : null,
+      prof && ['broken_by_nfqws', 'sni_block', 'tls_block', 'fixed'].includes(v.code) ? h('a', { class: 'btn small', href: `#/settings/p${prof}`, text: `Профиль #${prof}` }) : null,
+      btn('Ещё раз', () => run(host), 'small ghost', 'refresh'));
+  };
+  const zAdvice = (host, R) => sideEl.replaceChildren(h('section', { class: 'panel dg-adv diag-next' }, h('h2', { text: 'Если на устройстве всё равно не открывается' }), deviceNextList(host, R)));
+  const zOpenFirstBad = () => { const first = DIAG_STEPS.map(([id]) => rows[id]).find((row) => row.querySelector('.vl.bad')); if (first) zToggle(first); };
+  const zReset = () => { intro.hidden = true; firstEl.hidden = true; panelEl.hidden = false; tilesEl.hidden = false; sideEl.replaceChildren(); DIAG_STEPS.forEach(([id]) => rows[id].classList.contains('open') && zToggle(rows[id])); };
+  const firstEl = h('section', { class: 'panel dg-steps dg-first' }, h('div', { class: 'panel-h' }, h('h2', { text: 'Что проверит диагноз' })),
+    DIAG_STEPS.map(([, title], i) => h('div', { class: 'dg-row' }, h('div', { class: 'dg-st' }, h('i', { class: 'zlamp skip' }), h('span', { class: 'nm', text: title }), h('span', { class: 'vl', text: DIAG_LEARN[i] })))));
+  const histEl = h('div', { class: 'dg-histbox' });
+  const savedHref = (e) => { const u = diagHref(e.host); return tlsHref(u + (u.includes('?') ? '&' : '?') + 'saved=1', e.tls12); };
+  const zUrl = (hash) => { if (!z || bare || !main.isConnected || location.hash === hash) return; history.replaceState(null, '', hash); S.shownHash = location.hash; };
+  if (z && !bare) input.addEventListener('input', () => { if (!input.value.trim()) zUrl('#/diag'); });
+  const zHist = (cur) => {
+    const list = diagHistGet();
+    firstEl.hidden = !!list.length || !panelEl.hidden;
+    histEl.replaceChildren(list.length ? h('section', { class: 'panel dg-hist' },
+      h('div', { class: 'panel-h' }, h('h2', { text: 'Последние проверки' }), h('span', { class: 'dg-cols', 'aria-hidden': 'true' }, ['Блокировка', 'Где рвётся', 'HTTPS', 'QUIC'].map((x) => h('span', { text: x }))), h('span', { class: 'dg-tcol' })),
+      list.map((e) => h('a', { class: 'dg-hrow' + (e.host === cur ? ' on' : ''), href: savedHref(e) }, h('i', { class: 'zlamp ' + e.lvl }),
+        h('span', { class: 'dg-hsite' }, h('b', { text: e.host + (e.tls12 ? ', TLS 1.2' : '') }), h('span', { class: e.lvl, text: e.title })),
+        h('span', { class: 'dg-mini', title: e.tiles.map((t) => `${t[1]}: ${t[2]}`).join('\n') }, e.tiles.map((t) => h('i', { class: 'zlamp ' + t[0] }))),
+        h('time', { text: diagWhen(e.t) })))) : null);
+  };
+  const zSaved = (e) => {
+    R = { host: e.host }; done = true; prev = null;
+    input.value = e.host; tls12.checked = !!e.tls12;
+    zReset();
+    panelEl.querySelector('.panel-h h2').textContent = e.tls12 ? 'Что проверено — по TLS 1.2' : 'Что проверено';
+    DIAG_STEPS.forEach(([id], i) => set(id, ...(e.steps[i] || ['skip', 'Не проверялось.', 'не проверялось'])));
+    zTileEls(e.tiles);
+    verdictBox.replaceChildren(zVerdict(e.lvl, e.title, e.text, makeActs(e.host, e, e.quicBlocked, e.tls12), e.tls12, e.t));
+    if (['ok', 'fixed', 'podkop_ok'].includes(e.code)) zAdvice(e.host, { quic: { blocked: e.quicBlocked } });
+    zOpenFirstBad();
+    zHist(e.host);
+  };
   let seq = 0;
 
   async function run(raw) {
@@ -94,11 +222,15 @@ async function viewDiag(main, r, bare = false) {
     input.value = host;
     panelEl.hidden = false;
     verdictBox.replaceChildren();
-    DIAG_STEPS.forEach(([id]) => set(id, 'skip', 'ожидает'));
-    const R = { host };   // the name — for the verdict text («Страница … открывается»)
+    R = { host };   // the name — for the verdict text («Страница … открывается»)
+    stepNo = 0; done = false; snap = {};
     const old = tls12.checked;
+    prev = z ? diagHistGet().find((e) => e.host === host && !!e.tls12 === old) || null : null;
+    if (z) { zReset(); zHist(host); }
+    DIAG_STEPS.forEach(([id]) => set(id, 'skip', 'ожидает'));
     panelEl.querySelector('.panel-h h2').textContent = old ? 'Что проверено — по TLS 1.2' : 'Что проверено';
     const step = async (id, data) => {
+      if (z) { stepNo = DIAG_STEPS.findIndex(([s]) => s === id) + 1; zRun(host, old); }
       set(id, 'run', 'проверяю…');
       const res = await api('diag', { step: id, host, tls12: old, ...data });
       if (my !== seq || !stepsEl.isConnected) throw new Error('cancelled');
@@ -121,6 +253,9 @@ async function viewDiag(main, r, bare = false) {
           : `Роутер получил ${sys} — это не адрес сайта (часто так выглядит заглушка провайдера). Защищённый DNS отвечает: ${ref}. Включите в роутере DNS-over-HTTPS или DNS-over-TLS — иначе устройства сети получают тот же неверный адрес.`,
         differs: `Роутер получил ${sys}, защищённый DNS — ${ref}. У больших сетей ответы различаются; решит запрос к сайту.`,
         unverified: `Адрес ${sys}. Сверить не с чем: защищённый DNS ${d.doh_answered ? 'такого имени не знает' : 'недоступен'}.`,
+      }[d.status], {
+        ok: 'подмены нет', nxdomain: 'имени нет', no_system: 'роутер адрес не получил', podkop: 'адрес podkop',
+        fake: dnsSinkhole(d.system) ? 'DNS блокирует имя' : 'подмена адреса', differs: 'ответы различаются', unverified: 'сверить не с чем',
       }[d.status]);
       if (d.status !== 'nxdomain') {
         // 2. соединение
@@ -128,7 +263,8 @@ async function viewDiag(main, r, bare = false) {
         const up = tcp.filter((x) => x.ok);
         const ip = up[0]?.ip;
         set('tcp', !up.length ? 'bad' : up.length < tcp.length ? 'warn' : 'ok', !up.length ? `Нет ответа ни от одного из ${plural(tcp.length, 'адреса', 'адресов', 'адресов')} — пакеты не доходят.`
-          : `Установлено за ${up[0].ms} мс` + (up.length < tcp.length ? `; не отвечают: ${tcp.filter((x) => !x.ok).map((x) => x.ip).join(', ')}.` : ' — адрес не заблокирован.'));
+          : `Установлено за ${up[0].ms} мс` + (up.length < tcp.length ? `; не отвечают: ${tcp.filter((x) => !x.ok).map((x) => x.ip).join(', ')}.` : ' — адрес не заблокирован.'),
+        !up.length ? 'нет ответа' : `${up[0].ms} мс, ` + (up.length < tcp.length ? 'часть адресов молчит' : 'адрес открыт'));
         // закрыты все адреса от своего DNS — может быть, другой DNS выдаёт рабочий (у Meta, Google, CDN так бывает)
         if (!up.length && !d.podkop) {
           set('tcp', 'run', 'Нет ответа. Спрашиваю адреса у других DNS…');
@@ -136,7 +272,8 @@ async function viewDiag(main, r, bare = false) {
           if (my !== seq || !stepsEl.isConnected) throw new Error('cancelled');
           set('tcp', o.ok ? 'warn' : 'bad', `Нет ответа ни от одного из ${plural(tcp.length, 'адреса', 'адресов', 'адресов')}. `
             + (o.ok ? `Но адрес ${o.ip} (его выдаёт DNS ${o.from}) отвечает` + (o.open ? ' — и сайт по нему открывается даже без обхода.' : '.')
-              : o.checked.length ? `Другие DNS выдают ${o.checked.map((c) => c.ip).join(', ')} — не отвечают и они.` : 'Другие DNS выдают те же адреса.'));
+              : o.checked.length ? `Другие DNS выдают ${o.checked.map((c) => c.ip).join(', ')} — не отвечают и они.` : 'Другие DNS выдают те же адреса.'),
+            o.ok ? `отвечает ${o.ip} от ${o.from}` : 'нет ответа');
         }
         // 3. запрос мимо nfqws2
         if (ip) {
@@ -146,58 +283,68 @@ async function viewDiag(main, r, bare = false) {
             if (alt.ok) R.alt_ok = true;
           }
           set('direct', dr.isp_page ? 'bad' : dr.ok ? 'ok' : 'bad', dr.isp_page ? 'Вместо сайта пришла страница провайдера о блокировке.'
-            : dr.ok ? `Сайт отвечает: HTTP ${dr.code}, ${dr.ms} мс.` : `Не открывается: ${DIAG_KIND[dr.kind] || dr.error}.` + (R.alt_ok ? ' По адресу от защищённого DNS — открывается.' : ''));
+            : dr.ok ? `Сайт отвечает: HTTP ${dr.code}, ${dr.ms} мс.` : `Не открывается: ${DIAG_KIND[dr.kind] || dr.error}.` + (R.alt_ok ? ' По адресу от защищённого DNS — открывается.' : ''),
+          dr.isp_page ? 'страница провайдера' : dr.ok ? `HTTP ${dr.code}, ${dr.ms} мс` : DIAG_KIND[dr.kind] || 'не открывается');
           // 4. по имени или по адресу
           if (!dr.ok && !dr.isp_page && ['timeout', 'reset', 'tls', 'alert', 'stall', 'empty'].includes(dr.kind) && !R.alt_ok) {
             const s = R.sni = await step('sni', { ip });
             set('sni', s.by_name ? 'ok' : 'warn', s.foreign_addr?.blocked ? 'Имя сайта рвётся даже на постороннем адресе — режут именно по имени.'
               : s.foreign_name?.reached ? 'С именем ya.ru этот же адрес отвечает — значит, режут именно по имени сайта.'
-                : 'Не показательно: с чужим именем этот адрес тоже не отвечает.');
-          } else set('sni', 'skip', dr.ok ? 'Не нужно: сайт отвечает.' : 'Не проверялось.');
+                : 'Не показательно: с чужим именем этот адрес тоже не отвечает.',
+            s.foreign_addr?.blocked || s.foreign_name?.reached ? 'режут по имени' : 'не показательно');
+          } else set('sni', 'skip', dr.ok ? 'Не нужно: сайт отвечает.' : 'Не проверялось.', dr.ok ? 'не нужно' : 'не проверялось');
         } else {
-          set('direct', 'skip', 'Не проверялось: соединения нет.');
-          set('sni', 'skip', 'Не проверялось: соединения нет.');
+          set('direct', 'skip', 'Не проверялось: соединения нет.', 'не проверялось');
+          set('sni', 'skip', 'Не проверялось: соединения нет.', 'не проверялось');
         }
         // 5. открытый HTTP — когда HTTPS не отвечает
         if (!ip || (R.direct && !R.direct.ok && R.direct.kind !== 'freeze')) {
           const ht = R.http = await step('http', { ip: ip || d.ips[0] });
           set('http', ht.isp_page ? 'bad' : ht.ok ? 'ok' : 'warn', ht.isp_page ? 'Отвечает страница провайдера о блокировке.'
-            : ht.ok ? `Отвечает: HTTP ${ht.code}` + (ht.redirect ? ` → ${ht.redirect.slice(0, 60)}` : '') + '.' : `Тоже не отвечает (${ht.kind === 'timeout' || ht.kind === 'stall' ? 'нет ответа' : DIAG_KIND[ht.kind] || 'ошибка'}).`);
-        } else set('http', 'skip', 'Не нужно.');
+            : ht.ok ? `Отвечает: HTTP ${ht.code}` + (ht.redirect ? ` → ${ht.redirect.slice(0, 60)}` : '') + '.' : `Тоже не отвечает (${ht.kind === 'timeout' || ht.kind === 'stall' ? 'нет ответа' : DIAG_KIND[ht.kind] || 'ошибка'}).`,
+            ht.isp_page ? 'страница провайдера' : ht.ok ? `HTTP ${ht.code}` : 'не отвечает');
+        } else set('http', 'skip', 'Не нужно.', 'не нужно');
         // 6. как сейчас
         const via = R.via = await step('via');
         const where = d.podkop ? 'через podkop' : via.profile ? `через профиль #${via.profile}` : 'nfqws2 его не обрабатывает';
-        set('via', via.ok ? 'ok' : 'bad', (via.ok ? `Открывается: HTTP ${via.code}, ${via.ms} мс — ${where}.` : `Не открывается: ${via.reason} — ${where}.`) + (via.running ? '' : ' nfqws2 сейчас остановлен.'));
+        set('via', via.ok ? 'ok' : 'bad', (via.ok ? `Открывается: HTTP ${via.code}, ${via.ms} мс — ${where}.` : `Не открывается: ${via.reason} — ${where}.`) + (via.running ? '' : ' nfqws2 сейчас остановлен.'),
+          via.ok ? `HTTP ${via.code}, ${via.ms} мс` : 'не открывается');
         // 7. QUIC: настоящий первый пакет HTTP/3 на имя сайта — мимо nfqws2 и через него
         const qip = ip || d.ips[0];
-        if (d.podkop || !qip) set('quic', 'skip', d.podkop ? 'Не проверялось: сайт идёт через podkop.' : 'Не проверялось: адреса нет.');
+        if (d.podkop || !qip) set('quic', 'skip', d.podkop ? 'Не проверялось: сайт идёт через podkop.' : 'Не проверялось: адреса нет.', 'не проверялось');
         else {
           const q = R.quic = await step('quic', { ip: qip });
           const qp = q.profile ? `профиль #${q.profile}` : null;
-          const [lvl, text] = quicStepText(q, qp);
+          const [lvl, text, short] = quicStepText(q, qp);
           q.blocked = lvl === 'bad';
-          set('quic', lvl, text);
+          set('quic', lvl, text, short);
         }
       } else {
-        DIAG_STEPS.slice(1).forEach(([id]) => set(id, 'skip', 'Не проверялось.'));
+        DIAG_STEPS.slice(1).forEach(([id]) => set(id, 'skip', 'Не проверялось.', 'не проверялось'));
       }
       R.verdict = await api('diag', { step: 'verdict', host, tls12: old, r: R });
       if (my !== seq) return;
       const [lvl, title, text] = diagVerdictText(R);
-      const prof = R.verdict.profile;
-      verdictBox.replaceChildren(notice(lvl, title, text, h('div', { class: 'notice-actions' },
-        prof && R.verdict.code === 'broken_by_nfqws' ? btn(`Исключить из профиля #${prof}`, () => excludeDialog(host, prof), 'small primary') : null,
-        prof && R.verdict.code === 'broken_by_nfqws' ? newTag('diag:exclude') : null,
-        R.verdict.pick ? btn('Подобрать стратегию', () => go(tlsHref(pickHref(host), old)), 'small primary', 'tests', old ? { title: 'Подбор тоже по TLS 1.2 — как для старых устройств' } : {}) : null,
-        R.quic?.blocked ? btn('Подобрать для QUIC', () => go('#/tests?host=' + encodeURIComponent(host) + '&proto=quic'), 'small', 'tests', { title: 'По QUIC (HTTP/3) сайт не отвечает ни без обхода, ни через nfqws2 — подобрать стратегию для UDP 443' }) : null,
-        prof && ['broken_by_nfqws', 'sni_block', 'tls_block', 'fixed'].includes(R.verdict.code) ? h('a', { class: 'btn small', href: `#/settings/p${prof}`, text: `Профиль #${prof}` }) : null,
-        btn('Ещё раз', () => run(host), 'small ghost', 'refresh'))),
-        ['ok', 'fixed', 'podkop_ok'].includes(R.verdict.code) ? deviceNext(host, R) : null);
+      const next = ['ok', 'fixed', 'podkop_ok'].includes(R.verdict.code);
+      const acts = makeActs(host, R.verdict, R.quic?.blocked, old);
+      done = true;
+      const tiles = diagTiles(R, true);
+      diagHistPut({ host, t: routerNow(), tls12: old, lvl, title, text, code: R.verdict.code, pick: !!R.verdict.pick, profile: R.verdict.profile || null,
+        quicBlocked: !!R.quic?.blocked, tiles, steps: DIAG_STEPS.map(([id]) => snap[id]) });
+      if (z && stepsEl.isConnected) zUrl(savedHref({ host, tls12: old }));
+      if (z) {
+        zTileEls(tiles);
+        verdictBox.replaceChildren(zVerdict(lvl, title, text, acts, old));
+        if (next) zAdvice(host, R);
+        zOpenFirstBad();
+        zHist(host);
+      } else verdictBox.replaceChildren(notice(lvl, title, text, acts), next ? deviceNext(host, R) : null);
       try { localStorage.setItem(KEY, JSON.stringify([host, ...recentGet().filter((x) => x !== host)].slice(0, 8))); } catch { /* нет хранилища */ }
     } catch (e) {
       if (e.message === 'cancelled' || my !== seq) return;
+      done = true;
       DIAG_STEPS.forEach(([id]) => { if (rows[id].querySelector('.spin')) set(id, 'bad', 'не удалось проверить'); });
-      verdictBox.replaceChildren(notice('bad', 'Диагноз не завершён', e.message));
+      verdictBox.replaceChildren(z ? zVerdict('bad', 'Диагноз не завершён', e.message, null, tls12.checked) : notice('bad', 'Диагноз не завершён', e.message));
     }
   }
 
@@ -207,16 +354,22 @@ async function viewDiag(main, r, bare = false) {
     if (bare || (r.q.get('host') === v && (r.q.get('tls12') === '1') === tls12.checked)) run(v);
     else go(tlsHref(diagHref(v.replace(/^[a-z]+:\/\//i, '').replace(/[/?#].*$/, '')), tls12.checked));
   };
+  const recent = recentGet();
   main.append(
     bare ? null : h('div', { class: 'vh' }, h('h1', { text: 'Диагноз блокировки' })),
     panel(null, null,
-      h('form', { class: 'row', onsubmit: (e) => { e.preventDefault(); start(); } }, input, h('button', { class: 'btn primary', type: 'submit' }, 'Проверить', icon('arrow'))),
-      h('label', { class: 'chk' }, tls12, 'проверять как старые устройства (TLS 1.2)', newTag('diag:tls12'),
-        h('span', { class: 'sm muted', text: ' — для смарт-ТВ и приставок' })),
-      bare ? null : h('div', { class: 'recent' }, recentGet().map((x) => h('button', { class: 'chip', type: 'button', text: x, onclick: () => go(tlsHref(diagHref(x), tls12.checked)) }))),
-      h('p', { class: 'sm muted', text: 'Роутер по шагам выясняет, почему сайт не открывается: DNS, блокировка по имени или по адресу, заморозка — и поможет ли подбор стратегии. Занимает 10–30 секунд. Ваш трафик и основной nfqws2 не затрагиваются.' })),
-    verdictBox, panelEl);
-  if (r.q.get('host')) run(r.q.get('host'));
+      h('form', { class: 'row', onsubmit: (e) => { e.preventDefault(); start(); } }, input, h('button', { class: 'btn primary', type: 'submit' }, 'Проверить', z ? null : icon('arrow'))),
+      z ? h('label', { class: 'chk' }, tls12, 'проверять как старые устройства (TLS 1.2), для смарт-ТВ и приставок', newTag('diag:tls12'))
+        : h('label', { class: 'chk' }, tls12, 'проверять как старые устройства (TLS 1.2)', newTag('diag:tls12'),
+          h('span', { class: 'sm muted', text: ' — для смарт-ТВ и приставок' })),
+      z || bare ? null : h('div', { class: 'recent' }, recent.map((x) => h('button', { class: 'chip', type: 'button', text: x, onclick: () => go(tlsHref(diagHref(x), tls12.checked)) }))),
+      intro),
+    verdictBox, z ? tilesEl : null, z ? h('div', { class: 'dg-two' }, panelEl, sideEl) : panelEl, z ? firstEl : null, z && !bare ? histEl : null);
+  const qh = r.q.get('host');
+  const saved = z && qh && r.q.get('saved') === '1' ? diagHistGet().find((e) => e.host === qh && !!e.tls12 === (r.q.get('tls12') === '1')) : null;
+  if (saved) zSaved(saved);
+  else if (qh) run(qh);
+  else if (z) zHist('');
 }
 
 // ============ Карточка сайта: проверка, подбор и трассировка одного сайта (компоновка «Вокруг сайта») ============

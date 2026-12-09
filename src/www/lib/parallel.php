@@ -552,6 +552,17 @@ function testJob(): void
     : ($quic ? ['--filter-udp=443', '--filter-l7=quic', '--payload=quic_initial'] : ['--filter-tcp=443', '--filter-l7=tls', '--payload=tls_client_hello']);
   $repeats = max(1, min(5, (int)($job['repeats'] ?? 3)));
   $status['total'] = count($cands) + 1;
+  $status['groups'] = pickGroups($cands);
+  $ci = 0;
+  foreach ($cands as &$c) {
+    if (!empty($c['catalog'])) {
+      $c['ci'] = $ci++;
+    }
+  }
+  unset($c);
+  if ($ci) {
+    $status['cat'] = str_repeat('.', $ci);
+  }
   $status['phase'] = 'baseline';
   testSaveStatus($status);
 
@@ -602,7 +613,7 @@ function testJob(): void
       'ttfb' => $firsts ? (int)round(array_sum($firsts) / count($firsts)) : null, 'reason' => $reason];
   };
   $entry = fn(array $c, array $r) => ['name' => $c['name'], 'from' => $c['from'], 'steps' => $c['steps'], 'profile' => array_merge($filter, $c['steps'])]
-    + (isset($c['hist']) ? ['hist' => $c['hist']] : []) + (isset($c['community']) ? ['community' => $c['community']] : []) + $r;
+    + (isset($c['hist']) ? ['hist' => $c['hist']] : []) + (isset($c['community']) ? ['community' => $c['community']] : []) + (isset($c['ci']) ? ['ci' => $c['ci']] : []) + $r;
   if (!$auto && !$quic && count($cands) > PAR_MIN) {
     // большой набор — параллельно, пачками по PAR_SLOTS; из каталога в результатах остаётся только то, что хоть раз открыло
     // сайт (иначе статус разрастается до мегабайта), остальное — счётчиком причин
@@ -621,7 +632,11 @@ function testJob(): void
       }
       $status['current'] = $c['name'];
       testSaveStatus($status);
-      $status['results'][] = $entry($c, $try($c['steps']));
+      $one = $try($c['steps']);
+      if (isset($c['ci'], $status['cat'])) {
+        $status['cat'][$c['ci']] = $one['ok'] === $repeats ? '2' : ($one['ok'] > 0 ? '1' : '0');
+      }
+      $status['results'][] = $entry($c, $one);
       $status['done']++;
       testSaveStatus($status);
     }
@@ -640,6 +655,9 @@ function testJob(): void
       testSaveStatus($status);
       foreach (parTry($chunk, $nfq, $baseArgs, $filter, $repeats, $job['host'], $http) as $k => $r) {
         $c = $chunk[$k];
+        if (isset($c['ci'], $status['cat'])) {
+          $status['cat'][$c['ci']] = $r['ok'] > 0 ? '1' : '0';
+        }
         if ($r['ok'] > 0 || empty($c['catalog'])) {
           $status['results'][] = $entry($c, $r) + ['par' => true];
         } else {
@@ -664,6 +682,9 @@ function testJob(): void
         testSaveStatus($status);
         $r = array_merge($r, ['par_ok' => $r['ok']], $try($r['steps']), ['confirmed' => true]);
         $good += $r['ok'] === $repeats ? 1 : 0;
+        if (isset($r['ci'], $status['cat'])) {
+          $status['cat'][$r['ci']] = $r['ok'] === $repeats ? '2' : ($r['ok'] > 0 ? '1' : '0');
+        }
       } else {
         $r = array_merge($r, ['par_ok' => $r['ok'], 'ok' => 0, 'ms' => null, 'unsure' => true, 'reason' => 'открыла в пачке, по одной не проверялась']);
       }
@@ -678,7 +699,11 @@ function testJob(): void
       }
       $status['current'] = $c['name'];
       testSaveStatus($status);
-      $status['results'][] = $entry($c, $try($c['steps']));
+      $one = $try($c['steps']);
+      if (isset($c['ci'], $status['cat'])) {
+        $status['cat'][$c['ci']] = $one['ok'] === $repeats ? '2' : ($one['ok'] > 0 ? '1' : '0');
+      }
+      $status['results'][] = $entry($c, $one);
       $status['done']++;
       testSaveStatus($status);
       if ($auto && end($status['results'])['ok'] === $repeats) {

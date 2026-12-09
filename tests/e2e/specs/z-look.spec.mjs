@@ -15,20 +15,20 @@ for (const mode of ['light', 'dark']) {
       const c = (s) => getComputedStyle(document.querySelector(s));
       const root = getComputedStyle(document.documentElement);
       return { sans: root.getPropertyValue('--sans'), bg: c('body').backgroundColor, h1: c('main h1').fontFamily,
-        on: { shadow: c('.mnav a.on').boxShadow, weight: c('.mnav a.on').fontWeight, bg: c('.mnav a.on').backgroundColor },
-        head: { size: c('.mnav .nav-h').fontSize, tick: getComputedStyle(document.querySelector('.mnav .nav-h'), '::before').backgroundColor, item: c('.mnav .mlinks a').fontSize },
+        on: { shadow: c('.zk .zn-top.on').boxShadow, weight: c('.zk .zn-top.on').fontWeight, bg: c('.zk .zn-top.on').backgroundColor },
+        head: { size: c('.zk .zk-head').fontSize, weight: c('.zk .zk-head').fontWeight, tick: getComputedStyle(document.querySelector('.zk .zk-head'), '::before').content, item: c('.zk-card .zn-row').fontSize },
         tiles: document.querySelectorAll('.ov-tiles .tile').length };
     });
     console.log(mode, JSON.stringify(r));
     expect(r.sans).toContain('Golos Text');
     expect(r.h1).toContain('Geologica');
-    expect(r.bg).toBe(mode === 'dark' ? 'rgb(7, 8, 11)' : 'rgb(245, 246, 249)');
+    expect(r.bg).toBe(mode === 'dark' ? 'rgb(7, 9, 15)' : 'rgb(232, 234, 238)');
     // the menu, local/design/bbb.html: the open page is a step of the fill, not bold, no bar; a section is an orange
     // tick and 15 px text over 13 px items
-    expect(r.on.shadow).toBe('none');
-    expect(r.on.weight).toBe('400');
-    expect(r.on.bg).toBe(mode === 'dark' ? 'rgb(26, 30, 40)' : 'rgb(235, 238, 245)');
-    expect(r.head).toEqual({ size: '15px', tick: 'rgb(255, 106, 20)', item: '13px' });
+    expect(r.on.shadow).toBe(mode === 'dark' ? 'rgb(56, 189, 248) 0px 0px 0px 1px inset' : 'rgb(36, 123, 161) 0px 0px 0px 1px inset');
+    expect(r.on.weight).toBe('600');
+    expect(r.on.bg).toBe(mode === 'dark' ? 'rgb(16, 34, 50)' : 'rgb(231, 240, 245)');
+    expect(r.head).toEqual({ size: '13px', weight: '600', tick: 'none', item: '13px' });
     expect(r.tiles).toBeGreaterThan(3);
   });
 }
