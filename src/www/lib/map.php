@@ -53,9 +53,10 @@ return array (
       0 => 'auto',
     ),
     'auto_get' => array (
-      0 => 'tests',
-      1 => 'parallel',
-      2 => 'auto',
+      0 => 'monitor',
+      1 => 'tests',
+      2 => 'parallel',
+      3 => 'auto',
     ),
     'auto_set' => array (
     ),

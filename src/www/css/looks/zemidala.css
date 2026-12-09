@@ -1013,3 +1013,53 @@
   .cf-mx th:not(:first-child), .cf-mx td:not(:first-child) { min-width: 120px; }
   .cf-lbl { width: 100%; }
 }
+
+/* Z «Автоподбор» (NFQ-L386): site cells in the tiles, the offers, the journal table, the settings card */
+.cf-tc > i.warn { background: var(--warn-fill); box-shadow: none; }
+.cf-tc > i.now { background: var(--accent); box-shadow: none; }
+.au-q { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 12px var(--sp-3); box-shadow: inset 0 -1px 0 var(--line); font-size: var(--fs-sm); line-height: 20px; }
+.au-q > span:first-child { color: var(--muted); }
+.au-q > .mono { font-family: var(--mono); }
+.au-offer { display: grid; grid-template-columns: 24px minmax(0, 1fr) auto; gap: 4px 12px; align-items: start; padding: 12px var(--sp-3); }
+.au-offer + .au-offer { box-shadow: inset 0 1px 0 var(--line); }
+.au-offer .ph-lamp { margin-top: -2px; }
+.au-offer .body { display: grid; gap: 4px; font-size: var(--fs-sm); line-height: 20px; min-width: 0; }
+.au-offer .body > b { font-family: var(--mono); font-weight: 600; }
+.au-offer .body > span { color: var(--muted); font-size: var(--fs-xs); line-height: 16px; }
+.au-offer .body > code { font-family: var(--mono); font-size: var(--fs-xs); line-height: 16px; color: var(--muted); overflow-wrap: anywhere; background: none; padding: 0; }
+.au-offer .acts { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; }
+.au-box > .scroll.scroll:has(> table.au-tbl) { max-height: none; overflow-y: visible; }
+.au-tbl td { vertical-align: top; }
+:root:root:root .au-box .au-tbl :is(th, td):first-child { padding-left: var(--sp-3); width: 24px; }
+:root:root:root .au-box .au-tbl :is(th, td):last-child { padding-right: var(--sp-3); }
+.au-tbl .ph-lamp { margin-top: -2px; }
+.au-tbl .date { white-space: nowrap; color: var(--muted); font-size: var(--fs-xs); font-variant-numeric: tabular-nums; width: 96px; }
+.au-tbl .site { font-family: var(--mono); font-size: var(--fs-sm); white-space: nowrap; }
+.au-tbl .site a { color: inherit; }
+.au-tbl .what { display: grid; gap: 2px; font-size: var(--fs-sm); line-height: 20px; }
+.au-tbl .what > b { font-weight: 500; }
+.au-tbl .what > span { color: var(--muted); font-size: var(--fs-xs); line-height: 16px; }
+.au-legend { display: flex; flex-wrap: wrap; gap: 4px 16px; color: var(--muted); font-size: var(--fs-xs); line-height: 16px; }
+.au-legend > span { display: inline-flex; align-items: center; gap: 6px; }
+.au-set { display: grid; gap: 4px; }
+.au-set > small { color: var(--muted); font-size: var(--fs-xs); line-height: 16px; }
+.au-set .row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.au-set .row > span { color: var(--muted); font-size: var(--fs-sm); }
+.cf-lbl.au { width: 152px; }
+.cf-line.top { align-items: flex-start; }
+.cf-line.top > .cf-lbl { padding-top: 1px; }
+@media (max-width: 720px) {
+  .cf-lbl.au { width: 100%; }
+  .au-offer { grid-template-columns: 24px minmax(0, 1fr); }
+  .au-offer .acts { grid-column: 2; justify-content: flex-start; }
+  .au-box > .scroll:has(> .au-tbl) { overflow: visible; }
+  :root:root:root .scroll > .au-tbl, :root:root:root .au-tbl tbody { display: block; width: auto; min-width: 0; }
+  .au-tbl thead { display: none; }
+  .au-tbl tr { display: grid; grid-template-columns: 24px minmax(0, 1fr) auto; gap: 4px 8px; padding: 12px var(--sp-3); border-top: 1px solid var(--line); }
+  .au-tbl tr:first-child { border-top: 0; }
+  .au-tbl td { display: block; padding: 0 !important; border: 0 !important; min-width: 0; width: auto !important; }
+  .au-tbl td.l { grid-row: 1; grid-column: 1; }
+  .au-tbl td.site { grid-row: 1; grid-column: 2; overflow-wrap: anywhere; white-space: normal; }
+  .au-tbl td.date { grid-row: 1; grid-column: 3; text-align: right; line-height: 20px; }
+  .au-tbl td.what { grid-row: 2; grid-column: 2 / 4; }
+}

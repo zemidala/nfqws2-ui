@@ -1379,7 +1379,14 @@ switch ($cmd) {
       $offers[] = ['host' => (string)$h] + $o;
     }
     $st = testStatus();
-    respond(['settings' => $s['auto'], 'monitor' => ['enabled' => $s['monitor']['enabled'], 'sites' => count($s['monitor']['sites']), 'interval' => $s['monitor']['interval']],
+    $mon = monitorData();
+    $watch = [];
+    foreach ($s['monitor']['sites'] as $h) {
+      $hist = $mon['sites'][$h] ?? [];
+      [$n, $was] = autoStreak($hist);
+      $watch[] = ['host' => $h, 'down' => $n, 'was' => $was, 'checked' => (bool)$hist, 'last' => (int)($d['sites'][$h]['last'] ?? 0)];
+    }
+    respond(['settings' => $s['auto'], 'monitor' => ['enabled' => $s['monitor']['enabled'], 'sites' => count($s['monitor']['sites']), 'interval' => $s['monitor']['interval']], 'watch' => $watch,
       'tg' => $s['notify']['tg_token'] !== '' && $s['notify']['tg_chat'] !== '', 'offers' => $offers, 'queue' => $d['queue'], 'log' => $d['log'],
       'running' => testRunning() && !empty($st['auto']) ? $st['host'] : null]);
 
