@@ -56,13 +56,13 @@ async function paneBackup(content) {
     h('td', { class: 'num nowrap', text: fmtDate(e.ts) }),
     // the note wraps (two lines at most): a one-line ellipsis kept the column 40 characters wide and the table scrolled sideways
     h('td', {}, reasonText[e.reason] || e.reason, e.note ? h('div', { class: 'sm muted clamp2', style: 'max-width:40ch', text: e.note }) : null),
-    h('td', { class: 'sm' }, e.partial ? h('span', { class: 'status-bad', text: 'без конфига и списков (сделан до 1.15.4) — восстановить нечего' }) : e.differs === null ? h('span', { class: 'faint', text: 'неизвестно — снимок на NAS' }) : e.differs.length ? h('span', { class: 'muted', text: 'отличается: ' + e.differs.map(base).slice(0, 4).join(', ') + (e.differs.length > 4 ? ` и ещё ${e.differs.length - 4}` : '') }) : h('span', { class: 'status-ok', text: 'как сейчас' })),
+    h('td', { class: 'sm' }, e.partial ? h('span', { class: 'status-bad', text: 'без конфига и списков (сделан до 1.15.4) — восстановить нечего' }) : e.differs === null ? h('span', { class: 'faint', text: e.local ? 'неизвестно — старый снимок' : 'неизвестно — снимок на NAS' }) : e.differs.length ? h('span', { class: 'muted', text: 'отличается: ' + e.differs.map(base).slice(0, 4).join(', ') + (e.differs.length > 4 ? ` и ещё ${e.differs.length - 4}` : '') }) : h('span', { class: 'status-ok', text: 'как сейчас' })),
     h('td', { class: 'sm where ' + (e.local ? '' : 'muted'), text: where(e) }),
     h('td', { class: 'num', text: fmtBytes(e.size) }),
     // кнопки — во вложенном блоке: ячейка с display:flex перестаёт быть ячейкой таблицы (строки разъезжаются)
     // the buttons wrap to a second line when the table is narrow, instead of pushing it wider than the window
     h('td', {}, h('div', { class: 'row acts-row' },
-      btn('Сравнить', () => compareSnapshot(e), 'small ghost', null, { disabled: e.partial || e.differs !== null && !e.differs.length }),
+      btn('Сравнить', () => compareSnapshot(e), 'small ghost', null, { disabled: e.partial || !e.differs?.length }),
       btn('Восстановить', async () => {
         const gone = e.extra?.length ? `\n\nУдалятся (их не было в снимке): ${e.extra.map(base).join(', ')}.` : e.extra ? '' : '\n\nСписки и блобы, которых не было в снимке, удалятся.';
         if (!await ask(`Вернуть конфиг и списки к снимку от ${fmtDate(e.ts)}? Текущее состояние сохранится отдельным снимком.${gone}`, 'Восстановить')) return;
@@ -198,9 +198,13 @@ async function compareSnapshot(e) {
   const box = h('div', { class: 'stack' });
   body.replaceChildren(h('div', { class: 'stack' }, h('div', { class: 'row' }, h('span', { class: 'sm muted', text: 'Файл:' }), pick), box));
   async function show(f) {
+    if (/^(opt\/)?etc\/nfqws-ui\//.test(f)) {
+      box.replaceChildren(h('p', { class: 'sm muted', text: 'Изменились настройки интерфейса. Они могут содержать пароли и ключи.' }));
+      return;
+    }
     box.replaceChildren(skel(1, 4));
     const r = await api('snapshot_file', { id: e.id, file: f }).catch((x) => ({ error: x.message }));
-    if (r.error) { box.replaceChildren(notice('warn', 'Файла нет в снимке', 'Он появился позже, чем сделан снимок.')); return; }
+    if (r.error) { box.replaceChildren(notice('warn', r.error)); return; }
     box.replaceChildren(h('p', { class: 'sm muted', text: r.current === null ? 'Сейчас этого файла нет.' : 'Красным — как было в снимке, зелёным — как сейчас.' }), renderDiff(diffLines(r.content, r.current ?? '')));
   }
   show(files[0]);

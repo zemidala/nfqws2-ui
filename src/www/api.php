@@ -1211,18 +1211,10 @@ switch ($cmd) {
       $e['partial'] = ROOT && empty($e['full']);   // Keenetic, до 1.15.4: без конфига и списков
       $e['rollback'] = $e['id'] === $rbSnap;   // nfqws2 rollback restores config and lists from it
       unset($e['full']);
-      if (!isset($e['files'])) {
-        $e['differs'] = null;
-        continue;
+      $e['differs'] = snapDiff($e, $cur);
+      if (($e['hash_version'] ?? 0) === SNAP_HASH_VERSION && isset($e['files'])) {
+        $e['extra'] = snapExtra($e['files'], $cur);
       }
-      $diff = [];
-      foreach (array_unique(array_merge(array_keys($e['files']), array_keys($cur))) as $f) {
-        if (($e['files'][$f] ?? null) !== ($cur[$f] ?? null)) {
-          $diff[] = $f;
-        }
-      }
-      $e['differs'] = $diff;
-      $e['extra'] = snapExtra($e['files'], $cur);   // restoring deletes these
       unset($e['files']);
     }
     unset($e);
@@ -1290,7 +1282,10 @@ switch ($cmd) {
     if ($c === null) {
       fail('Файла нет в снимке', 404);
     }
-    $cur = @file_get_contents('/' . $str('file'));
+    $cur = @file_get_contents('/' . $str('file'), false, null, 0, SNAP_DIFF_MAX + 1);
+    if ($cur !== false && strlen($cur) > SNAP_DIFF_MAX) {
+      fail('Файл слишком большой для сравнения', 413);
+    }
     respond(['content' => $c, 'current' => $cur === false ? null : $cur]);
 
   case 'snapshot_restore':
