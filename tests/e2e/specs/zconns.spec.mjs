@@ -1,6 +1,7 @@
 import { test, expect } from '../fixtures.mjs';
 import { auditLayout } from 'pw-lib/layout.mjs';
 import { contrastReport } from 'pw-lib/contrast.mjs';
+import { checkShares } from '../z-checks.mjs';
 
 test.afterEach(async ({ page }) => { await page.unrouteAll({ behavior: 'ignoreErrors' }); });
 
@@ -56,6 +57,17 @@ for (const [w, hgt] of [[390, 844], [1366, 900]]) {
     await expect(tiles).toHaveText([/^Все направления8TCP 6, UDP 2, соединений 12$/, /^Без ответа3gateway\.discord\.gg, 198\.51\.100\.201 и ещё 1$/, /^Замерли2на 16 КБ$/, /^Мимо nfqws22UDP 50007, TCP 6112$/]);
     await expect(tiles.nth(0)).toHaveAttribute('aria-pressed', 'true');
     await expect(tiles.nth(1)).toHaveClass(/\bbad\b/);
+    const want = [['Ответы8 направлений', ['отвечают 3', 'без ответа 3', 'замерли 2'], ['ok', 'bad', 'warn hatch']],
+      ['Кто ведёт трафик', ['nfqws2 видит 5', 'через podkop 1', 'мимо nfqws2 2'], ['mid', 'info', 'warn']]];
+    const around = await checkShares(page, expect, want, 'проблемы');
+    expect(around.slice(1, 3),'полосы между итогом и плитками').toEqual([expect.stringMatching(/\bdg-vd\b/), expect.stringMatching(/\bzc-kpi\b/)]);
+    if (w > 600) {
+      for (const rw of [1101, 777, 555, 1366]) {
+        await page.setViewportSize({ width: rw, height: hgt });
+        await page.waitForTimeout(200);
+        await checkShares(page, expect, want, `проблемы, окно ${rw}`);
+      }
+    }
     const box = page.locator('main .zc-box');
     await expect(box.locator('.zy-h h2')).toHaveText('Соединения Pixel-8, 8');
     const rows = w > 600 ? box.locator('.zc-tbl tbody tr') : box.locator('.zc-sr');
@@ -87,6 +99,7 @@ for (const [w, hgt] of [[390, 844], [1366, 900]]) {
     await expect(vd.locator('.dg-title')).toHaveText('Все 14 направлений отвечают');
     await expect(tiles.nth(1)).toBeDisabled();
     await expect(tiles.nth(2)).toBeDisabled();
+    await checkShares(page, expect, [['Ответы14 направлений', ['отвечают 14'], ['ok']], ['Кто ведёт трафик', ['nfqws2 видит 14'], ['mid']]], 'всё отвечает');
     await expect(rows).toHaveCount(12);
     await box.getByRole('button', { name: 'Ещё 2 направления' }).click();
     await expect(rows).toHaveCount(14);
@@ -103,6 +116,7 @@ for (const [w, hgt] of [[390, 844], [1366, 900]]) {
     await expect(tiles.nth(3)).toBeDisabled();
     await expect(tiles.nth(3).locator('.spin')).toHaveCount(1);
     await expect(box.locator('.zy-h > span')).toHaveText('запись идёт');
+    await expect(page.locator('main .zs-box'), 'во время записи полос нет').toHaveCount(0);
   });
 }
 
@@ -112,5 +126,5 @@ test('K: соединения — прежний вид', async ({ app, page }) 
   await expect(page.locator('main .conn-tab')).toHaveCount(4);
   await expect(page.locator('main .notice.bad', { hasText: 'UDP без ответа' })).toBeVisible();
   await expect(page.locator('main .conn-b tbody tr')).toHaveCount(8);
-  await expect(page.locator('main .dg-vd, main .zc-kpi, main .zc-box')).toHaveCount(0);
+  await expect(page.locator('main .dg-vd, main .zc-kpi, main .zc-box, main .zs-box')).toHaveCount(0);
 });

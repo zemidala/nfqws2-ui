@@ -492,6 +492,22 @@ async function viewDns(main) {
     };
     return h('div', { class: 'zd-list', 'data-key': 'list' }, ownRows().map(line), (x.servers || []).length ? h('div', { class: 'zd-sr cap', text: sepText(ordered) }) : null, shown.map(line));
   }
+  function zShareBars() {
+    const xs = (x.servers || []).filter((r) => !r.mine);
+    const ic = xs.filter((r) => r.udp?.intercept);
+    const sub = xs.filter((r) => !r.udp?.intercept && r.sub?.bad);
+    const ok = xs.filter(clean);
+    const rest = xs.filter((r) => !ic.includes(r) && !sub.includes(r) && !ok.includes(r));
+    const silent = rest.filter((r) => bestMs(r) == null).length;
+    const sites = q.sites || [];
+    const st = (k) => sites.filter((v) => v.router.st === k).length;
+    const tone = { ok: 'ok', other: 'warn', podkop: 'info', fake: 'bad', none: 'bad', unknown: 'skip' };
+    return zShares([
+      { title: 'Публичные серверы', sub: plural(xs.length, 'сервер', 'сервера', 'серверов'),
+        segs: [['ok', 'чистые', ok.length], ['bad', 'перехвачены', ic.length], ['bad2', 'подменяют сами', sub.length], ['mid', 'подмена не проверена', rest.length - silent], ['skip', 'не ответили', silent]] },
+      { title: 'Сайты через DNS роутера', sub: plural(sites.length, 'сайт', 'сайта', 'сайтов'),
+        segs: Object.keys(tone).map((k) => [tone[k], DNS_SITE_TEXT[k][0], st(k)]) }]);
+  }
   function zDraw() {
     if (!q.started) {
       morphKids(out, [keyed(zCheckVerdict('skip', 'Итог', 'Проверка ещё не запускалась', 'Проверка спрашивает DNS роутера, DNS провайдера и около 50 публичных серверов (Cloudflare, Google, Quad9, AdGuard, Яндекс, Comss.one, XboxDNS и другие) тремя способами: обычный DNS на порт 53, DoT и DoH. Смотрит, кто на самом деле отвечает на порт 53, и сверяет, не подменяет ли DNS роутера адреса закрытых сайтов. Занимает 1–2 минуты, идёт в фоне.', null), 'idle')]);
@@ -516,7 +532,7 @@ async function viewDns(main) {
     morphKids(out, [
       keyed(died ? notice('warn', 'Проверка прервалась', 'Запустите ещё раз.') : null, 'died'),
       keyed(!running && x.stopped ? notice('info', 'Проверка остановлена', 'Публичные серверы проверены не все.') : null, 'stopped'),
-      keyed(setNotice(), 'set'), keyed(vd, 'vd'), keyed(zTiles(), 'tiles'), keyed(zBest(best), 'best'), keyed(q.running ? null : zSites(), 'sites'),
+      keyed(setNotice(), 'set'), keyed(vd, 'vd'), keyed(running ? null : zShareBars(), 'shares'), keyed(zTiles(), 'tiles'), keyed(zBest(best), 'best'), keyed(q.running ? null : zSites(), 'sites'),
       keyed(h('section', { class: 'zy-box zd-srv' }, h('div', { class: 'zy-h' }, h('h2', { text: `Серверы, ${own + (x.servers || []).length}` }),
         h('span', { text: [ownText, pubN ? `${pubN} публичных` : ''].filter(Boolean).join(' и ') })),
         interceptNote(), ...table(), zList(), legend()), 'servers')].filter(Boolean));

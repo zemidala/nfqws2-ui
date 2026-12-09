@@ -49,7 +49,7 @@ const zvObserver = new ResizeObserver((es) => es.forEach(({ target }) => {
   if (!target.isConnected) { zvObserver.unobserve(target); zvWidth.delete(target); return; }
   const w = Math.round(target.getBoundingClientRect().width);
   if (zvWidth.get(target) === w) return;
-  if (target._zstrip) zvStrip(target); else zvFit(target);
+  if (target._zshare) target._zshare(target); else if (target._zstrip) zvStrip(target); else zvFit(target);
   zvWidth.set(target, w);
 }));
 
@@ -182,4 +182,51 @@ function zRuler(lines) {
     h('div', { class: 'zr-rows' }, ...rows, axis),
     h('div', { class: 'zr-sum' }, h('span', {}, ...zRulerSum(r).filter((x) => x != null)),
       ...(r.repeats ? [h('span', { class: 'zr-rep' }, h('i', { class: 'zlamp warn' }), `Ядро отправляло этот пакет повторно ${r.repeats === 1 ? 'ещё раз' : 'ещё ' + plural(r.repeats, 'раз', 'раза', 'раз')}: ответа не было.`)] : [])));
+}
+
+const ZS_MIN = 4, ZS_GAP = 2, ZS_COL = 320, ZS_COLGAP = 32;
+function zsFitBar(bar) {
+  const kids = [...bar.children];
+  const ns = kids.map((k) => Number(k.dataset.n));
+  const W = bar.clientWidth - ZS_GAP * (kids.length - 1);
+  const tot = ns.reduce((a, b) => a + b, 0);
+  if (W <= 0 || !tot) return;
+  const exact = ns.map((n) => n / tot * W);
+  const w = exact.map((x) => Math.max(ZS_MIN, Math.floor(x)));
+  let over = w.reduce((a, b) => a + b, 0) - W;
+  while (over > 0) { const i = w.indexOf(Math.max(...w)); w[i]--; over--; }
+  const rem = exact.map((x, i) => [x - Math.floor(x), i]).sort((a, b) => b[0] - a[0]);
+  for (let k = 0; over < 0; k++, over++) w[rem[k % rem.length][1]]++;
+  kids.forEach((k, i) => { k.style.width = w[i] + 'px'; });
+}
+function zsFitBox(box) {
+  const cs = getComputedStyle(box);
+  const W = box.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+  if (box.children.length < 2 || W < 2 * ZS_COL + ZS_COLGAP) { box.style.gridTemplateColumns = '100%'; return; }
+  const a = Math.floor((W - ZS_COLGAP) / 2);
+  box.style.gridTemplateColumns = `${a}px ${W - ZS_COLGAP - a}px`;
+}
+
+// Share bars above the tiles (NFQ-L378, stage 3): a column per measure, pieces of whole pixels, at least 4 px each.
+// A measure is { title, sub, segs: [[tone, label, count, group]] }; zero pieces are left out
+function zShares(dims) {
+  dims = dims.map((d) => ({ ...d, segs: d.segs.filter((x) => x[2] > 0) })).filter((d) => d.segs.length);
+  if (!dims.length) return null;
+  const col = (d) => {
+    const bar = h('div', { class: 'zs-bar', role: 'img', 'aria-label': `${d.title}: ${d.segs.map((x) => `${x[1]} ${x[2]}`).join(', ')}` },
+      d.segs.map(([c, , n]) => h('i', { class: c, 'data-n': String(n) })));
+    bar._zshare = zsFitBar;
+    zvObserver.observe(bar);
+    const lg = [];
+    d.segs.forEach(([c, t, n, g], i) => {
+      if (g && g !== d.segs[i - 1]?.[3]) lg.push(h('em', { text: g }));
+      lg.push(h('span', {}, h('i', { class: c }), t + ' ', h('b', { text: String(n) })));
+    });
+    return h('div', { class: 'zs-d' }, h('div', { class: 'zs-h' }, h('b', { text: d.title }), ...(d.sub ? [h('span', { text: d.sub })] : [])),
+      bar, h('div', { class: 'zs-lg' }, lg));
+  };
+  const box = h('section', { class: 'zy-box zs-box', 'data-whole': '1' }, dims.map(col));
+  box._zshare = zsFitBox;
+  zvObserver.observe(box);
+  return box;
 }

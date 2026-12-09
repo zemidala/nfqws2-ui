@@ -271,7 +271,11 @@ async function viewConns(main) {
       h('div', { class: 'zy-h' }, h('h2', { text: `Соединения ${dev || s.ip}, ${flows.length}` }),
         h('span', { text: s.running ? 'запись идёт' : [dev ? s.ip : '', s.finished ? fmtDate(s.finished) : ''].filter(Boolean).join(', ') })),
       ...[flows.length ? keyed(tbl, 'tbl') : null, flows.length ? keyed(list, 'list') : null, keyed(moreRow, 'more'), pcapBox ? keyed(h('div', { class: 'zc-foot' }, pcapBox), 'pcap') : null].filter(Boolean));
-    morphKids(out, [keyed(vd, 'vd'), keyed(tiles, 'tiles'), keyed(box, 'flows')]);
+    const pod = flows.filter((f) => f.podkop && f.seen !== false).length;
+    const shares = s.running || s.died ? null : zShares([
+      { title: 'Ответы', sub: nfl(flows.length), segs: [['ok', 'отвечают', flows.length - nores.length - stalled.length], [udpBad.length ? 'bad' : 'warn', 'без ответа', nores.length], ['warn hatch', 'замерли', stalled.length]] },
+      { title: 'Кто ведёт трафик', segs: [['mid', 'nfqws2 видит', flows.length - unseen.length - pod], ['info', 'через podkop', pod], ['warn', 'мимо nfqws2', unseen.length]] }]);
+    morphKids(out, [keyed(vd, 'vd'), keyed(shares, 'shares'), keyed(tiles, 'tiles'), keyed(box, 'flows')]);
   }
 
   const s0 = await api('conns_get').catch(() => ({}));

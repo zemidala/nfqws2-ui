@@ -678,6 +678,26 @@
 .zr-sum { display: grid; gap: var(--sp-1); padding: var(--sp-2) var(--sp-3) 12px; border-top: 1px solid var(--line); font-size: var(--fs-sm); line-height: 20px; }
 .zr-sum code { font-family: var(--mono); font-size: var(--fs-xs); overflow-wrap: anywhere; }
 .zr-rep { display: flex; gap: var(--sp-2); align-items: center; color: var(--warn); }
+.zs-box { display: grid; grid-template-columns: 100%; gap: 16px 32px; padding: 12px var(--sp-3) 16px; }
+.zs-d { display: grid; gap: var(--sp-2); align-content: start; min-width: 0; }
+.zs-h { display: flex; flex-wrap: wrap; gap: 0 var(--sp-2); align-items: baseline; font-size: var(--fs-sm); line-height: 20px; }
+.zs-h > b { font-weight: 600; }
+.zs-h > span { color: var(--muted); font-size: var(--fs-xs); }
+.zs-bar { display: flex; gap: 2px; height: 12px; min-width: 0; }
+.zs-bar > i { flex: none; height: 100%; border-radius: 2px; background: var(--zs-c); }
+.zs-lg { display: flex; flex-wrap: wrap; gap: var(--sp-1) 16px; font-size: var(--fs-xs); line-height: 16px; color: var(--muted); }
+.zs-lg > span { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.zs-lg > span > i { flex: none; width: 8px; height: 8px; border-radius: 2px; background: var(--zs-c); }
+.zs-lg b { color: var(--fg); font-weight: 600; font-variant-numeric: tabular-nums; }
+.zs-lg > em { font-style: normal; margin-right: -8px; }
+:is(.zs-bar, .zs-lg > span) > i.ok { --zs-c: var(--ok-fill); }
+:is(.zs-bar, .zs-lg > span) > i.warn { --zs-c: var(--warn-fill); }
+:is(.zs-bar, .zs-lg > span) > i.bad { --zs-c: var(--bad-fill); }
+:is(.zs-bar, .zs-lg > span) > i.bad2 { --zs-c: color-mix(in oklab, var(--bad-fill) 55%, var(--surface)); }
+:is(.zs-bar, .zs-lg > span) > i.info { --zs-c: var(--zd-blue); }
+:is(.zs-bar, .zs-lg > span) > i.mid { --zs-c: color-mix(in oklab, var(--fg) 38%, var(--surface)); }
+:is(.zs-bar, .zs-lg > span) > i.skip { --zs-c: var(--soft); box-shadow: inset 0 0 0 1px var(--line); }
+:is(.zs-bar, .zs-lg > span) > i.hatch { background: repeating-linear-gradient(135deg, var(--zs-c) 0 2px, transparent 2px 5px); box-shadow: inset 0 0 0 1px var(--zs-c); }
 @container main (max-width: 640px) {
   .zr-rows { grid-template-columns: 24px minmax(0, 1fr) auto; }
   .zr-r > * { min-height: 24px; }

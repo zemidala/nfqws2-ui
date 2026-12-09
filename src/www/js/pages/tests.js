@@ -1400,7 +1400,11 @@ async function viewTests(main, r, bare = false) {
         batch ? h('div', { class: 'sum' }, h('i', { class: 'zlamp warn' }), h('span', { text: `${plural(batch, 'открыла', 'открыли', 'открыли')} сайт только в пачке` }), h('span', { class: 'muted', text: 'по одной не перепроверялись, применить их отсюда нельзя' })) : null,
         failedN > 0 ? h('div', { class: 'sum' }, h('i', { class: 'zlamp bad' }), h('span', { text: `${failedN} не ${failedN === 1 ? 'открыла' : 'открыли'} сайт` }), topReasons ? h('span', { class: 'muted', text: topReasons }) : null) : null),
       zBase(s, best), table) : null;
-    return [keyed(zVerdict(s, good, best, res), 'zverdict'), keyed(part('dnspin'), 'dnspin'), keyed(res.length ? kpi : null, 'zkpi'), keyed(res.length ? bestEl : null, 'zbest'), keyed(topEl, 'ztop'),
+    const why = Object.entries(reasons).sort((a, c) => c[1] - a[1]).slice(0, 2).map(([w, n], i) => [i ? 'bad2' : 'bad', isFreeze(w) ? 'обрыв на 16–20 КБ' : w, n, 'не помогли:']);
+    const whyRest = failedN - why.reduce((a, x) => a + x[2], 0);
+    const shares = res.length ? zShares([{ title: 'Стратегии', sub: plural(total, 'проверена', 'проверены', 'проверено'),
+      segs: [['ok', 'работают', goodN], ['warn', 'почти', almost], ['warn hatch', 'только в пачке', batch], ...why, ['bad hatch', why.length ? 'другое' : 'не помогли', whyRest, why.length ? 'не помогли:' : null]] }]) : null;
+    return [keyed(zVerdict(s, good, best, res), 'zverdict'), keyed(part('dnspin'), 'dnspin'), keyed(shares, 'zshares'), keyed(res.length ? kpi : null, 'zkpi'), keyed(res.length ? bestEl : null, 'zbest'), keyed(topEl, 'ztop'),
       keyed(part('community'), 'community'), keyed(part('slow'), 'slow'), keyed(part('refine'), 'refine'), keyed(part('failed'), 'failed'), keyed(part('parallel'), 'parallel'),
       keyed(!res.length ? zBase(s, best) : null, 'zbase')];
   }

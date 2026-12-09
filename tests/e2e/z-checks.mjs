@@ -68,3 +68,51 @@ export const rows = () => {
   }
   return [...out];
 };
+
+// share bars (visual layer, stage 3): what each column says and how its pieces are laid out
+export const shares = () => [...document.querySelectorAll('main .zs-box .zs-d')].map((d) => {
+  const bar = d.querySelector('.zs-bar');
+  const b = bar.getBoundingClientRect();
+  const segs = [...bar.children].map((i) => { const r = i.getBoundingClientRect(); return { n: Number(i.dataset.n), cls: i.className, l: r.left, w: r.width, top: r.top, h: r.height }; });
+  const lg = d.querySelector('.zs-lg').getBoundingClientRect();
+  return { head: d.querySelector('.zs-h').textContent, legend: [...d.querySelector('.zs-lg').children].map((x) => x.textContent), left: b.left, width: b.width, top: b.top, h: b.height, segs,
+    lgOut: [...d.querySelector('.zs-lg').children].some((x) => { const r = x.getBoundingClientRect(); return r.right > lg.right + 0.5 || r.left < lg.left - 0.5; }),
+    textLeft: d.querySelector('.zs-h').getBoundingClientRect().left };
+});
+
+// every piece whole pixels, at least 4 px, 2 px apart, filling the bar, its width within a pixel of its share
+// (plus what the pieces raised to 4 px took from the others)
+export const sharesProblems = (list) => {
+  const out = [];
+  for (const s of list) {
+    const tag = s.head;
+    if (s.left % 1 || s.width % 1 || s.textLeft % 1 || s.top % 1) out.push(`${tag}: дробная позиция полосы или подписи`);
+    if (s.lgOut) out.push(`${tag}: подпись цвета вылезает`);
+    let x = s.left;
+    const tot = s.segs.reduce((a, g) => a + g.n, 0);
+    const room = s.width - 2 * (s.segs.length - 1);
+    const raised = s.segs.filter((g) => g.n / tot * room < 4).length;
+    for (const g of s.segs) {
+      if (g.l % 1 || g.w % 1) out.push(`${tag}: дробный кусок ${g.cls}`);
+      if (Math.abs(g.l - x) > 0.01) out.push(`${tag}: зазор перед ${g.cls} ${g.l - x + 2}`);
+      if (g.w < 4) out.push(`${tag}: кусок ${g.cls} уже 4 px`);
+      if (g.top !== s.top || g.h !== s.h) out.push(`${tag}: кусок ${g.cls} не на всю высоту полосы`);
+      const want = g.n / tot * room;
+      if (want >= 4 && Math.abs(g.w - want) > 1 + raised * 4) out.push(`${tag}: ${g.cls} ${g.w} px вместо ${want.toFixed(1)}`);
+      x = g.l + g.w + 2;
+    }
+    if (Math.abs(x - 2 - (s.left + s.width)) > 0.01) out.push(`${tag}: куски не доходят до конца полосы`);
+  }
+  return out;
+};
+
+// want: [head, legend items, piece classes] per column; two columns side by side when the page is wide enough
+export const checkShares = async (page, expect, want, tag) => {
+  await page.waitForFunction(() => [...document.querySelectorAll('main .zs-bar > i')].every((i) => i.style.width));
+  const s = await page.evaluate(shares);
+  expect(s.map((x) => [x.head, x.legend, x.segs.map((g) => g.cls)]), `полосы долей, ${tag}`).toEqual(want);
+  expect(sharesProblems(s), `куски полос, ${tag}`).toEqual([]);
+  const box = await page.locator('main .zs-box').evaluate((b) => [b.clientWidth, b.previousElementSibling?.className || '', b.nextElementSibling?.className || '', b.style.gridTemplateColumns]);
+  if (s.length === 2) expect(s[0].top === s[1].top, `колонки рядом, ${tag}: ширина ${box[0]}, колонки ${box[3]}, верх ${s[0].top}/${s[1].top}`).toBe(box[0] >= 2 * 320 + 32 + 32);
+  return box;
+};

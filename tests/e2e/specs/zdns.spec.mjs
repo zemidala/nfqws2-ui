@@ -1,6 +1,7 @@
 import { test, expect } from '../fixtures.mjs';
 import { auditLayout } from 'pw-lib/layout.mjs';
 import { contrastReport } from 'pw-lib/contrast.mjs';
+import { checkShares } from '../z-checks.mjs';
 
 test.afterEach(async ({ page }) => { await page.unrouteAll({ behavior: 'ignoreErrors' }); });
 
@@ -59,6 +60,9 @@ for (const [w, hgt] of [[390, 844], [1366, 900]]) {
     await expect(vd.locator('.dg-desc')).toHaveText('Роутер получает настоящие адреса. Обычный DNS к чужим серверам перехвачен, но роутер уже спрашивает по защищённому каналу.');
     await expect(vd.locator('.dg-eye')).toContainText('заняло 75 с');
     await expect(tiles(page)).toHaveText([/DNS роутераОтдаёт настоящие адреса/, /Обычный DNS, порт 53Перехвачен/, /Защищённый DNSРаботает у 6 из 7Закрыты: Alibaba #2/, /Чистые серверы4 из 7перехвачено 2, подменяют 1/]);
+    const srvShare = ['Публичные серверы7 серверов', ['чистые 4', 'перехвачены 2', 'подменяют сами 1'], ['ok', 'bad', 'bad2']];
+    const around = await checkShares(page, expect, [srvShare, ['Сайты через DNS роутера4 сайта', ['верно 2', 'другой адрес 1', 'podkop 1'], ['ok', 'warn', 'info']]], 'менять не нужно');
+    expect(around.slice(1, 3),'полосы между итогом и плитками').toEqual([expect.stringMatching(/\bdg-vd\b/), expect.stringMatching(/\bdg-kpi\b/)]);
     const best = box(page, 'Быстрее всех у вас');
     await expect(best.locator('.zd-bc')).toHaveCount(3);
     await expect(best.locator('.zd-bc').first()).toHaveText(/Alibaba #211 мсUDP 53, 223\.6\.6\.6/);
@@ -94,6 +98,7 @@ for (const [w, hgt] of [[390, 844], [1366, 900]]) {
     await expect(tiles(page).first()).toHaveText(/DNS роутераПодменяет 1 сайт из 4rutracker\.org/);
     await expect(box(page, 'Быстрее всех у вас').locator('.zy-h span')).toContainText('поставьте один из них в роутер');
     await expect(sites.locator('.zy-h span')).toHaveText('1 с проблемой');
+    await checkShares(page, expect, [srvShare, ['Сайты через DNS роутера4 сайта', ['верно 1', 'другой адрес 1', 'podkop 1', 'заглушка 1'], ['ok', 'warn', 'info', 'bad']]], 'подмена');
     await expect(sites.locator('.zd-sc.bad').first()).toContainText('DNS роутера: 195.208.4.1; настоящий: 104.21.32.39');
     await clean(page, 'подмена');
 
@@ -104,6 +109,7 @@ for (const [w, hgt] of [[390, 844], [1366, 900]]) {
     await expect(page.locator('main .dg-vd.now').getByRole('button', { name: 'Остановить' })).toBeVisible();
     await expect(tiles(page).nth(2).locator('.spin')).toHaveCount(1);
     await expect(page.locator('main .zf-form .btn', { hasText: 'Проверяю…' })).toBeDisabled();
+    await expect(page.locator('main .zs-box'), 'во время проверки полос нет').toHaveCount(0);
     await clean(page, 'идёт');
 
     st = ST.idle;
@@ -119,5 +125,5 @@ test('K: DNS-серверы — прежний вид', async ({ app, page }) =>
   await app.open('#/tests/dns', { variant: 'k' });
   await expect(page.locator('main .dns-tiles .dns-tile')).toHaveCount(3);
   await expect(page.locator('main .dns-adv h2')).toHaveText('Менять ничего не нужно');
-  await expect(page.locator('main .dg-vd, main .dg-k, main .zd-best, main .zd-list')).toHaveCount(0);
+  await expect(page.locator('main .dg-vd, main .dg-k, main .zd-best, main .zd-list, main .zs-box')).toHaveCount(0);
 });

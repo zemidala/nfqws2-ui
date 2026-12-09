@@ -1,6 +1,7 @@
 import { test, expect } from '../fixtures.mjs';
 import { auditLayout } from 'pw-lib/layout.mjs';
 import { contrastReport } from 'pw-lib/contrast.mjs';
+import { checkShares } from '../z-checks.mjs';
 
 test.afterEach(async ({ page }) => { await page.unrouteAll({ behavior: 'ignoreErrors' }); });
 
@@ -65,6 +66,7 @@ for (const [w, hgt] of [[390, 844], [1366, 900]]) {
     await expect(page.locator('.pk-step').nth(1)).toContainText('16 из 30');
     await expect(page.locator('.pk-cells i')).toHaveCount(30);
     await expect(page.locator('.pk-cells i:not([class])')).toHaveCount(14);
+    await expect(page.locator('main .zs-box'), 'во время подбора полосы нет').toHaveCount(0);
     await clean(page, 'ход');
   });
 
@@ -78,6 +80,8 @@ for (const [w, hgt] of [[390, 844], [1366, 900]]) {
     await expect(page.locator('.pk-k')).toHaveCount(4);
     await expect(page.locator('.pk-k').first()).toContainText('21 из 30');
     await expect(page.locator('.pk-k').first()).toContainText('не помогли 9');
+    const around = await checkShares(page, expect, [['Стратегии30 проверено', ['работают 21', 'не помогли:', 'тайм-аут 9'], ['ok', 'bad']]], 'итог');
+    expect(around[2], 'полоса над плитками').toMatch(/\bpk-kpi\b/);
     await expect(page.locator('.pk-cells i.ok')).toHaveCount(21);
     await expect(page.locator('.pk-top3 .nm')).toHaveCount(3);
     await expect(page.locator('.pk-top3 .sum')).toContainText(['Ещё 18 рабочих', '9 не открыли сайт']);
@@ -94,6 +98,7 @@ for (const [w, hgt] of [[390, 844], [1366, 900]]) {
     await expect(page.locator('.pk-group small')).toHaveText('каталог zapret2, клетка — 10 стратегий');
     await expect(page.locator('.pk-cells i')).toHaveCount(28);
     await expect(page.locator('.pk-cells i.ok')).toHaveCount(13);
+    await checkShares(page, expect, [['Стратегии275 проверено', ['работают 1', 'не помогли:', 'тайм-аут 260', 'другое 14'], ['ok', 'bad', 'bad hatch']]], 'каталог');
     await clean(page, 'каталог');
   });
 }
@@ -103,4 +108,8 @@ test('в стиле K форма подбора прежняя', async ({ app, p
   await app.open('#/tests/pick', { variant: 'k' });
   await expect(page.locator('main').getByRole('button', { name: 'Запустить тест' })).toBeVisible();
   await expect(page.locator('.pk-bar3')).toHaveCount(0);
+  await mock(app, done);
+  await page.reload();
+  await expect(page.locator('main')).toContainText('fake ozon.ru + multisplit');
+  await expect(page.locator('main .zs-box')).toHaveCount(0);
 });
