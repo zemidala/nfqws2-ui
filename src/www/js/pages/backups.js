@@ -204,7 +204,7 @@ async function compareSnapshot(e) {
     }
     box.replaceChildren(skel(1, 4));
     const r = await api('snapshot_file', { id: e.id, file: f }).catch((x) => ({ error: x.message }));
-    if (r.error) { box.replaceChildren(notice('warn', r.error)); return; }
+    if (r.error) { box.replaceChildren(notice('warn', r.error, r.error === 'Файла нет в снимке' ? 'Он появился позже, чем сделан снимок.' : '')); return; }
     box.replaceChildren(h('p', { class: 'sm muted', text: r.current === null ? 'Сейчас этого файла нет.' : 'Красным — как было в снимке, зелёным — как сейчас.' }), renderDiff(diffLines(r.content, r.current ?? '')));
   }
   show(files[0]);
