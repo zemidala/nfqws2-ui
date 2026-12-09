@@ -146,12 +146,25 @@ function zPickHist(main, all, bare) {
   const verdict = zCheckVerdict(bad + skip ? 'warn' : 'ok', 'История подборов', `Для ${ok} из ${sites.length} сайтов есть рабочая стратегия`,
     `Последний подбор — ${lv.host}, ${fmtDate(lv.last.ts)}: ${phOutcome(lv.last)}. Работавшие стратегии следующий подбор пробует первыми.`,
     [h('a', { class: 'btn primary', href: PAGES.pick[0] }, icon('play'), h('btn-l', {}, 'Подобрать стратегию'))]);
+  const now = Math.max(routerNow(), ...all.map((x) => x.ts)), WEEK = 7 * 86400;
+  const nw = Math.floor((now - Math.min(...all.map((x) => x.ts))) / WEEK) + 1;
+  const weeks = Array.from({ length: nw }, (_, i) => ({ i: nw - 1 - i, ok: 0, bad: 0, info: 0, skip: 0 }));
+  for (const x of all) weeks[nw - 1 - Math.floor((now - x.ts) / WEEK)][phKind(x)]++;
+  const dm = (t) => fmtDate(t).slice(0, 5);
+  const spark = zSpark(weeks.map((x) => {
+    const tried = x.ok + x.bad, n = tried + x.info + x.skip;
+    const span = `${dm(now - (x.i + 1) * WEEK + 1)}–${dm(now - x.i * WEEK)}`;
+    if (!tried) return { k: 'z', t: `${span}: ${n ? plural(n, 'подбор', 'подбора', 'подборов') + ' без итога' : 'подборов не было'}` };
+    return { k: 'stack', v: x.ok / tried, t: `${span}: ${plural(n, 'подбор', 'подбора', 'подборов')}\nнашлась стратегия — ${x.ok}, ничего не помогло — ${x.bad}`
+      + (x.info ? `\nоткрылся без обхода — ${x.info}` : '') + (x.skip ? `\nостановлен — ${x.skip}` : '') };
+  }));
   const tiles = zCheckTiles([
     ['', 'Сайтов', String(sites.length), plural(all.length, 'подбор', 'подбора', 'подборов')],
     ['ok', 'Нашлась стратегия', String(ok), 'в последнем подборе'],
     [bad + skip ? 'bad' : 'skip', 'Ничего не помогло', String(bad + skip), skip ? `из них ${skip} остановлен` : 'в последнем подборе'],
     [info ? 'info' : 'skip', 'Открываются без обхода', String(info), 'блокировки не было'],
   ]);
+  tiles.children[1].append(spark, zSparkCap(plural(nw, 'неделя', 'недели', 'недель') + ' назад'));
   const body = h('tbody');
   const search = h('input', { class: 'input', type: 'search', placeholder: 'Найти сайт', 'aria-label': 'Найти сайт', oninput: () => draw() });
   const del = (g) => async () => { if (await ask(`Удалить историю подборов для ${g.host}?`, 'Удалить', 'danger', 'trash') && await guarded(() => api('picks_delete', { host: g.host }), 'Удалено')) route(true); };

@@ -4,7 +4,7 @@ import { contrastReport } from 'pw-lib/contrast.mjs';
 
 test.afterEach(async ({ page }) => { await page.unrouteAll({ behavior: 'ignoreErrors' }); });
 
-const T = 1796817291;
+const T = Math.floor(Date.now() / 1000) - 600;
 const res = (name, ok, ms, step) => ({ name, from: 'стандартный набор', ok, tries: 3, ms, steps: ['--lua-desync=' + step] });
 const run = (host, dt, o) => ({ ts: T - dt * 3600, host, proto: 'https', baseline: { ok: false, reason: 'тайм-аут' }, ok: 0, total: 0, state: 'done', repeats: 3, results: [], ...o });
 const A = 'fake:blob=fake_default_tls:tcp_ts=-1000', B = 'multisplit:pos=1,midsld';
@@ -14,7 +14,7 @@ const ITEMS = [
   run('rutracker.org', 50, { ok: 1, total: 4, best: 'fake', auto: true, works: 1, results: [res('fake', 3, 600, A), res('multisplit', 1, 900, B)] }),
   run('rutracker.org', 60, { state: 'stopped' }),
   run('opennet.ru', 5, { baseline: { ok: true }, ok: 3, total: 3 }),
-  run('x.com', 9, { ok: 0, total: 16, tls12: true }),
+  run('x.com', 408, { ok: 0, total: 16, tls12: true }),
 ];
 const forHost = (h) => ITEMS.filter((x) => x.host === h);
 
@@ -58,6 +58,13 @@ for (const [w, hgt] of [[390, 844], [1366, 900]]) {
     await expect(vd).toHaveClass(/\bwarn\b/);
     await expect(page.locator('main .dg-k b')).toHaveText(['3', '1', '1', '1']);
     await expect(page.locator('main .dg-k small')).toHaveText(['Сайтов', 'Нашлась стратегия', 'Ничего не помогло', 'Открываются без обхода']);
+    const spark = page.locator('main .dg-k').nth(1).locator('.zv-spark > i');
+    await expect(spark).toHaveCount(3);
+    expect(await spark.evaluateAll((a) => a.map((i) => [i.className, i.querySelector('s') ? 1 : 0]))).toEqual([['', 1], ['z', 0], ['', 1]]);
+    await expect(spark.nth(2)).toHaveAttribute('title', /5 подборов\nнашлась стратегия — 2, ничего не помогло — 1\nоткрылся без обхода — 1\nостановлен — 1/);
+    await expect(spark.nth(1)).toHaveAttribute('title', /подборов не было/);
+    await expect(page.locator('main .dg-k').nth(1).locator('.zv-cap span').first()).toHaveText('3 недели назад');
+    expect(await spark.evaluateAll((a) => a.filter((i) => { const r = i.getBoundingClientRect(); return r.left % 1 || r.width % 1; }).length), 'график на целых пикселях').toBe(0);
     const rows = page.locator('main .ph-tbl tbody tr');
     await expect(rows).toHaveCount(3);
     const rt = rows.filter({ hasText: 'rutracker.org' });
@@ -121,8 +128,8 @@ test('Z, История подборов: пусто — итог с кнопк�
   await expect(page.locator('main .dg-vd .dg-title')).toHaveText('Подбор стратегии ещё не запускался');
   await expect(page.locator('main .dg-vd .dg-acts a')).toHaveText('Подобрать стратегию');
   await app.mock((b) => b.cmd === 'tests_history' ? { items: ITEMS } : undefined);
-  await app.open('#/', { variant: 'k' });
-  await page.goto(page.url().replace(/#.*$/, '#/tests/history'));
+  await page.goto('about:blank');
+  await app.open('#/tests/history', { variant: 'k' });
   await expect(page.locator('main .ph-box')).toHaveCount(0);
   await expect(page.locator('main .tbl tbody tr')).toHaveCount(3);
 });
