@@ -44,7 +44,7 @@
 :root[data-palette="zd"][data-mode="dark"] .ed { --code-bg: #0d1117; --code-fg: #c9d1d9; --tk-opt: #ff7b72; --tk-fn: #d2a8ff; --tk-key: #79c0ff; --tk-val: #a5d6ff; --tk-var: #ffa657; --tk-com: #8b949e; --tk-p: #c9d1d9; --tk-str: #a5d6ff; }
 @media (prefers-color-scheme: dark) { :root[data-palette="zd"]:not([data-mode="light"]) .ed { --code-bg: #0d1117; --code-fg: #c9d1d9; --tk-opt: #ff7b72; --tk-fn: #d2a8ff; --tk-key: #79c0ff; --tk-val: #a5d6ff; --tk-var: #ffa657; --tk-com: #8b949e; --tk-p: #c9d1d9; --tk-str: #a5d6ff; } }
 /* the open page: the fill and the orange bar say it; the weight stays — bold letters ran together and the line changed width */
-:root[data-palette="zd"] .mnav a.on { background: var(--k-active); color: var(--fg); font-weight: 400; box-shadow: inset 3px 0 #ff6a14; }
+:root[data-palette="zd"] .mnav a.on { background: var(--accent-soft); color: var(--fg); font-weight: 400; box-shadow: inset 0 0 0 1px var(--accent); }
 :root[data-palette="zd"] .mnav .tag.new { background: var(--new-bg); color: var(--new-fg); }
 /* K paints table heads and the overview backdrop with the menu colour, so they get their own */
 :root[data-palette="zd"] .ov { background: transparent; }
@@ -79,7 +79,7 @@
 .svc-cell span { color: var(--muted); font-size: var(--fs-sm); font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .svc-cell b { font: 700 var(--fs-lg, 18px) var(--head); --lh: 1.2; font-variant-numeric: tabular-nums; }
 .svc-m { height: 6px; border-radius: 3px; background: var(--surface); overflow: hidden; }
-.svc-m i { display: block; height: 100%; border-radius: 3px; background: #ff6a14; }
+.svc-m i { display: block; height: 100%; border-radius: 3px; background: var(--accent); }
 .svc-m i.hot { background: var(--bad-fill); }
 :root[data-palette="zd"] .svc-buttons { grid-auto-flow: row; }
 /* figures with a caption are gauges too: the same cells in «Ваш вклад» and over the monitoring */
@@ -164,7 +164,7 @@
 :root:root:root[data-palette="zd"]:not([data-navmini], [data-simple]) .mnav .mgrp { display: flex; flex-direction: column; }
 :root:root:root[data-palette="zd"]:not([data-navmini], [data-simple]) .mnav .nav-h { margin: 0; padding: 4px 12px; gap: 8px; border: 0; font-size: 15px; line-height: 22px; font-weight: 600; color: var(--fg); }
 :root:root:root[data-palette="zd"]:not([data-navmini], [data-simple]) .mnav .nav-h > svg, :root:root:root[data-palette="zd"]:not([data-navmini], [data-simple]) .mnav .k-ic { display: none; }
-:root:root:root[data-palette="zd"]:not([data-navmini], [data-simple]) .mnav .nav-h::before { content: ""; display: block; width: 3px; height: 14px; border-radius: 2px; background: #ff6a14; flex: none; }
+:root:root:root[data-palette="zd"]:not([data-navmini], [data-simple]) .mnav .nav-h::before { content: ""; display: block; width: 3px; height: 14px; border-radius: 2px; background: var(--accent); flex: none; }
 :root:root:root[data-palette="zd"]:not([data-navmini], [data-simple]) .mnav .mlinks { margin: 4px 0 0 11px; padding-left: 16px; border-left: 1px solid var(--line); display: flex; flex-direction: column; gap: 2px; }
 :root:root:root[data-palette="zd"]:not([data-navmini], [data-simple]) .mnav a { min-height: 0; padding: 8px 8px; border-radius: 4px; font-size: 13px; line-height: 20px; font-weight: 400; color: var(--muted); box-shadow: none; background: none; }
 :root:root:root[data-palette="zd"]:not([data-navmini], [data-simple]) .mnav .mtop > a { padding-left: 12px; color: var(--fg); font-weight: 500; }
@@ -207,11 +207,11 @@
   border-radius: 4px; color: var(--muted); text-decoration: none; box-sizing: border-box; }
 .zk .zn-row > .nm { overflow-wrap: anywhere; padding-block: 6px; }
 .zk .zn-row:hover { background: color-mix(in oklab, var(--fg) 6%, transparent); color: var(--fg); }
-.zk .zn-row.on { background: var(--surface); color: var(--fg); font-weight: 500; box-shadow: inset 0 0 0 1px var(--line); }
+.zk .zn-row.on { background: var(--accent-soft); color: var(--fg); font-weight: 500; box-shadow: inset 0 0 0 1px var(--accent); }
 .zk .zn-row.soon { color: color-mix(in oklab, var(--muted) 70%, var(--soft)); cursor: default; }
 .zk .zn-row.soon:hover { background: none; }
 .zk .zn-top { grid-template-columns: 16px minmax(0, 1fr); padding-left: 12px; color: var(--fg); font-weight: 600; border-radius: var(--radius); }
-.zk .zn-top.on { font-weight: 600; background: var(--soft); }
+.zk .zn-top.on { font-weight: 600; background: var(--accent-soft); box-shadow: inset 0 0 0 1px var(--accent); }
 .zk .zn-top > svg { width: 16px; height: 16px; color: var(--muted); }
 .zk .zn-tail { display: flex; align-items: center; gap: var(--sp-2); color: var(--muted); font-size: var(--fs-xs); line-height: 16px; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .zk .zn-t-bad { color: var(--bad); font-weight: 600; } .zk .zn-t-warn { color: var(--warn); font-weight: 600; } .zk .zn-t-ok { color: var(--ok); font-weight: 600; }
@@ -572,12 +572,12 @@
 .zm-add > .input { width: 100%; min-width: 0; }
 .zd-best { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--sp-2); padding: var(--sp-3); }
 .zd-bc { display: grid; gap: var(--sp-1); align-content: start; padding: 12px var(--sp-3); border-radius: var(--radius); border: 1px solid var(--line); min-width: 0; }
-.zd-bc.top { border-color: var(--ok-fill); background: var(--ok-soft); }
+.zd-bc.first { border-color: var(--ok-fill); background: var(--ok-soft); }
 .zd-bc > b { font-size: var(--fs-sm); line-height: 20px; font-weight: 600; overflow-wrap: anywhere; }
 .zd-ms { font-family: var(--head); font-weight: 700; font-size: var(--fs-xl); line-height: 28px; font-variant-numeric: tabular-nums; }
-.zd-bc.top .zd-ms { color: var(--ok); }
+.zd-bc.first .zd-ms { color: var(--ok); }
 .zd-bc > span { color: var(--muted); font-family: var(--mono); font-size: var(--fs-xs); line-height: 16px; }
-.zd-bc.top > span { color: var(--fg); }
+.zd-bc.first > span { color: var(--fg); }
 .zd-set { margin-top: var(--sp-2); }
 .zd-foot { display: grid; gap: var(--sp-2); padding: 12px var(--sp-3); border-top: 1px solid var(--line); }
 .zd-foot p { margin: 0; color: var(--muted); font-size: var(--fs-xs); line-height: 16px; max-width: 860px; }
@@ -780,8 +780,8 @@
   :root[data-palette="zd"] .zmon > .blk-h > .zmon-sub { display: none; }
   :root[data-palette="zd"] .zmon > .zmon-sub2 { display: block; }
 }
-.th-z { background: #07080b; } .th-z .tl { background: #12151c; padding: 4px; } .th-z i { background: #262c3a; height: 5px; }
-.th-z .acc { background: #ff6a14; width: 70%; } .th-z i.card { background: #1a1e28; height: 30px; border: 1px solid #262c3a; }
+.th-z { background: #07090f; } .th-z .tl { background: #050810; padding: 4px; } .th-z i { background: #172031; height: 5px; }
+.th-z .acc { background: #38bdf8; width: 70%; } .th-z i.card { background: #0c111c; height: 30px; border: 1px solid #172031; }
 .look-new { display: grid; position: relative; }
 .look-new > .tag.new { position: absolute; top: 8px; right: 8px; }
 
@@ -802,3 +802,37 @@
 /* an icon button is a square: as wide as it is tall in every style (K made them 28 × 34) */
 :root .btn.icon { width: var(--ctl-h); min-height: var(--ctl-h); padding: 0; flex: none; }
 :root .btn.small.icon { width: var(--ctl-hs); min-height: var(--ctl-hs); }
+:root:root:root:root[data-palette="zd"] {
+  --bg: #e8eaee; --surface: #fdfdfe; --soft: #eff1f6; --line: #b1bbcf; --fg: #1a2030; --muted: #3e4e71; --faint: #3e4e71;
+  --accent: #247ba1; --accent-ink: #005276; --accent-fg: #ffffff; --accent-soft: #e7f0f5; --sel: #247ba1; --sel-fg: #ffffff;
+  --ok: #005425; --warn: #773400; --bad: #830000; --zd-blue: #005276; --ok-fill: #1d8a57; --warn-fill: #b26b00; --bad-fill: #c42b2b;
+  --ok-soft: #e7f2ed; --warn-soft: #f6eee5; --bad-soft: #f7e8e9; --zd-blue-soft: #e7f0f5; --ex-bg: #e7f0f5; --ex-ic: #247ba1;
+  --k-side: #e8eaef; --k-active: #e7f0f5;
+  --pop: #ffffff; --pop-line: #b1bbcf; --pop-soft: #eff1f6; --pop-sel: #e7f0f5; --pop-shadow: 0 8px 24px rgba(15, 23, 42, .18);
+  --ag-surface: #e8eaef; --ag-soft: #fdfdfe; --ag-line: #b1bbcf; --ag-fg: #1a2030; --ag-muted: #3e4e71; --ag-ok: #00481a; --ag-bad: #640000; --ag-warn: #632200;
+}
+:root:root:root:root[data-palette="zd"][data-mode="dark"] {
+  --bg: #07090f; --surface: #0c111c; --soft: #121927; --line: #172031; --fg: #dae9ff; --muted: #c6d2e9; --faint: #c6d2e9;
+  --accent: #38bdf8; --accent-ink: #63e1ff; --accent-fg: #ffffff; --accent-soft: #102232; --sel: #0b77b0; --sel-fg: #ffffff;
+  --ok: #65f696; --warn: #ffd45a; --bad: #ffccc9; --zd-blue: #63e1ff; --ok-fill: #4ade80; --warn-fill: #f59f00; --bad-fill: #f87171;
+  --ok-soft: #122626; --warn-soft: #231f19; --bad-soft: #241b25; --zd-blue-soft: #102232; --ex-bg: #102232; --ex-ic: #38bdf8;
+  --k-side: #050810; --k-active: #102232; --shadow: none;
+  --pop: #1c2433; --pop-line: #344055; --pop-soft: #283040; --pop-sel: #1d3a52; --pop-shadow: 0 12px 32px rgba(0, 0, 0, .55);
+  --ag-surface: #050810; --ag-soft: #0c111c; --ag-line: #172031; --ag-fg: #dae9ff; --ag-muted: #c6d2e9; --ag-ok: #65f696; --ag-bad: #ffccc9; --ag-warn: #ffd45a;
+}
+@media (prefers-color-scheme: dark) {
+  :root:root:root:root[data-palette="zd"]:not([data-mode="light"]) {
+    --bg: #07090f; --surface: #0c111c; --soft: #121927; --line: #172031; --fg: #dae9ff; --muted: #c6d2e9; --faint: #c6d2e9;
+    --accent: #38bdf8; --accent-ink: #63e1ff; --accent-fg: #ffffff; --accent-soft: #102232; --sel: #0b77b0; --sel-fg: #ffffff;
+    --ok: #65f696; --warn: #ffd45a; --bad: #ffccc9; --zd-blue: #63e1ff; --ok-fill: #4ade80; --warn-fill: #f59f00; --bad-fill: #f87171;
+    --ok-soft: #122626; --warn-soft: #231f19; --bad-soft: #241b25; --zd-blue-soft: #102232; --ex-bg: #102232; --ex-ic: #38bdf8;
+    --k-side: #050810; --k-active: #102232; --shadow: none;
+    --pop: #1c2433; --pop-line: #344055; --pop-soft: #283040; --pop-sel: #1d3a52; --pop-shadow: 0 12px 32px rgba(0, 0, 0, .55);
+    --ag-surface: #050810; --ag-soft: #0c111c; --ag-line: #172031; --ag-fg: #dae9ff; --ag-muted: #c6d2e9; --ag-ok: #65f696; --ag-bad: #ffccc9; --ag-warn: #ffd45a;
+  }
+}
+:root[data-palette="zd"] .mnav .mpin:is(:hover, .on) { color: var(--accent-ink); }
+:root:root:root[data-palette="zd"] :is(.dd-pop, .modal), :root:root:root[data-palette="zd"][data-navmini]:not([data-simple]) .mlinks {
+  --surface: var(--pop); --soft: var(--pop-soft); --line: var(--pop-line); --accent-soft: var(--pop-sel);
+  background: var(--pop); border-color: var(--pop-line); box-shadow: var(--pop-shadow);
+}

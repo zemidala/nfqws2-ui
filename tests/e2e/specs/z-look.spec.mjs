@@ -22,12 +22,12 @@ for (const mode of ['light', 'dark']) {
     console.log(mode, JSON.stringify(r));
     expect(r.sans).toContain('Golos Text');
     expect(r.h1).toContain('Geologica');
-    expect(r.bg).toBe(mode === 'dark' ? 'rgb(7, 8, 11)' : 'rgb(245, 246, 249)');
+    expect(r.bg).toBe(mode === 'dark' ? 'rgb(7, 9, 15)' : 'rgb(232, 234, 238)');
     // the menu, local/design/bbb.html: the open page is a step of the fill, not bold, no bar; a section is an orange
     // tick and 15 px text over 13 px items
-    expect(r.on.shadow).toMatch(/ 0px 0px 0px 1px inset$/);
+    expect(r.on.shadow).toBe(mode === 'dark' ? 'rgb(56, 189, 248) 0px 0px 0px 1px inset' : 'rgb(36, 123, 161) 0px 0px 0px 1px inset');
     expect(r.on.weight).toBe('600');
-    expect(r.on.bg).toBe(mode === 'dark' ? 'rgb(26, 30, 40)' : 'rgb(235, 238, 245)');
+    expect(r.on.bg).toBe(mode === 'dark' ? 'rgb(16, 34, 50)' : 'rgb(231, 240, 245)');
     expect(r.head).toEqual({ size: '13px', weight: '600', tick: 'none', item: '13px' });
     expect(r.tiles).toBeGreaterThan(3);
   });

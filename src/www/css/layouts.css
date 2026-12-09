@@ -249,7 +249,7 @@ details.dns-more-panel > summary { cursor: pointer; color: var(--accent-ink); }
 .dnsx-prog { height: 6px; border-radius: 3px; background: var(--soft); overflow: hidden; } .dnsx-prog i { display: block; height: 100%; background: var(--accent); transition: width .3s; }
 .dnsx-best { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
 .dnsx-tile { display: grid; gap: 4px; padding: 12px 16px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--soft); }
-.dnsx-tile.top { border-color: var(--accent); }
+.dnsx-tile.first { border-color: var(--accent); }
 .dnsx-tile .big { font-size: var(--fs-xl); font-weight: 600; }
 .dnsx-tile > .btn { justify-self: start; margin-top: 4px; grid-column: 1; }
 .dnsset-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 12px; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }

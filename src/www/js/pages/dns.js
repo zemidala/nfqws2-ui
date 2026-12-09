@@ -210,7 +210,7 @@ async function viewDns(main) {
       : 'Поставить сервер отсюда можно на Keenetic и на OpenWrt; на этом роутере — вручную, в его настройках DNS.');
     modal(`Поставить ${r.name} в роутер`, h('div', { class: 'stack modal-b' }, h('p', { text })), null);
   }
-  const tilesOf = (best) => h('div', { class: 'dnsx-best' }, best.map((r, i) => h('div', { class: 'dnsx-tile' + (i ? '' : ' top') },
+  const tilesOf = (best) => h('div', { class: 'dnsx-best' }, best.map((r, i) => h('div', { class: 'dnsx-tile' + (i ? '' : ' first') },
     h('b', { text: r.name }), h('span', { class: 'big num', text: bestMs(r) + ' мс' }), h('span', { class: 'sm muted', text: `${bestHow(r)} · ${r.ip || 'по имени'}` }),
     r.ip ? btn('Поставить в роутер', () => (canSet(r) ? setDialog(r) : whyDialog(r)), 'small' + (i ? '' : ' primary')) : null, r.ip && !i ? newTag('dns:set') : null)));
   const canSet = (r) => !!r.ip && !r.mine && (info?.kind === 'keenetic' ? !!(r.dot_name || r.doh_url) : info?.kind === 'openwrt' ? !!r.doh_url : false);
@@ -450,7 +450,7 @@ async function viewDns(main) {
     const fake = (q.sites || []).some((v) => v.router.st === 'fake');
     return h('section', { class: 'zy-box' }, h('div', { class: 'zy-h' }, h('h2', { text: 'Быстрее всех у вас' }),
       h('span', { text: fake ? 'без перехвата и подмены, поставьте один из них в роутер' : 'без перехвата и подмены, если понадобится сменить DNS' })),
-      h('div', { class: 'zd-best' }, best.map((r, i) => h('div', { class: 'zd-bc' + (i ? '' : ' top'), 'data-key': r.name },
+      h('div', { class: 'zd-best' }, best.map((r, i) => h('div', { class: 'zd-bc' + (i ? '' : ' first'), 'data-key': r.name },
         h('b', { text: r.name }), h('div', { class: 'zd-ms', text: bestMs(r) + ' мс' }), h('span', { text: `${bestHow(r)}, ${r.ip || 'по имени'}` }),
         r.ip ? h('div', { class: 'row zd-set' }, btn('Поставить в роутер', () => (canSet(r) ? setDialog(r) : whyDialog(r)), 'small' + (i ? '' : ' primary')), i ? null : newTag('dns:set')) : null))),
       WHY[info?.why] ? h('div', { class: 'zd-foot' }, h('p', { text: WHY[info.why] })) : null);

@@ -66,7 +66,8 @@ for (const [w, hgt] of [[390, 844], [1366, 900]]) {
     const best = box(page, 'Быстрее всех у вас');
     await expect(best.locator('.zd-bc')).toHaveCount(3);
     await expect(best.locator('.zd-bc').first()).toHaveText(/Alibaba #211 мсUDP 53, 223\.6\.6\.6/);
-    await expect(best.locator('.zd-bc.top').getByRole('button', { name: 'Поставить в роутер' })).toBeVisible();
+    await expect(best.locator('.zd-bc.first').getByRole('button', { name: 'Поставить в роутер' })).toBeVisible();
+    await expect(best.locator('.zd-bc.first'), 'лучшая карточка не прилипает к верху поверх шапки').toHaveCSS('position', 'static');
     await expect(best.locator('.zd-foot')).toContainText('DNS роутера ведёт podkop');
     const sites = box(page, 'Сайты через DNS роутера');
     await expect(sites.locator('.zy-h span')).toHaveText('подмены нет');
@@ -83,7 +84,7 @@ for (const [w, hgt] of [[390, 844], [1366, 900]]) {
     } else {
       await expect(srvBox.locator('.zd-list')).toBeHidden();
       await expect(srvBox.locator('table.dnsx-tbl tbody tr.best td').first()).toHaveCSS('display', 'table-cell');
-      const [rowBg, cellBg] = await page.evaluate(() => [getComputedStyle(document.querySelector('main .zd-srv tr.best td')).backgroundColor, getComputedStyle(document.querySelector('main .zd-bc.top')).backgroundColor]);
+      const [rowBg, cellBg] = await page.evaluate(() => [getComputedStyle(document.querySelector('main .zd-srv tr.best td')).backgroundColor, getComputedStyle(document.querySelector('main .zd-bc.first')).backgroundColor]);
       expect(rowBg, 'лучший сервер в таблице — того же цвета, что его клетка «Быстрее всех»').toBe(cellBg);
       await expect(srvBox.locator('table.dnsx-tbl thead th')).toHaveCount(7);
     }
