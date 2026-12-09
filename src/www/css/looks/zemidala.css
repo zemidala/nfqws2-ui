@@ -199,7 +199,8 @@
 .tile-bars { display: flex; gap: var(--sp-1); height: 8px; margin-top: var(--sp-2); }
 .tile-bars i { flex: 1 1 0; min-width: 2px; border-radius: 2px; background: var(--ok); }
 .tile-bars i.x { background: var(--bad); }
-:root[data-palette="zd"] #side:has(> .zk) { background: var(--ag-surface); border-right: 1px solid var(--ag-line); scrollbar-width: none; }
+:root[data-palette="zd"] #side:has(> .zk) { background: var(--ag-surface); border-right: 1px solid var(--ag-line); scrollbar-width: none; overflow-x: hidden; }
+#side > .zk { min-width: calc(var(--side-w) - 1px); }
 :root[data-palette="zd"] #side:has(> .zk)::-webkit-scrollbar { display: none; }
 .zk { --surface: var(--ag-surface); --soft: var(--ag-soft); --line: var(--ag-line); --fg: var(--ag-fg); --muted: var(--ag-muted);
   display: flex; flex-direction: column; gap: var(--sp-2); min-height: 100%; padding: 12px 12px 0; box-sizing: border-box; color: var(--fg); font-size: var(--fs-sm); line-height: 20px; }
@@ -235,7 +236,7 @@
 .zk-strip i.zk-bad { background: var(--bad-fill); } .zk-strip i.zk-warn { background: var(--warn-fill); }
 .zk-strip i.zk-soon { background: none; box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--fg) 16%, transparent); }
 .zk-strip i.zk-here { background: var(--accent); }
-:root:root[data-palette="zd"] .zk > .nav-mini { position: sticky; bottom: 0; z-index: 1; display: grid; grid-template-columns: 16px minmax(0, 1fr); align-items: center; column-gap: var(--sp-2); height: 36px;
+:root:root[data-palette="zd"] .zk > .nav-mini { position: sticky; bottom: 0; z-index: 1; display: grid; grid-template-columns: 16px minmax(0, 1fr); align-items: center; column-gap: var(--sp-2); height: 37px; width: auto;
   margin: auto -12px 0; padding: 0 24px; border: 0; border-top: 1px solid var(--line); border-radius: 0; background: var(--surface); color: var(--muted); font: inherit; text-align: left; cursor: pointer; }
 :root:root[data-palette="zd"] .zk > .nav-mini:hover { color: var(--fg); background: var(--surface); }
 .zk > .nav-mini svg { width: 16px; height: 16px; }
@@ -838,4 +839,11 @@
 :root:root:root[data-palette="zd"] :is(.dd-pop, .modal), :root:root:root[data-palette="zd"][data-navmini]:not([data-simple]) .mlinks {
   --surface: var(--pop); --soft: var(--pop-soft); --line: var(--pop-line); --accent-soft: var(--pop-sel);
   background: var(--pop); border-color: var(--pop-line); box-shadow: var(--pop-shadow);
+}
+@media (min-width: 1100px) {
+  :root:root:root[data-palette="zd"][data-navmini][data-layout="menu"]:not([data-simple]) .mnav { display: flex; flex-direction: column; min-height: 100%; padding-bottom: 0; }
+  :root:root:root[data-palette="zd"][data-navmini][data-layout="menu"]:not([data-simple]) .mnav > .nav-mini {
+    min-height: 37px; height: 37px; margin: auto 0 0 !important; padding: 0 0 0 24px !important; justify-content: flex-start; border-top: 1px solid var(--line); color: var(--muted); }
+  :root:root:root[data-palette="zd"][data-navmini][data-layout="menu"]:not([data-simple]) .mnav > .nav-mini:hover { color: var(--fg); background: var(--soft); }
+  :root:root:root[data-palette="zd"][data-navmini][data-layout="menu"]:not([data-simple]) .mnav > .nav-mini svg { width: 16px; height: 16px; }
 }

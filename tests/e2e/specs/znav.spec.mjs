@@ -69,10 +69,25 @@ test('Z, меню: модули, отметки, текущий раздел о�
   const side = await page.locator('#side').evaluate((s) => s.scrollHeight - s.clientHeight);
   expect(side, 'меню помещается по высоте').toBeLessThanOrEqual(0);
   const mini = await page.locator('#side .zk > .nav-mini').evaluate((b) => { const s = b.closest('#side').getBoundingClientRect(), r = b.getBoundingClientRect(), cs = getComputedStyle(b);
-    return { gap: Math.round(s.bottom - r.bottom), h: Math.round(r.height), fs: cs.fontSize, color: cs.color, muted: getComputedStyle(b.closest('.zk')).getPropertyValue('--muted').trim() }; });
+    return { gap: Math.round(s.bottom - r.bottom), h: Math.round(r.height), w: r.width, sw: b.closest('#side').clientWidth, fs: cs.fontSize, color: cs.color, muted: getComputedStyle(b.closest('.zk')).getPropertyValue('--muted').trim() }; });
   expect(mini.gap, '«Свернуть меню» у нижнего края').toBeLessThanOrEqual(1);
-  expect(mini.h).toBe(36);
+  expect(mini.h).toBe(37);
+  expect(mini.w, '«Свернуть меню» во всю ширину меню, до правой границы').toBe(mini.sw);
   expect(mini.fs).toBe('13px');
+  const toggle = () => page.locator('#side .nav-mini').evaluate((b) => { const s = b.closest('#side').getBoundingClientRect(), r = b.getBoundingClientRect(), i = b.querySelector('svg').getBoundingClientRect();
+    return { gap: s.bottom - r.bottom, ic: [i.left - s.left, s.bottom - i.top, i.width], path: b.querySelector('svg').innerHTML, label: b.getAttribute('aria-label') }; });
+  const open = await toggle();
+  expect(open.path, 'значок — три полоски, не стрелка').toContain('M4 6h16M4 12h16M4 18h16');
+  await page.locator('#side .nav-mini').click();
+  await page.waitForTimeout(400);
+  const folded = await toggle();
+  expect(folded.label).toBe('Развернуть меню');
+  expect(folded.gap, '«Развернуть меню» в полоске у нижнего края').toBeLessThanOrEqual(1);
+  expect(folded.ic, 'значок на том же месте в обоих состояниях').toEqual(open.ic);
+  expect(folded.ic.every(Number.isInteger), 'значок на целых пикселях').toBe(true);
+  await page.locator('#side .nav-mini').click();
+  await page.waitForTimeout(400);
+  await expect(page.locator('#side .zk')).toHaveCount(1);
   for (const mode of ['dark', 'light']) {
     await page.evaluate((m) => { document.documentElement.dataset.mode = m; }, mode);
     await page.waitForTimeout(150);

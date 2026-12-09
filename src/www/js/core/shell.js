@@ -243,7 +243,7 @@ function menuNav() {
         : soonItem(id))))),
   // свернуть меню в полоску значков — как «Скрыть меню» у Keenetic; только на широком экране
   h('button', { type: 'button', class: 'nav-mini', title: mini ? 'Развернуть меню' : 'Свернуть меню в полоску значков — больше места под страницу', 'aria-label': mini ? 'Развернуть меню' : 'Свернуть меню',
-    onclick: () => { setLook({ navmini: !mini }); placeSide(); } }, icon(mini ? 'menu' : 'back'), h('span', { class: 'nh-t', text: 'Свернуть меню' })));
+    onclick: () => { setLook({ navmini: !mini }); placeSide(); } }, icon(mini ? 'menu' : 'back'), h('span', { class: 'nh-t', text: mini ? 'Развернуть меню' : 'Свернуть меню' })));
 }
 
 function zNavMark(id) {
@@ -295,7 +295,7 @@ function zMenuNav(menu, cur, pins) {
     topIds.map((id) => h('a', { href: PAGES[id][0], 'data-pages': id, class: 'zn-row zn-top' + (isOn(id) ? ' on' : '') }, icon('dash'), h('span', { class: 'nm', text: PAGES[id][1] }))),
     menu.slice(1).map(card),
     h('button', { type: 'button', class: 'nav-mini', title: 'Свернуть меню в полоску значков — больше места под страницу', 'aria-label': 'Свернуть меню',
-      onclick: () => { setLook({ navmini: true }); placeSide(); } }, icon('back'), h('span', { class: 'nh-t', text: 'Свернуть меню' })));
+      onclick: () => { setLook({ navmini: true }); placeSide(); } }, icon('menu'), h('span', { class: 'nh-t', text: 'Свернуть меню' })));
 }
 
 // Пункт для ещё не сделанной страницы: виден, но не нажимается
