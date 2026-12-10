@@ -194,7 +194,7 @@ function zPickHist(main, all, bare) {
   }
   draw();
   main.append(head, verdict, tiles,
-    zSnap(h('section', { class: 'zy-box ph-box' },
+    zSnap(h('section', { class: 'zy-box ph-box z-fit' },
       h('div', { class: 'zy-h' }, h('h2', { text: `Сайты, ${sites.length}` })),
       h('div', { class: 'ph-tools' }, search, h('span', { class: 'grow' }),
         btn('Очистить всё', async () => { if (await ask('Удалить всю историю подборов? На профили и конфиг это не влияет.', 'Удалить всё', 'danger', 'trash') && await guarded(() => api('picks_delete', {}), 'История очищена')) route(true); }, 'small danger', 'trash')),
@@ -262,7 +262,7 @@ function zPickHistSite(main, host, runs, bare) {
     : h('p', { class: 'muted ph-empty', text: 'Ни одна стратегия этот сайт пока не открыла.' });
   const runLamp = (x) => phLamp(x.ok && x.ok === x.tries ? 'ok' : x.ok ? 'warn' : 'bad', x.ok && x.ok === x.tries ? 'Открыла сайт при каждом повторе' : x.ok ? 'Открыла не при каждом повторе' : 'Не открыла сайт');
   main.append(head, verdict, tiles,
-    h('section', { class: 'zy-box ph-box' }, h('div', { class: 'zy-h' }, h('h2', { text: `Что работало, ${list.length}` }), newTag('phist:share')), worked),
+    h('section', { class: 'zy-box ph-box z-fit' }, h('div', { class: 'zy-h' }, h('h2', { text: `Что работало, ${list.length}` }), newTag('phist:share')), worked),
     h('section', { class: 'zy-box ph-box' }, h('div', { class: 'zy-h' }, h('h2', { text: `Запуски, ${runs.length}` })),
       h('div', { class: 'ph-runlist' }, runs.map((e) => h('details', { class: 'ph-run' },
         h('summary', {}, phLamp(phKind(e), PH_RUN[phKind(e)][0].toUpperCase() + PH_RUN[phKind(e)].slice(1)), h('span', { class: 'date', text: fmtDate(e.ts) }),

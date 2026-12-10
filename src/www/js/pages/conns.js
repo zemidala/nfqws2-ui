@@ -267,7 +267,7 @@ async function viewConns(main) {
       h('b', { class: top(f) ? null : 'mono', text: top(f) || f.dst }), st(f),
       h('span', {}, top(f) ? h('span', { class: 'zc-ip', text: f.dst + ', ' }) : '', `${f.proto.toUpperCase()} ${f.dport}, ${kb(f.ob)} / ${kb(f.rb)}`), act(f))));
     const moreRow = rows.length > shown.length ? h('div', { class: 'zc-more' }, btn(`Ещё ${nfl(rows.length - shown.length)}`, () => { more = true; draw(s); }, 'small')) : null;
-    const box = h('section', { class: 'zy-box zc-box' },
+    const box = h('section', { class: 'zy-box zc-box z-fit' },
       h('div', { class: 'zy-h' }, h('h2', { text: `Соединения ${dev || s.ip}, ${flows.length}` }),
         h('span', { text: s.running ? 'запись идёт' : [dev ? s.ip : '', s.finished ? fmtDate(s.finished) : ''].filter(Boolean).join(', ') })),
       ...[flows.length ? keyed(tbl, 'tbl') : null, flows.length ? keyed(list, 'list') : null, keyed(moreRow, 'more'), pcapBox ? keyed(h('div', { class: 'zc-foot' }, pcapBox), 'pcap') : null].filter(Boolean));

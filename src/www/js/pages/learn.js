@@ -31,7 +31,6 @@ async function learnPin(it) {
   go('#/settings/p1');
 }
 
-// learn profiles that get none of their connections, or not all of them: [title, text, profiles above]
 function learnStarved() {
   return (S.state.profiles || []).filter((p) => p.desync.some((d) => d.fn === 'learn') && profShadowed(p)).map((p) => {
     if (!p.starved?.length) {
@@ -135,7 +134,6 @@ async function viewLearn(main) {
   const t = setInterval(() => { if (!out.isConnected) { clearInterval(t); return; } load(); }, 60000);
 }
 
-// ============ Z: «Что выучил роутер» (mockup local/design/learn-v1.html, variant А) ============
 
 const LN_CAT = {
   ok: ['ok', 'открывается'],
@@ -155,7 +153,7 @@ const lnKind = (s) => s.ok > 0 && s.fail > 0 ? 'warn' : s.ok > 0 ? 'ok' : s.fail
 const lnNum = (x) => String(Math.round(x * 10) / 10).replace('.', ',');
 const lnPct = (x) => Math.round(x * 100);
 const lnDay = (t) => fmtDate(t).slice(0, 5);
-const lnIsIp = (host) => /^[0-9.:]+$/.test(host);
+const lnIsIp = (host) => /^[0-9.]+$/.test(host) || (host.includes(':') && /^[0-9a-f:.]+$/i.test(host));
 function lnCat(it) {
   const c = learnCur(it);
   if (!it.strategies.some(lnTried)) return 'new';
@@ -166,19 +164,6 @@ function lnCat(it) {
 const lnBar = (x) => h('span', { class: 'lbar' }, h('i', { class: x >= 0.7 ? '' : x >= 0.45 ? 'mid' : 'low', style: `width:${lnPct(x)}%` }));
 const lnLink = (i, cls = 'small') => h('a', { class: 'btn ' + cls, href: '#/settings/p' + i }, icon('chev'), h('btn-l', {}, `Профиль #${i}`));
 
-// the box of the sites table is as tall as the screen: its rows scroll inside, the search, the head and the legend stay
-function lnFit(box) {
-  if (!box.isConnected) return;
-  const top = document.querySelector('header.top'), bot = document.querySelector('nav.bottom');
-  const tH = top && ['sticky', 'fixed'].includes(getComputedStyle(top).position) ? Math.ceil(top.getBoundingClientRect().height) : 0;
-  const bH = bot && getComputedStyle(bot).display !== 'none' ? Math.ceil(bot.getBoundingClientRect().height) : 0;
-  box.style.height = Math.max(400, Math.floor((innerHeight - tH - bH - 32) / 2) * 2) + 'px';
-  // the scrollbar runs along the rows only, not along the stuck table head
-  const sc = box.querySelector(':scope > .scroll'), th = sc?.querySelector('thead');
-  sc?.style.setProperty('--thead-h', (th && getComputedStyle(th).display !== 'none' ? Math.round(th.getBoundingClientRect().height) : 0) + 'px');
-}
-
-// a place in the page for blocks that are drawn again on refresh: they go straight into the page (its gaps stay), the table box stays put
 const lnSlot = () => {
   const a = document.createComment('');
   let cur = [];
@@ -192,7 +177,7 @@ async function zViewLearn(main) {
   const scroll = h('div', { class: 'scroll' }, h('table', { class: 'tbl ph-tbl' },
     h('thead', {}, h('tr', {}, h('th'), h('th', { text: 'Сайт' }), h('th', { text: 'Стратегии' }), h('th', { text: 'Последняя запись' }), h('th', { class: 'wide', text: 'Сейчас' }), h('th'))), body));
   const boxTitle = h('h2', { text: 'Сайты' });
-  const tableBox = h('section', { class: 'zy-box ph-box ln-fit' },
+  const tableBox = h('section', { class: 'zy-box ph-box z-fit z-fill' },
     h('div', { class: 'zy-h' }, boxTitle),
     h('div', { class: 'ph-tools' }, search, h('span', { class: 'grow' }), btn('Забыть всё', () => forget(null), 'small danger', 'trash')),
     scroll,
@@ -203,8 +188,6 @@ async function zViewLearn(main) {
   main.append(h('div', { class: 'vh' }, h('h1', { text: 'Что выучил роутер' })), vdBox.a, sharesBox.a, tilesBox.a, emptyBox.a, zSnap(tableBox, '.ph-runs, .lbar, .ln-site'), howBox.a);
   tableBox.hidden = true;
   vdBox.replaceChildren(skel(1, 3));
-  const fit = () => { if (!main.isConnected) { removeEventListener('resize', fit); return; } if (!tableBox.hidden) lnFit(tableBox); };
-  addEventListener('resize', fit);
 
   let data = null, items = [];
 
@@ -229,7 +212,6 @@ async function zViewLearn(main) {
         h('span', { class: 'sm muted grow', text: `«Закрепить» — отдельный профиль только для ${it.host} с этой стратегией, как «Применить» в подборе.` }))));
   }
 
-  // unfolding inserts or removes the row under it: the table is not drawn again, the scroll and the focus stay
   function toggle(it, tr, b) {
     const k = it.key + ':' + it.host;
     if (LEARN_OPEN.has(k)) { LEARN_OPEN.delete(k); if (tr.nextElementSibling?.classList.contains('lmore')) tr.nextElementSibling.remove(); }
@@ -268,7 +250,6 @@ async function zViewLearn(main) {
     const q = search.value.trim().toLowerCase();
     const order = { none: 0, fail: 1, ok: 2, new: 3 };
     const list = items.filter((it) => !q || it.host.includes(q)).sort((a, b) => order[a.cat] - order[b.cat] || b.lastT - a.lastT || a.host.localeCompare(b.host));
-    // a refresh keeps the focused button of the row (the scroll box is the same element and keeps its place)
     const f = document.activeElement, fHost = body.contains(f) ? f.closest('tr')?.querySelector('.lex')?.dataset.host : null;
     const fIdx = fHost ? [...f.closest('tr').querySelectorAll('button, a')].indexOf(f) : -1;
     body.replaceChildren(...(list.length ? list.flatMap(row) : [h('tr', {}, h('td', { colspan: 6, class: 'muted', text: 'Ничего не найдено.' }))]));
@@ -281,7 +262,6 @@ async function zViewLearn(main) {
     items.forEach((it) => { it.cat = lnCat(it); it.lastT = Math.max(0, ...it.strategies.map((s) => s.last || 0)); });
     const T = data.updated || routerNow();
     const starved = learnStarved();
-    // the profile the page is about: the one with the most sites
     const cnt = new Map();
     items.forEach((it) => cnt.set(it.profile, (cnt.get(it.profile) || 0) + 1));
     const pn = [...cnt.entries()].filter(([n]) => n).sort((a, b) => b[1] - a[1])[0]?.[0] || null;
@@ -314,21 +294,23 @@ async function zViewLearn(main) {
       return;
     }
 
-    // verdict: does learning get its connections, then sites no strategy opens, then how long it has been quiet
     const none = by('none').sort((a, b) => b.lastT - a.lastT);
     const lastT = Math.max(...items.map((x) => x.lastT));
-    const quiet = Math.floor((T - lastT) / 86400);
+    const quiet = lastT ? Math.floor((T - lastT) / 86400) : 0;
+    const noneNs = new Set(none.map((x) => x.strategies.length));
+    const noneWho = none.length > 3 ? plural(none.length, 'сайт', 'сайта', 'сайтов')
+      : none.length > 1 ? none.slice(0, -1).map((x) => x.host).join(', ') + ' и ' + none.at(-1).host : none[0]?.host;
+    const noneBy = noneNs.size === 1 ? `ни одна из ${[...noneNs][0]} стратегий` : 'ни одна стратегия';
     const q = quiet >= 3 ? ` Последняя запись — ${lnDay(lastT)}, ${plural(quiet, 'день', 'дня', 'дней')} обучение ничего не записывало.` : '';
     const eye = pn ? `Профиль #${pn}, ${nSites}` : nSites;
     const st = starved.find((x) => x.p.index === pn) || starved[0];
     const vd = st ? zCheckVerdict('warn', st.p.index === pn ? eye : `Профиль #${st.p.index}`, `Обучение не получает ${st.kinds}`, st.text + q, st.by.map((i) => lnLink(i)))
-      : none.length ? zCheckVerdict('bad', eye, `${none.map((x) => x.host).join(' и ')} не ${none.length > 1 ? 'открывают' : 'открывает'} ни одна из ${strats.length} стратегий`,
+      : none.length ? zCheckVerdict('bad', eye, `${noneWho} не открывает ${noneBy}`,
         `Роутер перепробовал все стратегии профиля, удач нет. Обучение будет крутить их дальше, но сайту нужна другая стратегия — её найдёт подбор${none.length > 1 ? ': кнопка «Подобрать» — в строке каждого сайта' : ''}.${q}`,
         none.length === 1 && !lnIsIp(none[0].host) ? [h('a', { class: 'btn primary', href: pickHref(none[0].host) }, icon('play'), h('btn-l', {}, 'Подобрать'))] : [])
       : zCheckVerdict(quiet >= 3 ? 'warn' : 'ok', pn ? `Профиль #${pn}` : nSites, quiet >= 3 ? `Обучение ${plural(quiet, 'день', 'дня', 'дней')} ничего не записывало` : 'Обучение работает', q.trim() || null, []);
     vdBox.replaceChildren(vd, ...starved.filter((x) => x !== st).map((x) => notice('warn', x.title, x.text)));
 
-    // per strategy of the page's profile: totals over its sites
     const tot = strats.map((s) => {
       let ok = 0, fail = 0, on = 0, last = 0;
       mine.forEach((it) => { const x = it.strategies.find((y) => y.n === s.n); if (x) { ok += x.ok; fail += x.fail; last = Math.max(last, x.last || 0); } if (it.cur === s.n) on++; });
@@ -350,16 +332,14 @@ async function zViewLearn(main) {
           : [h('i', { class: 'skip', title: 'Ни одной удачи не записано' })]),
       tile('', pn ? `Стратегии профиля #${pn}` : 'Стратегии', String(strats.length), most ? `больше всего на ${most.n}-й — ${plural(most.on, 'сайт', 'сайта', 'сайтов')}` : '',
         tot.map((s) => h('i', { class: lnKind(s), title: `${s.n}. ${s.name}: стоит у ${plural(s.on, 'сайта', 'сайтов', 'сайтов')}, удач ${lnNum(s.ok)}, неудач ${lnNum(s.fail)}` }))),
-      tile(quiet >= 3 ? 'warn' : '', 'Последняя запись', lnDay(lastT), `${quiet >= 1 ? plural(quiet, 'день', 'дня', 'дней') + ' назад' : 'сегодня'}, у каждой стратегии своя`,
+      tile(quiet >= 3 ? 'warn' : '', 'Последняя запись', lastT ? lnDay(lastT) : '—', lastT ? `${quiet >= 1 ? plural(quiet, 'день', 'дня', 'дней') + ' назад' : 'сегодня'}, у каждой стратегии своя` : 'записей пока нет',
         tot.map((s) => h('i', { class: !s.last ? 'skip' : T - s.last < 3 * 86400 ? 'ok' : 'bad', title: `${s.n}. ${s.name}: ${s.last ? 'последняя запись ' + fmtDate(s.last) : 'записей нет'}` })))), '.ph-runs'));
 
     emptyBox.replaceChildren();
     boxTitle.textContent = `Сайты, ${items.length}`;
     tableBox.hidden = false;
     drawRows();
-    lnFit(tableBox);
 
-    // «Как работает»: the learn parameters of the profile in words (defaults as in nfqws2: fails 3, time 60, retrans 3)
     const lp = Object.fromEntries(((P?.desync || []).find((d) => d.fn === 'learn')?.params || '').split(':').filter(Boolean).map((x) => x.split('=')));
     const fails = Number(lp.fails) || 3, time = Number(lp.time) || 60, retrans = Number(lp.retrans) || 3, nld = Number(lp.nld) || 0;
     const line = (label, main2, small) => h('div', { class: 'cf-line top' }, h('span', { class: 'cf-lbl au', text: label }), h('div', { class: 'au-set grow' }, h('span', {}, ...[].concat(main2)), small ? h('small', {}, ...[].concat(small)) : null));

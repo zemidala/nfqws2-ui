@@ -79,6 +79,8 @@ main { container: main / inline-size; }   /* at every width: the narrow-table ru
 ::-webkit-scrollbar-thumb { background: var(--sb-thumb); border-radius: 6px; border: 2px solid var(--sb-track); }
 ::-webkit-scrollbar-thumb:hover, ::-webkit-scrollbar-thumb:active { background: var(--accent); }
 ::-webkit-scrollbar-button { display: none; }
+.thd::-webkit-scrollbar-track { margin-top: var(--thead-h, 0px); }
+.thd::-webkit-scrollbar { background: linear-gradient(var(--thead-bg, transparent) calc(var(--thead-h, 0px) - 1px), var(--line) 0 var(--thead-h, 0px), transparent 0); }
 .subtabs::-webkit-scrollbar { display: none; }
 /* the menu scrolls on its own (it stays in place while the page scrolls), but its bar shows only under the pointer —
    otherwise two bars stand on screen at once */

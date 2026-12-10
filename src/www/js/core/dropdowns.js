@@ -89,13 +89,40 @@ function markWraps() {
     }
   }
 }
+function markTheads() {
+  for (const t of document.querySelectorAll('main table')) {
+    const sc = t.parentElement, th = t.querySelector(':scope > thead > tr > th');
+    if (!sc) continue;
+    const on = !!th && !!t.offsetParent && /(auto|scroll)/.test(getComputedStyle(sc).overflowY) && getComputedStyle(th).position === 'sticky';
+    if (sc.classList.contains('thd') !== on) sc.classList.toggle('thd', on);
+    const hh = on ? Math.round(t.tHead.getBoundingClientRect().height) + 'px' : '';
+    if (sc.style.getPropertyValue('--thead-h') !== hh) hh ? sc.style.setProperty('--thead-h', hh) : sc.style.removeProperty('--thead-h');
+    const bg = on ? getComputedStyle(th).backgroundColor : '';
+    if (sc.style.getPropertyValue('--thead-bg') !== bg) bg ? sc.style.setProperty('--thead-bg', bg) : sc.style.removeProperty('--thead-bg');
+  }
+}
+function fitBoxes() {
+  if (!document.querySelector('main .z-fit')) return;
+  const top = document.querySelector('header.top'), bot = document.querySelector('nav.bottom');
+  const tH = top && ['sticky', 'fixed'].includes(getComputedStyle(top).position) ? Math.ceil(top.getBoundingClientRect().height) : 0;
+  const bH = bot && getComputedStyle(bot).display !== 'none' ? Math.ceil(bot.getBoundingClientRect().height) : 0;
+  const max = Math.max(400, Math.floor((innerHeight - tH - bH - 32) / 2) * 2) + 'px';
+  const root = document.documentElement.style;
+  if (root.getPropertyValue('--fit-h') !== max) root.setProperty('--fit-h', max);
+}
 let cardQueued = false;
 new MutationObserver(() => {
   if (cardQueued) return;
   cardQueued = true;
-  requestAnimationFrame(() => { cardQueued = false; document.querySelectorAll('table.tbl').forEach(cardTable); markWraps(); });
+  requestAnimationFrame(() => { cardQueued = false; document.querySelectorAll('table.tbl').forEach(cardTable); fitBoxes(); markWraps(); markTheads(); });
 }).observe(document.documentElement, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['hidden', 'open'] });   // a block shown later is measured too; text changed in place (morph) too
-addEventListener('resize', () => requestAnimationFrame(markWraps));
+let fitQueued = false;
+new MutationObserver((ms) => {
+  if (fitQueued || !ms.some((m) => m.target.classList?.contains('scroll'))) return;
+  fitQueued = true;
+  requestAnimationFrame(() => { fitQueued = false; markTheads(); });
+}).observe(document.documentElement, { subtree: true, attributes: true, attributeFilter: ['class', 'style'] });
+addEventListener('resize', () => requestAnimationFrame(() => { fitBoxes(); markWraps(); markTheads(); }));
 
 function ddShow(sel) {
   ddClose();

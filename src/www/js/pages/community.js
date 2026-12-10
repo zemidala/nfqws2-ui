@@ -382,7 +382,7 @@ async function zViewCommunity(main) {
     const check = ok && items.length ? h('section', { class: 'zy-box cm-box' }, h('div', { class: 'zy-h' }, h('h2', { text: 'Проверить на своём сайте' })),
       h('div', { class: 'cm-row' }, site, btn('Проверить все на сайте', () => test(null), 'primary', 'play')),
       h('p', { class: 'cm-note', text: 'Подбор только по стратегиям из базы — до восьми, сначала открывавшие этот сайт или его сеть. Ваш трафик не затрагивается.' })) : null;
-    const table = (title, list) => h('section', { class: 'zy-box cm-box' }, h('div', { class: 'zy-h' }, h('h2', { text: `${title}, ${list.length}` })),
+    const table = (title, list) => h('section', { class: 'zy-box cm-box z-fit' }, h('div', { class: 'zy-h' }, h('h2', { text: `${title}, ${list.length}` })),
       h('div', { class: 'scroll' }, h('table', { class: 'tbl cm-tbl' },
         h('thead', {}, h('tr', {}, h('th'), h('th', { text: 'Стратегия' }), h('th', { class: 'wide', text: 'Где работала' }), h('th', { text: 'Отметки' }), h('th', { text: 'Последний раз' }), h('th'))),
         h('tbody', {}, list.map((x) => {

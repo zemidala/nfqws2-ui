@@ -154,7 +154,7 @@ function zViewAuto(main, a, c) {
   const legend = h('div', { class: 'au-legend' }, [['info', 'запущен подбор'], ['ok', 'найдена или применена'], ['warn', 'откачена или не применилась'], ['bad', 'стратегия не нашлась'], ['skip', 'пропущен']]
     .map(([k, t]) => h('span', {}, h('i', { class: 'zlamp ' + k }), t)));
   const rest = (e) => e.kind === 'start' ? null : AU_CUT[e.kind] && e.text.startsWith(AU_CUT[e.kind]) ? e.text.slice(AU_CUT[e.kind].length) : e.text;
-  const journal = h('section', { class: 'zy-box au-box' },
+  const journal = h('section', { class: 'zy-box au-box z-fit' },
     h('div', { class: 'zy-h' }, h('h2', { text: a.log.length ? `Журнал, ${a.log.length}` : 'Журнал' }),
       a.log.length ? btn('Очистить', async () => { if (await guarded(() => api('auto_clear'))) route(true); }, 'small ghost') : null),
     a.queue.length ? h('div', { class: 'au-q' }, h('span', { text: 'В очереди' }), a.queue.map((q) => h('span', { class: 'mono', text: q }))) : null,

@@ -32,16 +32,16 @@ for (const [w, hh] of SIZES) {
     await page.setViewportSize({ width: w, height: hh });
     await mock(page, { starved: false });
     await app.open('#/tests/learn', { variant: 'z', mode: 'dark' });
-    const box = page.locator('.ph-box.ln-fit');
+    const box = page.locator('.ph-box.z-fit');
     await expect(box).toBeVisible();
-    await expect(page.locator('.ln-fit tbody tr:not(.lmore)')).toHaveCount(LEARN.items.length);
+    await expect(page.locator('.z-fit tbody tr:not(.lmore)')).toHaveCount(LEARN.items.length);
     // as a person scrolls to it: the box right under the header bar
     await page.evaluate(() => {
       const top = document.querySelector('header.top'), tH = top && ['sticky', 'fixed'].includes(getComputedStyle(top).position) ? top.getBoundingClientRect().height : 0;
-      scrollTo({ top: scrollY + document.querySelector('.ln-fit').getBoundingClientRect().top - tH - 16, behavior: 'instant' });
+      scrollTo({ top: scrollY + document.querySelector('.z-fit').getBoundingClientRect().top - tH - 16, behavior: 'instant' });
     });
     const m = await page.evaluate(() => {
-      const b = document.querySelector('.ln-fit'), sc = b.querySelector(':scope > .scroll'), r = b.getBoundingClientRect();
+      const b = document.querySelector('.z-fit'), sc = b.querySelector(':scope > .scroll'), r = b.getBoundingClientRect();
       const bot = document.querySelector('nav.bottom');
       const bH = bot && getComputedStyle(bot).display !== 'none' ? bot.getBoundingClientRect().height : 0;
       const th = b.querySelector('thead th:nth-child(2)'), foot = b.querySelector('.zy-foot');
@@ -51,8 +51,11 @@ for (const [w, hh] of SIZES) {
       return { h: r.height, top: r.top, bottom: r.bottom, vh: innerHeight - bH, inner: sc.scrollHeight - sc.clientHeight, st: sc.scrollTop,
         thMoved: Math.abs(thTop2 - thTop), footIn: foot.getBoundingClientRect().bottom <= r.bottom + 0.5,
         frac: [r.height, r.top % 1].some((x) => x % 1 !== 0), wide: document.documentElement.scrollWidth - document.documentElement.clientWidth,
-        side: sc.scrollWidth - sc.clientWidth };
+        side: sc.scrollWidth - sc.clientWidth, thd: sc.classList.contains('thd'),
+        trackTop: sc.style.getPropertyValue('--thead-h'), headH: Math.round(b.querySelector('thead').getBoundingClientRect().height) + 'px' };
     });
+    expect(m.thd, 'полоса прокрутки начинается под шапкой таблицы').toBe(true);
+    expect(m.trackTop).toBe(m.headH);
     expect(m.h, 'блок не ниже 400 px').toBeGreaterThanOrEqual(400);
     expect(m.bottom, 'блок помещается в экран').toBeLessThanOrEqual(m.vh + 0.5);
     expect(m.inner, 'строки прокручиваются внутри').toBeGreaterThan(0);
@@ -69,24 +72,24 @@ test('раскрытие строки не сбрасывает прокрутк
   await page.setViewportSize({ width: 1697, height: 922 });
   await mock(page, { starved: false });
   await app.open('#/tests/learn', { variant: 'z', mode: 'dark' });
-  const sc = page.locator('.ln-fit > .scroll');
+  const sc = page.locator('.z-fit > .scroll');
   await sc.evaluate((e) => { e.scrollIntoView({ block: 'end', behavior: 'instant' }); e.scrollTop = 1500; });
-  const ex = page.locator('.ln-fit .lex').nth(40);
+  const ex = page.locator('.z-fit .lex').nth(40);
   await ex.scrollIntoViewIfNeeded();
   const host = await ex.getAttribute('data-host');
   const pre = await sc.evaluate((e) => e.scrollTop);
   const y0 = await ex.evaluate((e) => Math.round(e.getBoundingClientRect().top));
-  const cols = () => page.evaluate(() => [...document.querySelector('.ln-fit tbody tr').children].map((td) => td.getBoundingClientRect().left));
+  const cols = () => page.evaluate(() => [...document.querySelector('.z-fit tbody tr').children].map((td) => td.getBoundingClientRect().left));
   const c0 = await cols();
   for (const want of ['true', 'false']) {
     await ex.click();
     expect(await cols(), 'столбцы не сдвигаются при раскрытии').toEqual(c0);
-    const r = await page.evaluate(() => ({ st: document.querySelector('.ln-fit > .scroll').scrollTop, host: document.activeElement?.dataset?.host, exp: document.activeElement?.getAttribute('aria-expanded'), y: Math.round(document.activeElement.getBoundingClientRect().top) }));
+    const r = await page.evaluate(() => ({ st: document.querySelector('.z-fit > .scroll').scrollTop, host: document.activeElement?.dataset?.host, exp: document.activeElement?.getAttribute('aria-expanded'), y: Math.round(document.activeElement.getBoundingClientRect().top) }));
     expect(r).toEqual({ st: pre, host, exp: want, y: y0 });
-    await expect(page.locator('.ln-fit tr.lmore')).toHaveCount(want === 'true' ? 1 : 0);
+    await expect(page.locator('.z-fit tr.lmore')).toHaveCount(want === 'true' ? 1 : 0);
   }
   await ex.click();
-  const more = page.locator('.ln-fit tr.lmore');
+  const more = page.locator('.z-fit tr.lmore');
   await expect(more).toContainText('сейчас');
   await expect(more.getByRole('button', { name: 'Закрепить для сайта' })).toBeVisible();
 });
@@ -95,15 +98,15 @@ test('итог, «Подобрать» в строках, поиск', async ({ 
   await mock(page, { starved: false });
   await app.open('#/tests/learn', { variant: 'z', mode: 'dark' });
   const vd = page.locator('.dg-vd').first();
-  await expect(vd).toContainText('rutracker.org и globalsign.com не открывают ни одна из 3 стратегий');
+  await expect(vd).toContainText('rutracker.org и globalsign.com не открывает ни одна из 3 стратегий');
   await expect(vd.locator('a.btn')).toHaveCount(0);
-  const pick = page.locator('.ln-fit tbody a.btn', { hasText: 'Подобрать' });
+  const pick = page.locator('.z-fit tbody a.btn', { hasText: 'Подобрать' });
   await expect(pick).toHaveCount(2);
   expect(await pick.first().getAttribute('href')).toContain('rutracker.org');
   await expect(page.locator('.dg-kpi .dg-k')).toHaveCount(4);
   await expect(page.locator('.zs-box .zs-d')).toHaveCount(2);
   await page.locator('.ph-tools input').fill('rutracker');
-  await expect(page.locator('.ln-fit tbody tr:not(.lmore)')).toHaveCount(1);
+  await expect(page.locator('.z-fit tbody tr:not(.lmore)')).toHaveCount(1);
   await expect(page.locator('.ph-tools input')).toBeFocused();
 });
 

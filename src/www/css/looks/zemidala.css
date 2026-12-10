@@ -610,6 +610,7 @@
 .zd-sr.best > span, .zd-sr.best .zd-bm small { color: var(--fg); }
 @container main (max-width: 680px) {
   .zd-srv > .scroll { display: none; }
+  .zy-box.zd-srv.z-fit { max-height: none; }
   .zd-list { display: block; }
 }
 @media (max-width: 899px) { .zd-best { grid-template-columns: minmax(0, 1fr); gap: 12px; } }
@@ -622,7 +623,7 @@
 .zc-f b:has(> .spin) { display: flex; align-items: center; }
 .zc-box > .zc-scroll { max-height: none; }
 .zc-tbl { width: 100%; border-collapse: separate; border-spacing: 0; }
-.zc-tbl th { padding: var(--sp-2) var(--sp-3); background: var(--soft); color: var(--muted); font-size: var(--fs-xs); line-height: 16px; font-weight: 500; text-align: left; white-space: nowrap; }
+.zc-tbl th { position: sticky; top: 0; z-index: 1; padding: var(--sp-2) var(--sp-3); background: var(--soft); color: var(--muted); font-size: var(--fs-xs); line-height: 16px; font-weight: 500; text-align: left; white-space: nowrap; }
 .zc-tbl td { padding: var(--sp-2) var(--sp-3); border-top: 1px solid var(--line); font-size: var(--fs-sm); line-height: 20px; vertical-align: middle; }
 .zc-tbl tr:first-child td { border-top: 0; }
 .zc-tbl .n { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
@@ -707,6 +708,7 @@
 }
 @container main (max-width: 680px) {
   .zc-box > .zc-scroll { display: none; }
+  .zy-box.zc-box.z-fit { max-height: none; }
   .zc-list { display: block; }
 }
 @media (max-width: 599px) { .zd-sites { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
@@ -881,10 +883,11 @@
 .ph-tbl td:has(> .ln-site) { max-width: 240px; overflow-wrap: anywhere; }
 .ph-tbl .ph-acts:has(> :nth-child(3)) { display: grid; grid-template-columns: auto auto; justify-content: end; }
 .ph-tbl .ph-acts:has(> :nth-child(3)) > :first-child { grid-column: 1 / -1; justify-self: end; }
-.ph-box.ln-fit { display: flex; flex-direction: column; }
-.ph-box.ln-fit > * { flex: none; }
-.ph-box.ln-fit > .scroll.scroll:has(> table.ph-tbl) { flex: 1 1 auto; min-height: 0; max-height: none; overflow-y: auto; }
-.ln-fit > .scroll::-webkit-scrollbar-track { margin-top: var(--thead-h, 0px); }
+.zy-box.z-fit { display: flex; flex-direction: column; max-height: var(--fit-h, none); }
+.zy-box.z-fit > * { flex: none; }
+.zy-box.z-fit.z-fill { height: var(--fit-h, auto); }
+:root:root:root .zy-box.z-fit.z-fill > .scroll { flex: 1 1 auto; }
+:root:root:root .zy-box.z-fit > .scroll { flex: 0 1 auto; min-height: 0; max-height: none; overflow-y: auto; }
 .dg-k > span:has(> .ph-runs) { display: flex; }
 .ph-tbl .ph-lamp { margin-top: -2px; vertical-align: top; }
 .ph-tbl .ph-site { font-family: var(--mono); font-size: var(--fs-sm); }
@@ -923,7 +926,6 @@
   .ph-tbl td:nth-child(6) .ph-acts { justify-content: flex-start; }
   .ph-tbl .ph-st-name { min-width: 0; }
   :root:root .ph-tbl tr.lmore > td { grid-row: auto; grid-column: 1 / -1; padding: 8px 12px 12px !important; background: var(--soft); }
-  :root:root .ph-box.ln-fit > .scroll:has(> .ph-tbl) { overflow-y: auto; }
 }
 
 /* Z «Стратегии сообщества» (NFQ-L384): marks as cells, where it worked, the contribution card */
@@ -963,6 +965,8 @@
 .cm-box > .hw { margin: 0; padding: 12px var(--sp-3) 12px calc(var(--sp-3) + 18px); display: grid; gap: 8px; font-size: var(--fs-sm); line-height: 20px; }
 @media (max-width: 720px) {
   .cm-box > .scroll:has(> .cm-tbl) { overflow: visible; }
+  .zy-box.cm-box.z-fit { max-height: none; }
+  :root:root:root .zy-box.cm-box.z-fit > .scroll:has(> .cm-tbl) { overflow: visible; }
   .cm-tbl, .cm-tbl tbody { display: block; min-width: 0 !important; width: auto !important; }
   .cm-tbl thead { display: none; }
   .cm-tbl tr { display: grid; grid-template-columns: 24px minmax(0, 1fr) auto; gap: 8px; padding: 12px var(--sp-3); border-top: 1px solid var(--line); }

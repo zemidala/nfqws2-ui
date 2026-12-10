@@ -533,7 +533,7 @@ async function viewDns(main) {
       keyed(died ? notice('warn', 'Проверка прервалась', 'Запустите ещё раз.') : null, 'died'),
       keyed(!running && x.stopped ? notice('info', 'Проверка остановлена', 'Публичные серверы проверены не все.') : null, 'stopped'),
       keyed(setNotice(), 'set'), keyed(vd, 'vd'), keyed(running ? null : zShareBars(), 'shares'), keyed(zTiles(), 'tiles'), keyed(zBest(best), 'best'), keyed(q.running ? null : zSites(), 'sites'),
-      keyed(h('section', { class: 'zy-box zd-srv' }, h('div', { class: 'zy-h' }, h('h2', { text: `Серверы, ${own + (x.servers || []).length}` }),
+      keyed(h('section', { class: 'zy-box zd-srv z-fit' }, h('div', { class: 'zy-h' }, h('h2', { text: `Серверы, ${own + (x.servers || []).length}` }),
         h('span', { text: [ownText, pubN ? `${pubN} публичных` : ''].filter(Boolean).join(' и ') })),
         interceptNote(), ...table(), zList(), legend()), 'servers')].filter(Boolean));
   }
