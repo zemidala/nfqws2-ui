@@ -2,6 +2,7 @@
 // мониторинга с роутера владельца; состояния собраны из них же.
 import { test, expect } from '../fixtures.mjs';
 import { readFileSync } from 'node:fs';
+import { auditLayout } from 'pw-lib/layout.mjs';
 
 const HTML = readFileSync(new URL('../../../local/design/notify-v1.html', import.meta.url), 'utf8');
 const D = JSON.parse(HTML.match(/^const D = (.*);$/m)[1]);
@@ -47,6 +48,7 @@ for (const [name, change, lvl, title, order] of STATES) for (const w of [1366, 3
       rows: document.querySelectorAll('main .au-tbl tbody tr').length, cardy: !!document.querySelector('main .au-tbl.cardy') }));
     expect(m.wide, 'страница не шире экрана').toBeLessThanOrEqual(0);
     expect(m.cardy, 'у журнала своя раскладка на телефоне').toBe(false);
+    expect(await auditLayout(page), 'раскладка').toEqual([]);
     if (name === 'доходят') {
       expect(m.rows).toBeGreaterThan(30);
       await expect(vd.locator('.dg-eye')).toHaveText(/@\S+ → /);

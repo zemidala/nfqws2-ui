@@ -513,7 +513,7 @@ function zViewNotify(main, m, c) {
 
   const botNote = h('small', { text: 'Токен выдаёт @BotFather, когда создаёте бота. Хранится только на роутере.' });
   const chatNote = h('small', { text: 'Напишите боту любое сообщение (в группе — /start) и нажмите «Найти»: роутер покажет, кто ему писал.' });
-  const line = (top, label, ...body) => h('div', { class: 'cf-line' + (top ? ' top' : '') }, h('span', { class: 'cf-lbl au', text: label }), h('div', { class: 'au-set grow' }, ...body));
+  const line = (top, label, ...body) => h('div', { class: 'cf-line' + (top ? ' cf-top' : '') }, h('span', { class: 'cf-lbl au', text: label }), h('div', { class: 'au-set grow' }, ...body));
   const smallOf = (row) => { const p = row.querySelector('.hint'); return p ? h('small', { text: p.textContent }) : null; };
   const viaIface = line(true, 'Интерфейс', h('div', { class: 'row' }, c.iface), smallOf(c.viaIface));
   const viaProxy = line(true, 'Прокси', h('div', { class: 'tg-field' }, c.proxy), smallOf(c.viaProxy));

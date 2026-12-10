@@ -1085,8 +1085,8 @@
 .cf-lbl.au { width: 152px; }
 .tg-field { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .tg-field > .input { flex: 1 1 240px; max-width: 420px; }
-.cf-line.top { align-items: flex-start; }
-.cf-line.top > .cf-lbl { padding-top: 1px; }
+.cf-line.cf-top { align-items: flex-start; }
+.cf-line.cf-top > .cf-lbl { padding-top: 1px; }
 @media (max-width: 720px) {
   .cf-lbl.au { width: 100%; }
   .au-offer { grid-template-columns: 24px minmax(0, 1fr); }

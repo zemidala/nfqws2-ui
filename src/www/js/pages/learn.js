@@ -351,7 +351,7 @@ async function zViewLearn(main) {
 
     const lp = Object.fromEntries(((P?.desync || []).find((d) => d.fn === 'learn')?.params || '').split(':').filter(Boolean).map((x) => x.split('=')));
     const fails = Number(lp.fails) || 3, time = Number(lp.time) || 60, retrans = Number(lp.retrans) || 3, nld = Number(lp.nld) || 0;
-    const line = (label, main2, small) => h('div', { class: 'cf-line top' }, h('span', { class: 'cf-lbl au', text: label }), h('div', { class: 'au-set grow' }, h('span', {}, ...[].concat(main2)), small ? h('small', {}, ...[].concat(small)) : null));
+    const line = (label, main2, small) => h('div', { class: 'cf-line cf-top' }, h('span', { class: 'cf-lbl au', text: label }), h('div', { class: 'au-set grow' }, h('span', {}, ...[].concat(main2)), small ? h('small', {}, ...[].concat(small)) : null));
     const code = (t) => h('code', { text: t });
     const params = Object.entries(lp).map(([k, v]) => `${k}=${v}`).join(':');
     howBox.replaceChildren(pn ? h('section', { class: 'zy-box' },

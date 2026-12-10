@@ -166,7 +166,7 @@ function zViewAuto(main, a, c) {
           h('td', { class: 'what' }, h('b', { text: AU_HEAD[e.kind] || e.text }), r && AU_HEAD[e.kind] ? h('span', { text: r }) : null)); }))))
       : h('div', { class: 'zf-form' }, h('p', { class: 'muted', text: cfg.enabled ? 'Пока ничего не происходило — все сайты мониторинга открываются.' : 'Автоподбор выключен — записей нет. Здесь появится, когда и для какого сайта он запускался и чем кончилось.' })),
     a.log.length ? h('div', { class: 'zy-foot' }, legend) : null);
-  const line = (top, label, ...body) => h('div', { class: 'cf-line' + (top ? ' top' : '') }, h('span', { class: 'cf-lbl au', text: label }), h('div', { class: 'au-set grow' }, ...body));
+  const line = (top, label, ...body) => h('div', { class: 'cf-line' + (top ? ' cf-top' : '') }, h('span', { class: 'cf-lbl au', text: label }), h('div', { class: 'au-set grow' }, ...body));
   const settings = h('section', { class: 'zy-box' }, h('div', { class: 'zy-h' }, h('h2', { text: 'Как работает' })), h('div', { class: 'zf-form' },
     line(true, 'Автоподбор', h('span', { class: 'cf-sw' }, c.enabled, 'подбирать стратегию, когда сайт из мониторинга перестаёт открываться'),
       h('small', { text: `Следит за сайтами мониторинга (сейчас ${a.monitor.sites}). Упавший сайт перепроверяется через 10 минут; если не открывается и снова — запускается подбор. Первым пробуется то, что для этого сайта уже работало.` })),

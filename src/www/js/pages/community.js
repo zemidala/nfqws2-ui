@@ -323,7 +323,7 @@ function zContrib(sh) {
   const word = (n, a, b, c) => plural(n, a, b, c).replace(/^\d+\s/, '');
   const cells = [...Array(st.live).fill(['ok', 'в базе, подтверждена']), ...Array(st.waiting).fill(['warn', 'ждёт второго подтверждения'])];
   const stat = (label, n, sub, tc) => h('div', { class: 'cb-stat' }, h('small', { text: label }), h('b', { text: String(n) }), h('span', { text: sub }), tc);
-  const line = (label, ...kids) => h('div', { class: 'cf-line top' }, h('span', { class: 'cf-lbl au', text: label }), h('div', { class: 'au-set grow' }, ...kids));
+  const line = (label, ...kids) => h('div', { class: 'cf-line cf-top' }, h('span', { class: 'cf-lbl au', text: label }), h('div', { class: 'au-set grow' }, ...kids));
   const list = (cls, ic, items) => h('ul', { class: cls }, items.map((t) => h('li', {}, icon(ic), h('span', { text: t }))));
   return h('section', { class: 'zy-box cm-box' }, h('div', { class: 'zy-h' }, h('h2', { text: 'Ваш вклад' }), newTag('comm:share')),
     h('div', { class: 'cb-stats' },
