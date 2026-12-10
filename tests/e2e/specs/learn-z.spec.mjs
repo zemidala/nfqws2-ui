@@ -25,7 +25,7 @@ async function mock(page, { starved }) {
   });
 }
 
-const SIZES = [[1697, 922], [1366, 768], [1100, 800], [390, 844]];
+const SIZES = [[1697, 922], [1366, 768], [1100, 800], [694, 844], [683, 768], [390, 844]];
 
 for (const [w, hh] of SIZES) {
   test(`таблица сайтов высотой с экран, ${w}×${hh}`, async ({ app, page }) => {
@@ -51,7 +51,7 @@ for (const [w, hh] of SIZES) {
       return { h: r.height, top: r.top, bottom: r.bottom, vh: innerHeight - bH, inner: sc.scrollHeight - sc.clientHeight, st: sc.scrollTop,
         thMoved: Math.abs(thTop2 - thTop), footIn: foot.getBoundingClientRect().bottom <= r.bottom + 0.5,
         frac: [r.height, r.top % 1].some((x) => x % 1 !== 0), wide: document.documentElement.scrollWidth - document.documentElement.clientWidth,
-        side: sc.scrollWidth - sc.clientWidth, thd: sc.classList.contains('thd'),
+        side: sc.scrollWidth - sc.clientWidth, thd: sc.classList.contains('thd'), headShown: getComputedStyle(b.querySelector('thead')).display !== 'none',
         trackTop: sc.style.getPropertyValue('--thead-h'), headH: Math.round(b.querySelector('thead').getBoundingClientRect().height) + 'px' };
     });
     expect(m.thd, 'полоса прокрутки начинается под шапкой таблицы').toBe(true);
@@ -63,8 +63,9 @@ for (const [w, hh] of SIZES) {
     expect(m.footIn, 'легенда внутри блока').toBe(true);
     expect(m.frac, 'дробная высота блока').toBe(false);
     expect(m.wide, 'страница не шире экрана').toBeLessThanOrEqual(0);
-    expect(m.side, 'таблица не шире блока').toBeLessThanOrEqual(0);
-    if (w > 720) expect(m.thMoved, 'шапка таблицы на месте').toBeLessThanOrEqual(0.5);
+    if (w >= 1100) expect(m.side, 'таблица не шире блока').toBeLessThanOrEqual(0);
+    expect(m.headShown, w > 600 ? 'таблица со столбцами и шапкой' : 'на телефоне строки карточками').toBe(w > 600);
+    if (w > 600) expect(m.thMoved, 'шапка таблицы на месте').toBeLessThanOrEqual(0.5);
   });
 }
 

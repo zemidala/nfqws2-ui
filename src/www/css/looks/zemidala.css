@@ -874,7 +874,7 @@
 .ph-runs > i.warn { --c: var(--warn-fill); }
 .ph-tbl tr.lmore > td { background: var(--soft); padding: 8px 12px 12px; }
 .ph-tbl tr.lmore > td > * { width: 0; min-width: 100%; box-sizing: border-box; }
-@media (min-width: 721px) { .ph-tbl td:has(> .ln-site) { min-width: 200px; } }
+@container main (min-width: 561px) { .ph-tbl td:has(> .ln-site) { min-width: 200px; } }
 .ph-tbl .ln-sure { display: flex; align-items: center; gap: 8px; }
 :root:root:root .ph-tbl .ln-sure > .lbar { margin: 0; vertical-align: baseline; }
 .ph-tbl .ln-site { display: flex; align-items: flex-start; }
@@ -910,7 +910,7 @@
 .ph-run > .ph-in > p { margin: 0; }
 .ph-legend { display: flex; flex-wrap: wrap; gap: 4px 16px; color: var(--muted); font-size: var(--fs-xs); line-height: 16px; }
 .ph-legend > span { display: inline-flex; align-items: center; gap: 6px; }
-@media (max-width: 720px) {
+@container main (max-width: 560px) {
   .ph-box > .scroll:has(> .ph-tbl) { overflow: visible; }
   .ph-tbl, .ph-tbl tbody { display: block; min-width: 0 !important; width: auto !important; }
   .ph-tbl thead { display: none; }
@@ -963,7 +963,7 @@
 .cb-sign .input { max-width: 220px; }
 .cb-sign small { color: var(--muted); font-size: var(--fs-xs); }
 .cm-box > .hw { margin: 0; padding: 12px var(--sp-3) 12px calc(var(--sp-3) + 18px); display: grid; gap: 8px; font-size: var(--fs-sm); line-height: 20px; }
-@media (max-width: 720px) {
+@container main (max-width: 560px) {
   .cm-box > .scroll:has(> .cm-tbl) { overflow: visible; }
   .zy-box.cm-box.z-fit { max-height: none; }
   :root:root:root .zy-box.cm-box.z-fit > .scroll:has(> .cm-tbl) { overflow: visible; }
@@ -980,6 +980,8 @@
   .cm-tbl td:nth-child(6) { grid-row: 4; grid-column: 2 / 4; }
   .cm-tbl td:nth-child(6) .cm-acts { justify-content: flex-start; }
   .cm-name { min-width: 0; }
+}
+@media (max-width: 720px) {
   .cb-nums { grid-template-columns: minmax(0, 1fr); }
 }
 
@@ -1075,6 +1077,8 @@
   .cf-lbl.au { width: 100%; }
   .au-offer { grid-template-columns: 24px minmax(0, 1fr); }
   .au-offer .acts { grid-column: 2; justify-content: flex-start; }
+}
+@container main (max-width: 560px) {
   .au-box > .scroll:has(> .au-tbl) { overflow: visible; }
   :root:root:root .scroll > .au-tbl, :root:root:root .au-tbl tbody { display: block; width: auto; min-width: 0; }
   .au-tbl thead { display: none; }
