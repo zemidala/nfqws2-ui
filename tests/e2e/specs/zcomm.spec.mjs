@@ -96,7 +96,10 @@ for (const [w, hgt] of [[390, 844], [1366, 900]]) {
     }
     const sw = page.locator('main .cb-sw .sw');
     await expect(sw).toHaveAttribute('aria-checked', 'true');
-    await expect(page.locator('main .cb-n b')).toHaveText(['1', '0', '1']);
+    await expect(page.locator('main .cb-stat small')).toHaveText(['Отправлено', 'Подтвердили', 'Провайдеров']);
+    await expect(page.locator('main .cb-stat b')).toHaveText(['1', '0', '1']);
+    await expect(page.locator('main .cm-box .cf-lbl')).toHaveText(['Помогать базе', 'Последняя отправка', 'Что видит база', 'Подпись']);
+    await expect(page.locator('main .cb-sw span')).toHaveText('включено');
     await page.waitForTimeout(300);
     expect(await edges(page)).toEqual([]);
     const sc = await page.locator('main .cm-box > .scroll').evaluateAll((a) => a.map((s) => s.scrollWidth - s.clientWidth + s.scrollHeight - s.clientHeight));

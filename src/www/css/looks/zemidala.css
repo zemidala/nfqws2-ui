@@ -949,19 +949,26 @@
 .cm-row { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; padding: 12px var(--sp-3); }
 .cm-row .input { max-width: 320px; flex: 1 1 220px; }
 .cm-box > .cm-note { margin: 0; padding: 0 var(--sp-3) 12px; color: var(--muted); font-size: var(--fs-xs); line-height: 16px; }
-.cb-nums { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; padding: 12px var(--sp-3) 0; }
-.cb-n { display: grid; gap: 2px; }
-.cb-n b { font-family: var(--head); font-weight: 700; font-size: var(--fs-lg); line-height: 24px; }
-.cb-n span { color: var(--muted); font-size: var(--fs-xs); line-height: 16px; }
-.cm-box > .cb-wait { margin: 0; padding: 8px var(--sp-3) 0; color: var(--muted); font-size: var(--fs-xs); line-height: 16px; }
-.cb-sw { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 12px; align-items: start; padding: 12px var(--sp-3); }
-.cb-sw b { font-weight: 600; line-height: 22px; }
-.cb-sw span { grid-column: 2; color: var(--muted); font-size: var(--fs-xs); line-height: 16px; }
-.cm-box > .cb-dl { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 4px 12px; margin: 0; padding: 12px var(--sp-3); border-top: 1px solid var(--line); font-size: var(--fs-sm); line-height: 20px; }
-.cb-dl dt { color: var(--muted); } .cb-dl dd { margin: 0; }
-.cb-sign { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; padding: 12px var(--sp-3); border-top: 1px solid var(--line); font-size: var(--fs-sm); }
-.cb-sign .input { max-width: 220px; }
-.cb-sign small { color: var(--muted); font-size: var(--fs-xs); }
+.cb-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); border-bottom: 1px solid var(--line); }
+.cb-stat { display: grid; gap: 4px; align-content: start; padding: 12px var(--sp-3); min-width: 0; }
+.cb-stat + .cb-stat { border-left: 1px solid var(--line); }
+.cb-stat small { color: var(--muted); font-size: var(--fs-xs); line-height: 16px; }
+.cb-stat b { font-family: var(--head); font-weight: 700; font-size: var(--fs-lg); line-height: 24px; }
+.cb-stat > span { color: var(--muted); font-size: var(--fs-xs); line-height: 16px; }
+.cb-stat .cf-tc { margin-top: 4px; }
+.cb-goes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 24px; max-width: 720px; }
+.cb-goes > div { display: grid; gap: 4px; align-content: start; }
+.cb-goes small { color: var(--muted); font-size: var(--fs-xs); line-height: 16px; }
+.cb-goes ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 4px; }
+.cb-goes li { display: flex; gap: 8px; font-size: var(--fs-sm); line-height: 20px; }
+.cb-goes li svg { flex: none; width: 16px; height: 16px; margin-top: 2px; stroke-width: 2.4; }
+.cb-goes .yes svg { color: var(--ok); } .cb-goes .no svg { color: var(--muted); }
+.cb-val { font-size: var(--fs-sm); line-height: 20px; }
+.cb-val.bad { color: var(--bad); }
+.cb-ready { display: grid; gap: 2px; font-size: var(--fs-sm); line-height: 20px; }
+.cb-ready .mono { font-family: var(--mono); }
+.cb-sig { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; } .cb-sig .input { flex: 0 1 240px; }
+.cb-sw { display: flex; align-items: center; gap: 12px; min-height: 22px; font-size: var(--fs-sm); line-height: 20px; }
 .cm-box > .hw { margin: 0; padding: 12px var(--sp-3) 12px calc(var(--sp-3) + 18px); display: grid; gap: 8px; font-size: var(--fs-sm); line-height: 20px; }
 @container main (max-width: 560px) {
   .cm-box > .scroll:has(> .cm-tbl) { overflow: visible; }
@@ -981,8 +988,13 @@
   .cm-tbl td:nth-child(6) .cm-acts { justify-content: flex-start; }
   .cm-name { min-width: 0; }
 }
-@media (max-width: 720px) {
-  .cb-nums { grid-template-columns: minmax(0, 1fr); }
+@container main (max-width: 560px) {
+  .cb-goes { grid-template-columns: minmax(0, 1fr); }
+  .cb-stats { grid-template-columns: minmax(0, 1fr); }
+  .cb-stat { grid-template-columns: minmax(0, 1fr) auto; column-gap: 12px; }
+  .cb-stat + .cb-stat { border-left: 0; border-top: 1px solid var(--line); }
+  .cb-stat > :not(b) { grid-column: 1; }
+  .cb-stat b { grid-column: 2; grid-row: 1 / span 3; align-self: center; }
 }
 
 /* Z «Чужой конфиг» (NFQ-L385): tiles with cells, the site × config table with the site column fixed */

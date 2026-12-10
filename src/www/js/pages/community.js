@@ -308,33 +308,41 @@ function cmWhere(x) {
 function zContrib(sh) {
   const st = sh.stats || { live: 0, waiting: 0, confirmed: 0, providers: 0 };
   const sent = st.live + st.waiting;
-  const num = (n, label) => h('div', { class: 'cb-n' }, h('b', { text: String(n) }), h('span', { text: label }));
   const save = async (data, ok) => { if (await guarded(() => api('share_set', data), ok)) Object.assign(sh, data); };
   const sw = h('button', { class: 'sw', type: 'button', role: 'switch', 'aria-checked': String(!!sh.auto), 'aria-label': 'Помогать базе', onclick: () => {
     const on = sw.getAttribute('aria-checked') !== 'true';
     sw.setAttribute('aria-checked', String(on));
+    swText.textContent = on ? 'включено' : 'выключено';
     save({ auto: on }, on ? 'Роутер будет помогать базе' : 'Помощь базе выключена');
   } });
+  const swText = h('span', { text: sh.auto ? 'включено' : 'выключено' });
   const name = h('input', { class: 'input', value: sh.name || '', placeholder: 'аноним', maxlength: 24, 'aria-label': 'Подпись в базе' });
   name.addEventListener('change', () => save({ name: name.value.trim() }, 'Подпись сохранена'));
   const last = sh.last ? (sh.last.error ? `${fmtDate(sh.last.t)}: не отправилось, ${sh.last.error}`
     : `${fmtDate(sh.last.t)}: ${plural(sh.last.learned || 0, 'стратегия', 'стратегии', 'стратегий')}, ${plural(sh.last.works || 0, 'отметка', 'отметки', 'отметок')}`) : 'ещё не было';
+  const word = (n, a, b, c) => plural(n, a, b, c).replace(/^\d+\s/, '');
+  const cells = [...Array(st.live).fill(['ok', 'в базе, подтверждена']), ...Array(st.waiting).fill(['warn', 'ждёт второго подтверждения'])];
+  const stat = (label, n, sub, tc) => h('div', { class: 'cb-stat' }, h('small', { text: label }), h('b', { text: String(n) }), h('span', { text: sub }), tc);
+  const line = (label, ...kids) => h('div', { class: 'cf-line top' }, h('span', { class: 'cf-lbl au', text: label }), h('div', { class: 'au-set grow' }, ...kids));
+  const list = (cls, ic, items) => h('ul', { class: cls }, items.map((t) => h('li', {}, icon(ic), h('span', { text: t }))));
   return h('section', { class: 'zy-box cm-box' }, h('div', { class: 'zy-h' }, h('h2', { text: 'Ваш вклад' }), newTag('comm:share')),
-    h('div', { class: 'cb-nums' },
-      num(sent, plural(sent, 'стратегия отправлена', 'стратегии отправлено', 'стратегий отправлено').replace(/^\d+\s/, '')),
-      num(st.confirmed, plural(st.confirmed, 'роутер подтвердил', 'роутера подтвердили', 'роутеров подтвердили').replace(/^\d+\s/, '')),
-      num(st.providers, plural(st.providers, 'провайдер', 'провайдера', 'провайдеров').replace(/^\d+\s/, ''))),
-    st.waiting ? h('p', { class: 'cb-wait', text: `${plural(st.waiting, 'стратегия ждёт', 'стратегии ждут', 'стратегий ждут')} второго подтверждения: в подбор у других она попадёт, когда её подтвердит ещё один роутер.` }) : null,
-    h('div', { class: 'cb-sw' }, sw, h('b', { text: 'Помогать базе' }),
-      h('span', { text: 'Раз в сутки роутер отправляет стратегии, которые обучение уверенно выучило, и отметки «сработала» для стратегий из базы.' })),
-    h('dl', { class: 'cb-dl' },
-      h('dt', { text: 'Уходит' }), h('dd', { text: 'провайдер, стратегия, сеть сайта; имя сайта — только известных (YouTube, Discord и подобных)' }),
-      h('dt', { text: 'Не уходит' }), h('dd', { text: 'адреса, устройства, ваши списки, остальные сайты' }),
-      h('dt', { text: 'Последняя' }), h('dd', { text: last + (sh.queued ? `, в очереди ${sh.queued}` : '') }),
-      sh.ready?.length ? [h('dt', { text: 'Готово' }), h('dd', {}, sh.ready.slice(0, 5).map((r) => h('div', { class: 'mono', text: `${r.host}${r.known ? '' : ' (имя не уйдёт, только сеть)'}: ${r.name}` })),
+    h('div', { class: 'cb-stats' },
+      stat('Отправлено', sent, sent ? (st.waiting ? `ждёт второго подтверждения: ${st.waiting}` : 'все в базе') : 'стратегий ещё не было',
+        h('span', { class: 'cf-tc' }, cells.length ? cells.map(([k, t]) => h('i', { class: k, title: t })) : h('i', { class: 'wait', title: 'ещё ничего не отправлено' }))),
+      stat('Подтвердили', st.confirmed, st.confirmed ? word(st.confirmed, 'роутер', 'роутера', 'роутеров') + ' отметили «сработала»' : 'других роутеров пока не было'),
+      stat('Провайдеров', st.providers, st.providers ? 'под ними ваши находки в базе' : 'находок в базе нет')),
+    h('div', { class: 'zf-form' },
+      line('Помогать базе', h('div', { class: 'cb-sw' }, sw, swText),
+        h('small', { text: 'Раз в сутки роутер отправляет стратегии, которые обучение уверенно выучило, и отметки «сработала» для стратегий из базы.' })),
+      line('Последняя отправка', h('span', { class: 'cb-val' + (sh.last?.error ? ' bad' : ''), text: last + (sh.queued ? `, в очереди ${sh.queued}` : '') })),
+      sh.ready?.length ? line('Готово к отправке', h('div', { class: 'cb-ready' },
+        sh.ready.slice(0, 5).map((r) => h('div', { class: 'mono', text: `${r.host}${r.known ? '' : ' (имя не уйдёт, только сеть)'}: ${r.name}` })),
         sh.ready.length > 5 ? h('div', { text: `и ещё ${sh.ready.length - 5}` }) : null,
-        h('div', { class: 'muted', text: sh.auto ? 'уйдёт с ближайшей ночной отправкой' : 'уйдёт, если включить «Помогать базе»' }))] : null),
-    h('div', { class: 'cb-sign' }, h('span', { text: 'Подпись в базе' }), name, h('small', { text: 'необязательно, до 24 знаков' })));
+        h('small', { class: 'muted', text: sh.auto ? 'уйдёт с ближайшей ночной отправкой' : 'уйдёт, если включить «Помогать базе»' }))) : null,
+      line('Что видит база', h('div', { class: 'cb-goes' },
+        h('div', {}, h('small', { text: 'Уходит' }), list('yes', 'check', ['провайдер', 'стратегия', 'сеть сайта', 'имя сайта — только известных (YouTube, Discord и подобных)'])),
+        h('div', {}, h('small', { text: 'Не уходит' }), list('no', 'x', ['адреса', 'устройства', 'ваши списки', 'остальные сайты'])))),
+      line('Подпись', h('div', { class: 'cb-sig' }, name), h('small', { text: 'Необязательно, до 24 знаков.' }))));
 }
 
 async function zViewCommunity(main) {
