@@ -9,7 +9,7 @@ const LEARN = SNAP.learn_get;
 test.afterEach(async ({ page }) => { await page.unrouteAll({ behavior: 'ignoreErrors' }); });
 
 // learn_get from the snapshot; state from the device with the snapshot's profiles when starved=true
-async function mock(page, { starved }) {
+async function mock(page, { starved, partial }) {
   await page.route('**/api.php*', async (route) => {
     let b = {};
     try { b = JSON.parse(route.request().postData() || '{}'); } catch { /* not JSON */ }
@@ -18,7 +18,8 @@ async function mock(page, { starved }) {
     if (b.cmd === 'state') {
       const r = await route.fetch();
       const st = await r.json();
-      st.profiles = starved ? SNAP.state.profiles : st.profiles.map((p) => ({ ...p, starved: [], state: ['dead', 'excludes-only'].includes(p.state) ? 'active' : p.state }));
+      st.profiles = partial ? SNAP.state.profiles.map((p) => p.desync.some((d) => d.fn === 'learn') ? { ...p, starved: [], state: 'partial', taken: [{ by: 7, proto: 'tcp', ports: '443', excludes: false }] } : { ...p, starved: [], state: 'active' })
+        : starved ? SNAP.state.profiles : st.profiles.map((p) => ({ ...p, starved: [], state: ['dead', 'excludes-only', 'partial'].includes(p.state) ? 'active' : p.state }));
       return route.fulfill({ response: r, body: JSON.stringify(st) });
     }
     return route.continue();
@@ -109,6 +110,15 @@ test('итог, «Подобрать» в строках, поиск', async ({ 
   await page.locator('.ph-tools input').fill('rutracker');
   await expect(page.locator('.z-fit tbody tr:not(.lmore)')).toHaveCount(1);
   await expect(page.locator('.ph-tools input')).toBeFocused();
+});
+
+test('часть соединений забирает профиль выше — предупреждение под итогом', async ({ app, page }) => {
+  await mock(page, { partial: true });
+  await app.open('#/tests/learn', { variant: 'z', mode: 'dark' });
+  await expect(page.locator('.dg-vd').first()).not.toContainText('не получает');
+  const n = page.locator('main .notice.warn', { hasText: 'Часть соединений профиля #18 забирает профиль #7 выше' });
+  await expect(n).toHaveCount(1);
+  await expect(n).toContainText('Обучение видит не все сайты.');
 });
 
 test('итог: обучение не получает TLS — ведёт на профиль #7', async ({ app, page }) => {
