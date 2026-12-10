@@ -14,10 +14,11 @@ async function mock(page, { starved }) {
     let b = {};
     try { b = JSON.parse(route.request().postData() || '{}'); } catch { /* not JSON */ }
     if (b.cmd === 'learn_get') return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(LEARN) });
-    if (b.cmd === 'state' && starved) {
+    // starved=false: the device's own profiles with nothing shadowed (the owner's router really has #7 above learn)
+    if (b.cmd === 'state') {
       const r = await route.fetch();
       const st = await r.json();
-      st.profiles = SNAP.state.profiles;
+      st.profiles = starved ? SNAP.state.profiles : st.profiles.map((p) => ({ ...p, starved: [], state: ['dead', 'excludes-only'].includes(p.state) ? 'active' : p.state }));
       return route.fulfill({ response: r, body: JSON.stringify(st) });
     }
     return route.continue();
