@@ -868,8 +868,24 @@
 .ph-box > .ph-empty { margin: 0; padding: 12px var(--sp-3); }
 .ph-tbl td { vertical-align: top; }
 .ph-tbl td > :is(.ph-runs, .ph-cells) { margin-top: 2px; vertical-align: top; }
+.ph-tbl td > .ph-cells { margin-top: 4px; }
+.ph-runs > i.warn { --c: var(--warn-fill); }
+.ph-tbl tr.lmore > td { background: var(--soft); padding: 8px 12px 12px; }
+.ph-tbl tr.lmore > td > * { width: 0; min-width: 100%; box-sizing: border-box; }
+@media (min-width: 721px) { .ph-tbl td:has(> .ln-site) { min-width: 200px; } }
+.ph-tbl .ln-sure { display: flex; align-items: center; gap: 8px; }
+:root:root:root .ph-tbl .ln-sure > .lbar { margin: 0; vertical-align: baseline; }
+.ph-tbl .ln-site { display: flex; align-items: flex-start; }
+.ph-tbl .ln-site > .lex { flex: none; margin-left: -4px; }
+.ph-tbl .ln-site > .ph-site { min-width: 0; line-height: 20px; overflow-wrap: anywhere; }
+.ph-tbl td:has(> .ln-site) { max-width: 240px; overflow-wrap: anywhere; }
+.ph-tbl .ph-acts:has(> :nth-child(3)) { display: grid; grid-template-columns: auto auto; justify-content: end; }
+.ph-tbl .ph-acts:has(> :nth-child(3)) > :first-child { grid-column: 1 / -1; justify-self: end; }
+.ph-box.ln-fit { display: flex; flex-direction: column; }
+.ph-box.ln-fit > * { flex: none; }
+.ph-box.ln-fit > .scroll.scroll:has(> table.ph-tbl) { flex: 1 1 auto; min-height: 0; max-height: none; overflow-y: auto; }
 .dg-k > span:has(> .ph-runs) { display: flex; }
-.ph-tbl .ph-lamp { margin-top: -2px; }
+.ph-tbl .ph-lamp { margin-top: -2px; vertical-align: top; }
 .ph-tbl .ph-site { font-family: var(--mono); font-size: var(--fs-sm); }
 .ph-tbl .ph-best { font-family: var(--mono); font-size: var(--fs-xs); line-height: 16px; font-weight: 500; }
 .ph-tbl .ph-out { display: grid; gap: 2px; }
@@ -905,6 +921,8 @@
   .ph-tbl td:nth-child(6) { grid-row: 4; grid-column: 2 / 4; }
   .ph-tbl td:nth-child(6) .ph-acts { justify-content: flex-start; }
   .ph-tbl .ph-st-name { min-width: 0; }
+  :root:root .ph-tbl tr.lmore > td { grid-row: auto; grid-column: 1 / -1; padding: 8px 12px 12px !important; background: var(--soft); }
+  :root:root .ph-box.ln-fit > .scroll:has(> .ph-tbl) { overflow-y: auto; }
 }
 
 /* Z «Стратегии сообщества» (NFQ-L384): marks as cells, where it worked, the contribution card */
