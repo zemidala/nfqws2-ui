@@ -54,9 +54,6 @@ test('всё, что есть на компьютере, есть и на тел
     const narrow = new Set(await phone.evaluate(collect));
     for (const k of wide) if (!narrow.has(k) && !MAY_MISS.some((re) => re.test(k))) missing.push(`${hash} ${k}`);
   }
-  // what the top bar drops on a phone is in its menu
-  await phone.locator('.bottom > button').click();
-  await expect(phone.locator('#drawer .drawer-x a', { hasText: 'nfqws2-ui на GitHub' })).toBeVisible();
   // what «Обучение» leaves out of a phone's row is in the row opened
   await phone.goto(page.url().replace(/#.*$/, '#/tests/learn'));
   await phone.waitForFunction(() => S.shownHash === location.hash, null, { timeout: 30_000 });
@@ -65,6 +62,9 @@ test('всё, что есть на компьютере, есть и на тел
     await lex.click();
     await expect(phone.locator('main tr.lmore button', { hasText: /^Забыть$/ }).first()).toBeVisible();
   }
+  // what the top bar drops on a phone is in its menu
+  await phone.locator('.bottom > button').click();
+  await expect(phone.locator('#drawer .drawer-x a', { hasText: 'nfqws2-ui на GitHub' })).toBeVisible();
   await phoneCtx.close();
   expect(missing).toEqual([]);
 });

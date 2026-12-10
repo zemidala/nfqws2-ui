@@ -346,6 +346,48 @@ function protoPorts(array $p): array
   return ['tcp' => $p['tcp'] ?? [], 'udp' => $p['udp'] ?? []];
 }
 
+const HTTPS_PORTS = [[443, 443], [2053, 2053], [2083, 2083], [2087, 2087], [2096, 2096], [8443, 8443]];
+
+function payloadPorts(array $pp, string $type): ?array
+{
+  return match ($type) {
+    'tls_client_hello' => ['tcp', intersectRanges($pp['tcp'], HTTPS_PORTS) ?: subtractRanges($pp['tcp'], [[80, 80]])],
+    'http_req' => ['tcp', intersectRanges($pp['tcp'], [[80, 80]]) ?: subtractRanges($pp['tcp'], HTTPS_PORTS)],
+    'quic_initial' => ['udp', intersectRanges($pp['udp'], [[443, 443]]) ?: $pp['udp']],
+    default => null,
+  };
+}
+
+function starvedPayloads(array $p, array $pp, array $remaining, array $takenR): array
+{
+  $types = [];
+  foreach ($p['desync'] as $d) {
+    if (in_array($d['fn'], ['circular', 'learn'], true) || $d['payload'] === null) {
+      continue;
+    }
+    foreach (explode(',', $d['payload']) as $t) {
+      $types[$t] = true;
+    }
+  }
+  $out = [];
+  foreach (array_keys($types) as $t) {
+    $tp = payloadPorts($pp, $t);
+    if (!$tp || !$tp[1] || intersectRanges($tp[1], $remaining[$tp[0]])) {
+      continue;
+    }
+    $by = [];
+    $excludes = false;
+    foreach ($takenR as $tk) {
+      if ($tk['proto'] === $tp[0] && intersectRanges($tp[1], $tk['r'])) {
+        $by[$tk['by']] = $tk['by'];
+        $excludes = $excludes || $tk['excludes'];
+      }
+    }
+    $out[] = ['payload' => $t, 'proto' => $tp[0], 'ports' => rangesStr($tp[1]), 'by' => array_values($by), 'excludes' => $excludes];
+  }
+  return $out;
+}
+
 // Какие порты профиля забирают более ранние профили без списков
 function analyzeShadowing(array &$profiles): void
 {
@@ -353,6 +395,7 @@ function analyzeShadowing(array &$profiles): void
     $pp = protoPorts($pj);
     $remaining = $pp;
     $taken = [];
+    $takenR = [];
     for ($i = 0; $i < $j; $i++) {
       $pi = $profiles[$i];
       if (!empty($pi['skip']) || $pi['has_host_filter'] || $pi['has_ip_filter']) {
@@ -366,6 +409,7 @@ function analyzeShadowing(array &$profiles): void
         $x = intersectRanges($remaining[$proto], $ppi[$proto]);
         if ($x) {
           $taken[] = ['by' => $pi['index'], 'proto' => $proto, 'ports' => rangesStr($x), 'excludes' => $pi['has_excludes']];
+          $takenR[] = ['by' => $pi['index'], 'proto' => $proto, 'r' => $x, 'excludes' => $pi['has_excludes']];
           $remaining[$proto] = subtractRanges($remaining[$proto], $x);
         }
       }
@@ -375,6 +419,7 @@ function analyzeShadowing(array &$profiles): void
     $all = !$remaining['tcp'] && !$remaining['udp'];
     $pj['state'] = !empty($pj['skip']) ? 'off' : (!$taken ? 'active' : ($all ? (array_filter($taken, fn($t) => $t['excludes']) ? 'excludes-only' : 'dead') : 'partial'));
     $pj['ports'] = ['tcp' => rangesStr($pp['tcp']), 'udp' => rangesStr($pp['udp'])];
+    $pj['starved'] = $pj['state'] === 'partial' ? starvedPayloads($pj, $pp, $remaining, $takenR) : [];
   }
   unset($pj);
 }

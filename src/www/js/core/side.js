@@ -373,6 +373,7 @@ function problemItems() {
   }
   for (const p of st.profiles) {
     if (p.state === 'dead' || p.state === 'excludes-only') items.push({ level: 'warning', title: `Профиль #${p.index}`, text: p.state === 'dead' ? 'никогда не срабатывает — его порты забирают профили выше' : 'получает только исключения профилей выше', href: `#/settings/p${p.index}` });
+    else if (p.starved?.length) items.push({ level: 'warning', title: `Профиль #${p.index} · ${profName(p)}`, text: starvedText(p, st.profiles), href: `#/settings/p${p.index}` });
   }
   // неподключённые сервер не проверяет (listUsed в api.php)
   for (const l of st.lists.filter((x) => x.used.length)) {
@@ -717,7 +718,7 @@ function overviewBrief(B) {
   const okN = m.filter((x) => x.last && x.last[1]).length;
   const problems = visibleProblems().filter((x) => x.level !== 'info');
   const profs = st.conf_profiles;
-  const bad = profs.filter((p) => worst(profIssues(p)) === 'error' || ['dead', 'excludes-only'].includes(p.state)).length;
+  const bad = profs.filter((p) => worst(profIssues(p)) === 'error' || profShadowed(p)).length;
   const used = st.lists.filter((l) => l.used.length);
   const [lvl, title] = !st.running ? ['bad', 'nfqws2 остановлен'] : problems.length ? ['warn', 'Есть замечания']
     : m.length && okN < m.length ? ['warn', 'Не все сайты открываются'] : ['ok', 'Всё работает'];
@@ -766,7 +767,7 @@ function overviewTiles() {
   const okN = m.filter((x) => x.last && x.last[1]).length;
   const problems = visibleProblems().filter((x) => x.level !== 'info');
   const profs = st.conf_profiles;
-  const bad = profs.filter((p) => worst(profIssues(p)) === 'error' || ['dead', 'excludes-only'].includes(p.state)).length;
+  const bad = profs.filter((p) => worst(profIssues(p)) === 'error' || profShadowed(p)).length;
   const used = st.lists.filter((l) => l.used.length);
   return h('div', { class: 'tiles' },
     tile(svcState(st)[0], '#/', 'Сервис', svcState(st)[1], st.running && st.process?.started ? 'запущен ' + fmtAgo(st.now - st.process.started) : 'обход не работает'),
@@ -777,7 +778,7 @@ function overviewTiles() {
     tile('', PAGES.backup[0], 'Копии', String(st.snap?.count || 0), st.snap?.last ? 'последняя ' + fmtAgo(st.now - st.snap.last) : 'снимков нет'));
 }
 const listEntriesText = (used) => ((n) => fmtNum(n) + ' ' + (n >= 1e4 ? 'записей' : plural(n, 'запись', 'записи', 'записей').split(' ').pop()))(used.reduce((a, l) => a + l.entries, 0));
-const profBroken = (p) => worst(profIssues(p)) === 'error' || ['dead', 'excludes-only'].includes(p.state);
+const profBroken = (p) => worst(profIssues(p)) === 'error' || profShadowed(p);
 
 function zOverviewTop() {
   const st = S.state;
@@ -824,7 +825,7 @@ function overviewExtra() {
     h('div', { class: 'blk-h' }, h('h2', { text: title }), href ? linkBtn(href) : null), ...body);
   const kv = (k, ...v) => h('div', { class: 'kv' }, h('span', { class: 'muted', text: k }), h('span', {}, ...v));
   const profs = st.conf_profiles;
-  const bad = profs.filter((p) => worst(profIssues(p)) === 'error' || ['dead', 'excludes-only'].includes(p.state)).length;
+  const bad = profs.filter((p) => worst(profIssues(p)) === 'error' || profShadowed(p)).length;
   const used = st.lists.filter((l) => l.used.length);
   const withProblems = used.filter((l) => l.problems?.error || l.problems?.warning).length;
   const changes = h('div', { class: 'over-rows' }, h('span', { class: 'sm muted', text: 'загрузка…' }));

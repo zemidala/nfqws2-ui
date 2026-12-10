@@ -54,6 +54,18 @@ function profScope(p) {
   return p.has_excludes ? 'все, кроме исключений' : 'весь трафик';
 }
 const portsText = (ports) => [ports.tcp && 'TCP ' + ports.tcp, ports.udp && 'UDP ' + ports.udp].filter(Boolean).join(' · ');
+const STARVE_KIND = { tls_client_hello: 'TLS', http_req: 'HTTP', quic_initial: 'QUIC' };
+const profShadowed = (p) => ['dead', 'excludes-only'].includes(p.state) || !!p.starved?.length;
+function starvedText(p, profiles = S.state.profiles, tail = true) {
+  const text = (p.starved || []).map((s) => {
+    const kind = STARVE_KIND[s.payload] || s.payload;
+    const by = s.by.map((i) => { const q = profiles.find((x) => x.index === i); return q ? `#${i} «${profName(q)}»` : '#' + i; });
+    const ports = (/[,-]/.test(s.ports) ? 'на портах ' : 'на порту ') + s.ports.replace(/,/g, ', ');
+    return `${kind} ${ports} забира${by.length > 1 ? 'ют профили' : 'ет профиль'} ${by.join(', ')} выше${s.excludes ? ', кроме сайтов из исключений' : ''}` + (tail ? `: там стратегии этого профиля для ${kind} не срабатывают` : '');
+  }).join('. ');
+  const left = portsText(p.remaining || {});
+  return tail && text && left ? `${text}. До профиля доходят только ${left}` : text;
+}
 // Короткое описание стратегии: для circular — «перебор: N стратегий», иначе функции через «+»
 const strategyText = (p) => {
   const fns = p.desync.map((d) => d.fn);

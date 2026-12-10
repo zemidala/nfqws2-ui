@@ -75,13 +75,24 @@ async function viewLearn(main) {
     return [main, more];
   }
 
+  const starvedNotes = () => (S.state.profiles || []).filter((p) => p.desync.some((d) => d.fn === 'learn') && profShadowed(p)).map((p) => {
+    if (!p.starved?.length) {
+      const by = [...new Set((p.taken || []).map((t) => t.by))].map((i) => { const q = prof(i); return q ? `#${i} «${profName(q)}»` : '#' + i; });
+      return keyed(notice('warn', `Профиль #${p.index} «${profName(p)}»: обучение не получает соединений`,
+        `${by.length > 1 ? 'Его порты забирают профили' : 'Его порты забирает профиль'} ${by.join(', ')} выше${p.state === 'excludes-only' ? ' — до него доходят только исключения этих профилей' : ''}. Новых записей не будет: таблица показывает то, что профиль успел получить раньше.`), 'starved:' + p.index);
+    }
+    const kinds = [...new Set(p.starved.map((x) => STARVE_KIND[x.payload] || x.payload))].join(', ');
+    return keyed(notice('warn', `Профиль #${p.index} «${profName(p)}»: обучение не получает ${kinds}`,
+      `${starvedText(p, S.state.profiles, false)}. Новых записей для ${kinds} не будет, пока эти соединения забирает профиль выше: таблица показывает то, что профиль успел получить раньше.`), 'starved:' + p.index);
+  });
+
   function draw() {
     if (!data) return;
     const items = data.items || [];
     if (!items.length) {
       // profiles that could switch: those with circular
       const circ = (S.state.conf_profiles || []).filter((p) => (p.desync || []).some((d) => d.fn === 'circular'));
-      morphKids(out, [keyed(panel(null, null,
+      morphKids(out, [...starvedNotes(), keyed(panel(null, null,
         h('p', { text: 'Пока ничего не выучено.' }),
         h('p', { class: 'sm muted', text: 'Обучение работает в профилях, где вместо круговой смены стратегий (circular) стоит learn. Профиль с circular переводится одной кнопкой «Перевести на обучение» на его странице.' }),
         circ.length ? h('div', { class: 'row' }, circ.map((p) => btn(`#${p.index} «${profName(p)}»`, () => go('#/settings/p' + p.index), 'small', 'chev'))) : null,
@@ -89,7 +100,7 @@ async function viewLearn(main) {
       return;
     }
     const profiles = [...new Set(items.map((x) => x.profile).filter(Boolean))].map((n) => { const p = prof(n); return `#${n}` + (p ? ` «${profName(p)}»` : ''); });
-    morphKids(out, [keyed(h('section', { class: 'panel' },
+    morphKids(out, [...starvedNotes(), keyed(h('section', { class: 'panel' },
       h('div', { class: 'row' },
         h('span', { class: 'sm muted grow' }, plural(items.length, 'сайт', 'сайта', 'сайтов'), profiles.length ? ' · ' + (profiles.length > 1 ? 'профили ' : 'профиль ') + profiles.join(', ') : '',
           data.updated ? ' · обновлено ' + fmtAgo(routerNow() - data.updated) : ''),

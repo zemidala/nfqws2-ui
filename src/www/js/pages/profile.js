@@ -119,6 +119,7 @@ async function viewProfile(content, index, r) {
     const shared = !isCustom ? (S.state.conf_profiles || []).filter((x) => x.source?.source === s.source).length : 1;
     if (!await ask(`Перевести профиль на обучение?\n\nВместо круговой смены стратегий роутер будет запоминать для каждого сайта, какая стратегия его открывает, и брать лучшую. Стратегии профиля не меняются, меняется одно слово: circular → learn.` +
       (shared > 1 ? `\n\nЭта переменная (${s.source}) общая для ${shared} профилей — обучение включится во всех.` : '') +
+      (p.starved?.length ? `\n\nСейчас ${starvedText(p, S.state.conf_profiles, false)}: этих соединений обучение тоже не получит.` : '') +
       '\n\nПосле сохранения nfqws2 перезапустится с проверкой: если сайты перестанут открываться или вы не подтвердите за 3 минуты, всё вернётся как было.', 'Перевести')) return;
     const res = await guarded(() => api('learn_convert', { var: s.source, n }), 'Профиль переведён на обучение');
     if (!res) return;
@@ -156,9 +157,10 @@ async function viewProfile(content, index, r) {
           h('button', { type: 'button', class: view === 'text' ? 'on' : '', text: 'Текст', onclick: () => setView('text') }))),
       h('p', { class: 'sm muted' }, `${VAR_INFO[s.source][0]} · переменная ${s.source}${isCustom ? `, часть ${s.part}` : ''}` + (shared ? ' — общая с соседним профилем, правка стратегии затронет оба' : '') + ' · ',
         h('span', { text: portsText(p.remaining) ? 'реально доходит: ' + portsText(p.remaining) : 'до профиля ничего не доходит' })),
+      p.starved?.length ? notice('warn', 'Часть соединений профиля забирает профиль выше', starvedText(p, S.state.conf_profiles)) : null,
       model.skip && !changed() ? notice('info', 'Профиль выключен', 'nfqws2 его пропускает: соединения идут к следующим профилям. Профиль остаётся в конфиге как есть; после «Включён» и перезапуска он снова работает.') : null,
       applied ? notice('info', 'Стратегия подставлена из теста', 'Шаги профиля заменены стратегией, которая сработала в тесте. Проверьте и сохраните — или нажмите «Отменить».') : null,
-      issues.filter((x) => x.tok == null || x.msg.startsWith('Профиль #')).map((x) => notice(x.level === 'error' ? 'bad' : x.level === 'warning' ? 'warn' : 'info', x.msg.replace(/^Профиль #d+: /, ''), null, fixButton(x, changed() ? 'Сначала сохраните или отмените свои правки' : null)))));
+      issues.filter((x) => x.tok == null || x.msg.startsWith('Профиль #')).map((x) => notice(x.level === 'error' ? 'bad' : x.level === 'warning' ? 'warn' : 'info', x.msg.replace(/^Профиль #\d+: /, ''), null, fixButton(x, changed() ? 'Сначала сохраните или отмените свои правки' : null)))));
   }
   function setView(vw) {
     view = vw;

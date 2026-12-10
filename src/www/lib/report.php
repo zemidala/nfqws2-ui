@@ -301,7 +301,8 @@ function reportText(array $sites, bool $hide, string $build): string
   $L[] = '';
   $L[] = '== Профили (в порядке проверки) ==';
   foreach ($st['conf_profiles'] as $p) {
-    $L[] = '#' . $p['index'] . ' [' . ($p['source']['source'] ?? (isset($p['builtin']) ? $p['builtin'] . ', скрипт запуска' : '?')) . ']' . (in_array($p['state'] ?? '', ['dead', 'excludes-only'], true) ? ' (не срабатывает)' : (($p['state'] ?? '') === 'off' ? ' (выключен)' : ''));
+    $L[] = '#' . $p['index'] . ' [' . ($p['source']['source'] ?? (isset($p['builtin']) ? $p['builtin'] . ', скрипт запуска' : '?')) . ']' . (in_array($p['state'] ?? '', ['dead', 'excludes-only'], true) ? ' (не срабатывает)' : (($p['state'] ?? '') === 'off' ? ' (выключен)' : ''))
+      . implode('', array_map(fn($x) => ' (' . ['tls_client_hello' => 'TLS', 'http_req' => 'HTTP', 'quic_initial' => 'QUIC'][$x['payload']] . ' ' . $x['proto'] . ' ' . $x['ports'] . ' забирает #' . implode(', #', $x['by']) . ')', $p['starved'] ?? []));
     $L[] = '  ' . implode(' ', $p['args'] ?? []);
   }
   $L[] = '';
