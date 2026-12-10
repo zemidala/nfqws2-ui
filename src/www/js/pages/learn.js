@@ -173,6 +173,9 @@ function lnFit(box) {
   const tH = top && ['sticky', 'fixed'].includes(getComputedStyle(top).position) ? Math.ceil(top.getBoundingClientRect().height) : 0;
   const bH = bot && getComputedStyle(bot).display !== 'none' ? Math.ceil(bot.getBoundingClientRect().height) : 0;
   box.style.height = Math.max(400, Math.floor((innerHeight - tH - bH - 32) / 2) * 2) + 'px';
+  // the scrollbar runs along the rows only, not along the stuck table head
+  const sc = box.querySelector(':scope > .scroll'), th = sc?.querySelector('thead');
+  sc?.style.setProperty('--thead-h', (th && getComputedStyle(th).display !== 'none' ? Math.round(th.getBoundingClientRect().height) : 0) + 'px');
 }
 
 // a place in the page for blocks that are drawn again on refresh: they go straight into the page (its gaps stay), the table box stays put

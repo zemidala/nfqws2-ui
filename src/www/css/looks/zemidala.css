@@ -884,6 +884,7 @@
 .ph-box.ln-fit { display: flex; flex-direction: column; }
 .ph-box.ln-fit > * { flex: none; }
 .ph-box.ln-fit > .scroll.scroll:has(> table.ph-tbl) { flex: 1 1 auto; min-height: 0; max-height: none; overflow-y: auto; }
+.ln-fit > .scroll::-webkit-scrollbar-track { margin-top: var(--thead-h, 0px); }
 .dg-k > span:has(> .ph-runs) { display: flex; }
 .ph-tbl .ph-lamp { margin-top: -2px; vertical-align: top; }
 .ph-tbl .ph-site { font-family: var(--mono); font-size: var(--fs-sm); }
