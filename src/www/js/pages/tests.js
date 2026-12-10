@@ -370,6 +370,10 @@ async function viewNotify(main) {
         r.chat ? [' → пишет в ', h('b', { text: chatName(r.chat) }), ` (${TG_TYPE[r.chat.type] || r.chat.type})`]
           : r.chat_error ? [' → ', h('span', { style: 'color:var(--bad)', text: r.chat_error })] : ' → ID чата не указан'));
   };
+  if (getLook().variant === 'z') {
+    zViewNotify(main, m, { tgToken, tgChat, via, viaIface, viaProxy, iface, proxy, found, findChats, save });
+    return;
+  }
   main.append(h('div', { class: 'vh' }, h('h1', { text: 'Уведомления' })),
     panel('Уведомления в Telegram', null,
       h('p', { class: 'sm muted', text: 'Сообщение приходит, когда сайт из мониторинга перестаёт или снова начинает открываться. Создайте бота у @BotFather, укажите его токен, напишите боту любое сообщение и нажмите «Найти» у поля «ID чата» — роутер сам покажет ваш чат. Токен хранится только на роутере.' }),
@@ -412,6 +416,129 @@ function sentPanel(sent) {
   return panel('Последние сообщения', newTag('tg:log'),
     h('div', { class: 'scroll' }, h('table', { class: 'tbl' }, h('thead', {}, h('tr', {}, h('th', { text: 'Когда' }), h('th'), h('th', { class: 'wide', text: 'Сообщение' }))), h('tbody', {}, rows))),
     h('p', { class: 'sm muted', text: 'Если Telegram недоступен, сообщение не теряется: оно ждёт и уходит, как только связь появится, с пометкой о времени события.' }));
+}
+
+const TG_EV = { bad: 'сайт перестал открываться', ok: 'сайт снова открывается', info: 'автоподбор', warn: 'ждёт отправки' };
+function tgEvents(text) {
+  return text.replace(/^nfqws2 на роутере:\n/, '').split('\n').filter(Boolean).map((l) => {
+    let x;
+    if ((x = l.match(/^❌ перестал открываться: (\S+)(?: — (.*))?$/u))) return { k: 'bad', host: x[1], head: 'Перестал открываться', why: x[2] || '' };
+    if ((x = l.match(/^✅ снова открывается: (\S+)$/u))) return { k: 'ok', host: x[1], head: 'Снова открывается', why: '' };
+    if ((x = l.match(/^(?:🔎|🔧) (\S+): (.*)$/u))) return { k: 'info', host: x[1].replace(/:$/, ''), head: 'Автоподбор', why: x[2] };
+    return { k: 'skip', host: '', head: l, why: '' };
+  });
+}
+
+function zViewNotify(main, m, c) {
+  const T = routerNow(), cfg = m.settings, hosts = cfg.sites || [];
+  const log = [...m.sent.log].reverse(), queue = m.sent.queue;
+  const conf = m.tg.token_set && !!m.tg.chat, mon = cfg.enabled && hosts.length > 0;
+  const TG_TYPE = { private: 'личный чат', group: 'группа', supergroup: 'группа', channel: 'канал' };
+  const chatName = (x) => x.name || (x.username ? '@' + x.username : 'без имени');
+  const late = (x) => x.ok && x.ts - x.at > 120;
+  const test = async () => {
+    if (!await c.save()) return;
+    const r = await guarded(() => api('notify_test'));
+    if (r) toast('Сообщение отправлено ' + r.via);
+    route();
+  };
+  const verdict = (info) => {
+    const who = conf ? (info?.bot ? `@${info.bot.username || info.bot.name}${info.chat ? ' → ' + chatName(info.chat) : ''}` : 'Telegram') : 'Telegram';
+    if (!conf) return zCheckVerdict('skip', who, 'Уведомления не настроены', 'Роутер не сообщит, если сайт из мониторинга перестанет открываться или автоподбор найдёт стратегию. Нужен бот: создайте его у @BotFather, вставьте токен в карточке «Telegram» ниже и нажмите «Найти» у поля «Чат».', []);
+    if (queue.length) {
+      const q = queue[0];
+      return zCheckVerdict('warn', who, `${plural(queue.length, 'сообщение ждёт', 'сообщения ждут', 'сообщений ждут')} отправки`,
+        `Telegram не отвечает с ${fmtDate(q.ts)}${q.error ? ': ' + q.error : ''}. Роутер повторяет при каждой проверке мониторинга, раз в ${cfg.interval} минут, и хранит сообщение сутки. Если api.telegram.org закрыт у провайдера, отправляйте через туннель или прокси: «Отправлять» в карточке ниже.`,
+        [btn('Отправить проверочное', test)]);
+    }
+    if (!mon) return zCheckVerdict('warn', who, 'Сообщать не о чем: мониторинг выключен', 'Сообщения приходят, когда сайт из мониторинга перестаёт или снова начинает открываться. Пока мониторинг выключен, сайты никто не проверяет.', [h('a', { class: 'btn', href: PAGES.mon[0] }, icon('chev'), h('btn-l', { text: 'Мониторинг' }))]);
+    if (!log.length) return zCheckVerdict('ok', who, 'Уведомления настроены', 'Сообщений ещё не было: первое придёт, когда сайт из мониторинга перестанет или снова начнёт открываться.', [btn('Отправить проверочное', test)]);
+    const last = log.at(-1), e = tgEvents(last.text)[0], days = Math.max(1, Math.round((T - log[0].at) / 86400));
+    const lost = log.filter((x) => !x.ok).length;
+    return zCheckVerdict('ok', who, 'Уведомления доходят',
+      `Последнее — ${fmtDate(last.at)}: ${e.host ? e.host + ' ' : ''}${e.k === 'ok' ? 'снова открывается' : e.k === 'bad' ? 'перестал открываться' : e.k === 'info' ? '— автоподбор' : e.head}. За ${plural(days, 'день', 'дня', 'дней')} ${plural(log.length, 'сообщение', 'сообщения', 'сообщений')}, ${lost ? `не ушло ${lost}` : 'ни одно не потерялось'}.`,
+      [btn('Отправить проверочное', test)]);
+  };
+  let vd = verdict(null);
+
+  const tile = (lvl, label, value, sub, cells) => h('div', { class: 'dg-k ' + lvl }, h('small', { text: label }), h('b', { text: value }), h('span', { text: sub }), h('span', { class: 'cf-tc' }, cells));
+  const wait = (t) => h('i', { class: 'wait', title: t });
+  const days = log.length ? Math.max(1, Math.round((T - log[0].at) / 86400)) : 0;
+  const lost = log.filter((x) => !x.ok).length, nLate = log.filter(late).length;
+  const siteNow = (host) => {
+    const l = (m.data.sites?.[host] || []).at(-1);
+    if (!l) return ['wait', `${host}: ещё не проверялся`];
+    return l[1] ? ['ok', `${host}: открывается, ${fmtDate(l[0])}`] : ['bad', `${host}: не открывается — ${l[3] || 'нет ответа'}, ${fmtDate(l[0])}`];
+  };
+  const down = hosts.filter((x) => siteNow(x)[0] === 'bad').length;
+  const falls = log.flatMap((x) => tgEvents(x.text).filter((e) => e.k === 'bad').map((e) => ({ ...e, at: x.at })));
+  const byHost = {};
+  falls.forEach((e) => { byHost[e.host] = (byHost[e.host] || 0) + 1; });
+  const top = Object.entries(byHost).sort((a, b) => b[1] - a[1])[0];
+  const tiles = h('div', { class: 'dg-kpi' },
+    tile(lost ? 'bad' : log.length ? 'ok' : '', 'Отправлено', String(log.length),
+      log.length ? `за ${plural(days, 'день', 'дня', 'дней')}, ${lost ? `не ушло ${lost}` : nLate ? `с опозданием ${nLate}` : 'все дошли'}` : conf ? 'сообщений ещё не было' : 'Telegram не настроен',
+      log.length ? log.map((x) => h('i', { class: !x.ok ? 'bad' : late(x) ? 'warn' : 'ok',
+        title: `${fmtDate(x.at)}: ${tgEvents(x.text).map((e) => `${e.host} — ${TG_EV[e.k] || e.head}`).join(', ')}\n${!x.ok ? 'не ушло: ' + x.error : late(x) ? `ушло ${fmtDate(x.ts)}, с опозданием` : 'дошло'}` }))
+        : [wait(conf ? 'Сообщение уйдёт, когда сайт из мониторинга перестанет или снова начнёт открываться' : 'Сначала укажите бота и чат')]),
+    tile(queue.length ? 'warn' : '', 'Ждут отправки', String(queue.length), queue.length ? `повтор раз в ${cfg.interval} минут, до суток` : 'очередь пуста',
+      queue.length ? queue.map((q) => h('i', { class: 'warn', title: `${fmtDate(q.ts)}: ${tgEvents(q.text).map((e) => e.host).join(', ')}\nне ушло${q.tries ? ` (попыток: ${q.tries})` : ''}: ${q.error || 'ещё не пробовали'}` }))
+        : [wait('Всё, что было, ушло')]),
+    tile(!mon ? 'warn' : '', 'О чём сообщает', plural(hosts.length, 'сайт', 'сайта', 'сайтов'),
+      mon ? `проверка раз в ${cfg.interval} минут${down ? `, не открывается ${down}` : ''}` : 'мониторинг выключен',
+      hosts.length ? hosts.map((x) => { const [k, t] = mon ? siteNow(x) : ['wait', `${x}: мониторинг выключен, не проверяется`]; return h('i', { class: k, title: t }); }) : [wait('Добавьте сайты на странице «Мониторинг»')]),
+    tile(falls.length || !conf ? '' : 'ok', 'Перестал открываться', plural(falls.length, 'раз', 'раза', 'раз'),
+      top ? `чаще всех ${top[0]} — ${plural(top[1], 'раз', 'раза', 'раз')}` : conf ? 'падений не было' : 'сообщений не было',
+      falls.length ? falls.map((e) => h('i', { class: 'bad', title: `${fmtDate(e.at)}: ${e.host}${e.why ? ' — ' + e.why : ''}` }))
+        : [conf ? h('i', { class: 'ok', title: 'Ни один сайт не падал' }) : wait('Считается по отправленным сообщениям')]));
+
+  const rows = [];
+  for (const q of [...queue].reverse()) for (const e of tgEvents(q.text)) rows.push(h('tr', {}, h('td', { class: 'l' }, phLamp('warn', 'Ждёт отправки')),
+    h('td', { class: 'date', text: fmtDate(q.ts) }), h('td', { class: 'site' }, e.host ? h('a', { href: pickHistHref(e.host), text: e.host }) : null),
+    h('td', { class: 'what' }, h('b', { text: e.head }), e.why ? h('span', { text: e.why }) : null,
+      h('span', { text: `Ещё не ушло${q.tries ? ` (попыток: ${q.tries})` : ''}: ${q.error || 'ещё не пробовали'}. Повтор при следующей проверке, не дольше суток.` }))));
+  for (const x of [...log].reverse()) for (const e of tgEvents(x.text)) rows.push(h('tr', {}, h('td', { class: 'l' }, phLamp(e.k, 'Событие: ' + (TG_EV[e.k] || e.head))),
+    h('td', { class: 'date', text: fmtDate(x.at) }), h('td', { class: 'site' }, e.host ? h('a', { href: pickHistHref(e.host), text: e.host }) : null),
+    h('td', { class: 'what' }, h('b', { text: e.head }), e.why ? h('span', { text: e.why }) : null,
+      !x.ok ? h('span', { text: 'Не ушло: ' + x.error }) : late(x) ? h('span', { text: `Ушло ${fmtDate(x.ts)}, с опозданием: Telegram был недоступен` }) : null)));
+  const n = log.length + queue.length;
+  const legend = h('div', { class: 'au-legend' }, [['bad', 'перестал открываться'], ['ok', 'снова открывается'], ['info', 'автоподбор'], ['warn', 'ждёт отправки']]
+    .map(([k, t]) => h('span', {}, h('i', { class: 'zlamp ' + k }), t)));
+  const journal = h('section', { class: 'zy-box au-box z-fit' },
+    h('div', { class: 'zy-h' }, h('h2', { text: n ? `Сообщения, ${n}` : 'Сообщения' })),
+    n ? h('div', { class: 'scroll' }, h('table', { class: 'tbl au-tbl' },
+      h('thead', {}, h('tr', {}, h('th', {}), h('th', { text: 'Когда' }), h('th', { text: 'Сайт' }), h('th', { text: 'Что сообщил роутер' }))), h('tbody', {}, rows)))
+      : h('div', { class: 'zf-form' }, h('p', { class: 'muted', text: conf ? 'Сообщений ещё не было. Здесь появится, что и когда роутер отправил в Telegram и дошло ли.' : 'Telegram не настроен — сообщений нет.' })),
+    n ? h('div', { class: 'zy-foot' }, legend, h('p', { class: 'sm', text: 'Хранятся последние 30 сообщений. Если Telegram недоступен, сообщение не теряется: оно ждёт и уходит, как только связь появится, с пометкой о времени события.' })) : null);
+
+  const botNote = h('small', { text: 'Токен выдаёт @BotFather, когда создаёте бота. Хранится только на роутере.' });
+  const chatNote = h('small', { text: 'Напишите боту любое сообщение (в группе — /start) и нажмите «Найти»: роутер покажет, кто ему писал.' });
+  const line = (top, label, ...body) => h('div', { class: 'cf-line' + (top ? ' top' : '') }, h('span', { class: 'cf-lbl au', text: label }), h('div', { class: 'au-set grow' }, ...body));
+  const smallOf = (row) => { const p = row.querySelector('.hint'); return p ? h('small', { text: p.textContent }) : null; };
+  const viaIface = line(true, 'Интерфейс', h('div', { class: 'row' }, c.iface), smallOf(c.viaIface));
+  const viaProxy = line(true, 'Прокси', h('div', { class: 'tg-field' }, c.proxy), smallOf(c.viaProxy));
+  const drawVia = () => { viaIface.hidden = c.via.value !== 'iface'; viaProxy.hidden = c.via.value !== 'proxy'; };
+  c.via.addEventListener('change', drawVia);
+  drawVia();
+  const settings = h('section', { class: 'zy-box' }, h('div', { class: 'zy-h' }, h('h2', { text: 'Telegram' })), h('div', { class: 'zf-form' },
+    line(true, 'Бот', h('div', { class: 'tg-field' }, c.tgToken), botNote),
+    line(true, 'Чат', h('div', { class: 'tg-field' }, c.tgChat, btn('Найти', c.findChats, '', 'search', { title: 'Показать чаты, из которых боту недавно писали' })), chatNote, c.found),
+    line(true, 'Отправлять', h('div', { class: 'row' }, c.via), h('small', { text: 'Если api.telegram.org у провайдера закрыт и проверочное сообщение не уходит, отправляйте через туннель или прокси.' })),
+    viaIface, viaProxy,
+    h('div', { class: 'zf-foot' }, btn('Сохранить', async () => { if (await c.save()) { toast('Сохранено'); route(); } }, 'primary'), btn('Отправить проверочное', test),
+      h('span', { text: 'Сообщение приходит, когда сайт из мониторинга перестаёт или снова начинает открываться, и когда автоподбор нашёл стратегию.' }))));
+  main.append(h('div', { class: 'vh' }, h('h1', { text: 'Уведомления' })), vd, zSnap(tiles, '.cf-tc'), ...(conf ? [journal, settings] : [settings, journal]));
+  if (!m.tg.token_set) return;
+  api('tg_info').catch((e) => ({ error: e.message })).then((r) => {
+    if (!main.contains(vd)) return;
+    if (r.bot) botNote.textContent = `Подключён бот @${r.bot.username || r.bot.name}${r.bot.username && r.bot.name ? ` «${r.bot.name}»` : ''}. Токен выдаёт @BotFather, когда создаёте бота. Хранится только на роутере.`;
+    else if (r.error) botNote.textContent = `Telegram не ответил: ${r.error}. Токен выдаёт @BotFather, когда создаёте бота. Хранится только на роутере.`;
+    if (r.chat) chatNote.textContent = `Пишет в ${chatName(r.chat)} (${TG_TYPE[r.chat.type] || r.chat.type}). Напишите боту любое сообщение (в группе — /start) и нажмите «Найти»: роутер покажет, кто ему писал.`;
+    else if (r.chat_error) chatNote.textContent = `${r.chat_error}. Напишите боту любое сообщение (в группе — /start) и нажмите «Найти»: роутер покажет, кто ему писал.`;
+    const nv = verdict(r);
+    vd.replaceWith(nv);
+    vd = nv;
+  });
 }
 
 // Under a strategy's time: the wait for the first byte, and the download speed for the fastest few. A small page comes
