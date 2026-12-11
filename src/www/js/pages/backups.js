@@ -22,8 +22,8 @@ async function paneBackup(content) {
   const maxCount = h('input', { class: 'input num', type: 'number', min: 5, max: 500, value: data.settings.max_count, style: 'width:90px', id: 'snap-count', 'aria-label': 'Не больше снимков' });
   const maxDays = h('input', { class: 'input num', type: 'number', min: 1, max: 3650, value: data.settings.max_days, style: 'width:90px', id: 'snap-days', 'aria-label': 'Хранить дней' });
   const R = data.remote;
-  // где лежит снимок; у снимка только на NAS неизвестно, чем он отличается от текущего, — сравнение и восстановление доступны
-  const where = (e) => e.local && e.remote ? 'роутер и NAS' : e.local ? (R.on ? 'роутер, ждёт отправки' : 'роутер') : 'NAS';
+  // Legacy copies still have a location, but their contents have not been verified.
+  const where = (e) => e.local && e.remote ? 'роутер и NAS' : e.local ? (R.on ? 'роутер, ждёт отправки' : 'роутер') : e.remote_elsewhere ? 'другой NAS' : e.remote_unknown ? 'NAS не проверен' : 'NAS';
   // Selection for deleting: only snapshots that are on the router. The bar sits in the panel header line,
   // so selecting does not shift the table.
   const sel = new Set();
@@ -62,14 +62,14 @@ async function paneBackup(content) {
     // кнопки — во вложенном блоке: ячейка с display:flex перестаёт быть ячейкой таблицы (строки разъезжаются)
     // the buttons wrap to a second line when the table is narrow, instead of pushing it wider than the window
     h('td', {}, h('div', { class: 'row acts-row' },
-      btn('Сравнить', () => compareSnapshot(e), 'small ghost', null, { disabled: e.partial || !e.differs?.length }),
+      btn('Сравнить', () => compareSnapshot(e), 'small ghost', null, { disabled: e.available === false || e.partial || !e.differs?.length }),
       btn('Восстановить', async () => {
         const gone = e.extra?.length ? `\n\nУдалятся (их не было в снимке): ${e.extra.map(base).join(', ')}.` : e.extra ? '' : '\n\nСписки и блобы, которых не было в снимке, удалятся.';
         if (!await ask(`Вернуть конфиг и списки к снимку от ${fmtDate(e.ts)}? Текущее состояние сохранится отдельным снимком.${gone}`, 'Восстановить')) return;
         const r = await guarded(() => api('snapshot_restore', { id: e.id }));
         if (r) { toast(restoredText(r, 'Снимок совпадает с текущим состоянием')); route(true); }
-      }, 'small ghost', null, { disabled: e.partial || e.differs !== null && !e.differs.length }),
-      h('a', { class: 'btn small ghost icon', href: 'api.php?download=' + e.id, title: 'Скачать', 'aria-label': 'Скачать снимок' }, icon('download')),
+      }, 'small ghost', null, { disabled: e.available === false || e.partial || e.differs !== null && !e.differs.length }),
+      e.available === false ? null : h('a', { class: 'btn small ghost icon', href: 'api.php?download=' + e.id, title: 'Скачать', 'aria-label': 'Скачать снимок' }, icon('download')),
       btn('', async () => { await guarded(() => api('snapshot_pin', { id: e.id, pinned: !e.pinned })); route(); }, 'small ghost icon' + (e.pinned ? ' primary' : ''), 'pin', { title: e.pinned ? 'Закреплён — не удаляется с роутера' : 'Закрепить: оставить на роутере', 'aria-label': 'Закрепить', disabled: !e.local }))));
     boxes.set(e.id, [box, tr]);
     return tr; });
