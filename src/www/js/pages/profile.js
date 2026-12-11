@@ -381,7 +381,7 @@ async function viewProfile(content, index, r) {
         (oi.get(key) || []).map((x) => h('div', { class: 'hint ' + x.level }, levelIcon(x.level), ' ', x.msg)))];
     };
     const l7 = model.l7 || [];
-    const l7add = h('select', { class: 'mini-sel', 'aria-label': 'Добавить протокол', onchange: (e) => { if (e.target.value) { model.l7 = [...l7, e.target.value]; touch(); draw(); } } },
+    const l7add = h('select', { class: 'mini-sel dd-fit', 'aria-label': 'Добавить протокол', onchange: (e) => { if (e.target.value) { model.l7 = [...l7, e.target.value]; touch(); draw(); } } },
       h('option', { value: '', text: '+ протокол' }), S.catalog.help.l7.filter((x) => !l7.includes(x)).map((x) => h('option', { value: x, text: x })));
     return card('Когда срабатывает', z ? 'фильтры можно ставить в любом месте профиля' : null,
       portRow('tcp', 'TCP-порты'), portRow('udp', 'UDP-порты'),
@@ -403,7 +403,7 @@ async function viewProfile(content, index, r) {
     }), addListSelect(m, opts)];
   }
   function addListSelect(m, opts) {
-    const sel = h('select', { class: 'mini-sel', 'aria-label': 'Добавить список', onchange: (e) => {
+    const sel = h('select', { class: 'mini-sel dd-fit', 'aria-label': 'Добавить список', onchange: (e) => {
       const [opt, path] = e.target.value.split('|');
       if (!opt) return;
       m.lists.push({ opt, val: path }); touch(); draw();
@@ -495,7 +495,7 @@ async function viewProfile(content, index, r) {
     let n = 0;
     const rows = seq.map((it, i) => {
       if (it.type === 'payload') {
-        const add = h('select', { class: 'mini-sel', 'aria-label': 'Добавить тип пакетов', onchange: (e) => { if (e.target.value) { it.vals.push(e.target.value); touch(); draw(); } } },
+        const add = h('select', { class: 'mini-sel dd-fit', 'aria-label': 'Добавить тип пакетов', onchange: (e) => { if (e.target.value) { it.vals.push(e.target.value); touch(); draw(); } } },
           h('option', { value: '', text: '+ тип' }), S.catalog.help.payloads.filter((x) => !it.vals.includes(x)).map((x) => h('option', { value: x, text: x })));
         return tr(i, it, 'cond', {}, h('td', {}, h('span', { class: 'sn o', title: 'Условие: типы пакетов', text: 'P' })),
           h('td', { class: 'c-cond', colspan: 2 }, h('div', { class: 'cond-t' }, h('b', { text: 'Пакеты' }),
@@ -568,7 +568,7 @@ async function viewProfile(content, index, r) {
     let stratN = 0;
     const items = seq.map((it, i) => {
       if (it.type === 'payload') {
-        const add = h('select', { class: 'mini-sel', 'aria-label': 'Добавить тип пакетов', onchange: (e) => { if (e.target.value) { it.vals.push(e.target.value); touch(); draw(); } } },
+        const add = h('select', { class: 'mini-sel dd-fit', 'aria-label': 'Добавить тип пакетов', onchange: (e) => { if (e.target.value) { it.vals.push(e.target.value); touch(); draw(); } } },
           h('option', { value: '', text: '+ тип' }), S.catalog.help.payloads.filter((x) => !it.vals.includes(x)).map((x) => h('option', { value: x, text: x })));
         return wrapStep(i, it, 'orch', h('span', { class: 'sn o', text: 'P' }), h('div', { class: 'step-main' },
           h('div', { class: 'step-t' }, h('b', { text: 'Типы пакетов' }), h('span', { class: 'sm muted', text: 'к ним применяются шаги ниже' })),
@@ -638,7 +638,7 @@ async function viewProfile(content, index, r) {
 
   function addParamSelect(it) {
     const keys = allowedKeys(it.fn).filter((k) => !it.params.some((pr) => pr.k === k.key));
-    return h('select', { class: 'mini-sel', 'aria-label': 'Добавить параметр', onchange: (e) => {
+    return h('select', { class: 'mini-sel dd-fit', 'aria-label': 'Добавить параметр', onchange: (e) => {
       const k = e.target.value;
       if (!k) return;
       it.params.push({ k, v: keyNeedsValue(it.fn, k) ? '' : null });

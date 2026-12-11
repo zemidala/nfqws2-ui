@@ -42,6 +42,15 @@ async function rows(page) {
         }
       }
     }
+    // a «+ …» menu never shows a chosen value, so it is as wide as its label: text, 14 px, arrow — no empty run
+    for (const b of document.querySelectorAll('main .dd-btn.mini-sel')) {
+      const sel = b.nextElementSibling;
+      if (!vis(b) || !sel?.matches('select') || sel.value !== '') continue;
+      const rg = document.createRange();
+      rg.selectNodeContents(b.querySelector('.dd-t'));
+      const gap = b.querySelector('.dd-arr').getBoundingClientRect().left - rg.getBoundingClientRect().right;
+      if (gap > 24) bad.push(`МЕНЮ ШИРЕ НАДПИСИ «${b.querySelector('.dd-t').textContent.trim()}»: ${gap.toFixed(1)} px пусто до стрелки`);
+    }
     return bad;
   });
 }
