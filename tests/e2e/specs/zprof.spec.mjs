@@ -123,6 +123,31 @@ for (const [w, hgt] of [[1697, 922], [1100, 800], [390, 844]]) test(`все пр
   expect(bad, 'ровность всех профилей').toEqual([]);
 });
 
+test('«Для кого»: другие профили списка и ошибки в списке', async ({ app, page }) => {
+  const lists = SNAP.state.lists.map((l) => (l.name === 'strict-direct.list' ? { ...l, problems: { error: 2, warning: 0, info: 0 } } : l));
+  await mock(page);
+  await page.route('**/api.php*', async (route) => {
+    let b = {};
+    try { b = JSON.parse(route.request().postData() || '{}'); } catch { /* not JSON */ }
+    if (b.cmd !== 'state') return route.fallback();
+    const r = await route.fetch();
+    const st = await r.json();
+    return route.fulfill({ response: r, body: JSON.stringify({ ...st, ...SNAP.state, lists, ui: st.ui, version: st.version }) });
+  });
+  for (const [w, hgt] of [[1697, 922], [390, 844]]) {
+    await page.setViewportSize({ width: w, height: hgt });
+    await app.open('#/settings/p1', { variant: 'z', mode: 'dark' });
+    await expect(page.locator('main .pf-lists td.c-also')).toHaveText('ещё в #2');
+    await expect(page.locator('main .pf-lists td.c-also a')).toHaveAttribute('href', '#/settings/p2');
+    await expect(page.locator('main .pf-lists .hint.error')).toContainText('2 ошибки в списке');
+    expect(await align(page), 'ровность рядов').toEqual([]);
+    expect(await rows(page), 'элементы ряда одной высоты и на одном уровне').toEqual([]);
+    expect(await auditLayout(page), 'раскладка').toEqual([]);
+  }
+  await app.open('#/settings/p18', { variant: 'z', mode: 'dark' });
+  await expect(page.locator('main .pf-lists td.c-also').first()).toHaveText('ещё в #16');
+});
+
 test('шаги #18 окрашены по смыслу параметров', async ({ app, page }) => {
   await mock(page);
   await app.open('#/settings/p18', { variant: 'z', mode: 'dark' });

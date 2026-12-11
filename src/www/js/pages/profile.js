@@ -441,10 +441,17 @@ async function viewProfile(content, index, r) {
       const isFile = !/-domains$|-ip$/.test(l.opt);
       const li = isFile ? S.state.lists.find((x) => x.path === l.val) : null;
       const lvl = worst(lo?.get(l));
+      const also = (li?.used || []).filter((u) => u.profile !== index);
+      const pr = li?.problems || {};
+      const prN = (pr.error || 0) + (pr.warning || 0);
       return h('tr', {},
         h('td', { class: 'c-role' }, h('span', { class: 'role', text: LIST_ROLE[l.opt] })),
         h('td', { title: (lo?.get(l) || []).map((x) => x.msg).join('\n') || null }, isFile ? [h('a', { href: '#/sites/' + encodeURIComponent(base(l.val)), text: listName(base(l.val)) }), ' ', h('span', { class: 'pf-file', text: base(l.val) })] : h('span', { class: 'pf-file', text: l.val }),
-          lvl ? h('div', { class: 'hint ' + lvl }, levelIcon(lvl), ' ', lo.get(l)[0].msg) : null),
+          lvl ? h('div', { class: 'hint ' + lvl }, levelIcon(lvl), ' ', lo.get(l)[0].msg) : null,
+          prN ? h('div', { class: 'hint ' + (pr.error ? 'error' : 'warning') }, levelIcon(pr.error ? 'error' : 'warning'), ' ', h('a', { href: '#/sites/' + encodeURIComponent(base(l.val)), text: plural(prN, 'ошибка', 'ошибки', 'ошибок') + ' в списке' })) : null),
+        h('td', { class: 'c-also' }, also.length ? [h('span', { class: 'muted', text: 'ещё в ' }), also.map((u, k) => [k ? ', ' : null,
+          h('a', { href: '#/settings/p' + u.profile, title: (u.role === 'exclude' ? 'исключает в профиле #' : 'читает профиль #') + u.profile, text: '#' + u.profile + (u.role === 'exclude' ? ' искл.' : '') })])]
+          : isFile ? h('span', { class: 'muted', text: 'только здесь' }) : null),
         h('td', { class: 'num' }, li ? plural(li.entries || 0, 'запись', 'записи', 'записей') : isFile ? h('span', { class: 'warn-t', text: 'нет файла' }) : 'в профиле'),
         h('td', { class: 'c-x' }, h('div', { class: 'ph-acts' }, btn('', () => { m.lists.splice(i, 1); touch(); draw(); }, 'small icon ghost', 'x', { title: 'Убрать из профиля', 'aria-label': 'Убрать из профиля' }))));
     };
