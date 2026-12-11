@@ -1133,6 +1133,7 @@
 .pf-tbl td.c-grip { width: 16px; padding-right: 0; }
 .pf-grip { display: inline-flex; width: 16px; height: 20px; align-items: center; justify-content: center; color: var(--muted); cursor: grab; }
 .pf-grip svg { width: 16px; height: 16px; }
+:is(.pf-grip, .ls-ent .grip) svg circle { stroke-width: 1; }
 .pf-grip.lock { cursor: default; }
 .pf-grip.lock svg { width: 14px; height: 14px; }
 .pf-grip:not(.lock):hover { color: var(--fg); }
@@ -1323,7 +1324,7 @@
 .ls-it:first-child { border-top: 0; }
 .ls-it:hover { background: var(--soft); }
 .ls-it.on { background: var(--accent-soft); box-shadow: inset 0 0 0 1px var(--accent); }
-.ls-it > .ph-lamp { margin-top: 2px; }
+.ls-it > .ph-lamp { width: 16px; height: 20px; }
 .ls-it > .t { display: grid; min-width: 0; }
 .ls-it > .t > b { font-weight: 500; font-size: var(--fs-sm); line-height: 20px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ls-it > .t > span { font-family: var(--mono); font-size: var(--fs-xs); line-height: 16px; color: var(--muted); }
@@ -1335,8 +1336,19 @@
 .ls-act { display: flex; align-items: center; gap: 8px; padding: 0; height: 28px; border: 0; background: none; color: var(--muted); font: 500 var(--fs-sm)/20px var(--sans); cursor: pointer; text-decoration: none; }
 .ls-act:hover { color: var(--fg); }
 .ls-act svg { width: 16px; height: 16px; }
-.ls-q { padding: 12px var(--sp-3); border-bottom: 1px solid var(--line); }
+.ls-q { display: grid; gap: 8px; padding: 12px var(--sp-3); border-bottom: 1px solid var(--line); }
 .ls-q .input { width: 100%; max-width: none; }
+.ls-opt { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; }
+.ls-opt > * { min-width: 0; width: 100%; }
+.ls-ctl[hidden] { display: none; }
+.ls-it.own { grid-template-columns: 16px 16px minmax(0, 1fr) auto; }
+.ls-it.ed { grid-template-columns: 16px minmax(0, 1fr) auto; align-items: center; cursor: default; }
+.ls-mv { display: flex; gap: 4px; }
+.ls-it.dragging { opacity: .45; }
+.ls-it.drop-before { box-shadow: inset 0 2px 0 var(--accent); }
+.ls-it.drop-after { box-shadow: inset 0 -2px 0 var(--accent); }
+.ls-pg b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ls-pn { font-family: var(--mono); color: var(--muted); flex: none; }
 button.ls-navh { width: 100%; border: 0; border-top: 1px solid var(--line); font: inherit; font-size: var(--fs-xs); line-height: 16px; color: var(--muted); text-align: left; cursor: pointer; }
 button.ls-navh:hover b { text-decoration: underline; }
 button.ls-navh svg { width: 16px; height: 16px; transition: transform .15s; }

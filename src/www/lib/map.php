@@ -430,6 +430,8 @@ return array (
     ),
     'list_move' => array (
     ),
+    'list_order' => array (
+    ),
     'list_remove' => array (
       0 => 'service',
       1 => 'conf',

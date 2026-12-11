@@ -130,10 +130,91 @@ test('телефон: два экрана', async ({ app, page }) => {
   await expect(page.locator('main .ls-nav')).toBeVisible();
 });
 
-test('стиль K не изменился: колонка списков прежняя', async ({ app, page }) => {
-  await page.setViewportSize({ width: 1697, height: 922 });
-  await app.open('#/sites', { variant: 'k', mode: 'dark' });
-  await expect(page.locator('main nav.lnav')).toBeVisible();
-  await expect(page.locator('main .ls-nav')).toHaveCount(0);
-  await expect(page.locator('main .lpanel .ltitle')).toBeVisible();
+const orderRoute = async (page, sent) => page.route('**/api.php*', async (route) => {
+  let b = {};
+  try { b = JSON.parse(route.request().postData() || '{}'); } catch { b = {}; }
+  if (b.cmd === 'list_order') { sent.push(b.order); return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ list_order: b.order }) }); }
+  if (b.cmd === 'list_add') { sent.push(['add', ...b.items]); return route.fulfill({ status: 200, contentType: 'application/json', body: '{"changed":1}' }); }
+  return route.continue();
+});
+const segNames = (page, root) => page.evaluate((r) => {
+  const it = [...document.querySelectorAll(r + ' [data-lo]')];
+  const seg = it[0]?.dataset.seg;
+  return it.filter((x) => x.dataset.seg === seg).map((x) => x.dataset.lo);
+}, root);
+
+for (const variant of ['z', 'k']) {
+  const root = variant === 'z' ? 'main .ls-nav' : 'main nav.lnav';
+  for (const mode of ['dark', 'light']) for (const [w, hgt] of SIZES) test(`${variant}: свой порядок, ${mode}, ${w}`, async ({ app, page }) => {
+    await page.setViewportSize({ width: w, height: hgt });
+    const sent = [];
+    await orderRoute(page, sent);
+    await app.open('#/sites', { variant, mode, listSort: 'own', listGroup: 'kind' });
+    await page.locator(root + ' [data-lo]').first().waitFor();
+    const before = await segNames(page, root);
+    expect(before.length, 'в первой группе больше одного списка').toBeGreaterThan(1);
+    const r = [await wide(page) > 0 ? 'шире экрана' : null, ...await auditLayout(page), ...await align(page), ...await rows(page)].filter(Boolean);
+    expect(r, 'колонка ровная').toEqual([]);
+    if (w >= 760) {
+      const gr = await page.evaluate((rt) => {
+        const it = document.querySelector(rt + ' [data-lo][draggable="true"]');
+        const g = it?.querySelector(':scope > .grip, :scope > .pf-grip');
+        if (!g) return null;
+        const rg = document.createRange(); rg.selectNodeContents(it.querySelector('.name, b, .t') || it);
+        const t = rg.getClientRects()[0], gb = g.getBoundingClientRect();
+        return { g: (gb.top + gb.bottom) / 2, t: t ? (t.top + t.bottom) / 2 : null };
+      }, root);
+      expect(gr, 'у своего порядка есть ручка').not.toBeNull();
+      expect(Math.abs(gr.g - gr.t), 'ручка по центру строки').toBeLessThanOrEqual(1);
+      const tgt = page.locator(`${root} [data-lo="${before[1]}"]`);
+      const tb = await tgt.boundingBox();
+      await page.locator(`${root} [data-lo="${before[0]}"]`).dragTo(tgt, { targetPosition: { x: 40, y: tb.height - 4 } });
+      await expect.poll(() => sent.length).toBe(1);
+      expect((await segNames(page, root)).slice(0, 2)).toEqual([before[1], before[0]]);
+    } else {
+      await page.locator(root + ' .lo-ed .btn', { hasText: 'Изменить порядок' }).click();
+      await expect(page.locator(root + ' [data-mv]').first()).toBeVisible();
+      expect(await auditLayout(page), 'стрелки: раскладка').toEqual([]);
+      expect(await rows(page), 'стрелки: ряды').toEqual([]);
+      await page.locator(`${root} [data-lo="${before[0]}"] [data-mv="1"]`).click();
+      await expect.poll(() => sent.length).toBe(1);
+      expect((await segNames(page, root)).slice(0, 2)).toEqual([before[1], before[0]]);
+      await page.locator(root + ' .lo-ed .btn', { hasText: 'Готово' }).click();
+      await expect(page.locator(root + ' [data-mv]')).toHaveCount(0);
+    }
+    expect(sent[0].indexOf(before[1])).toBeLessThan(sent[0].indexOf(before[0]));
+  });
+}
+
+const kNotice = (a) => a.filter((s) => !(s.startsWith('НЕ ПОСЕРЕДИНЕ (в рамке/на фоне)') && /: div\.(notice|k-rg)\b/.test(s)));
+for (const [w, hgt] of SIZES) test(`K: поиск сайта во всех списках, ${w}`, async ({ app, page }) => {
+  await page.setViewportSize({ width: w, height: hgt });
+  const sent = [];
+  await orderRoute(page, sent);
+  await app.open('#/sites', { variant: 'k', mode: w === 1100 ? 'light' : 'dark' });
+  const q = page.locator('main nav.lnav input[type="search"]');
+  await expect(q).toHaveAttribute('placeholder', 'Найти список или сайт');
+  const none = 'zz-nowhere-' + Date.now() + '.example';
+  await q.fill(none);
+  await expect(page.locator('main .k-find')).toBeVisible();
+  await expect(page.locator('main .k-find .k-add')).toBeVisible();
+  const r = [await wide(page) > 0 ? 'шире экрана' : null, ...await auditLayout(page), ...kNotice(await align(page)), ...await rows(page)].filter(Boolean);
+  expect(r, 'выдача K ровная').toEqual([]);
+  await page.locator('main .k-find .k-add .btn.primary').click();
+  await expect.poll(() => sent.length).toBe(1);
+  expect(sent[0]).toEqual(['add', none]);
+  const entry = await page.evaluate(async () => {
+    for (const l of S.state.lists.filter((x) => x.kind === 'host' && x.entries)) {
+      const r = await api('list_get', { name: l.name });
+      const e = r.content.split('\n').map((x) => x.trim()).find((x) => /^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(x));
+      if (e) return e;
+    }
+    return null;
+  });
+  await q.fill(entry);
+  await expect(page.locator('main .k-find .k-rg').first()).toBeVisible();
+  const r2 = [await wide(page) > 0 ? 'шире экрана' : null, ...await auditLayout(page), ...kNotice(await align(page)), ...await rows(page)].filter(Boolean);
+  expect(r2, 'найденные записи K ровные').toEqual([]);
+  await q.fill('');
+  await expect(page.locator('main .k-find')).toHaveCount(0);
 });

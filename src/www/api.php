@@ -588,7 +588,19 @@ switch ($cmd) {
       fail('Не удалось обновить ссылки в конфиге', 500);
     }
     historyScan('интерфейс', "переименован в $to");
+    $s = uiSettings();
+    if (in_array($str('name'), $s['list_order'], true)) {
+      $s['list_order'] = array_map(fn($n) => $n === $str('name') ? $to : $n, $s['list_order']);
+      saveUiSettings($s);
+    }
     respond(['name' => $to, 'conf_changed' => $newText !== $text]);
+
+  case 'list_order':
+    $order = array_values(array_unique(array_filter(is_array($in['order'] ?? null) ? $in['order'] : [], fn($n) => is_string($n) && preg_match('/^[A-Za-z0-9._-]{1,96}$/', $n))));
+    $s = uiSettings();
+    $s['list_order'] = array_slice($order, 0, 500);
+    saveUiSettings($s);
+    respond(['list_order' => $s['list_order']]);
 
   case 'list_move':
     // Перенос или копирование записей в другой список

@@ -67,41 +67,78 @@ function zlNav(cur, d, phone, onSearch) {
   let fold = {};
   try { fold = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch { fold = {}; }
   const box = h('section', { class: 'zy-box ls-nav' + (phone ? '' : ' z-fit') });
-  const q = h('input', { class: 'input', type: 'search', placeholder: 'Найти или добавить сайт', 'aria-label': 'Найти сайт во всех списках или добавить', value: S.zlQ || '', autocomplete: 'off', autocapitalize: 'off', spellcheck: 'false' });
+  const q = h('input', { class: 'input', type: 'search', placeholder: 'Найти список или сайт', 'aria-label': 'Найти список по имени или сайт во всех списках', value: S.zlQ || '', autocomplete: 'off', autocapitalize: 'off', spellcheck: 'false' });
   const body = h('div', { class: 'ls-navb' });
+  const opt = h('div', { class: 'ls-opt' });
+  const ctl = h('div', { class: 'ls-ctl' });
   const file = h('input', { type: 'file', accept: '.list,.txt,text/plain', hidden: true, onchange: (e) => importListFile(e.target.files[0]) });
   const act = (ic, label, onclick) => h('button', { type: 'button', class: 'ls-act', onclick }, icon(ic), label);
   const foot = h('div', { class: 'zy-foot' },
     act('plus', 'Новый список', () => createList()), act('download', 'Загрузить по ссылке', importListUrl), act('upload', 'Импорт из файла', () => file.click()), file,
     h('a', { class: 'ls-act', href: '#/sites/~dups' }, icon('dup'), 'Дубликаты и конфликты'),
     h('a', { class: 'ls-act', href: PAGES.asn[0] }, icon('hash'), 'Собрать по ASN'));
-  const item = (l) => {
-    const [k, t] = zlLampOf(l, d);
-    return h('a', { href: zlHref(l.name), class: 'ls-it' + (l.name === cur ? ' on' : '') + (l.used.length ? '' : ' off'), title: l.name },
-      zlLamp(k, t), h('span', { class: 't' }, h('b', { text: listName(l.name) }), h('span', { text: l.used.length ? zlWho(l) : 'не подключён' })), h('span', { class: 'n', text: fmtNum(l.entries || 0) }));
-  };
   const draw = () => {
-    const L = S.state.lists;
-    const host = zlSort(L.filter((l) => l.kind === 'host')), ip = zlSort(L.filter((l) => l.kind === 'ip'));
-    const ipOpen = fold.zip === true || ip.some((l) => l.name === cur);
-    const fb = h('button', { type: 'button', class: 'ls-navh', 'aria-expanded': String(ipOpen), onclick: () => {
-      fold.zip = !ipOpen;
-      try { localStorage.setItem(KEY, JSON.stringify(fold)); } catch { fold.zip = !ipOpen; }
-      draw();
-    } }, h('b', { text: 'IP-списки' }), h('span', { class: 'grow' }), String(ip.length), icon('chev'));
-    body.replaceChildren(
-      h('a', { href: '#/sites/~all', class: 'ls-it' + (cur === '~all' ? ' on' : '') }, h('span', { class: 'ls-ico' }, icon('rows')), h('span', { class: 't' }, h('b', { text: 'Все списки' }), h('span', { text: 'профили, пересечения' })), h('span', { class: 'n', text: String(L.length) })),
-      h('div', { class: 'ls-navh' }, h('b', { text: 'Сайты' }), h('span', { class: 'grow' }), String(host.length)), host.map(item),
-      ip.length ? fb : null, ip.length && ipOpen ? ip.map(item) : null);
+    const grouping = listGroupOf(), order = listSortOf(), drag = order === 'own' && grouping !== 'profile', ed = phone && drag && !!S.lnavEd;
+    const query = (S.zlQ || '').toLowerCase();
+    const seg = (l) => (grouping === 'none' ? '' : l.kind) + (l.used.length ? '1' : '0');
+    const sorted = (arr) => { const s = listSorted(arr, order); return [...s.filter((l) => l.used.length), ...s.filter((l) => !l.used.length)]; };
+    const item = (l, sub) => {
+      const [k, t] = zlLampOf(l, d), grip = drag && !phone;
+      return h('a', { href: zlHref(l.name), class: 'ls-it' + (l.name === cur && !query ? ' on' : '') + (l.used.length ? '' : ' off') + (grip ? ' own' : '') + (ed ? ' ed' : ''), title: l.name,
+        'data-lo': l.name, 'data-seg': seg(l), draggable: grip ? 'true' : null },
+        grip ? h('span', { class: 'pf-grip', title: 'Перетащите, чтобы изменить порядок' }, icon('grip')) : null,
+        zlLamp(k, t), h('span', { class: 't' }, h('b', { text: listName(l.name) }), h('span', { text: sub ?? (l.used.length ? zlWho(l) : 'не подключён') })),
+        ed ? h('span', { class: 'ls-mv' }, listMoveBtns()) : h('span', { class: 'n', text: fmtNum(l.entries || 0) }));
+    };
+    const head = (title, n, extra) => h('div', { class: 'ls-navh' + (extra ? ' ls-pg' : '') }, h('b', { text: title }), extra ? h('span', { class: 'ls-pn', text: extra }) : null, h('span', { class: 'grow' }), String(n));
+    const sel = (label, key, cur0, opts) => h('select', { class: 'select', 'aria-label': label, title: label, onchange: (e) => { setLook({ [key]: e.target.value }); S.lnavEd = false; draw(); } },
+      opts.map(([v, t]) => h('option', { value: v, text: t, selected: v === cur0 })));
+    opt.replaceChildren(sel('Группы', 'listGroup', grouping, LIST_GROUPS), sel('Порядок', 'listSort', order, LIST_SORTS));
+    ctl.replaceChildren(...[listOrderCtl(phone, draw)].filter(Boolean));
+    ctl.hidden = !ctl.childNodes.length;
+    const L = listShown(query);
+    const parts = [];
+    if (!query) parts.push(h('a', { href: '#/sites/~all', class: 'ls-it' + (cur === '~all' ? ' on' : '') }, h('span', { class: 'ls-ico' }, icon('rows')), h('span', { class: 't' }, h('b', { text: 'Все списки' }), h('span', { text: 'профили, пересечения' })), h('span', { class: 'n', text: String(S.state.lists.length) })));
+    if (grouping === 'profile') {
+      const sets = new Map();
+      for (const p of S.state.profiles || []) {
+        const items = L.filter((l) => l.used.some((u) => u.profile === p.index));
+        if (!items.length) continue;
+        const roleOf = (l) => l.used.find((u) => u.profile === p.index).role;
+        const key = items.map((l) => l.name + ':' + roleOf(l)).sort().join(',');
+        if (sets.has(key)) sets.get(key).ps.push(p); else sets.set(key, { ps: [p], items, roleOf });
+      }
+      for (const { ps, items, roleOf } of sets.values()) {
+        parts.push(head([...new Set(ps.map(profName))].join(', '), items.length, ps.map((p) => '#' + p.index).join(', ')),
+          ...sorted(items.filter((l) => roleOf(l) !== 'exclude')).map((l) => item(l, l.name)), ...sorted(items.filter((l) => roleOf(l) === 'exclude')).map((l) => item(l, 'исключает')));
+      }
+      const off = sorted(L.filter((l) => !l.used.length));
+      if (off.length) parts.push(head('Не подключены', off.length), ...off.map((l) => item(l)));
+    } else if (grouping === 'none') {
+      parts.push(head('Все файлы', L.length), ...sorted(L).map((l) => item(l)));
+    } else {
+      const host = sorted(L.filter((l) => l.kind === 'host')), ip = sorted(L.filter((l) => l.kind === 'ip'));
+      const ipOpen = fold.zip === true || ip.some((l) => l.name === cur) || !!query;
+      if (host.length) parts.push(head('Сайты', host.length), ...host.map((l) => item(l)));
+      if (ip.length) {
+        parts.push(h('button', { type: 'button', class: 'ls-navh', 'aria-expanded': String(ipOpen), onclick: () => {
+          fold.zip = !ipOpen;
+          try { localStorage.setItem(KEY, JSON.stringify(fold)); } catch { fold.zip = !ipOpen; }
+          draw();
+        } }, h('b', { text: 'IP-списки' }), h('span', { class: 'grow' }), String(ip.length), icon('chev')));
+        if (ipOpen) parts.push(...ip.map((l) => item(l)));
+      }
+    }
+    body.replaceChildren(...parts);
+    foot.hidden = ed;
   };
   draw();
-  const searching = (on) => { body.hidden = phone && on; foot.hidden = phone && on; };
+  listOrderBind(body, draw);
   const run = debounce(() => onSearch(), 250);
-  q.addEventListener('input', () => { S.zlQ = q.value.trim(); S.zlQHash = location.hash; searching(!!S.zlQ); run(); });
-  box.append(h('div', { class: 'ls-q' }, q), body, foot);
+  q.addEventListener('input', () => { S.zlQ = q.value.trim(); S.zlQHash = location.hash; draw(); run(); });
+  box.append(h('div', { class: 'ls-q' }, q, opt, ctl), body, foot);
   box.refresh = draw;
-  box.search = () => { searching(!!S.zlQ); return onSearch(); };
-  searching(!!S.zlQ && !cur);
+  box.search = () => onSearch();
   return box;
 }
 
@@ -246,35 +283,37 @@ function zlHelpCard(isIp) {
 }
 
 
-async function zlFind(out, d, phone, arg, nav, back) {
+async function zlFind(out, d, phone, arg, nav, back, k = false) {
   const q = S.zlQ || '';
   if (!q) { out.replaceChildren(); if (!(phone && !arg)) await back(); return; }
   const res = await api('list_find', { q }).catch((e) => ({ error: e.message }));
   if ((S.zlQ || '') !== q || !out.isConnected) return;
   if (res.error) { out.replaceChildren(notice('bad', 'Поиск не удался', res.error)); return; }
-  const redo = async () => { await loadState().catch(() => {}); S.zlDups = null; const d2 = await zlDups(); nav.refresh(); return zlFind(out, d2, phone, arg, nav, back); };
-  out.replaceChildren(zlFindVerdict(res), zlFindCard(res, d, redo));
+  const redo = async () => { await loadState().catch(() => {}); S.zlDups = null; const d2 = await zlDups(); nav.refresh(); return zlFind(out, d2, phone, arg, nav, back, k); };
+  out.replaceChildren(...(k ? [zlFindCard(res, d, redo, zlFindVerdict(res, true))] : [zlFindVerdict(res), zlFindCard(res, d, redo)]));
 }
 
-function zlFindVerdict(res) {
+function zlFindVerdict(res, k = false) {
   const h0 = res.q, L = S.state.lists;
   const meta = (n) => L.find((l) => l.name === n) || { used: [], name: n };
   const n = res.lists.reduce((a, g) => a + g.total, 0);
-  if (!res.domain) return n ? zCheckVerdict('ok', `«${h0}»`, `${plural(n, 'запись', 'записи', 'записей')} в ${plural(res.lists.length, 'списке', 'списках', 'списках')}`, 'Ниже записи по спискам. «Открыть» покажет запись в её списке.')
-    : zCheckVerdict('skip', `«${h0}»`, 'Ни в одном списке такого нет', 'Наберите сайт целиком, например example.com, — его можно будет сразу добавить в список.');
+  const out = (lvl, eye, title, desc, acts) => (k ? notice(lvl === 'skip' ? 'info' : lvl, title, desc, ...(acts || []))
+    : zCheckVerdict(lvl, eye, title, typeof desc === 'string' ? desc : null, acts, typeof desc === 'string' ? null : h('p', { class: 'dg-desc' }, ...desc)));
+  if (!res.domain) return n ? out('ok', `«${h0}»`, `${plural(n, 'запись', 'записи', 'записей')} в ${plural(res.lists.length, 'списке', 'списках', 'списках')}`, 'Ниже записи по спискам. «Открыть» покажет запись в её списке.')
+    : out('skip', `«${h0}»`, 'Ни в одном списке такого нет', 'Наберите сайт целиком, например example.com, — его можно будет сразу добавить в список.');
   const full = res.lists.filter((g) => g.full);
-  if (!full.length) return zCheckVerdict('skip', 'нет в списках', `${h0} нет ни в одном списке`, 'Профили со списками его не видят. Если сайт не открывается, добавьте его в список ниже: nfqws2 перечитает список сам, перезапуск не нужен.');
+  if (!full.length) return out('skip', 'нет в списках', `${h0} нет ни в одном списке`, 'Профили со списками его не видят. Если сайт не открывается, добавьте его в список ниже: nfqws2 перечитает список сам, перезапуск не нужен.');
   const how = (g) => { const x = g.hits.find((y) => y.k < 2); return x.k === 1 ? h('span', {}, zlLink(g.name), ` (как поддомен ${x.parent})`) : zlLink(g.name); };
   const ex = full.filter((g) => zlExc(meta(g.name))), by = full.filter((g) => !zlExc(meta(g.name)) && meta(g.name).used.length);
-  const p = (...kids) => h('p', { class: 'dg-desc' }, ...kids);
-  if (ex.length && by.length) return zCheckVerdict('warn', 'конфликт', `${h0} стоит и в исключениях, и в списке обхода`, null, [btn('Дубликаты и конфликты', () => go('#/sites/~dups'), '', 'chev')],
-    p('Исключение — ', ...zlJoin(ex.map(how)), ', обход — ', ...zlJoin(by.map(how)), '. Какой список сработает, решает порядок профилей: соединение берёт первый подходящий сверху.'));
-  if (ex.length) return zCheckVerdict('skip', 'в исключениях', `${h0} обходить не будут`, null, null, p('Он в ', ...zlJoin(ex.map(how)), `: профили ${zlWho(meta(ex[0].name))} пропускают его, соединения идут напрямую.`));
-  if (!by.length) return zCheckVerdict('warn', 'список не подключён', `${h0} есть только в неподключённом списке`, null, null, p('Он в ', ...zlJoin(full.map(how)), ', но этот список не читает ни один профиль.'));
-  return zCheckVerdict('ok', 'читают ' + [...new Set(by.map((g) => zlWho(meta(g.name))))].join(', '), `${h0} обходится по списку`, null, null, p('Стоит в ', ...zlJoin(by.map(how)), '.'));
+  if (ex.length && by.length) return out('warn', 'конфликт', `${h0} стоит и в исключениях, и в списке обхода`,
+    ['Исключение — ', ...zlJoin(ex.map(how)), ', обход — ', ...zlJoin(by.map(how)), '. Какой список сработает, решает порядок профилей: соединение берёт первый подходящий сверху.'], [btn('Дубликаты и конфликты', () => go('#/sites/~dups'), k ? 'small' : '', 'chev')]);
+  if (ex.length) return out('skip', 'в исключениях', `${h0} обходить не будут`, ['Он в ', ...zlJoin(ex.map(how)), `: профили ${zlWho(meta(ex[0].name))} пропускают его, соединения идут напрямую.`]);
+  if (!by.length) return out('warn', 'список не подключён', `${h0} есть только в неподключённом списке`, ['Он в ', ...zlJoin(full.map(how)), ', но этот список не читает ни один профиль.']);
+  return out('ok', 'читают ' + [...new Set(by.map((g) => zlWho(meta(g.name))))].join(', '), `${h0} обходится по списку`, ['Стоит в ', ...zlJoin(by.map(how)), '.']);
 }
 
-function zlFindCard(res, d, redo) {
+function zlFindCard(res, d, redo, kNote = null) {
+  const k = !!kNote;
   const h0 = res.q, L = S.state.lists;
   const n = res.lists.reduce((a, g) => a + g.total, 0);
   const full = res.lists.some((g) => g.full);
@@ -284,12 +323,39 @@ function zlFindCard(res, d, redo) {
     const targets = zlSort(L.filter((l) => l.kind === 'host' && l.editable && !zlExc(l)));
     const def = targets.find((l) => l.name === 'user.list') || targets[0];
     const sel = h('select', { class: 'select', 'aria-label': 'Куда добавить' }, targets.map((l) => h('option', { value: l.name, text: listName(l.name), selected: l === def })));
-    add = h('div', { class: 'ls-add ls-addq' }, h('span', { class: 'ls-addt' }, h('b', { text: h0 }), ' нет ни в одном списке. Добавить в'), sel,
+    add = h('div', { class: k ? 'row k-add' : 'ls-add ls-addq' }, h('span', { class: k ? null : 'ls-addt' }, h('b', { class: k ? 'mono' : null, text: h0 }), ' нет ни в одном списке. Добавить в'), sel,
       btn('Добавить', async () => {
         if (!sel.value || !await guarded(() => api('list_add', { name: sel.value, items: [h0] }))) return;
         toast(`${h0} добавлен в ${listName(sel.value)}`, { undo: () => undoLast(false) });
         redo();
-      }, 'primary', 'plus'));
+      }, k ? 'primary small' : 'primary', 'plus'));
+  }
+  if (k) {
+    const groups = res.lists.map((g) => {
+      const l = L.find((x) => x.name === g.name) || { used: [], kind: 'host', name: g.name };
+      return h('div', { class: 'k-rg' },
+        h('div', { class: 'row k-rgh' }, zlLink(g.name), h('span', { class: 'muted', text: listName(g.name) }), h('span', { class: 'muted', text: l.used.length ? 'читают ' + zlWho(l) : 'не подключён' }),
+          h('span', { class: 'grow' }), h('span', { class: 'muted num', text: plural(g.total, 'совпадение', 'совпадения', 'совпадений') })),
+        g.hits.map((x) => {
+          const cn = zlCross(d, g.name, x.entry);
+          const note = x.k === 1 ? `входит как поддомен ${x.parent}` : cn ? h('span', { class: cn[0] === 'warn' ? 'warn-t' : null }, cn[1]) : l.kind === 'ip' ? '' : x.entry.startsWith('^') ? 'без поддоменов' : 'и поддомены';
+          const host = x.entry.replace(/^\^/, '');
+          return h('div', { class: 'ent k-ent' }, h('span', { class: 't' }, mark(x.entry)), h('span', { class: 'note' }, note),
+            h('span', { class: 'row' },
+              btn('Открыть', () => go(zlHref(g.name) + '?hl=' + encodeURIComponent(host)), 'small', null, { title: 'Открыть запись в её списке' }),
+              l.kind === 'ip' ? null : btn('Проверить', () => checkHost(host), 'small', null, { title: 'Открывается ли сайт и каким профилем он пойдёт' }),
+              btn('', async () => {
+                if (!await guarded(() => api('list_remove', { name: g.name, items: [x.entry] }))) return;
+                toast(`Убрано из ${listName(g.name)}: ${x.entry}`, { undo: () => undoLast(false) });
+                redo();
+              }, 'small icon', 'x', { title: `Удалить ${x.entry} из ${g.name}`, 'aria-label': `Удалить ${x.entry} из ${g.name}` })));
+        }),
+        g.total > g.hits.length ? h('div', { class: 'k-more' }, `ещё ${g.total - g.hits.length} в этом списке — `, h('a', { href: zlHref(g.name) + '?hl=' + encodeURIComponent(h0), text: `показать все в ${g.name}` })) : null);
+    });
+    return h('section', { class: 'panel lpanel k-find' },
+      h('div', { class: 'lhead' }, h('div', { class: 'row wrapped' }, h('h2', { class: 'ltitle', text: n ? `Найдено: ${n}` : 'Не найдено' }), h('span', { class: 'muted', text: n ? `в ${plural(res.lists.length, 'списке', 'списках', 'списках')}` : `поиск по всем ${L.length} спискам` })),
+        h('div', { class: 'k-foot', text: 'Ищет по всем спискам сразу: точное совпадение, домен, в который сайт входит как поддомен, и записи, где встречается набранное.' })),
+      kNote, add, groups);
   }
   const rows = res.lists.flatMap((g) => {
     const l = L.find((x) => x.name === g.name) || { used: [], kind: 'host', name: g.name };
