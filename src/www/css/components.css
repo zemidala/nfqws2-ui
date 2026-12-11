@@ -79,7 +79,7 @@ input[type="number"].input::-webkit-inner-spin-button, input[type="number"].inpu
 .dd-search { padding: 2px 2px 8px; margin-bottom: 4px; border-bottom: 1px solid var(--line); }
 .dd-q { width: 100%; }
 .dd-g { padding: 8px 12px 4px; font-size: var(--fs-xs); font-weight: 600; color: var(--muted); }
-.dd-o { display: flex; align-items: center; gap: 8px; padding: 8px 12px 8px 8px; border-radius: calc(var(--radius) * .5 + 1px); cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dd-pop .dd-o { display: flex; align-items: center; gap: 8px; padding: 8px 12px 8px 8px; border: 0; border-radius: calc(var(--radius) * .5 + 1px); cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .dd-o::before { content: ""; width: 14px; flex: none; }
 .dd-o[aria-selected="true"] { color: var(--accent-ink); }
 .dd-o[aria-selected="true"]::before { content: "✓"; font-weight: 700; }
