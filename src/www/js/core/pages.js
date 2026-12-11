@@ -5,10 +5,10 @@
 const PAGE_NEEDS = {
   viewAsn: ['asn'],
   viewDevices: ['devices'],
-  viewDiag: ['about', 'auto', 'backups', 'basics', 'community', 'configs', 'conns', 'diag', 'dns', 'freeze', 'learn', 'picks', 'profile', 'raw', 'report', 'settings', 'tests', 'voice', 'youtube'],
+  viewDiag: ['about', 'auto', 'backups', 'basics', 'community', 'configs', 'conns', 'diag', 'dns', 'freeze', 'learn', 'picks', 'profile', 'raw', 'report', 'settings', 'tests', 'voice', 'youtube', 'zprofile'],
   viewLog: ['journal'],
-  viewSettings: ['about', 'backups', 'basics', 'profile', 'raw', 'report', 'settings'],
-  viewSite: ['about', 'auto', 'backups', 'basics', 'community', 'configs', 'conns', 'diag', 'dns', 'freeze', 'learn', 'picks', 'profile', 'raw', 'report', 'settings', 'tests', 'voice', 'youtube'],
+  viewSettings: ['about', 'backups', 'basics', 'profile', 'raw', 'report', 'settings', 'zprofile'],
+  viewSite: ['about', 'auto', 'backups', 'basics', 'community', 'configs', 'conns', 'diag', 'dns', 'freeze', 'learn', 'picks', 'profile', 'raw', 'report', 'settings', 'tests', 'voice', 'youtube', 'zprofile'],
   viewSites: ['lists'],
-  viewTests: ['about', 'auto', 'backups', 'basics', 'community', 'configs', 'conns', 'dns', 'freeze', 'learn', 'picks', 'profile', 'raw', 'report', 'settings', 'tests', 'voice', 'youtube'],
+  viewTests: ['about', 'auto', 'backups', 'basics', 'community', 'configs', 'conns', 'dns', 'freeze', 'learn', 'picks', 'profile', 'raw', 'report', 'settings', 'tests', 'voice', 'youtube', 'zprofile'],
 };

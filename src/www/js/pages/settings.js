@@ -6,9 +6,15 @@
 
 async function viewSettings(main, r) {
   await Promise.all([loadCatalog(), loadConf()]);
+  const z = getLook().variant === 'z';
+  if (z && !r.arg) { zViewProfiles(main); return; }
   const pane = r.arg || 'p' + (S.state.conf_profiles.find((p) => profIssues(p).some((x) => x.level === 'error'))?.index || 1);
   const content = h('div', { class: 'stack' });
   const m = pane.match(/^p(\d+)$/);
+  if (m && z) {
+    main.append(content);
+    return viewProfile(content, Number(m[1]), r);
+  }
   if (m) {
     // «Профили»: слева список профилей, справа выбранный
     const nav = h('nav', { class: 'nav lnav scrollable', 'aria-label': 'Профили' });
@@ -115,14 +121,15 @@ function pasteProfile(text) {
   if (ta.value) check();
 }
 
-async function moveCustom(from, to) {
+async function moveCustom(from, to, stay) {
   if (!from || from === to) return;
   const parts = splitParts(tokensOf(S.conf.vars.NFQWS_ARGS_CUSTOM));
+  if (to < 1 || to > parts.length) return;
   const [moved] = parts.splice(from - 1, 1);
   parts.splice(to - 1, 0, moved);
   if (await saveVars({ NFQWS_ARGS_CUSTOM: joinParts(parts) }, `порядок своих профилей: ${from} → ${to}`)) {
     toast('Порядок изменён. Перезапустите nfqws2, чтобы применить.');
-    go('#/settings/p' + to);
+    if (stay) route(); else go('#/settings/p' + to);
   }
 }
 
