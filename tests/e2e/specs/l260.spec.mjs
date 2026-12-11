@@ -29,7 +29,7 @@ for (const [w, mode, variant] of [[1366, 'dark', 'z'], [390, 'light', 'z'], [136
     for (const c of CASES) {
       cur = c;
       await app.open('#/tests?n=' + c[0], { variant, mode });
-      await expect(page.locator('main section.panel', { hasText: 'Результаты для ' + c[0] })).toBeVisible({ timeout: 20_000 });
+      await expect(page.locator('main section.panel:not([hidden])', { hasText: 'Результаты для ' + c[0] }).first()).toBeVisible({ timeout: 20_000 });
       await page.waitForTimeout(800);
       const note = page.locator('main .notice.info', { hasText: /так не проверить|видно только ответ сервера/ });
       if (!c[2]) { await expect(note).toHaveCount(0); continue; }

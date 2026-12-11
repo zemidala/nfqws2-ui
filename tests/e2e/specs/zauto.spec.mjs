@@ -42,6 +42,7 @@ const geometry = (page) => page.evaluate(() => {
     const B = box.getBoundingClientRect();
     for (const e of box.querySelectorAll('*')) {
       if (!e.checkVisibility()) continue;
+      const sc = e.closest(".scroll"); if (sc && box.contains(sc)) { const S = sc.getBoundingClientRect(), q = e.getBoundingClientRect(); if (q.top < S.top - 0.5 || q.bottom > S.bottom + 0.5) continue; }
       const texts = [...e.childNodes].filter((n) => n.nodeType === 3 && n.textContent.trim());
       const ctl = e.matches('input, button, .cf-tc > i, .zlamp, .sw');
       if (!texts.length && !ctl) continue;

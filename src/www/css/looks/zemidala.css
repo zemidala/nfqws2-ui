@@ -349,9 +349,9 @@
   background: linear-gradient(180deg, color-mix(in oklab, var(--tone) 18%, var(--surface)), color-mix(in oklab, var(--tone) 7%, var(--surface))); }
 .pk-verdict.warn { --tone: var(--warn-fill); } .pk-verdict.bad { --tone: var(--bad-fill); }
 .pk-verdict > small { display: flex; align-items: center; gap: var(--sp-2); color: var(--muted); font-size: var(--fs-sm); line-height: 20px; }
-.pk-verdict .big { font: 700 var(--fs-3xl)/36px var(--head); color: var(--ok); }
+.pk-verdict .big { font: 700 var(--fs-3xl)/36px var(--head); color: var(--ok); overflow-wrap: anywhere; }
 .pk-verdict.warn .big { color: var(--warn); } .pk-verdict.bad .big { color: var(--bad); }
-.pk-verdict p { margin: 0; font-size: var(--fs-md); line-height: 24px; }
+.pk-verdict p { margin: 0; font-size: var(--fs-md); line-height: 24px; overflow-wrap: anywhere; }
 .pk-verdict details.sub { color: var(--muted); font-size: var(--fs-sm); line-height: 20px; }
 .pk-verdict details.sub > summary { cursor: pointer; color: var(--accent-ink); font-weight: 600; width: max-content; }
 .pk-verdict details.sub > p { margin-top: var(--sp-1); font-size: var(--fs-sm); line-height: 20px; }
@@ -842,6 +842,7 @@
   --surface: var(--pop); --soft: var(--pop-soft); --line: var(--pop-line); --accent-soft: var(--pop-sel);
   background: var(--pop); border-color: var(--pop-line); box-shadow: var(--pop-shadow);
 }
+:root[data-palette="zd"] .modal .version.on small { color: var(--fg); }
 @media (min-width: 1100px) {
   :root:root:root[data-palette="zd"][data-navmini][data-layout="menu"]:not([data-simple]) .mnav { display: flex; flex-direction: column; min-height: 100%; padding-bottom: 0; }
   :root:root:root[data-palette="zd"][data-navmini][data-layout="menu"]:not([data-simple]) .mnav > .nav-mini {
@@ -873,7 +874,7 @@
 .ph-tbl td > .ph-cells { margin-top: 4px; }
 .ph-runs > i.warn { --c: var(--warn-fill); }
 .ph-tbl tr.lmore > td { background: var(--soft); padding: 8px 12px 12px; }
-.ph-tbl tr.lmore > td > * { width: 0; min-width: 100%; box-sizing: border-box; }
+.ph-tbl tr.lmore > td > * { width: 0; min-width: 100%; box-sizing: border-box; contain: inline-size; }
 @container main (min-width: 561px) { .ph-tbl td:has(> .ln-site) { min-width: 200px; } }
 .ph-tbl .ln-sure { display: flex; align-items: center; gap: 8px; }
 :root:root:root .ph-tbl .ln-sure > .lbar { margin: 0; vertical-align: baseline; }

@@ -59,7 +59,7 @@ main { container: main / inline-size; }   /* at every width: the narrow-table ru
 .cfg-act { flex-wrap: nowrap; gap: 8px; }
 .cfg-score { display: grid; justify-items: end; gap: 4px; min-width: 84px; }
 .cfg-score b { font-size: var(--fs-lg); font-weight: 500; font-variant-numeric: tabular-nums; }
-.cfg-bar { display: block; width: 84px; height: 5px; border-radius: 3px; background: var(--soft); overflow: hidden; }
+.cfg-bar { display: block; width: 84px; height: 6px; border-radius: 3px; background: var(--soft); overflow: hidden; }
 .cfg-bar i { display: block; height: 100%; background: var(--ok); }
 .cfg-tbl td.ok { color: var(--ok); } .cfg-tbl td.bad { color: var(--bad); }
 .cfg-tbl th, .cfg-tbl td { white-space: nowrap; }

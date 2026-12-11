@@ -99,10 +99,10 @@ test('таблица: свой DNS первым, чистые сверху, от
   await expect(page.locator('.dns-ic')).toContainText('по DoH и DoT они отвечают сами');
   // sort by name: the same collation as the page
   await page.locator('.dnsx-tbl th button', { hasText: 'Сервер' }).click();
-  await expect.poll(async () => {
-    const n = await rows.locator('td.nm').allTextContents();
+  await expect.poll(() => rows.locator('td.nm').evaluateAll((els) => {
+    const n = els.map((e) => e.textContent);
     return n.join('|') === [...n].sort((a, b) => a.localeCompare(b)).join('|');
-  }).toBe(true);
+  })).toBe(true);
 });
 
 test('всё чисто: «Менять ничего не нужно», сайты свёрнуты', async ({ app, page }) => {

@@ -46,9 +46,9 @@ for (const [w, hgt] of [[390, 844], [1366, 900]]) {
       await page.setViewportSize({ width: w, height: hgt });
       mockAll(app, { asn: 215730, provider: NAMES[215730], hosting: true });
       await app.open('#/tests/community', { variant });
-      await expect(page.locator('main .notice.warn', { hasText: 'VPN или туннель' })).toBeVisible();
+      await expect(page.locator('main .notice.warn, main .dg-vd.warn', { hasText: 'VPN или туннель' })).toBeVisible();
       expect(await auditLayout(page), 'предупреждение').toEqual([]);
-      await page.locator('main .btn', { hasText: 'Изменить' }).click();
+      await page.locator('main .btn', { hasText: /^(Изменить|Указать провайдера)/ }).first().click();
       await page.locator('main input[aria-label="Номер AS провайдера"]').fill('12389');
       await expect(page.locator('main .row', { hasText: 'AS12389 — ROSTELECOM-AS PJSC Rostelecom' })).toBeVisible();
       expect(await auditLayout(page), 'правка').toEqual([]);

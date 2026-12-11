@@ -88,6 +88,7 @@ a.over-row:hover { background: var(--soft); }
 .over-row .ellipsis { flex: 1; }
 .over-row .faint { flex: 0 1 auto; max-width: 50%; }
 .kv { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; font-size: var(--fs-sm); }
+.kv > span:last-child { min-width: 0; overflow-wrap: anywhere; text-align: right; }
 
 
 /* меню списков: разделы «сайты» и «IP», строка в одну линию (полоска — обход или исключение, номера профилей, число записей),

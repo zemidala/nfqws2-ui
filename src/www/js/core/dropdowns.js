@@ -89,11 +89,14 @@ function markWraps() {
     }
   }
 }
+const theadSeen = new WeakSet();
+const theadObs = new ResizeObserver(() => requestAnimationFrame(markTheads));
 function markTheads() {
   for (const t of document.querySelectorAll('main table')) {
     const sc = t.parentElement, th = t.querySelector(':scope > thead > tr > th');
     if (!sc) continue;
     const on = !!th && !!t.offsetParent && /(auto|scroll)/.test(getComputedStyle(sc).overflowY) && getComputedStyle(th).position === 'sticky';
+    if (on && !theadSeen.has(t.tHead)) { theadSeen.add(t.tHead); theadObs.observe(t.tHead); }
     if (sc.classList.contains('thd') !== on) sc.classList.toggle('thd', on);
     const hh = on ? Math.round(t.tHead.getBoundingClientRect().height) + 'px' : '';
     if (sc.style.getPropertyValue('--thead-h') !== hh) hh ? sc.style.setProperty('--thead-h', hh) : sc.style.removeProperty('--thead-h');
@@ -123,6 +126,8 @@ new MutationObserver((ms) => {
   requestAnimationFrame(() => { fitQueued = false; markTheads(); });
 }).observe(document.documentElement, { subtree: true, attributes: true, attributeFilter: ['class', 'style'] });
 addEventListener('resize', () => requestAnimationFrame(() => { fitBoxes(); markWraps(); markTheads(); }));
+document.fonts?.addEventListener('loadingdone', () => requestAnimationFrame(() => { fitBoxes(); markWraps(); markTheads(); }));
+new MutationObserver(() => requestAnimationFrame(markTheads)).observe(document.documentElement, { attributes: true });
 
 function ddShow(sel) {
   ddClose();

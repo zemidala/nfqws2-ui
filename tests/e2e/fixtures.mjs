@@ -44,12 +44,13 @@ export const test = base.extend({
       async open(hash = '#/', look = {}) {
         await page.addInitScript((lk) => {
           try {
-            localStorage.setItem('nfqws-ui-look', JSON.stringify(lk));
+            localStorage.setItem('nfqws-ui-look', JSON.stringify({ variant: 'k', ...lk }));
             localStorage.setItem('nfqws-ui-layout-note', '1');   // подсказка «вид изменился» не нужна
           } catch { /* нет хранилища */ }
         }, look);
         await page.goto(baseURL + hash);
         await expect(page.locator('main h1').first()).toBeVisible();
+        await page.evaluate(() => document.fonts.ready);
       },
       // подменить ответы роутера: fn(запрос) возвращает объект-ответ или undefined (тогда идёт на роутер)
       async mock(fn) {

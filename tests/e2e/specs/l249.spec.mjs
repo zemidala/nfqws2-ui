@@ -48,14 +48,16 @@ for (const [w, mode, variant] of RUNS) {
     await app.mock((b) => b.cmd === 'test_status' ? PICK : undefined);
     await app.open('#/tests', { variant, mode });
     // the results table only: «Последние подборы» below may hold the same strategy names
-    const row = (name) => page.locator('main section.panel', { hasText: 'Результаты для nnmclub.to' }).locator('tr', { hasText: name });
+    const row = (name) => page.locator('main section.panel:not([hidden])', { hasText: 'Результаты для nnmclub.to' }).locator('tr', { hasText: name });
+    if (variant === 'z') await page.locator('main .btn', { hasText: /^Все \d+ стратег/ }).click({ timeout: 20_000 });
     await expect(row('fake tcp_md5 + multisplit')).toBeVisible({ timeout: 20_000 });
     // the first byte only where it says something of its own; the speed for the measured ones
     await expect(row('fake tcp_md5 + multisplit').locator('td.num .sm')).toHaveText('ответ 567 мс · 370 КБ/с');
     await expect(row('fake tcp_seq + multidisorder').locator('td.num .sm')).toHaveText('1,5 МБ/с');
     await expect(row('hostfakesplit google.com').locator('td.num .sm')).toHaveText('ответ 569 мс');
     await expect(row('multisplit pos=2').locator('td.num .sm')).toHaveCount(0);
-    await expect(page.locator('main .notice.ok .t').first()).toHaveText(/^Скачивание до 1 МБ: 1,5 МБ\/с\. /);
+    if (variant === 'z') await expect(page.locator('main .pk-k', { hasText: 'Скачивание' }).locator('b')).toHaveText('1,5 МБ/с');
+    else await expect(page.locator('main .notice.ok .t').first()).toHaveText(/^Скачивание до 1 МБ: 1,5 МБ\/с\. /);
     await check(page, 'подбор');
   });
 

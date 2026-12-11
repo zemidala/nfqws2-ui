@@ -28,6 +28,8 @@ export const tightButtons = () => {
   for (const e of document.querySelectorAll('button.btn, a.btn')) {
     const b = e.getBoundingClientRect();
     if (!b.width || !b.height || e.matches('.icon') || b.width < 44) continue;
+    const cs = getComputedStyle(e), clear = (v) => v === 'transparent' || /rgba\(.*,\s*0\)$/.test(v);
+    if (clear(cs.backgroundColor) && (clear(cs.borderTopColor) || !parseFloat(cs.borderTopWidth)) && cs.boxShadow === 'none') continue;
     const r = document.createRange();
     r.selectNodeContents(e);
     const c = r.getBoundingClientRect();

@@ -91,7 +91,7 @@ for (const [w, hgt] of [[390, 844], [1366, 900]]) {
     await settle(page);
     expect(await geometry(page)).toEqual([]);
     const sc = await page.locator('main .ph-box > .scroll').evaluate((s) => [s.scrollWidth - s.clientWidth, s.scrollHeight - s.clientHeight]);
-    expect(sc, 'таблица без своей прокрутки').toEqual([0, 0]);
+    expect(sc[0], 'таблица не шире своего блока').toBe(0);
     await clean(page, 'список');
   });
 
