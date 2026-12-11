@@ -9,10 +9,42 @@ const SNAP = JSON.parse(readFileSync(new URL('../../../local/design/visual/prof_
 const SIZES = [[1920, 1000], [1366, 768], [1100, 800], [900, 900], [390, 844]];
 // auditAlign counts only text: a tile ends with a row of cells (12 px from its bottom, as from the top), the on/off
 // button centres its dot and word together, and the «Добавить шаг» field lines up its frame, not the text inside it,
-// with the column — all three read as «off» though they are not
+// with the column — all three read as «off» though they are not. «Для кого» without lists is a head and a foot, 12 px
+// each; the audit measures from the cap top of the heading to the bottom of the foot buttons
 const align = async (page) => (await auditAlign(page, { root: 'main' }))
-  .filter((s) => !(s.startsWith('НЕ ПОСЕРЕДИНЕ') && s.includes(': div.dg-k')) && !(s.startsWith('ТЕКСТ НЕ ПО ЦЕНТРУ') && /«(Включён|Выключен)»/.test(s))
+  .filter((s) => !(s.startsWith('НЕ ПОСЕРЕДИНЕ') && s.includes(': div.dg-k'))
+    && !(s.startsWith('НЕ ПОСЕРЕДИНЕ') && s.includes(': section.zy-box.ph-box «Для кого')) && !(s.startsWith('ТЕКСТ НЕ ПО ЦЕНТРУ') && /«(Включён|Выключен)»/.test(s))
     && !(s.startsWith('ЛЕВЫЙ КРАЙ ТЕКСТА') && s.includes('«+ Добавить шаг…')));
+
+// auditAlign looks at text only: chips, fields and buttons standing side by side must also share one top and height
+async function rows(page) {
+  return page.evaluate(() => {
+    const CTL = ':is(.chip, .btn, .input, .select, .dd-btn, .mini-sel, .seg, .tog)';
+    const vis = (el) => { const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0 && getComputedStyle(el).visibility !== 'hidden'; };
+    const bad = [];
+    const parents = new Set([...document.querySelectorAll('main ' + CTL)].filter(vis).map((el) => el.parentElement));
+    for (const p of parents) {
+      const kids = [...p.children].filter((k) => k.matches(CTL) && vis(k));
+      if (kids.length < 2) continue;
+      const lines = [];
+      for (const k of kids) {
+        const r = k.getBoundingClientRect();
+        const c = r.top + r.height / 2;
+        let ln = lines.find((l) => Math.abs(l.c - c) < 12);
+        if (!ln) lines.push(ln = { c, items: [] });
+        ln.items.push({ k, r });
+      }
+      for (const ln of lines) {
+        if (ln.items.length < 2) continue;
+        const t = ln.items.map((i) => i.r.top), hh = ln.items.map((i) => i.r.height);
+        if (Math.max(...t) - Math.min(...t) > 0.5 || Math.max(...hh) - Math.min(...hh) > 0.5) {
+          bad.push(ln.items.map((i) => `${i.k.tagName.toLowerCase()}.${[...i.k.classList].join('.')} «${(i.k.textContent || i.k.placeholder || '').trim().slice(0, 14)}» top ${i.r.top.toFixed(1)} h ${i.r.height.toFixed(1)}`).join(' | '));
+        }
+      }
+    }
+    return bad;
+  });
+}
 
 test.afterEach(async ({ page }) => { await page.unrouteAll({ behavior: 'ignoreErrors' }); });
 
@@ -54,6 +86,7 @@ for (const mode of ['dark', 'light']) for (const [w, hgt] of SIZES) {
     expect(m.cardy, 'у таблицы своя раскладка на телефоне').toBe(false);
     expect(await auditLayout(page), 'раскладка').toEqual([]);
     expect(await align(page), 'ровность рядов').toEqual([]);
+    expect(await rows(page), 'элементы ряда одной высоты и на одном уровне').toEqual([]);
   });
 
   for (const n of [7, 18, 15]) test(`профиль #${n}, ${mode}, ${w}`, async ({ app, page }) => {
@@ -73,8 +106,22 @@ for (const mode of ['dark', 'light']) for (const [w, hgt] of SIZES) {
     expect(m.cardy, 'у таблиц своя раскладка на телефоне').toBe(false);
     expect(await auditLayout(page), 'раскладка').toEqual([]);
     expect(await align(page), 'ровность рядов').toEqual([]);
+    expect(await rows(page), 'элементы ряда одной высоты и на одном уровне').toEqual([]);
   });
 }
+
+for (const [w, hgt] of [[1697, 922], [1100, 800], [390, 844]]) test(`все профили ровные, ${w}`, async ({ app, page }) => {
+  test.setTimeout(240000);
+  await page.setViewportSize({ width: w, height: hgt });
+  await mock(page);
+  const bad = [];
+  for (let n = 1; n <= SNAP.state.conf_profiles.length; n++) {
+    await app.open('#/settings/p' + n, { variant: 'z', mode: 'dark' });
+    await expect(page.locator('main .pf-head h1')).toHaveText(new RegExp('^#' + n + ' '));
+    for (const s of [...await rows(page), ...await align(page), ...await auditLayout(page)]) bad.push(`#${n}: ${s}`);
+  }
+  expect(bad, 'ровность всех профилей').toEqual([]);
+});
 
 test('шаги #18 окрашены по смыслу параметров', async ({ app, page }) => {
   await mock(page);
