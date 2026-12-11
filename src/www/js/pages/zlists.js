@@ -78,7 +78,7 @@ function zlNav(cur, d, phone, onSearch) {
     h('a', { class: 'ls-act', href: '#/sites/~dups' }, icon('dup'), 'Дубликаты и конфликты'),
     h('a', { class: 'ls-act', href: PAGES.asn[0] }, icon('hash'), 'Собрать по ASN'));
   const draw = () => {
-    const grouping = listGroupOf(), order = listSortOf(), drag = order === 'own' && grouping !== 'profile', ed = phone && drag && !!S.lnavEd;
+    const grouping = listGroupOf(), order = listSortOf(), drag = grouping !== 'profile', ed = phone && drag && !!S.lnavEd;
     const query = (S.zlQ || '').toLowerCase();
     const seg = (l) => (grouping === 'none' ? '' : l.kind) + (l.used.length ? '1' : '0');
     const sorted = (arr) => { const s = listSorted(arr, order); return [...s.filter((l) => l.used.length), ...s.filter((l) => !l.used.length)]; };

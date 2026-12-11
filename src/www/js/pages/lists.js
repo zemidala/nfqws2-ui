@@ -43,14 +43,16 @@ function listSorted(arr, order = listSortOf()) {
 const listNameHit = (l, q) => (l.name + ' ' + (LIST_NAMES[l.name] || '')).toLowerCase().includes(q);
 const listShown = (q) => { const L = S.state.lists; return q && L.some((l) => listNameHit(l, q)) ? L.filter((l) => listNameHit(l, q)) : L; };
 async function listOrderMove(name, target, after, redraw) {
-  const cur = listSorted(S.state.lists, 'own').map((l) => l.name);
+  const sort = listSortOf();
+  const cur = listSorted(S.state.lists, sort).map((l) => l.name);
   const order = cur.filter((n) => n !== name);
   order.splice(order.indexOf(target) + (after ? 1 : 0), 0, name);
   if (order.join('\n') === cur.join('\n')) return;
   const was = S.state.list_order;
   S.state.list_order = order;
+  if (sort !== 'own') setLook({ listSort: 'own' });
   redraw();
-  try { S.state.list_order = (await api('list_order', { order })).list_order; } catch (e) { S.state.list_order = was; redraw(); toast('Порядок не сохранён: ' + e.message, { err: true }); }
+  try { S.state.list_order = (await api('list_order', { order })).list_order; } catch (e) { S.state.list_order = was; if (sort !== 'own') setLook({ listSort: sort }); redraw(); toast('Порядок не сохранён: ' + e.message, { err: true }); }
 }
 function listOrderBind(box, redraw) {
   let from = null;
@@ -68,14 +70,14 @@ function listOrderBind(box, redraw) {
     e.preventDefault();
     const it = b.closest('[data-lo]'), seg = items().filter((x) => x.dataset.seg === it.dataset.seg), i = seg.indexOf(it), j = i + Number(b.dataset.mv);
     if (j < 0 || j >= seg.length) return;
-    listOrderMove(it.dataset.lo, seg[j].dataset.lo, j > i, () => { redraw(); box.querySelector(`[data-lo="${CSS.escape(it.dataset.lo)}"] [data-mv="${b.dataset.mv}"]`)?.focus(); });
+    listOrderMove(it.dataset.lo, seg[j].dataset.lo, j > i, () => { redraw(); (box.isConnected ? box : document).querySelector(`[data-lo="${CSS.escape(it.dataset.lo)}"] [data-mv="${b.dataset.mv}"]`)?.focus(); });
   });
 }
 const listMoveBtns = () => [btn('', null, 'small icon ghost', 'up', { title: 'Выше', 'aria-label': 'Выше', 'data-mv': '-1' }), btn('', null, 'small icon ghost', 'down', { title: 'Ниже', 'aria-label': 'Ниже', 'data-mv': '1' })];
 function listOrderCtl(phone, onEdit) {
   const own = listSortOf() === 'own', g = listGroupOf();
   if (own && g === 'profile') return h('p', { class: 'lo-hint', text: 'Свой порядок меняют в группах «Сайты и IP» или «Без групп»' });
-  if (!own || !phone) return null;
+  if (g === 'profile' || !phone) return null;
   return S.lnavEd ? h('div', { class: 'lo-ed' }, h('span', { text: 'Стрелками поднимите или опустите список' }), btn('Готово', () => { S.lnavEd = false; onEdit(); }, 'small'))
     : h('div', { class: 'lo-ed' }, btn('Изменить порядок', () => { S.lnavEd = true; onEdit(); }, 'small'));
 }
@@ -92,7 +94,7 @@ function drawListNav(nav, current, onSearch = nav.lnavSearch) {
   const order = listSortOf();
   const sorted = (arr) => listSorted(arr, order);
   const phone = matchMedia('(max-width: 759px)').matches;
-  const drag = order === 'own' && grouping !== 'profile';
+  const drag = grouping !== 'profile';
   const ed = phone && drag && !!S.lnavEd;
   // extra replaces the profile chips on the right (in profile groups the profile is already in the header)
   const row = (l, extra) => {
@@ -191,7 +193,7 @@ function drawListNav(nav, current, onSearch = nav.lnavSearch) {
   const find = h('input', { class: 'input', type: 'search', placeholder: 'Найти список или сайт', 'aria-label': 'Найти список по имени или сайт во всех списках', value: S.zlQ || '', autocomplete: 'off', autocapitalize: 'off', spellcheck: 'false',
     oninput: (e) => { S.zlQ = e.target.value.trim(); S.zlQHash = location.hash; query = S.zlQ.toLowerCase(); drawBody(); run(); } });
   drawBody();
-  listOrderBind(body, drawBody);
+  listOrderBind(body, () => (listSortOf() === order ? drawBody() : redraw()));
   nav.replaceChildren(
     h('div', { class: 'lnav-ctl' }, newTag('lists:find'), find,
       h('div', { class: 'lnav-opt' },

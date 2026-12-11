@@ -149,7 +149,7 @@ for (const variant of ['z', 'k']) {
     await page.setViewportSize({ width: w, height: hgt });
     const sent = [];
     await orderRoute(page, sent);
-    await app.open('#/sites', { variant, mode, listSort: 'own', listGroup: 'kind' });
+    await app.open('#/sites', { variant, mode, listSort: 'name', listGroup: 'kind' });
     await page.locator(root + ' [data-lo]').first().waitFor();
     const before = await segNames(page, root);
     expect(before.length, 'в первой группе больше одного списка').toBeGreaterThan(1);
@@ -183,6 +183,8 @@ for (const variant of ['z', 'k']) {
       await expect(page.locator(root + ' [data-mv]')).toHaveCount(0);
     }
     expect(sent[0].indexOf(before[1])).toBeLessThan(sent[0].indexOf(before[0]));
+    expect(await page.evaluate(() => getLook().listSort), 'перенос включил «Свой»').toBe('own');
+    await expect(page.locator(root + ' .dd-btn', { hasText: 'Свой' })).toHaveCount(1);
   });
 }
 
