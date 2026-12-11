@@ -64,6 +64,7 @@ input[type="number"].input::-webkit-inner-spin-button, input[type="number"].inpu
 .dd-t { overflow: clip; overflow-clip-margin: 6px; text-overflow: ellipsis; white-space: nowrap; }   /* see .ellipsis */
 .dd-sz { display: grid; height: 0; overflow: hidden; visibility: hidden; }
 .dd-sz > span { grid-area: 1 / 1; white-space: nowrap; }
+.dd-fit .dd-sz { display: none; }
 /* the chosen text centred by its capitals, like button labels beside it — otherwise the two sit 1.5px apart */
 .dd-t, .dd-sz > span { text-box: trim-both cap alphabetic; }
 .dd-arr { flex: none; width: 7px; height: 7px; margin: 0 3px 3px 6px; border-right: 1.5px solid var(--muted); border-bottom: 1.5px solid var(--muted); transform: rotate(45deg); transition: transform .15s; }

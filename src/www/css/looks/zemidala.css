@@ -60,7 +60,6 @@
 :root[data-palette="zd"] { --ok-fill: #1f9d55; --warn-fill: #c98a00; --bad-fill: #d8343b; --sel: #c2410c; --sel-fg: #fff; }
 :root[data-palette="zd"][data-mode="dark"] { --ok-fill: #4cc98a; --warn-fill: #f0b04a; --bad-fill: #ff7d73; }
 :root[data-palette="zd"] :is(.mini-sel, .chip.add):not(:hover, :focus-visible, .dd-on) { border-color: var(--k-field); }
-:root[data-palette="zd"] .dd-btn.dd-fit .dd-sz { display: none; }
 @media (prefers-color-scheme: dark) { :root[data-palette="zd"]:not([data-mode="light"]) { --ok-fill: #4cc98a; --warn-fill: #f0b04a; --bad-fill: #ff7d73; } }
 :root[data-palette="zd"] :is(.ch-ticks, .ch-cols, .ch-blocks, .ch-hours, .ch-hmini, .mtl-dot, .mtl-legend, .lbar, .tile-bars) { --ok: var(--ok-fill); --warn: var(--warn-fill); --bad: var(--bad-fill); }
 /* the main button: no text colour reads well enough on the brand orange (black — APCA Lc 50 of 75), so the button is
