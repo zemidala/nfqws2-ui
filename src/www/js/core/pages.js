@@ -9,6 +9,6 @@ const PAGE_NEEDS = {
   viewLog: ['journal'],
   viewSettings: ['about', 'backups', 'basics', 'profile', 'raw', 'report', 'settings', 'zprofile'],
   viewSite: ['about', 'auto', 'backups', 'basics', 'community', 'configs', 'conns', 'diag', 'dns', 'freeze', 'learn', 'picks', 'profile', 'raw', 'report', 'settings', 'tests', 'voice', 'youtube', 'zprofile'],
-  viewSites: ['lists'],
+  viewSites: ['lists', 'zlists'],
   viewTests: ['about', 'auto', 'backups', 'basics', 'community', 'configs', 'conns', 'dns', 'freeze', 'learn', 'picks', 'profile', 'raw', 'report', 'settings', 'tests', 'voice', 'youtube', 'zprofile'],
 };

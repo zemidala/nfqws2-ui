@@ -876,6 +876,9 @@ switch ($cmd) {
   case 'dup_scan':
     respond(dupScan());
 
+  case 'list_find':
+    respond(listFind($str('q')));
+
   case 'test_start':
   case 'trace_start':
     $host = cleanHost($str('host'));

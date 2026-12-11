@@ -144,3 +144,48 @@ function listsInventory(array $profiles): array
   usort($res, fn($a, $b) => [!$a['used'], $a['kind'] !== 'host', $a['name']] <=> [!$b['used'], $b['kind'] !== 'host', $b['name']]);
   return $res;
 }
+
+function listFind(string $q, int $cap = 5): array
+{
+  $h = strtolower(trim($q));
+  $h = preg_replace(['#^[a-z][a-z0-9+.-]*://#', '#[/?\#].*$#', '#^\*\.#', '#^\^#'], '', $h);
+  if (!str_contains($h, ':')) {
+    $h = preg_replace('#:\d+$#', '', $h);
+  }
+  if ($h === '' || strlen($h) > 253) {
+    return ['q' => $h, 'lists' => []];
+  }
+  $dom = (bool)preg_match('/^[a-z0-9-]+(\.[a-z0-9-]+)+$/', $h) && !preg_match('/^[\d.]+$/', $h);
+  $parts = explode('.', $h);
+  $tail = $dom ? implode('.', array_slice($parts, -2)) : $h;
+  $out = [];
+  foreach (listsInventory(currentProfiles()) as $l) {
+    if (!$l['exists'] || $l['size'] > 8 * 1048576) {
+      continue;
+    }
+    $real = is_file($l['path']) ? $l['path'] : "compress.zlib://{$l['path']}.gz";
+    $text = @file_get_contents($real);
+    if ($text === false || stripos($text, $tail) === false) {
+      continue;
+    }
+    $hits = [];
+    $total = 0;
+    foreach (explode("\n", $text) as $line) {
+      if (($e = listEntry($line)) === null) {
+        continue;
+      }
+      $d = strtolower(ltrim($e, '^'));
+      $k = $d === $h ? 0 : ($dom && $e[0] !== '^' && str_ends_with($h, ".$d") ? 1 : (str_contains($d, $h) ? 2 : -1));
+      if ($k < 0) {
+        continue;
+      }
+      $total++;
+      $hits[] = ['entry' => $e, 'k' => $k] + ($k === 1 ? ['parent' => $d] : []);
+    }
+    if ($total) {
+      usort($hits, fn($a, $b) => $a['k'] <=> $b['k']);
+      $out[] = ['name' => $l['name'], 'total' => $total, 'full' => $hits[0]['k'] < 2, 'hits' => array_slice($hits, 0, $cap)];
+    }
+  }
+  return ['q' => $h, 'domain' => $dom, 'lists' => $out];
+}

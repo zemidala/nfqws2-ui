@@ -392,6 +392,15 @@ return array (
       5 => 'tests',
       6 => 'state',
     ),
+    'list_find' => array (
+      0 => 'service',
+      1 => 'conf',
+      2 => 'lists',
+      3 => 'listcheck',
+      4 => 'subs',
+      5 => 'tests',
+      6 => 'state',
+    ),
     'list_fix' => array (
       0 => 'service',
       1 => 'conf',
