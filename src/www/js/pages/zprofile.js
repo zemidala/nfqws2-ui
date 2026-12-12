@@ -223,14 +223,5 @@ function zpProfTiles(p, m, issues) {
       [...(dry ? [[dry.ok ? 'ok' : 'bad', dry.ok ? 'Проверка nfqws2 --dry-run пройдена' : 'nfqws2 --dry-run: ' + dry.message]] : []), ...issues.map((x) => [x.level === 'error' ? 'bad' : 'warn', x.msg]), ...hid.map((x) => ['skip', 'Скрыто: ' + x.replace(/^Профиль #\d+: /, '')])]));
 }
 
-// Step parameters by meaning, so the eye finds a place among the steps: where to cut, what goes into the fake,
-// how DPI is fooled, how many times. Colours of the MikroDash palette; red is left for errors
-const zpRole = (k) => /^(pos|seqovl|midhost)$/.test(k) ? 'cut'
-  : /^(blob|host|sni|tls_mod|seqovl_pattern|pattern)$/.test(k) ? 'fake'
-    : /^(tcp_|ip_|ip6_|ip4_)|^(badsum|autottl|ttl|md5)$/.test(k) ? 'fool'
-      : /^(repeats|strategy|fails|time|retrans|nld)$/.test(k) ? 'num' : 'other';
-const zpFam = (fn) => /^(fake|fakedsplit|fakeddisorder|hostfakesplit|syndata)$/.test(fn) ? 'fake'
-  : /^(multisplit|multidisorder|split|disorder)$/.test(fn) ? 'cut'
-    : /^(learn|circular)$/.test(fn) ? 'orch' : 'other';
-const ZP_ROLES = [['cut', 'где резать', 'pos, seqovl, midhost'], ['fake', 'что в фейке', 'blob, host, tls_mod, seqovl_pattern'], ['fool', 'обман DPI', 'tcp_md5, tcp_ts, tcp_seq, badsum, ttl'], ['num', 'сколько', 'repeats, strategy, fails, time']];
 const zpLegend = () => h('div', { class: 'pf-lg' }, ZP_ROLES.map(([r, t, ex]) => h('span', { 'data-role': r, title: ex }, h('i'), t)));
+const zpTxLegend = () => h('div', { class: 'tx-lg' }, ZP_ROLES.map(([r, t, ex]) => h('span', { 'data-role': r }, h('i'), `${t}: ${ex}`)));

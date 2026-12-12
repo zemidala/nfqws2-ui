@@ -1205,6 +1205,41 @@
 .pf-steps [data-role="fake"], .pf-lg [data-role="fake"], .pf-steps tr[data-fam="fake"] { --rc: var(--pf-fake); }
 .pf-steps [data-role="fool"], .pf-lg [data-role="fool"] { --rc: var(--pf-fool); }
 .pf-steps [data-role="num"], .pf-lg [data-role="num"] { --rc: var(--pf-num); }
+.ed-hl :is(.kr-cut, .kf-cut), :is(.ac-pop, .tx-lg) :is([data-role="cut"], [data-fam="cut"]) { --rc: var(--pf-cut); }
+.ed-hl :is(.kr-fake, .kf-fake), :is(.ac-pop, .tx-lg) :is([data-role="fake"], [data-fam="fake"]) { --rc: var(--pf-fake); }
+.ed-hl .kr-fool, :is(.ac-pop, .tx-lg) [data-role="fool"] { --rc: var(--pf-fool); }
+.ed-hl .kr-num, :is(.ac-pop, .tx-lg) [data-role="num"] { --rc: var(--pf-num); }
+.ed-hl .kf-orch, .ac-pop [data-fam="orch"] { --rc: var(--muted); }
+:root:root:root[data-palette="zd"] .ed { --code-bg: var(--bg); --code-fg: var(--fg); }
+:root[data-palette="zd"] .ed-hl :is(.tk-opt, .tk-p, .tk-var, .tk-str) { color: var(--muted); }
+:root[data-palette="zd"] .ed-hl .tk-comment { color: var(--muted); font-style: normal; }
+:root[data-palette="zd"] .ed-hl :is(.tk-val, .tk-key, .tk-fn) { color: var(--fg); }
+:root[data-palette="zd"] .ed-hl .tk-key:not(.kr-other) { background: color-mix(in srgb, var(--rc) var(--pf-tint), var(--bg)); box-shadow: inset 0 -2px var(--rc); border-radius: 2px; }
+:root[data-palette="zd"] .ed-hl .tk-fn { box-shadow: inset 0 -2px var(--rc, var(--line)); }
+.tx-lg { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: var(--fs-xs); line-height: 16px; color: var(--muted); }
+.tx-lg span { display: inline-flex; align-items: center; gap: 8px; }
+.tx-lg i { width: 12px; height: 12px; border-radius: 2px; background: color-mix(in srgb, var(--rc) var(--pf-tint), var(--surface)); box-shadow: inset 0 -2px var(--rc); }
+.ac-pop { position: fixed; z-index: 71; width: min(380px, calc(100vw - 16px)); padding: 4px; font-size: var(--fs-sm); }
+.ac-pop .ac-opts { overflow: auto; max-height: calc(8 * 36px); display: grid; }
+.ac-pop .dd-o { display: grid; grid-template-columns: 12px minmax(0, 1fr); align-items: center; gap: 8px; min-height: 36px; box-sizing: border-box; padding: 8px 12px 8px 8px; }
+.ac-pop .dd-o::before { content: ""; width: 12px; height: 12px; border-radius: 2px; }
+.ac-pop .dd-o:is([data-role], [data-fam]):not([data-role="other"], [data-fam="other"])::before { background: color-mix(in srgb, var(--rc) var(--pf-tint), var(--pop)); box-shadow: inset 0 -2px var(--rc); }
+.ac-pop .dd-o.act { background: var(--pop-soft); }
+.ac-n { font-family: var(--mono); font-size: var(--fs-xs); line-height: 18px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ac-n b { color: var(--fg); font-weight: 600; }
+.ac-pop .dd-o.act .ac-n { color: var(--fg); }
+.ac-doc { display: grid; gap: 4px; padding: 8px 8px 4px; margin-top: 4px; border-top: 1px solid var(--pop-line); }
+.ac-doc code { font-family: var(--mono); font-size: var(--fs-xs); line-height: 18px; color: var(--fg); white-space: normal; overflow-wrap: anywhere; background: none; padding: 0; }
+.ac-doc p { margin: 0; font-size: var(--fs-xs); line-height: 16px; color: var(--muted); }
+.ac-keys { display: flex; flex-wrap: wrap; gap: 4px 12px; padding: 8px 8px 4px; margin-top: 4px; border-top: 1px solid var(--pop-line); font-size: var(--fs-xs); line-height: 16px; color: var(--muted); }
+.ac-keys span { display: inline-flex; gap: 4px; align-items: center; }
+.ac-keys kbd { font-family: var(--mono); font-size: var(--fs-xs); line-height: 16px; padding: 0 4px; border: 1px solid var(--pop-line); border-radius: 2px; color: var(--fg); background: none; }
+@media (max-width: 639px) {
+  :root[data-palette="zd"] .suggest:not(:empty) { flex-wrap: nowrap; gap: 8px; overflow-x: auto; min-height: 0; }
+  :root[data-palette="zd"] .suggest > :is(span.muted, kbd) { display: none; }
+  :root[data-palette="zd"] .suggest button { flex: none; height: 36px; padding: 0 12px; font-family: var(--mono); font-size: var(--fs-xs); border: 1px solid var(--line); border-radius: var(--ctl-r); background: var(--surface); color: var(--fg); }
+  :root[data-palette="zd"] .suggest button:first-of-type { border-color: var(--accent); color: var(--accent-ink); }
+}
 .pf-steps .c-par :is(.param, .mini-sel) { height: 26px; min-height: 26px; box-sizing: border-box; }
 .pf-steps .param .k { color: var(--muted); }
 .pf-steps .param.flag .k { color: var(--fg); }

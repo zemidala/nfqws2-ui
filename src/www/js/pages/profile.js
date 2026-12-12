@@ -312,8 +312,8 @@ async function viewProfile(content, index, r) {
     renderHelp(help, null);
     if (z) {
       body.replaceChildren(h('div', { class: 'pf-cards' }, zCardMain(new Map()),
-        h('section', { class: 'zy-box' }, h('div', { class: 'zy-h' }, h('h2', { text: 'Текст профиля' }), h('span', { text: 'по одному аргументу на строку, Tab — принять подсказку' }), h('span', { class: 'grow' }), copyBtn(() => textEd.ta.value, 'Копировать', 'small')),
-          h('div', { class: 'zf-form' }, textEd.el, sug.el, issBox, help))));
+        h('section', { class: 'zy-box' }, h('div', { class: 'zy-h' }, h('h2', { text: 'Текст профиля' }), newTag('prof:text'), h('span', { text: 'по одному аргументу на строку, Tab — принять подсказку' }), h('span', { class: 'grow' }), copyBtn(() => textEd.ta.value, 'Копировать', 'small')),
+          h('div', { class: 'zf-form' }, textEd.el, sug.el, zpTxLegend(), issBox, help))));
       return;
     }
     body.replaceChildren(h('div', { class: 'panel' }, groupName(new Map()),

@@ -4,6 +4,17 @@
 
 // ============ редактор с подсветкой ============
 
+// Step parameters by meaning, so the eye finds a place among the steps: where to cut, what goes into the fake,
+// how DPI is fooled, how many times. Colours of the MikroDash palette; red is left for errors
+const zpRole = (k) => /^(pos|seqovl|midhost)$/.test(k) ? 'cut'
+  : /^(blob|host|sni|tls_mod|seqovl_pattern|pattern)$/.test(k) ? 'fake'
+    : /^(tcp_|ip_|ip6_|ip4_)|^(badsum|autottl|ttl|md5)$/.test(k) ? 'fool'
+      : /^(repeats|strategy|fails|time|retrans|nld)$/.test(k) ? 'num' : 'other';
+const zpFam = (fn) => /^(fake|fakedsplit|fakeddisorder|hostfakesplit|syndata)$/.test(fn) ? 'fake'
+  : /^(multisplit|multidisorder|split|disorder)$/.test(fn) ? 'cut'
+    : /^(learn|circular)$/.test(fn) ? 'orch' : 'other';
+const ZP_ROLES = [['cut', 'где резать', 'pos, seqovl, midhost'], ['fake', 'что в фейке', 'blob, host, tls_mod, seqovl_pattern'], ['fool', 'обман DPI', 'tcp_md5, tcp_ts, tcp_seq, badsum, ttl'], ['num', 'сколько', 'repeats, strategy, fails, time']];
+
 function argPieces(tok) {
   if (isNewArg(tok)) return [[tok, 'tk-new']];
   if (tok[0] === '#') return [[tok, 'tk-comment']];
@@ -15,12 +26,12 @@ function argPieces(tok) {
   const out = [[name, 'tk-opt'], ['=', 'tk-p']];
   if (name === '--lua-desync') {
     const parts = val.split(':');
-    out.push([parts[0], 'tk-fn']);
+    out.push([parts[0], 'tk-fn kf-' + zpFam(parts[0])]);
     for (const p of parts.slice(1)) {
       out.push([':', 'tk-p']);
       const e = p.indexOf('=');
-      if (e < 0) out.push([p, 'tk-key']);
-      else out.push([p.slice(0, e), 'tk-key'], ['=', 'tk-p'], [p.slice(e + 1), 'tk-val']);
+      if (e < 0) out.push([p, 'tk-key kr-' + zpRole(p)]);
+      else out.push([p.slice(0, e), 'tk-key kr-' + zpRole(p.slice(0, e))], ['=', 'tk-p'], [p.slice(e + 1), 'tk-val']);
     }
   } else {
     out.push([val, 'tk-val']);
@@ -200,8 +211,9 @@ function codeEditor({ value, mode, onInput, onCaret, rows = 4, maxHeight = 520, 
   ta.addEventListener('input', () => { paint(); fit(); onInput?.(ta.value); caret(); });
   ta.addEventListener('scroll', sync);
   ['keyup', 'click', 'focus'].forEach((ev) => ta.addEventListener(ev, caret));
+  ta.addEventListener('blur', () => suggest?.hide());
   ta.addEventListener('keydown', (e) => {
-    if (e.key === 'Tab' && suggest?.accept(ta)) { e.preventDefault(); paint(); onInput?.(ta.value); }
+    if (suggest?.key(e, ta)) { e.preventDefault(); e.stopPropagation(); return; }
     // Ctrl+/ (⌘+/) — закомментировать или раскомментировать строки; только в списках:
     // в конфиге строки стратегий стоят внутри кавычек, и «#» там не комментарий, а аргумент nfqws2
     if (mode === 'list' && (e.ctrlKey || e.metaKey) && !e.altKey && (e.code === 'Slash' || e.key === '/')) { e.preventDefault(); toggleComment(ta); }
@@ -219,9 +231,36 @@ function codeEditor({ value, mode, onInput, onCaret, rows = 4, maxHeight = 520, 
 
 // ---------- подсказки ввода (Tab — принять первую) ----------
 
+const AC = { pop: null, owner: null, ch: {} };
+function acPop() {
+  if (AC.pop) return AC.pop;
+  AC.pop = h('div', { class: 'dd-pop ac-pop', role: 'listbox', 'aria-label': 'Подсказки', hidden: true });
+  AC.pop.addEventListener('mousedown', (e) => { e.preventDefault(); const o = e.target.closest('[data-i]'); if (o) AC.owner?.pick(+o.dataset.i); });
+  const re = () => { if (!AC.pop.hidden) AC.owner?.place(); };
+  addEventListener('resize', re);
+  addEventListener('scroll', re, { capture: true, passive: true });
+  document.body.append(AC.pop);
+  return AC.pop;
+}
+function acCaret(ta, pos) {
+  const cs = getComputedStyle(ta), r = ta.getBoundingClientRect();
+  const font = cs.font;
+  if (!AC.ch[font]) {
+    const probe = h('span', { text: 'x'.repeat(100) });
+    probe.style.cssText = `font:${font};position:absolute;visibility:hidden;white-space:pre`;
+    document.body.append(probe);
+    AC.ch[font] = probe.getBoundingClientRect().width / 100;
+    probe.remove();
+  }
+  const before = ta.value.slice(0, pos).split('\n');
+  const lh = parseFloat(cs.lineHeight) || 20;
+  return { x: r.left + parseFloat(cs.borderLeftWidth) + parseFloat(cs.paddingLeft) + before[before.length - 1].length * AC.ch[font] - ta.scrollLeft,
+    top: r.top + parseFloat(cs.borderTopWidth) + parseFloat(cs.paddingTop) + (before.length - 1) * lh - ta.scrollTop, lh };
+}
+
 function createSuggest() {
   const box = h('div', { class: 'suggest', 'aria-live': 'polite' });
-  let current = null;
+  let current = null, act = 0, closedAt = -1, lastTa = null;
   function context(ta) {
     const pos = ta.selectionStart;
     const text = ta.value;
@@ -233,49 +272,103 @@ function createSuggest() {
   function candidates(word) {
     const cat = S.catalog;
     if (!cat) return null;
-    const lists = S.state.lists.filter((l) => l.exists).map((l) => l.path);
-    const blobs = declaredBlobs().concat(cat.lua.globals.filter((g) => /^(fake_|tls_|quic_)/.test(g)));
+    const lists = S.state.lists.filter((l) => l.exists);
+    const blobs = [...new Set(declaredBlobs().concat(cat.lua.globals.filter((g) => /^(fake_|tls_|quic_)/.test(g))))];
     if (word.startsWith('--') && !word.includes('=')) {
       const p = word.slice(2);
-      return { prefix: word, items: Object.keys(cat.help.options).filter((o) => o.startsWith(p)).map((o) => '--' + o + (cat.help.options[o].value ? '=' : '')) };
+      return { typed: p, items: Object.entries(cat.help.options).filter(([o]) => o.startsWith(p)).map(([o, v]) => {
+        const ins = '--' + o + (v.value ? '=' : '');
+        return { ins, name: ins, doc: v.syntax, desc: v.desc || (v.global ? 'общий параметр процесса' : 'параметр профиля') };
+      }) };
     }
     let m = word.match(/^(--filter-l7=(?:[^,]*,)*)([^,]*)$/);
-    if (m) return { prefix: word, items: cat.help.l7.filter((x) => x.startsWith(m[2])).map((x) => m[1] + x) };
+    if (m) return { typed: m[2], items: cat.help.l7.filter((x) => x.startsWith(m[2])).map((x) => ({ ins: m[1] + x, name: x, doc: '--filter-l7=' + x, desc: 'протокол' })) };
     m = word.match(/^(--payload=(?:[^,]*,)*)([^,]*)$/);
-    if (m) return { prefix: word, items: cat.help.payloads.filter((x) => x.startsWith(m[2])).map((x) => m[1] + x) };
+    if (m) return { typed: m[2], items: cat.help.payloads.filter((x) => x.startsWith(m[2])).map((x) => ({ ins: m[1] + x, name: x, doc: '--payload=' + x, desc: 'тип пакета' })) };
     m = word.match(/^(--(?:hostlist|hostlist-exclude|ipset|ipset-exclude)=)(.*)$/);
-    if (m) return { prefix: word, items: lists.filter((x) => x.startsWith(m[2]) || base(x).startsWith(m[2])).map((x) => m[1] + x) };
+    if (m) return { typed: m[2], items: lists.filter((l) => l.path.startsWith(m[2]) || base(l.path).startsWith(m[2])).map((l) => ({ ins: m[1] + l.path, name: base(l.path), doc: l.path, desc: l.entries != null ? plural(l.entries, 'запись', 'записи', 'записей') : '' })) };
     m = word.match(/^--lua-desync=([^:]*)$/);
-    if (m) return { prefix: word, items: Object.keys(cat.lua.functions).filter((f) => f.startsWith(m[1])).map((f) => '--lua-desync=' + f) };
+    if (m) return { typed: m[1], items: Object.entries(cat.lua.functions).filter(([f]) => f.startsWith(m[1])).map(([f, v]) => ({ ins: '--lua-desync=' + f, name: f, fam: zpFam(f),
+      doc: v.file + (v.nfqws1 ? ', в nfqws1 ' + v.nfqws1 : ''), desc: (v.doc || []).join(' ') })) };
     m = word.match(/^(--lua-desync=([^:]+)(?::[^:]*)*:)([^:=]*)$/);
     if (m) {
-      const keys = allowedKeys(m[2]).map((x) => x.key);
-      return { prefix: word, items: keys.filter((k) => k.startsWith(m[3])).map((k) => m[1] + k + (keyNeedsValue(m[2], k) ? '=' : '')) };
+      const esc = (x) => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      return { typed: m[3], items: allowedKeys(m[2]).filter((x) => x.key.startsWith(m[3])).map((x) => {
+        const d = String(x.desc || '');
+        const rest = d === x.key ? '' : d.replace(new RegExp('^' + esc(x.key) + '(=\\S*)?\\s*[.—-]\\s*'), '');
+        return { ins: m[1] + x.key + (keyNeedsValue(m[2], x.key) ? '=' : ''), name: x.key, role: zpRole(x.key), doc: d.split(/\s[.—-]\s/)[0], desc: rest || x.src };
+      }) };
     }
     m = word.match(/^(.*:(?:blob|seqovl_pattern|pattern)=)([^:]*)$/);
-    if (m) return { prefix: word, items: blobs.filter((b) => b.startsWith(m[2])).map((b) => m[1] + b) };
+    if (m) return { typed: m[2], items: blobs.filter((b) => b.startsWith(m[2])).map((b) => ({ ins: m[1] + b, name: b, doc: b, desc: 'блоб' })) };
     return null;
   }
-  return {
-    el: box,
-    update(ta) {
-      const ctx = context(ta);
-      const c = ctx.word ? candidates(ctx.word) : null;
-      const items = c ? c.items.filter((x) => x !== ctx.word).slice(0, 12) : [];
-      current = items.length ? { ctx, items } : null;
-      box.replaceChildren(items.length ? [h('span', { class: 'muted', text: 'Подсказки:' }), items.map((it) => h('button', { type: 'button', text: it.replace(/^.*[=:,](?=[^=:,]*=?$)/, '') || it, title: it, onmousedown: (e) => { e.preventDefault(); insert(ta, ctx, it); } })), h('kbd', { text: 'Tab' })] : []);
-    },
-    accept(ta) {
-      if (!current) return false;
-      insert(ta, current.ctx, current.items[0]);
-      return true;
-    },
-  };
+  const inPop = () => getLook().variant === 'z' && matchMedia('(min-width: 640px)').matches;
   function insert(ta, ctx, text) {
+    act = 0;
     ta.setRangeText(text, ctx.s, ctx.pos, 'end');
     ta.dispatchEvent(new Event('input'));
     ta.focus();
   }
+  function drawPop() {
+    const pop = acPop();
+    AC.owner = self;
+    const { items, typed } = current;
+    const x = items[act];
+    pop.replaceChildren(
+      h('div', { class: 'ac-opts' }, items.map((it, i) => h('div', { class: 'dd-o' + (i === act ? ' act' : ''), role: 'option', 'aria-selected': String(i === act), 'data-i': i, 'data-role': it.role, 'data-fam': it.fam },
+        h('span', { class: 'ac-n' }, typed && it.name.startsWith(typed) ? [h('b', { text: typed }), it.name.slice(typed.length)] : h('b', { text: it.name }))))),
+      h('div', { class: 'ac-doc' }, h('code', { text: x.doc || x.name }), x.desc && x.desc !== x.doc ? h('p', { text: x.desc }) : null),
+      h('div', { class: 'ac-keys' }, h('span', {}, h('kbd', { text: '↑' }), h('kbd', { text: '↓' }), 'выбрать'),
+        h('span', {}, h('kbd', { text: 'Tab' }), h('kbd', { text: 'Enter' }), 'вставить'), h('span', {}, h('kbd', { text: 'Esc' }), 'закрыть')));
+    pop.hidden = false;
+    self.place();
+    pop.querySelector('.act')?.scrollIntoView({ block: 'nearest' });
+  }
+  const self = {
+    el: box,
+    update(ta) {
+      lastTa = ta;
+      const ctx = context(ta);
+      if (closedAt >= 0 && closedAt !== ctx.pos) closedAt = -1;
+      const c = ctx.word && closedAt < 0 ? candidates(ctx.word) : null;
+      const pop = inPop();
+      const items = c ? c.items.filter((x) => x.ins !== ctx.word) : [];
+      if (!current || current.ctx.s !== ctx.s || current.ctx.word !== ctx.word) act = 0;
+      if (act >= items.length) act = 0;
+      current = items.length ? { ctx, items: pop ? items : items.slice(0, 12), typed: c.typed, pop } : null;
+      box.replaceChildren(current && !pop ? [h('span', { class: 'muted', text: 'Подсказки:' }), current.items.map((it) => h('button', { type: 'button', text: getLook().variant === 'z' ? it.name : it.ins.replace(/^.*[=:,](?=[^=:,]*=?$)/, '') || it.ins, title: it.ins, onmousedown: (e) => { e.preventDefault(); insert(ta, ctx, it.ins); } })), h('kbd', { text: 'Tab' })] : []);
+      if (current?.pop && document.activeElement === ta) drawPop();
+      else self.hide();
+    },
+    key(e, ta) {
+      if (!current || e.ctrlKey || e.metaKey || e.altKey) return false;
+      if (!current.pop) {
+        if (e.key !== 'Tab' || e.shiftKey) return false;
+        insert(ta, current.ctx, current.items[0].ins);
+        return true;
+      }
+      const n = current.items.length;
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { act = (act + (e.key === 'ArrowDown' ? 1 : -1) + n) % n; drawPop(); return true; }
+      if (e.key === 'Escape') { closedAt = current.ctx.pos; current = null; self.hide(); return true; }
+      if ((e.key === 'Tab' && !e.shiftKey) || e.key === 'Enter') { insert(ta, current.ctx, current.items[act].ins); return true; }
+      return false;
+    },
+    pick(i) { if (current && lastTa) insert(lastTa, current.ctx, current.items[i].ins); },
+    place() {
+      const pop = AC.pop;
+      if (!pop || AC.owner !== self || !current?.pop || !lastTa?.isConnected || document.activeElement !== lastTa) { self.hide(); return; }
+      const p = acCaret(lastTa, current.ctx.s);
+      const w = pop.offsetWidth, hgt = pop.offsetHeight;
+      const name = pop.querySelector('.dd-o .ac-n b');
+      const left = p.x - pop.clientLeft - (name ? name.offsetLeft : 4 + 8 + 12 + 8);
+      pop.style.left = Math.round(Math.max(8, Math.min(left, innerWidth - w - 8))) + 'px';
+      const below = p.top + p.lh + 4;
+      pop.style.top = Math.round(below + hgt > innerHeight - 8 ? Math.max(8, p.top - hgt - 4) : below) + 'px';
+    },
+    hide() { if (AC.pop && AC.owner === self) AC.pop.hidden = true; },
+  };
+  return self;
 }
 
 // Блобы, которые nfqws2 объявляет сам (как BUILTIN_BLOBS в api.php)
