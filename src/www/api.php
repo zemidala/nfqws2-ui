@@ -1641,6 +1641,13 @@ switch ($cmd) {
 
   case 'asn_lookup':
     session_write_close();
+    if (($in['step'] ?? '') === 'ip') {
+      [$host, $ip] = asnIp($str('q'));
+      respond(['host' => $host, 'ip' => $ip]);
+    }
+    if (($in['step'] ?? '') === 'net') {
+      respond(asnNet($str('ip')));
+    }
     $r = asnResolve($str('q'));
     $a = asnFetch($r['asn']);
     respond(['asn' => $a['asn'], 'holder' => $a['holder'], 'count' => count($a['prefixes']), 'sample' => array_slice($a['prefixes'], 0, 12), 'v6' => $a['v6'],

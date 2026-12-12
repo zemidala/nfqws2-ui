@@ -402,22 +402,37 @@ function asnResolve(string $q): array
   if (preg_match('/^(?:AS)?(\d{1,10})$/i', $q, $m)) {
     return ['asn' => (int)$m[1], 'via' => null];
   }
-  $host = cleanHost($q);
+  [$host, $ip] = asnIp($q);
+  $n = asnNet($ip);
+  return ['asn' => $n['asn'], 'via' => "$host → $ip → {$n['prefix']}"];
+}
+
+function asnIp(string $q): array
+{
+  $host = cleanHost(trim($q));
   if (!validHost($host)) {
     fail('Введите номер AS (например AS24940) или имя сайта');
   }
   $ip = isIp($host) ? $host : (diagDns($host)['ips'][0] ?? null);
   if (!$ip) {
-    fail("Не удалось узнать адрес $host");
+    fail("Не удалось узнать адрес $host: DNS роутера не ответил");
   }
   if (isIp4($ip) && ipReserved($ip)) {
     fail("Адрес $host — служебный ($ip): сайт идёт через podkop или DNS отдаёт заглушку. Укажите номер AS.");
+  }
+  return [$host, $ip];
+}
+
+function asnNet(string $ip): array
+{
+  if (!isIp($ip)) {
+    fail('Нужен IP-адрес');
   }
   $ni = ripe('network-info', $ip);
   if (empty($ni['asns'][0])) {
     fail("RIPEstat не знает, чьей сети принадлежит $ip");
   }
-  return ['asn' => (int)$ni['asns'][0], 'via' => "$host → $ip → {$ni['prefix']}"];
+  return ['asn' => (int)$ni['asns'][0], 'prefix' => (string)($ni['prefix'] ?? '')];
 }
 
 function asnFetch(int $asn): array
