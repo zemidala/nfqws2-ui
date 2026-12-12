@@ -6,7 +6,9 @@ const SIZES = [[1697, 922], [1100, 800], [390, 844]];
 const align = async (page) => (await auditAlign(page, { root: 'main' }))
   .filter((s) => !(s.startsWith('НЕ ПОСЕРЕДИНЕ') && s.includes(': div.dg-k'))
     && !(s.startsWith('НЕ ПОСЕРЕДИНЕ') && /: (div\.scroll|table\.tbl)/.test(s))
-    && !(s.startsWith('НЕ ПОСЕРЕДИНЕ (между линиями)') && /: (a\.ls-it|button\.ls-navh)/.test(s)));
+    && !(s.startsWith('НЕ ПОСЕРЕДИНЕ (между линиями)') && /: (a\.ls-it|button\.ls-navh)/.test(s))
+    // K's list head: the title beside the profile chips; chips are boxes, centred to the line, not on its letters
+    && !(s.startsWith('БАЗОВАЯ ЛИНИЯ') && s.includes('h2.mono.ltitle') && s.includes('/ span.row.lfs-hide')));
 
 async function rows(page) {
   return page.evaluate(() => {

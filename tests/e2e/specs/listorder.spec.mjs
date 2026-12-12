@@ -35,8 +35,10 @@ test('группы по профилю, поиск, порядок по запи
   const names = await rows(page).evaluateAll((els) => els.map((a) => a.getAttribute('href')));
   expect(names.length).toBeGreaterThan(0);
   expect(names.every((n) => /user/i.test(n))).toBe(true);
+  // no list name matches: the field searches the sites of every list, the column keeps all lists (NFQ-L388)
   await page.locator('.lnav input[type=search]').fill('zzzz-nothing');
-  await expect(page.locator('.lnav .lnav-empty')).toHaveText('Ничего не найдено');
+  await expect(page.locator('main h2.ltitle')).toHaveText('Не найдено');
+  expect(new Set(await rows(page).evaluateAll((els) => els.map((a) => a.getAttribute('href')))).size).toBe(await page.evaluate(() => S.state.lists.length));
   await page.locator('.lnav input[type=search]').fill('');
 
   // no groups + by entries: one flat column sorted by the number of entries

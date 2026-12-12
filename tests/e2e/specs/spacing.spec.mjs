@@ -25,7 +25,8 @@ const collect = () => {
     // a column of parts: block flow, a grid or a column flex; a wrapping row is a line of controls, its lines are not parts
     if (!['block', 'grid', 'flow-root'].includes(s.display) && !(s.display === 'flex' && s.flexDirection.startsWith('column'))) continue;
     if (parent.style.gap === '0px' || parent.style.gap === '0') continue;   // a seamless list: rows touch on purpose
-    const kids = [...parent.children].filter((e) => vis(e) && !getComputedStyle(e).display.startsWith('inline') && getComputedStyle(e).position !== 'absolute');
+    const flat = (el) => [...el.children].flatMap((e) => (getComputedStyle(e).display === 'contents' ? flat(e) : [e]));
+    const kids = flat(parent).filter((e) => vis(e) && !getComputedStyle(e).display.startsWith('inline') && getComputedStyle(e).position !== 'absolute');
     for (let i = 1; i < kids.length; i++) {
       const a = kids[i - 1], z = kids[i], ra = a.getBoundingClientRect(), rz = z.getBoundingClientRect();
       if (rz.top < ra.bottom - 1 || rz.left >= ra.right || rz.right <= ra.left) continue;   // not one under the other

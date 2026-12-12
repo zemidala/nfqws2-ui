@@ -136,7 +136,8 @@ function zlNav(cur, d, phone, onSearch) {
   listOrderBind(body, draw);
   const run = debounce(() => onSearch(), 250);
   q.addEventListener('input', () => { S.zlQ = q.value.trim(); S.zlQHash = location.hash; draw(); run(); });
-  box.append(h('div', { class: 'ls-q' }, q, opt, ctl), body, foot);
+  const tag = newTag('lists:find');
+  box.append(h('div', { class: 'ls-q' }, tag ? h('div', { class: 'row zf-in' }, q, tag) : q, opt, ctl), body, foot);
   box.refresh = draw;
   box.search = () => onSearch();
   return box;

@@ -758,6 +758,7 @@
 :root[data-palette="zd"] .zmon > .blk-h { align-items: baseline; gap: var(--sp-3); }
 :root[data-palette="zd"] .zmon > .blk-h h2 { font-size: var(--fs-xl); line-height: 28px; flex: none; }
 :root[data-palette="zd"] .zmon > .blk-h > .btn { align-self: center; margin-left: auto; }
+:root[data-palette="zd"] .zmon > .blk-h > a.btn.small { align-self: baseline; }
 .zmon-sub { color: var(--muted); font-size: var(--fs-sm); line-height: 20px; }
 .zmon-rows { display: grid; gap: var(--sp-1); }
 .zmon-row { display: grid; grid-auto-flow: row dense; grid-template-columns: 16px 168px minmax(0, 1fr) 152px; align-items: center; column-gap: 12px;
@@ -1136,6 +1137,7 @@
 .pf-tbl tr.off td:not(:last-child) { opacity: .6; }
 .pf-tbl tr.pf-row-hit:hover td { background: var(--soft); cursor: pointer; }
 .pf-tbl td.c-grip { width: 16px; padding-right: 0; }
+@container main (min-width: 561px) { .pf-tbl td.c-ports { min-width: 160px; } }
 .pf-grip { display: inline-flex; width: 16px; height: 20px; align-items: center; justify-content: center; color: var(--muted); cursor: grab; }
 .pf-grip svg { width: 16px; height: 16px; }
 :is(.pf-grip, .ls-ent .grip) svg circle { stroke-width: 1; }
@@ -1527,6 +1529,7 @@ button.ls-navh[aria-expanded="true"] svg { transform: rotate(90deg); }
 .as-x.as-line { border-top: 1px solid var(--line); }
 .as-form { display: flex; gap: 8px; padding: 12px var(--sp-3) 0; }
 .as-form .input { flex: 1 1 auto; min-width: 0; max-width: none; font-family: var(--mono); }
+:root:root:root[data-palette="zd"] :is(.as-form, .dv-add) input.input { padding-bottom: 0; }
 .as-pre { display: flex; flex-wrap: wrap; gap: 8px; padding: 12px var(--sp-3) 0; }
 .as-pre-h { width: 100%; color: var(--muted); font-size: var(--fs-xs); line-height: 16px; }
 .as-res .zy-h h2 { overflow-wrap: anywhere; }

@@ -25,7 +25,8 @@ for (const [w, hgt] of [[390, 844], [1366, 900]]) {
       test(`метка «новое»: ${variant} ${mode} ${w}px`, async ({ app, page }) => {
         await page.setViewportSize({ width: w, height: hgt });
         await freshSeen(page);
-        await app.open('#/tests/community', { variant, mode });
+        // a page with a feature of the current release: older ones are not new any more (vage)
+        await app.open('#/sites', { variant, mode });
         const tags = page.locator('.tag.new:visible');
         await expect(tags.first()).toBeVisible();
         await page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== 'running'));

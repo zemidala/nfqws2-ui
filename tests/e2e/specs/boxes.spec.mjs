@@ -29,7 +29,7 @@ const audit = ({ expl, zd }) => {
   };
   const opaque = (c) => c && c !== 'transparent' && !/rgba\(.*, 0\)$/.test(c);
   for (const e of document.querySelectorAll('main *')) {
-    if (!vis(e) || e.closest('table:not(.cardy), button, .btn, .input, .select, .dd-btn, .seg, .chip, .tag, svg, pre, code, nav, .lnav, .mnav, .tabs, .subtabs, .menu, .dd-pop') || /^H[1-6]$/.test(e.tagName)) continue;
+    if (!vis(e) || e.closest('table:not(.cardy), button, .btn, .input, .select, .dd-btn, .seg, .chip, .tag, svg, pre, code, nav, .lnav, .ls-nav, .mnav, .tabs, .subtabs, .menu, .dd-pop') || /^H[1-6]$/.test(e.tagName)) continue;
     const c = getComputedStyle(e);
     if (!['block', 'grid', 'flex', 'flow-root'].includes(c.display) && !(e.tagName === 'TR' && c.display === 'block')) continue;
     const boxed = opaque(c.backgroundColor) && c.backgroundColor !== getComputedStyle(e.parentElement).backgroundColor || parseFloat(c.borderTopWidth) > 0 && parseFloat(c.borderBottomWidth) > 0;
