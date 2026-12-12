@@ -61,9 +61,7 @@ function offloadState(o) {
     act: 'on', after: `Интерфейс добавит в межсетевой экран одно правило: первые ${k} пакетов каждого соединения идут мимо ускорения, к nfqws2, остальные ускоряются как сейчас. Настройки разгрузки не меняются. Перед этим спросит подтверждение; убрать правило — «Вернуть как было».` };
 }
 
-function offloadPanel(o) {
-  const x = offloadState(o);
-  if (!x) return null;
+function offloadAct(o, x, key = x.act, plain = false) {
   const k = o.n - 1;
   const ACTS = {
     on: ['Ускорять после первых пакетов', 'primary', 'bolt', 'offload_on', `Добавить правило в межсетевой экран?\n\nПервые ${k} пакетов каждого соединения пойдут мимо ускорения, к nfqws2, остальные ускоряются как сейчас. Настройки разгрузки не меняются, межсетевой экран перезапустится.`],
@@ -72,8 +70,9 @@ function offloadPanel(o) {
     hw_restore: ['Вернуть как было', '', 'undo', 'offload_hw_restore', 'Вернуть разгрузку потоков?\n\nОбход для устройств снова перестанет работать. Межсетевой экран перезапустится.'],
   };
   let act = null;
-  if (x.act) {
-    const [label, cls, ic, cmd, q] = ACTS[x.act];
+  if (key) {
+    const [label, cls0, ic, cmd, q] = ACTS[key];
+    const cls = plain ? '' : cls0;
     act = btn(label, async () => {
       if (act.disabled || !await ask(q, label, cls || 'primary', ic)) return;
       act.disabled = true;
@@ -84,6 +83,13 @@ function offloadPanel(o) {
       rerouteHere();
     }, cls, ic);
   }
+  return act;
+}
+
+function offloadPanel(o) {
+  const x = offloadState(o);
+  if (!x) return null;
+  const act = offloadAct(o, x);
   return panel('Ускорение потоков', newTag('dev:offload'),
     h('ul', { class: 'vc-checks' }, x.rows.map(([l, t, r]) => h('li', {}, levelIcon(l), h('b', { text: t }), h('span', { class: 'r sm', text: r })))),
     x.head ? h('p', { class: 'sm' }, h('b', { text: x.head[0] + '.' }), ' ' + x.head[1]) : h('p', { class: 'sm' }, h('b', { text: x.sum })),
@@ -93,6 +99,7 @@ function offloadPanel(o) {
 
 async function viewDevices(main) {
   const data = await api('devices_get');
+  if (getLook().variant === 'z') return zViewDevices(main, data);
   main.append(h('div', { class: 'vh' }, h('h1', { text: 'Устройства' })));
   if (data.keenetic) {
     // what the page is for comes first, as on OpenWrt: the how-to alone left the question «what is this page for?» (NFQ-L247)
@@ -194,4 +201,221 @@ async function viewDevices(main) {
       items.length ? h('div', { class: 'scroll' }, h('table', { class: 'tbl devs' }, thead, tbody)) : h('p', { class: 'muted', text: 'Роутер пока не видит устройств: нет аренд DHCP и соседей в сети. Устройство можно вписать по MAC.' }),
       h('form', { class: 'row', onsubmit: (e) => { e.preventDefault(); add(); } }, mac, h('button', { class: 'btn small', type: 'submit' }, 'Добавить вручную'))),
     bar);
+}
+
+const ZD_LVL = { error: 'bad', warning: 'warn', info: 'info', ok: 'ok' };
+const zdLamp = (k, t) => h('span', { class: 'ph-lamp', title: t }, h('i', { class: 'zlamp ' + k }));
+const zdCells = (arr) => h('span', { class: 'ph-runs' }, arr.map(([k, t]) => h('i', { class: k, title: t })));
+const zdSw = (on, label, onclick) => h('button', { class: 'sw', type: 'button', role: 'switch', 'aria-checked': String(on), 'aria-label': label, onclick });
+
+function zdOff(o) {
+  const x = offloadState(o);
+  if (!x) return null;
+  const kee = o.fw === 'keenetic';
+  const lv = x.rows.some(([l]) => l === 'error') ? 'bad' : x.rows.some(([l]) => l === 'warning') ? 'warn' : kee && (o.sw || o.hw) ? 'info' : 'ok';
+  const short = kee ? (o.sw || o.hw ? 'PPE включено' : 'выключено') : !o.fw ? 'не проверяется' : o.ours ? 'с правилом'
+    : o.sw || o.hw ? 'мешает обходу' : o.hw_off_by_us ? 'выключена интерфейсом' : 'выключена';
+  const plainOff = o.fw && !kee && !o.sw && !o.hw && !o.ours && !o.hw_off_by_us;
+  const text = plainOff ? 'Разгрузка выключена: все пакеты идут обычным путём, и обход для устройств работает. Если её включат в LuCI, здесь появится предупреждение и способ вернуть обход.'
+    : x.head ? x.head[0] + '. ' + x.head[1] : x.sum;
+  const sub = lv === 'bad' ? 'обход для устройств не работает' : lv === 'warn' ? 'обход работает, ускорения нет' : lv === 'ok' ? 'обходу не мешает' : 'не проверено';
+  return { x, lv, short, text, sub, kee };
+}
+
+function zdOffCard(o, z) {
+  const extra = z.x.act === 'on' && o.fw === 'fw4' ? offloadAct(o, z.x, 'hw_disable', true) : null;
+  const acts = [offloadAct(o, z.x), extra].filter(Boolean);
+  acts.forEach((b) => b.classList.add('small'));
+  const after = extra ? `«Ускорять после первых пакетов»: ${z.x.after} «Выключить разгрузку» уберёт ускорение совсем и запомнит прежнюю настройку.` : z.x.after;
+  const host = location.hostname.includes(':') ? '[' + location.hostname + ']' : location.hostname;
+  const luci = !z.kee && o.luci ? linkBtn(`http://${host}/cgi-bin/luci/admin/network/firewall`, 'Открыть в LuCI', { target: '_blank', rel: 'noopener' }) : null;
+  const what = z.kee
+    ? 'Ускорение Keenetic (PPE) пересылает уже установленные соединения мимо обычной обработки пакетов. nfqws2 работает в этой обработке, поэтому может не увидеть имя сайта.'
+    : 'Разгрузка потоков — настройка межсетевого экрана OpenWrt. Уже установленные соединения роутер пересылает напрямую, мимо обычной обработки пакетов: так быстрее и меньше грузится процессор. nfqws2 работает как раз в этой обработке и успевает увидеть только первые служебные пакеты, а имя сайта идёт позже.';
+  return h('section', { class: 'zy-box', id: 'dv-off' },
+    h('div', { class: 'zy-h' }, h('h2', { text: 'Ускорение потоков' }), newTag('dev:offload'), h('span', { text: z.short })),
+    h('div', { class: 'dv-x' }, h('p', { class: 'muted', text: what })),
+    h('div', { class: 'dv-rows' }, z.x.rows.map(([l, t, r]) => h('div', { class: 'dv-row' }, zdLamp(ZD_LVL[l] || 'info', t), h('div', {}, h('b', { text: t }), h('span', { text: r }))))),
+    h('div', { class: 'dv-x dv-x-top' }, h('p', { text: z.text }), after ? h('p', { class: 'muted', text: after }) : null,
+      luci ? h('p', { class: 'dv-where', text: 'Меняется здесь или в LuCI: «Сеть» → «Межсетевой экран» → «Программная разгрузка потоков».' }) : null),
+    acts.length || luci ? h('div', { class: 'zy-foot dv-off-act' }, ...acts, luci) : null);
+}
+
+function zViewDevices(main, data) {
+  const head = h('div', { class: 'vh' }, h('h1', { text: 'Устройства' }));
+  const o = data.offload || {};
+  const z = zdOff(data.offload);
+  const toOff = () => {
+    const c = document.getElementById('dv-off'), m = document.querySelector('main'), t = document.querySelector('header.top');
+    if (!c) return;
+    const own = m && /(auto|scroll)/.test(getComputedStyle(m).overflowY) && m.scrollHeight > m.clientHeight;
+    const over = !own && t && ['sticky', 'fixed'].includes(getComputedStyle(t).position) ? Math.ceil(t.getBoundingClientRect().height) : 0;
+    c.style.scrollMarginTop = over + 16 + 'px';
+    c.scrollIntoView({ block: 'start' });
+  };
+  const offTile = () => z && h('button', { type: 'button', class: 'dg-k zc-f' + (z.lv === 'bad' ? ' bad' : ''), title: 'Перейти к блоку «Ускорение потоков»', onclick: toOff },
+    h('small', { text: 'Ускорение потоков' }), h('b', { text: z.short }), h('span', { text: z.sub }),
+    zdCells(z.x.rows.map(([l, t, r]) => [ZD_LVL[l] === 'warn' ? 'bad' : ZD_LVL[l] || 'info', `${t}: ${r}`])));
+  const offFix = () => z && z.lv === 'bad' ? offloadAct(o, z.x) : null;
+  if (data.keenetic) {
+    main.append(head,
+      zCheckVerdict('info', 'выбор в прошивке Keenetic', 'Устройства выбираются политикой доступа Keenetic',
+        'Кто идёт через nfqws2, а кто напрямую, задаётся в самой прошивке: политикой доступа и её именем в конфиге nfqws2. Проверки самого роутера интерфейс всё равно пропускает через nfqws2.',
+        [btn('Конфиг целиком', () => go('#/settings/raw'))]),
+      h('div', { class: 'dv-wide' },
+        h('div', { class: 'dv-cards' }, h('section', { class: 'zy-box' },
+          h('div', { class: 'zy-h' }, h('h2', { text: 'Как выбрать устройства на Keenetic' })),
+          h('div', { class: 'dv-x' },
+            h('p', { text: 'Создайте политику доступа в веб-интерфейсе Keenetic, добавьте в неё нужные устройства и впишите её имя в конфиг nfqws2 (POLICY_NAME). Можно и наоборот: обходить всех, кроме устройств политики (POLICY_EXCLUDE=1).' }),
+            h('p', { class: 'muted', text: 'Проверки самого роутера (мониторинг, «Проверить сайт») интерфейс и тогда пропускает через nfqws2.' })),
+          h('div', { class: 'zy-foot' }, btn('Конфиг целиком', () => go('#/settings/raw'), 'small')))),
+        h('div', { class: 'dv-cards' }, z ? zdOffCard(o, z) : null)));
+    return;
+  }
+  let newOn = data.new_on;
+  const items = data.items.map((x) => ({ ...x }));
+  const was = new Map(data.items.map((x) => [x.mac, x.on]));
+  const orig = JSON.stringify([newOn, items.map((x) => [x.mac, x.on, x.name])]);
+  const SORT_KEY = 'nfqws-ui-dev-sort';
+  let sort = { key: 'name', dir: 1 };
+  try { sort = { ...sort, ...JSON.parse(localStorage.getItem(SORT_KEY) || '{}') }; } catch { /* no storage */ }
+  let q = '', filt = 'all';
+  const label = (x) => x.name || x.mac;
+  const ipNum = (ip) => (ip ? ip.split('.').reduce((a, n) => a * 256 + Number(n), 0) : Infinity);
+  const CMP = {
+    name: (a, b) => label(a).toLowerCase().localeCompare(label(b).toLowerCase(), 'ru'),
+    mac: (a, b) => a.mac.localeCompare(b.mac),
+    ip: (a, b) => ipNum(a.ip) - ipNum(b.ip),
+    online: (a, b) => b.online - a.online,
+    on: (a, b) => b.on - a.on,
+  };
+  const sorted = (arr) => [...arr].sort((a, b) => sort.dir * (CMP[sort.key] || CMP.name)(a, b) || CMP.name(a, b));
+  const shown = () => {
+    const s = q.trim().toLowerCase();
+    return items.filter((x) => (!s || [x.name, x.mac, x.ip].some((v) => (v || '').toLowerCase().includes(s)))
+      && (filt === 'all' || (filt === 'on' && x.on) || (filt === 'off' && !x.on) || (filt === 'online' && x.online)));
+  };
+  const wasOn = (x) => (was.has(x.mac) ? was.get(x.mac) : x.on);
+  const changed = () => items.filter((x) => was.has(x.mac) && was.get(x.mac) !== x.on).length
+    + data.items.filter((x) => !items.some((i) => i.mac === x.mac)).length + items.filter((x) => !was.has(x.mac)).length + (newOn !== data.new_on ? 1 : 0);
+
+  const top = h('div', { class: 'dv-top' });
+  const drawTop = () => {
+    const on = items.filter((x) => x.on).length, n = items.length, onl = items.filter((x) => x.online);
+    let vd;
+    if (!n) vd = zCheckVerdict('info', 'устройств нет', 'Роутер пока не видит устройств', 'Нет аренд DHCP и соседей в сети. Устройство появится здесь, как только подключится. Можно вписать его по MAC вручную.');
+    else if (data.active && data.ok === false && data.running) {
+      vd = zCheckVerdict('warn', 'выбор не действует', 'Правила выбора не стоят: все устройства идут через nfqws2',
+        'Обычно так бывает, если nfqws2 перезапустили не из интерфейса: правила вернутся сами в течение 10 минут. Или нажмите «Вернуть сейчас».',
+        [btn('Вернуть сейчас', async () => { if (await guarded(() => api('devices_get'))) rerouteHere(); })]);
+    } else if (z && z.lv === 'bad') {
+      vd = zCheckVerdict('bad', 'обход для устройств не работает', 'Разгрузка потоков забирает соединения раньше nfqws2',
+        `Выбор устройств стоит (${on} из ${n} с обходом), но телефоны и компьютеры nfqws2 почти не видит. Работает только обход самого роутера.`, [offFix()].filter(Boolean));
+    } else if (!data.active) {
+      vd = zCheckVerdict('ok', 'выбор не задан', 'Сейчас обход действует для всей сети', 'Выключите обход у устройства, чтобы оно ходило напрямую, мимо nfqws2. Устройство узнаётся по MAC, смена его адреса ничего не ломает.');
+    } else {
+      vd = zCheckVerdict('ok', 'выбор действует', `${plural(on, 'устройство идёт', 'устройства идут', 'устройств идут')} через nfqws2, ${n - on} — напрямую`,
+        `Новые устройства — ${newOn ? 'с обходом' : 'напрямую'}.${z ? ` Разгрузка потоков ${z.short}${z.lv === 'ok' ? ', обходу не мешает' : ''}.` : ''} Устройство узнаётся по MAC, смена его адреса ничего не ломает.`);
+    }
+    const all = sorted(items);
+    top.replaceChildren(vd, h('div', { class: 'dg-kpi' },
+      h('div', { class: 'dg-k' }, h('small', { text: 'С обходом' }), h('b', { text: `${on} из ${n}` }), h('span', { text: `напрямую ${n - on}` }),
+        zdCells(all.map((x) => [x.on ? 'ok' : 'skip', `${label(x)}: ${x.on ? 'через nfqws2' : 'напрямую'}`]))),
+      h('div', { class: 'dg-k' }, h('small', { text: 'Сейчас в сети' }), h('b', { text: String(onl.length) }), h('span', { text: `не в сети ${n - onl.length}` }),
+        zdCells(all.map((x) => [x.online ? 'info' : 'skip', `${label(x)}: ${x.online ? 'в сети' : 'нет в сети'}`]))),
+      h('div', { class: 'dg-k' }, h('small', { text: 'Новые устройства' }), h('b', { text: newOn ? 'с обходом' : 'напрямую' }), h('span', { text: 'для тех, кого ещё нет в списке' }),
+        zdCells([[newOn ? 'ok' : 'skip', newOn ? 'новые устройства идут через nfqws2' : 'новые устройства идут напрямую']])),
+      offTile()));
+  };
+
+  const bar = h('div', { class: 'savebar dv-bar', hidden: true });
+  const barText = h('span');
+  const save = async () => {
+    const list = Object.fromEntries(items.map((x) => [x.mac, { on: x.on, name: x.name, manual: x.manual }]));
+    const r = await guarded(() => api('devices_set', { new_on: newOn, list }));
+    if (!r) return;
+    setDirty(false);
+    toast(r.ok === false ? 'Сохранено, но правила поставить не удалось — подробности в «Отчёте для помощи»' : 'Сохранено. Новые соединения пойдут по-новому, уже открытые — как шли');
+    rerouteHere();
+  };
+  bar.append(barText, btn('Отменить', () => { setDirty(false); rerouteHere(); }, 'ghost'), btn('Сохранить', save, 'primary'));
+
+  const thead = h('thead');
+  const tbody = h('tbody');
+  const th = (k, t, cls = '') => h('th', { class: cls, 'aria-sort': sort.key === k ? (sort.dir > 0 ? 'ascending' : 'descending') : 'none' },
+    h('button', { class: 'th-sort', type: 'button', title: 'Сортировать по столбцу «' + t + '»', onclick: () => {
+      sort = { key: k, dir: sort.key === k ? -sort.dir : 1 };
+      try { localStorage.setItem(SORT_KEY, JSON.stringify(sort)); } catch { /* no storage */ }
+      drawTable();
+    } }, t, sort.key === k ? icon(sort.dir > 0 ? 'up' : 'down') : null));
+  const row = (x) => {
+    const chg = was.has(x.mac) && was.get(x.mac) !== x.on;
+    return h('tr', { 'data-mac': x.mac },
+      h('td', { class: 'c-lamp' }, zdLamp(x.online ? 'ok' : 'skip', x.online ? 'в сети' : 'сейчас не в сети')),
+      h('td', {}, h('div', { class: 'dv-nm' }, h('b', { text: label(x) }), x.name ? h('span', { class: 'dv-mac', text: x.mac }) : null,
+        x.manual ? h('span', { class: 'dv-tag', text: 'вписан вручную' }) : null,
+        chg ? h('span', { class: 'dv-chg', text: `изменено: было ${x.on ? 'напрямую' : 'с обходом'}` }) : null)),
+      h('td', { class: 'mono c-mac', text: x.mac }),
+      h('td', { class: 'mono c-ip', text: x.ip || '—' }),
+      h('td', { class: 'mut c-now', text: x.online ? 'в сети' : 'нет' }),
+      h('td', { class: 'c-sw' }, h('div', { class: 'dv-sw' },
+        zdSw(x.on, 'Обход для ' + label(x), () => { x.on = !x.on; redraw(x.mac); }),
+        h('span', { class: x.on ? 'on' : '', text: x.on ? 'обход' : 'напрямую' }))),
+      h('td', { class: 'c-act' }, x.manual || !x.online
+        ? btn('', () => { items.splice(items.indexOf(x), 1); redraw(); }, 'small ghost icon', 'x', { title: x.manual ? 'Убрать из списка' : 'Забыть: устройство снова появится в списке, когда подключится', 'aria-label': (x.manual ? 'Убрать ' : 'Забыть ') + label(x) })
+        : null));
+  };
+  const group = (title, list) => (list.length ? [h('tr', { class: 'dv-grp' }, h('td', { colspan: 7 }, h('b', { text: title }), plural(list.length, 'устройство', 'устройства', 'устройств'))), ...sorted(list).map(row)] : []);
+  const drawTable = () => {
+    thead.replaceChildren(h('tr', {}, h('th'), th('name', 'Устройство'), h('th', { class: 'c-mac', text: 'MAC' }), th('ip', 'Адрес', 'c-ip'), th('online', 'Сейчас', 'c-now'), th('on', 'Обход'), h('th')));
+    const arr = shown();
+    const rows = [...group('Напрямую, мимо nfqws2', arr.filter((x) => !wasOn(x))), ...group('Через nfqws2', arr.filter(wasOn))];
+    tbody.replaceChildren(...(rows.length ? rows : [h('tr', {}, h('td', { colspan: 7, class: 'mut', text: 'Ничего не найдено' }))]));
+  };
+  const sync = () => {
+    const n = changed();
+    setDirty(n > 0);
+    bar.hidden = !n;
+    barText.textContent = `Изменён выбор устройств: ${n}`;
+  };
+  const newBox = h('div', { class: 'dv-new' });
+  const drawNew = () => newBox.replaceChildren(zdSw(newOn, 'Новые устройства — с обходом', () => { newOn = !newOn; redraw(); newBox.querySelector('.sw')?.focus(); }),
+    h('b', { text: newOn ? 'С обходом' : 'Напрямую, мимо nfqws2' }));
+  const boxTitle = h('h2');
+  function redraw(focusMac) {
+    boxTitle.textContent = `Устройства, ${items.length}`;
+    drawTop(); drawTable(); drawNew(); sync();
+    if (focusMac) tbody.querySelector(`tr[data-mac="${focusMac}"] .sw`)?.focus();
+  }
+
+  const search = h('input', { class: 'input', type: 'search', placeholder: 'Найти по имени, MAC или адресу', 'aria-label': 'Найти устройство',
+    oninput: (e) => { q = e.target.value; drawTable(); } });
+  const filter = h('select', { class: 'select', 'aria-label': 'Показать', title: 'Показать', onchange: (e) => { filt = e.target.value; drawTable(); } },
+    [['all', 'Все'], ['on', 'С обходом'], ['off', 'Напрямую'], ['online', 'В сети']].map(([v, t]) => h('option', { value: v, text: t })));
+  const mac = h('input', { class: 'input', placeholder: 'MAC, например 3c:22:fb:00:10:9e', autocapitalize: 'off', spellcheck: 'false', 'aria-label': 'MAC-адрес' });
+  const add = () => {
+    const v = mac.value.trim().toLowerCase().replace(/-/g, ':');
+    if (!/^([0-9a-f]{2}:){5}[0-9a-f]{2}$/.test(v)) { toast('Не похоже на MAC-адрес: шесть пар цифр 0–9 и букв a–f через двоеточие', { err: true }); return; }
+    if (items.some((x) => x.mac === v)) { toast('Это устройство уже в списке'); return; }
+    items.push({ mac: v, name: '', ip: '', online: false, on: newOn, manual: true });
+    mac.value = '';
+    redraw();
+  };
+  const tableBox = h('section', { class: 'zy-box ph-box dv-box z-fit' },
+    h('div', { class: 'zy-h' }, boxTitle, h('span', { text: 'по MAC-адресу' })),
+    items.length ? h('div', { class: 'ph-tools' }, search, filter) : null,
+    items.length ? h('div', { class: 'scroll' }, h('table', { class: 'tbl dv-t' }, thead, tbody))
+      : h('p', { class: 'dv-empty', text: 'Роутер пока не видит устройств: нет аренд DHCP и соседей в сети. Устройство появится, как только подключится.' }),
+    h('form', { class: 'dv-add', onsubmit: (e) => { e.preventDefault(); add(); } }, mac, h('button', { class: 'btn small', type: 'submit' }, icon('plus'), h('btn-l', {}, 'Добавить вручную'))));
+  const newCard = h('section', { class: 'zy-box' }, h('div', { class: 'zy-h' }, h('h2', { text: 'Новые устройства' })), newBox,
+    h('div', { class: 'dv-x dv-x-sub' }, h('p', { class: 'muted', text: 'Касается только устройств, которых ещё нет в списке. У каждого из списка свой переключатель.' })));
+  const howCard = h('section', { class: 'zy-box' }, h('div', { class: 'zy-h' }, h('h2', { text: 'Как это работает' })),
+    h('div', { class: 'dv-x' },
+      h('p', { text: 'Устройство узнаётся по MAC-адресу, поэтому смена его IP ничего не ломает.' }),
+      h('p', { text: 'Проверки самого роутера (мониторинг, «Проверить сайт») идут через nfqws2 всегда.' }),
+      h('p', { class: 'muted', text: 'Телефоны меняют MAC для каждой сети. Если телефон появился в списке дважды, старую строку можно забыть: она вернётся сама, когда устройство подключится.' })));
+  redraw();
+  main.append(head, top, h('div', { class: 'dv-wide' },
+    h('div', { class: 'dv-cards' }, tableBox, bar),
+    h('div', { class: 'dv-cards' }, newCard, z ? zdOffCard(o, z) : null, howCard)));
 }

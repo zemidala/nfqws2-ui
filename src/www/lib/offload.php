@@ -61,6 +61,7 @@ function offloadInfo(): array
   $ours = $fw === 'fw4' && is_file(OFFLOAD_RULE);
   return ['fw' => $fw, 'sw' => $sw, 'hw' => $hw, 'ours' => $ours, 'since' => $ours ? (@filemtime(OFFLOAD_RULE) ?: null) : null,
     'n' => offloadPackets(), 'acct' => $acct === false || trim($acct) !== '0',
+    'luci' => is_file('/usr/share/luci/menu.d/luci-app-firewall.json') || is_file('/usr/lib/lua/luci/controller/firewall.lua'),
     'hw_off_by_us' => $saved ? ['sw' => ($saved['sw'] ?? null) === '1', 'hw' => ($saved['hw'] ?? null) === '1', 'at' => (int)$saved['at']] : null];
 }
 
