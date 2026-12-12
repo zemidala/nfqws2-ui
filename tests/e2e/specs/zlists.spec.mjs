@@ -8,7 +8,9 @@ const align = async (page) => (await auditAlign(page, { root: 'main' }))
     && !(s.startsWith('НЕ ПОСЕРЕДИНЕ') && /: (div\.scroll|table\.tbl)/.test(s))
     && !(s.startsWith('НЕ ПОСЕРЕДИНЕ (между линиями)') && /: (a\.ls-it|button\.ls-navh)/.test(s))
     // K's list head: the title beside the profile chips; chips are boxes, centred to the line, not on its letters
-    && !(s.startsWith('БАЗОВАЯ ЛИНИЯ') && s.includes('h2.mono.ltitle') && s.includes('/ span.row.lfs-hide')));
+    && !(s.startsWith('БАЗОВАЯ ЛИНИЯ') && s.includes('h2.mono.ltitle') && s.includes('/ span.row.lfs-hide'))
+    // K's column: the dropdown's label against the «+» glyph centred in the action's square, as in 1.40
+    && !(s.startsWith('ЛЕВЫЙ КРАЙ ТЕКСТА') && s.includes('div.lnav-ctl') && s.includes('/ div.lnav-acts')));
 
 async function rows(page) {
   return page.evaluate(() => {
