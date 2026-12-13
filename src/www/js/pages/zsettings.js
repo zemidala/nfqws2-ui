@@ -357,7 +357,7 @@ async function zPaneRollback(content, r, tab0) {
       const diff = h('div', { class: 'st-diff', hidden: !open.has(e.id) });
       if (open.has(e.id)) api('history_diff', { id: e.id }).then((df) => diff.replaceChildren(renderDiff(diffLines(df.from ?? '', df.to ?? '')))).catch(() => diff.replaceChildren('Не удалось загрузить изменения'));
       const hasFile = e.file !== '*';
-      rows.push(h('tr', { class: 'has-btn' }, h('td', { class: 'num', style: 'text-align:left', text: fmtTime(e.ts) }),
+      rows.push(h('tr', { class: 'has-btn' }, h('td', { class: 'num st-time', text: fmtTime(e.ts) }),
         h('td', {}, h('div', { class: 'st-nm' }, h('b', { text: editText(e) }), hasFile ? h('small', { class: 'mono', text: e.file }) : null, diff)),
         h('td', { class: 'mut c-hide', text: ZS_SRC[e.source] || e.source }),
         h('td', { class: 'c-hide' }, e.n_added || e.n_removed ? h('span', { class: 'st-pm' }, h('span', { class: 'p', text: '+' + (e.n_added || 0) }), ' ', h('span', { class: 'm', text: '−' + (e.n_removed || 0) })) : null),
@@ -388,11 +388,21 @@ async function zPaneRollback(content, r, tab0) {
       const x = await guarded(() => api('snapshot_restore', { id: e.id }));
       if (x) { toast(restoredText(x, 'Снимок совпадает с текущим состоянием')); route(true); }
     };
-    const rows = list.map((e) => h('tr', { class: 'has-btn' }, h('td', { class: 'num', style: 'text-align:left', text: fmtDate(e.ts) }),
-      h('td', {}, h('div', { class: 'st-nm' }, h('span', { text: e.reason }), e.note ? h('small', { text: e.note }) : null, e.pinned ? h('small', { text: 'закреплён: не удаляется с роутера' }) : null)),
-      h('td', { class: 'mut c-hide st-cmp', text: cmp(e) }),
+    const kind = { 'ежедневный': '', 'перед изменением': 'info', 'перед обновлением nfqws2': 'info', 'перед восстановлением': 'warn', 'вручную': 'ok' };
+    const cmpLvl = (e) => e.partial || e.differs === null ? '' : e.differs.length ? 'warn' : 'ok';
+    const rows = [];
+    let day = '';
+    for (const e of list) {
+      const d = fmtDay(e.ts);
+      if (d !== day) { day = d; rows.push(h('tr', { class: 'st-day' }, h('td', { colspan: 6, text: d }))); }
+      rows.push(snapRow(e));
+    }
+    function snapRow(e) {
+      return h('tr', { class: 'has-btn' }, h('td', { class: 'num st-time', text: fmtTime(e.ts) }),
+      h('td', {}, h('div', { class: 'st-nm' }, h('span', { class: 'st-nm-tag' }, h('span', { class: 'st-tag ' + (kind[e.reason] ?? ''), text: e.reason })), e.note ? h('small', { text: e.note }) : null, e.pinned ? h('small', { text: 'закреплён: не удаляется с роутера' }) : null)),
+      h('td', { class: 'c-hide st-cmp' }, h('span', { class: 'st-cmp-t ' + cmpLvl(e) }, cmpLvl(e) ? h('i', { class: 'zlamp ' + cmpLvl(e) }) : null, cmp(e))),
       h('td', { class: 'c-hide' }, h('span', { class: 'st-tag' + (e.local ? ' ok' : ''), text: where(e) })),
-      h('td', { class: 'num c-hide', text: fmtBytes(e.size) }),
+      h('td', { class: 'num c-hide st-size', text: fmtBytes(e.size) }),
       h('td', { class: 'c-act' }, h('div', { class: 'st-acts' },
         btn('Сравнить', () => compareSnapshot(e), 'small ghost', null, { disabled: e.partial || !e.differs?.length }),
         btn('Восстановить', () => restore(e), 'small ghost', null, { disabled: e.partial || e.differs !== null && !e.differs.length }),
@@ -400,20 +410,22 @@ async function zPaneRollback(content, r, tab0) {
           ['Скачать', () => { location.href = 'api.php?download=' + e.id; }],
           [e.pinned ? 'Открепить' : 'Закрепить на роутере', async () => { await guarded(() => api('snapshot_pin', { id: e.id, pinned: !e.pinned })); route(); }],
           ['Удалить с роутера', () => deleteSnapshots([e], R), { disabled: !e.local, title: e.local ? null : 'Только на NAS — на роутере удалять нечего' }],
-        ])))));
+        ]))));
+    }
     return h('section', { class: 'zy-box z-fit' }, h('div', { class: 'zy-h' }, h('h2', { text: snaps.items.length ? 'Снимки, ' + snaps.items.length : 'Снимки' }), newTag('backup:delete'),
       h('span', { text: `${snaps.local} на роутере${R.stored ? ` · ${R.stored} на NAS` : ''}` })),
       tools(segOf('Какие', [['all', 'Все'], ['before', 'Перед правками'], ['daily', 'Ежедневные']], kindF, (v) => { kindF = v; }), h('span', { class: 'grow' }), btn('Создать снимок сейчас', snapNow, 'small', 'plus')),
-      rows.length ? tblOf([['Когда'], ['Почему'], ['По сравнению с текущим', 'c-hide'], ['Где', 'c-hide'], ['Размер', 'c-hide'], ['']], rows)
+      rows.length ? tblOf([['Время'], ['Почему'], ['По сравнению с текущим', 'c-hide'], ['Где', 'c-hide'], ['Размер', 'c-hide st-size'], ['']], rows)
         : h('div', { class: 'zf-form' }, h('p', { class: 'zf-hint', text: snaps.items.length ? 'Под этот выбор снимков нет.' : 'Снимков пока нет.' })));
   }
 
   function drawLeft() {
     const hash = tab === 'snaps' ? '#/settings/backup' : '#/settings/hist';
     if (location.hash.split('?')[0] !== hash) history.replaceState(null, '', hash);
-    left.replaceChildren(h('div', {}, h('div', { class: 'seg', role: 'tablist', 'aria-label': 'Что показать' },
-      [['edits', edits.length ? 'Правки, ' + edits.length : 'Правки'], ['snaps', snaps.items.length ? 'Снимки, ' + snaps.items.length : 'Снимки']].map(([v, t]) =>
-        h('button', { type: 'button', role: 'tab', 'aria-selected': String(v === tab), class: v === tab ? 'on' : null, text: t, onclick: () => { tab = v; drawLeft(); } })))),
+    left.replaceChildren(h('nav', { class: 'subtabs st-tabs', role: 'tablist', 'aria-label': 'Что показать' },
+      [['edits', 'Правки', edits.length, '#/settings/hist'], ['snaps', 'Снимки', snaps.items.length, '#/settings/backup']].map(([v, t, n, href]) =>
+        h('a', { href, role: 'tab', 'aria-selected': String(v === tab), class: v === tab ? 'on' : null, onclick: (e) => { e.preventDefault(); tab = v; drawLeft(); } },
+          t, n ? h('span', { class: 'st-tab-n', text: n }) : null))),
     tab === 'snaps' ? snapsCard() : editsCard());
   }
 

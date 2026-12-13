@@ -1612,10 +1612,25 @@ button.ls-navh[aria-expanded="true"] svg { transform: rotate(90deg); }
 .st-t td small, .st-nm small { display: block; color: var(--muted); font-size: var(--fs-xs); line-height: 16px; }
 .st-nm { display: grid; min-width: 0; font-size: var(--fs-sm); line-height: 20px; }
 .st-nm b { font-weight: 600; }
+.st-nm > :is(b, span, small) { overflow-wrap: anywhere; }
+.st-nm > .st-nm-tag { display: flex; }
+.st-tabs { gap: 8px; }
+.st-tabs a { align-items: baseline; gap: 8px; padding: 8px 4px; font-size: var(--fs-md, 15px); line-height: 24px; text-decoration: none; }
+.st-tabs a.on { color: var(--fg); }
+.st-tab-n { font-family: var(--mono); font-size: var(--fs-xs); line-height: 16px; color: var(--muted); font-weight: 500; }
+.st-tabs a.on .st-tab-n { color: var(--accent-ink); }
+.st-nm > .st-nm-tag:not(:last-child) { margin-bottom: 4px; }
 .st-t td.c-act { width: 1%; white-space: nowrap; }
 :root:root:root .st-t tr.has-btn td:not(.c-act) { padding-top: calc(var(--pad-cell-y, 8px) + (var(--ctl-hs, 30px) - 20px) / 2); }
 .st-acts { display: flex; gap: 8px; justify-content: flex-end; }
-.st-day td { background: var(--soft); color: var(--muted); font-size: var(--fs-xs); line-height: 16px; font-weight: 600; padding-top: 6px; padding-bottom: 6px; }
+.st-day td { background: var(--soft); color: var(--fg); font-size: var(--fs-sm); line-height: 20px; font-weight: 600; padding-top: 6px; padding-bottom: 6px; }
+:root:root:root .st-t td.st-time { text-align: left; font-family: var(--mono); color: var(--accent-ink); }
+.st-tag.info { color: var(--accent-ink); border-color: color-mix(in oklab, var(--accent) 50%, var(--line)); background: var(--accent-soft); }
+.st-tag.ok { background: var(--ok-soft); } .st-tag.warn { background: var(--warn-soft); }
+.st-cmp-t { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: var(--fs-sm); line-height: 20px; }
+.st-cmp-t .zlamp { flex: none; }
+.st-cmp-t.ok { color: var(--ok); } .st-cmp-t.warn { color: var(--warn); }
+@container main (max-width: 960px) { .st-t .st-size.st-size { display: none; } :root:root:root .st-t td.st-cmp.st-cmp { min-width: 120px; } }
 .st-pm { font-family: var(--mono); font-size: var(--fs-xs); line-height: 20px; white-space: nowrap; }
 .st-pm .p { color: var(--ok); } .st-pm .m { color: var(--bad); }
 .st-diff { margin: 8px 0 0; padding: 8px 12px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--bg); font: 12px/18px var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; }

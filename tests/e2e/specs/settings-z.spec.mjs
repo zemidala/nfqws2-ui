@@ -3,7 +3,7 @@ import { auditLayout } from 'pw-lib/layout.mjs';
 import { auditAlign } from 'pw-lib/design.mjs';
 import { contrastReport } from 'pw-lib/contrast.mjs';
 
-const SIZES = [[1697, 922], [1100, 800], [390, 844]];
+const SIZES = [[1697, 922], [1366, 768], [1100, 800], [390, 844]];
 const wide = (page) => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
 
 const KNOWN = [
@@ -17,7 +17,31 @@ async function audit(page) {
   for (const x of await auditAlign(page, { root: 'main' })) out.push('align: ' + x);
   for (const x of await contrastReport(page, { root: 'main' })) out.push('contrast: ' + x);
   out.push(...await rowsEven(page));
+  out.push(...await tablesFit(page));
+  out.push(...await labelBaselines(page));
   return out.filter((s) => !KNOWN.some((re) => re.test(s)));
+}
+
+async function labelBaselines(page) {
+  return page.evaluate(() => [...document.querySelectorAll('main .st-tabs a')].flatMap((a) => {
+    const n = a.querySelector('.st-tab-n');
+    if (!n) return [];
+    const mk = () => Object.assign(document.createElement('i'), { style: 'display:inline-block;width:0;height:0;vertical-align:baseline' });
+    const m1 = mk(), m2 = mk();
+    a.insertBefore(m1, a.firstChild.nextSibling); n.append(m2);
+    const d = m2.getBoundingClientRect().top - m1.getBoundingClientRect().top;
+    m1.remove(); m2.remove();
+    return Math.abs(d) > 0.5 ? [`ЧИСЛО НЕ НА ЛИНИИ ТЕКСТА «${a.textContent}»: ${d.toFixed(1)} px`] : [];
+  }));
+}
+
+async function tablesFit(page) {
+  return page.evaluate(() => [...document.querySelectorAll('main .scroll')].flatMap((sc) => {
+    const t = sc.querySelector(':scope > table');
+    if (!t || !sc.offsetParent) return [];
+    const box = sc.closest('.zy-box, section') || sc;
+    return t.scrollWidth > sc.clientWidth + 1 ? [`ТАБЛИЦА ШИРЕ КОРОБКИ ${t.scrollWidth} > ${sc.clientWidth}: «${(box.querySelector('h2')?.textContent || '').slice(0, 30)}»`] : [];
+  }));
 }
 
 async function rowsEven(page) {
@@ -112,17 +136,26 @@ for (const [w, hh] of SIZES) for (const mode of ['dark', 'light']) {
     await app.open('#/settings/hist', { variant: 'z', mode });
     await expect(page.locator('main .st-page h1')).toHaveText('Откат и копии');
     await expect(page.locator('main .st-way')).toHaveCount(4);
-    await expect(page.locator('main .seg [role=tab][aria-selected=true]')).toContainText('Правки');
+    await expect(page.locator('main .st-tabs [role=tab][aria-selected=true]')).toContainText('Правки');
     const days = await page.locator('main .st-day td').allTextContents();
     expect(days.length).toBeGreaterThan(0);
     expect(new Set(days).size, 'каждый день — одной группой').toBe(days.length);
     expect(await wide(page)).toBe(0);
     expect(await audit(page)).toEqual([]);
 
-    await page.locator('main .seg [role=tab]', { hasText: 'Снимки' }).click();
+    await page.locator('main .st-tabs [role=tab]', { hasText: 'Снимки' }).click();
     await expect(page).toHaveURL(/#\/settings\/backup$/);
     await expect(page.locator('main .zy-box .zy-h h2', { hasText: /^Снимки/ })).toHaveCount(1);
     expect(await audit(page)).toEqual([]);
+    const more = page.locator('main .st-t tr.has-btn .menu > .btn').first();
+    if (await more.count()) {
+      await more.scrollIntoViewIfNeeded();
+      await page.waitForTimeout(300);
+      await more.click();
+      await expect(page.locator('main .menu-list:not([hidden]) [role=menuitem]').first()).toHaveText('Скачать');
+      await page.keyboard.press('Escape');
+      await page.mouse.click(5, 5);
+    }
 
     const nas = page.locator('main .zy-box', { has: page.locator('h2', { hasText: 'Копии на NAS' }) });
     await nas.locator('.zy-foot .btn', { hasText: /Изменить|Подключить NAS/ }).click();
@@ -133,7 +166,7 @@ for (const [w, hh] of SIZES) for (const mode of ['dark', 'light']) {
 
 test('Откат и копии: старый адрес копий открывает снимки, меню без «Истории изменений»', async ({ app, page }) => {
   await app.open('#/settings/backup', { variant: 'z' });
-  await expect(page.locator('main .seg [role=tab][aria-selected=true]')).toContainText('Снимки');
+  await expect(page.locator('main .st-tabs [role=tab][aria-selected=true]')).toContainText('Снимки');
   await expect(page.locator('.zn-row .nm', { hasText: 'История изменений' })).toHaveCount(0);
   await expect(page.locator('.zn-row.on .nm')).toHaveText('Откат и копии');
 });
@@ -247,6 +280,39 @@ for (const [w, hh] of SIZES) for (const mode of ['dark', 'light']) for (const up
     if (upd) await expect(page.locator('main .dg-vd .btn', { hasText: 'Обновить до 9.9.0' })).toHaveCount(1);
     expect(await wide(page)).toBe(0);
     expect(await audit(page)).toEqual([]);
+  });
+}
+
+for (const [w, hh] of SIZES) for (const mode of ['dark', 'light']) for (const variant of ['z', 'k']) {
+  test(`Скрытые замечания, ${variant}, ${mode}, ${w}`, async ({ app, page }) => {
+    await page.setViewportSize({ width: w, height: hh });
+    const msg = (n) => `Профиль #${n}: fake маскируется только через tcp_ts — это действует на устройствах с временными метками TCP. В Windows они по умолчанию выключены: там такой шаг не сработает, хотя подбор с роутера показывает, что сайт открывается. Включить в Windows — командная строка от имени администратора: netsh int…`;
+    await page.route('**/api.php*', async (route) => {
+      let b = {};
+      try { b = JSON.parse(route.request().postData() || '{}'); } catch { b = {}; }
+      if (b.cmd !== 'state') return route.continue();
+      const r = await route.fetch();
+      const j = await r.json();
+      j.lint = { ...(j.lint || {}), hidden: { a1: msg(1), a3: msg(3), a5: msg(5) } };
+      return route.fulfill({ response: r, json: j });
+    });
+    await app.open('#/settings/raw', { variant, mode });
+    await page.locator('main button.chip', { hasText: /Скрыт/ }).first().click();
+    const dlg = page.locator('.modal[aria-label="Скрытые замечания"]');
+    await expect(dlg.locator('.hid-row')).toHaveCount(3);
+    await expect(dlg.locator('.hid-t b').first()).toHaveText('Профиль #1');
+    await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished.catch(() => {}))));
+    const gap = await dlg.evaluate((m) => {
+      const mr = m.getBoundingClientRect(), h2 = m.querySelector('.modal-h h2').getBoundingClientRect();
+      const p = m.querySelector('.modal-b > p').getBoundingClientRect(), b = m.querySelector('.hid-row .btn').getBoundingClientRect();
+      return { textLeft: Math.round(p.left - h2.left), right: Math.round(mr.right - b.right) };
+    });
+    expect(gap.textLeft, 'текст на одной линии с заголовком окна').toBe(0);
+    expect(gap.right, 'кнопка не у самого края').toBeGreaterThanOrEqual(12);
+    const out = [...await auditLayout(page, { ignore: ['span.tk-', 'span.iss'] })];
+    for (const x of await auditAlign(page, { root: '.modal' })) out.push('align: ' + x);
+    for (const x of await contrastReport(page, { root: '.modal' })) out.push('contrast: ' + x);
+    expect(out.filter((s) => !KNOWN.some((re) => re.test(s)))).toEqual([]);
   });
 }
 
