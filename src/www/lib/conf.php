@@ -476,7 +476,7 @@ function loadProfiles(?int $pid, array $expected, array &$globals, ?bool &$cut =
     // По документации: если все файлы хостлистов профиля пусты, фильтра по хостам нет
     $p['empty_hostlists'] = false;
     if ($p['hostlists'] && !$p['hostlist_domains'] && !$p['autolist']
-      && !array_filter($p['hostlists'], fn($f) => readListLines($f))) {
+      && !listsHaveEntries($p['hostlists'])) {
       $p['has_host_filter'] = false;
       $p['empty_hostlists'] = true;
     }
