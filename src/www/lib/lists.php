@@ -97,6 +97,16 @@ function listMeta(string $path): array
   });
 }
 
+function listsHaveEntries(array $paths): bool
+{
+  foreach ($paths as $path) {
+    if (listMeta($path)['entries'] > 0) {
+      return true;
+    }
+  }
+  return false;
+}
+
 function listsInventory(array $profiles): array
 {
   listUse($profiles);
