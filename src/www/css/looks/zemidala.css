@@ -1707,6 +1707,8 @@ pre.st-log { margin: 0; padding: 12px 0; max-height: 360px; overflow: auto; back
 .st-sw b { font-size: var(--fs-sm); line-height: 20px; font-weight: 600; }
 .st-sw span { grid-column: 1; color: var(--muted); font-size: var(--fs-xs); line-height: 16px; }
 .st-sw .sw { grid-row: 1 / span 2; grid-column: 2; }
+.st-sw-top { border-top: 1px solid var(--line); }
+.zy-foot > .st-sub-lbl { flex: none; }
 
 /* save bar: changes wait for the save button */
 .st-save { position: sticky; bottom: 0; z-index: 5; display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; padding: 12px var(--sp-3); background: var(--surface); border: 1px solid var(--accent); border-radius: var(--radius); }

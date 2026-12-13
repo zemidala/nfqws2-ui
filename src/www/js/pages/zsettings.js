@@ -330,7 +330,9 @@ async function zPaneRollback(content, r, tab0) {
 
   const u = S.state.undo, rb = S.state.rollback;
   const way = (n, k, title, text, b) => h('div', { class: 'st-way' }, h('small', { text: n + ' · ' + k }), h('b', { text: title }), h('span', {}, ...[].concat(text)), b);
-  const ways = zsCard('Если что-то перестало работать', 'от мягкого к сильному', h('div', { class: 'st-ways' },
+  const nt = isNewF('backup:rollback') ? NEW_TAG() : null;
+  for (const p of ['backup', 'hist']) seenPage(p);
+  const ways = zsCard('Если что-то перестало работать', nt ? h('span', {}, 'от мягкого к сильному ', nt) : 'от мягкого к сильному', h('div', { class: 'st-ways' },
     way(1, 'Одну правку', 'Отменить последнюю правку', u ? [u.note || 'последнее изменение', u.files?.length ? ' · ' : '', u.files?.length ? h('code', { text: u.files.join(', ') }) : ''] : 'Отменять нечего: правок через интерфейс ещё не было.',
       btn('Отменить', () => undoLast(true), '', 'undo', { disabled: !u })),
     way(2, 'Всё после проверки', 'Вернуть рабочее состояние', rb?.files.length ? [`Как было на ${fmtDate(rb.since)}, до правок после последней проверки: `, h('code', { text: rb.files.join(', ') })] : 'После последнего перезапуска правок не было — возвращать нечего. Кнопка появится после правки.',

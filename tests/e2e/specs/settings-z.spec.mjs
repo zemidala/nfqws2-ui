@@ -200,7 +200,57 @@ for (const [w, hh] of SIZES) for (const mode of ['dark', 'light']) {
   });
 }
 
-test('Журнал на Keenetic:системный журнал в прошивке', async ({ app, page }) => {
+for (const [w, hh] of SIZES) for (const mode of ['dark', 'light']) {
+  test(`Оформление, ${mode}, ${w}`, async ({ app, page }) => {
+    await page.setViewportSize({ width: w, height: hh });
+    await app.open('#/settings/look', { variant: 'z', mode });
+    await expect(page.locator('main .st-page h1')).toHaveText('Оформление');
+    await expect(page.locator('main .st-looks input[name=look]:checked')).toHaveValue('z');
+    await expect(page.locator('main .st-sw')).toHaveCount(5);
+    expect(await wide(page)).toBe(0);
+    expect(await audit(page)).toEqual([]);
+    const anim = page.locator('main .st-sw', { hasText: 'Анимации' }).locator('[role=switch]');
+    await expect(anim).toHaveAttribute('aria-checked', 'true');
+    await anim.click();
+    await expect(anim).toHaveAttribute('aria-checked', 'false');
+    expect(await page.evaluate(() => getLook().noanim)).toBe(true);
+    await anim.click();
+  });
+  test(`Оформление с закреплёнными, ${mode}, ${w}`, async ({ app, page }) => {
+    await page.setViewportSize({ width: w, height: hh });
+    await app.open('#/settings/look', { variant: 'z', mode, pins: ['log', 'diag', 'raw'] });
+    const box = page.locator('main .zy-box', { has: page.locator('h2', { hasText: 'Закреплённые в меню' }) });
+    await expect(box.locator('tr')).toHaveCount(3);
+    expect(await audit(page)).toEqual([]);
+    await box.locator('tr').nth(1).locator('.btn[aria-label^="Выше"]').click();
+    expect(await page.evaluate(() => menuPins())).toEqual(['diag', 'log', 'raw']);
+  });
+}
+
+for (const [w, hh] of SIZES) for (const mode of ['dark', 'light']) for (const upd of [false, true]) {
+  test(`О программе${upd ? ', вышла версия' : ''}, ${mode}, ${w}`, async ({ app, page }) => {
+    await page.setViewportSize({ width: w, height: hh });
+    if (upd) await page.route('**/api.php*', async (route) => {
+      let b = {};
+      try { b = JSON.parse(route.request().postData() || '{}'); } catch { b = {}; }
+      if (b.cmd !== 'state') return route.continue();
+      const r = await route.fetch();
+      const j = await r.json();
+      if (j.ui) j.ui.update = { ...(j.ui.update || {}), available: true, latest: '9.9.0', can_update: true, checked: j.now };
+      return route.fulfill({ response: r, json: j });
+    });
+    await app.open('#/settings/about', { variant: 'z', mode });
+    await expect(page.locator('main .st-page h1')).toHaveText('О программе');
+    await expect(page.locator('main .dg-kpi .dg-k')).toHaveCount(4);
+    await expect(page.locator('main .st-links a')).toHaveCount(6);
+    await expect(page.locator('main .st-brand svg.zd')).toHaveCount(1);
+    if (upd) await expect(page.locator('main .dg-vd .btn', { hasText: 'Обновить до 9.9.0' })).toHaveCount(1);
+    expect(await wide(page)).toBe(0);
+    expect(await audit(page)).toEqual([]);
+  });
+}
+
+test('Журнал на Keenetic: системный журнал в прошивке', async ({ app, page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await mockLog(page, { keenetic: true });
   await app.open('#/log', { variant: 'z' });
@@ -226,4 +276,10 @@ test('стиль K не изменился', async ({ app, page }) => {
   await app.open('#/log');
   await expect(page.locator('main .st-page')).toHaveCount(0);
   await expect(page.locator('main .panel h2', { hasText: 'Трафик в очередь nfqws2' })).toHaveCount(1);
+  for (const [hash, sel] of [['#/settings/look', 'main .panel fieldset.looks'], ['#/settings/about', 'main .about-brand'], ['#/settings/report', 'main #rep-hide'], ['#/settings/hist', 'main .panel']]) {
+    await page.goto('about:blank');
+    await app.open(hash);
+    await expect(page.locator('main .st-page')).toHaveCount(0);
+    await expect(page.locator(sel).first()).toBeVisible();
+  }
 });
