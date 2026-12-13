@@ -28,7 +28,7 @@ function listEntry(string $line): ?string
   if ($t === '' || strpbrk($t[0], "#;/\r") !== false) {
     return null;
   }
-  return preg_split('/[ \t\r]/', $t, 2)[0];
+  return substr($t, 0, strcspn($t, " \t\r"));
 }
 
 // Вид списка по подключению: --ipset → ip, --hostlist → host. Профили передаёт listsInventory, иначе читаем сами

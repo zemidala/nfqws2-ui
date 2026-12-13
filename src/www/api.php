@@ -447,7 +447,7 @@ switch ($cmd) {
       fail('Файл не найден', 404);
     }
     $content = file_get_contents($path);
-    respond(['name' => basename($path), 'content' => $content, 'mtime' => filemtime($path), 'issues' => listUsed($path) ? lintList(basename($path), $content) : []]);
+    respond(['name' => basename($path), 'content' => $content, 'mtime' => filemtime($path), 'issues' => listUsed($path) ? listIssues($path) : []]);
 
   case 'list_add':
   case 'list_remove':

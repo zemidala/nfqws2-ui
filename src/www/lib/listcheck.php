@@ -19,8 +19,16 @@ function validCidr(string $s): bool
 // A line nfqws2 skips is turned into a comment by the fix: nothing changes for nfqws2 and the line stays in the file
 function lintList(string $name, string $content): array
 {
-  $isIp = listKind($name, readListLinesFromText($content)) === 'ip';
   $lines = explode("\n", $content);
+  $sample = [];
+  foreach ($lines as $l) {
+    if (($e = listEntry($l)) !== null && count($sample) < 200) {
+      $sample[] = $e;
+    } elseif (count($sample) >= 200) {
+      break;
+    }
+  }
+  $isIp = listKind($name, $sample) === 'ip';
   $issues = [];
   $seen = [];
   $domains = [];
@@ -29,11 +37,10 @@ function lintList(string $name, string $content): array
     if ($t === null) {
       continue;
     }
-    $off = '# ' . trim($rawLine);
     $key = strtolower($t);
     if ($isIp) {
       if (!validCidr($t)) {
-        $issues[] = ['line' => $i, 'level' => 'error', 'fix' => $off, 'msg' => (preg_match('/^[0-9a-f.:]+-[0-9a-f.:]+$/i', $t)
+        $issues[] = ['line' => $i, 'level' => 'error', 'fix' => '# ' . trim($rawLine), 'msg' => (preg_match('/^[0-9a-f.:]+-[0-9a-f.:]+$/i', $t)
           ? 'Диапазоны nfqws2 не понимает — запишите подсетью (1.2.3.0/24)' : 'Не IP-адрес и не подсеть') . ': nfqws2 пропускает эту строку'];
         continue;
       }
@@ -45,12 +52,12 @@ function lintList(string $name, string $content): array
           'msg' => '«*» nfqws2 не поддерживает — запись не работает. Поддомены учитываются автоматически' . (validHost($fix) ? ", достаточно «{$fix}»" : '')];
         continue;
       }
-      if (preg_match('#^[a-z]+://#', $d) || str_contains($d, '/')) {
+      if (str_contains($d, '/')) {
         $issues[] = ['line' => $i, 'level' => 'error', 'fix' => cleanHost($d), 'msg' => 'Нужно только имя сайта, без http:// и пути'];
         continue;
       }
       if (!validHost($d)) {
-        $issues[] = ['line' => $i, 'level' => 'error', 'fix' => $off, 'msg' => 'Некорректное имя сайта: nfqws2 его не найдёт'];
+        $issues[] = ['line' => $i, 'level' => 'error', 'fix' => '# ' . trim($rawLine), 'msg' => 'Некорректное имя сайта: nfqws2 его не найдёт'];
         continue;
       }
       if (!str_contains('^!', $key[0])) {
@@ -65,9 +72,10 @@ function lintList(string $name, string $content): array
   }
   if (!$isIp) {
     foreach ($domains as $d => $i) {
-      $parts = explode('.', $d);
-      for ($k = 1; $k < count($parts) - 1; $k++) {
-        $parent = implode('.', array_slice($parts, $k));
+      $d = (string)$d;
+      $parent = $d;
+      while (($dot = strpos($parent, '.')) !== false && strpos($parent, '.', $dot + 1) !== false) {
+        $parent = substr($parent, $dot + 1);
         if (isset($domains[$parent])) {
           $issues[] = ['line' => $i, 'level' => 'info', 'fix' => null, 'msg' => "Лишняя: уже покрыта записью «{$parent}» (строка " . ($domains[$parent] + 1) . ')'];
           break;
@@ -87,9 +95,14 @@ function listProblems(string $path): array
   // вид списка зависит и от того, как его подключает конфиг
   return cached('listlint-' . basename($path), [$path, CONF_FILE], function () use ($path) {
     $c = ['error' => 0, 'warning' => 0, 'info' => 0];
-    foreach (lintList(basename($path), file_get_contents($path)) as $x) {
+    foreach (listIssues($path) as $x) {
       $c[$x['level']]++;
     }
     return $c;
   });
+}
+
+function listIssues(string $path): array
+{
+  return cached('listissues-' . md5($path), [$path, CONF_FILE], fn() => lintList(basename($path), (string)@file_get_contents($path)));
 }

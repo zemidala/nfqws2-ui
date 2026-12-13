@@ -137,5 +137,5 @@ function cleanHost(string $h): string
 
 function validHost(string $h): bool
 {
-  return $h !== '' && (isIp($h) || preg_match('/^(?=.{1,253}$)([a-z0-9_]([a-z0-9_-]{0,61}[a-z0-9_])?\.)*[a-z0-9-]{1,63}$/', $h));
+  return $h !== '' && (preg_match('/^(?=.{1,253}$)([a-z0-9_]([a-z0-9_-]{0,61}[a-z0-9_])?\.)*[a-z0-9-]{1,63}$/', $h) || isIp($h));
 }
