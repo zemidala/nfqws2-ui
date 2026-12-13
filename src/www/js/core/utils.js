@@ -161,6 +161,7 @@ const zCheckVerdict = (lvl, eye, title, desc, acts, ...extra) => h('section', { 
   h('div', { class: 'dg-vd-main' }, h('div', { class: 'dg-eye' }, lvl === 'now' ? h('span', { class: 'spin' }) : h('i', { class: 'zlamp ' + lvl }), h('span', { text: eye })),
     h('div', { class: 'dg-title', text: title }), desc ? h('p', { class: 'dg-desc', text: desc }) : null, ...extra),
   acts && acts.length ? h('div', { class: 'dg-acts' }, acts.map((b) => { b.classList.add('small'); return b; })) : null);
+const phLamp = (k, tip) => h('span', { class: 'ph-lamp', title: tip }, h('i', { class: 'zlamp ' + k }));
 const zCheckTiles = (list) => h('div', { class: 'dg-kpi' }, list.map(([lvl, label, value, sub, mono]) => h('div', { class: 'dg-k ' + (lvl === 'run' ? 'skip' : lvl) },
   h('small', { text: label }), h('b', { class: mono ? 'mono' : null }, lvl === 'run' ? h('span', { class: 'spin' }) : null, value), sub ? h('span', { text: sub }) : null)));
 const panel = (title, extra, ...body) => h('section', { class: 'panel' },

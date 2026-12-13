@@ -117,7 +117,6 @@ const PH_LAMP = {
   skip: 'Последний подбор остановлен до конца, итога нет',
 };
 const phRunTip = (x) => `${fmtDate(x.ts)}: ${PH_RUN[phKind(x)]}` + (x.best && !x.baseline?.ok ? ` — ${x.best}` : '') + (x.total ? `\n${x.ok} из ${x.total} стратегий открыли сайт` : '') + (x.auto ? '\nЗапущен автоподбором' : '');
-const phLamp = (k, tip) => h('span', { class: 'ph-lamp', title: tip }, h('i', { class: 'zlamp ' + k }));
 const phStrip = (runs) => h('span', { class: 'ph-runs' }, runs.slice(-10).map((x) => h('i', { class: phKind(x), title: phRunTip(x) })));
 const phChip = (text, tip) => h('span', { class: 'ph-chip', title: tip, text });
 const phTags = (x) => [x.auto ? phChip('авто', 'Подбор запустил автоподбор сам, когда сайт перестал открываться') : null, x.tls12 ? phChip('TLS 1.2', 'Сайт проверялся по TLS 1.2: с TLS 1.3 он не отвечал') : null];

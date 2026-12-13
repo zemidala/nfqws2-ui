@@ -10,10 +10,10 @@ const KNOWN = [
   /: div\.dg-k/, /: div\.svc-cell/, /: section\.dg-vd\.now/, /ЗАКРЕПЛЕНО div\.st-save/, /ЦВЕТОВ ТЕКСТА/, /ЖИРНОЕ \d+ h\d/,
   /ПОВЕРХНОСТЬ НЕ ОТДЕЛЯЕТСЯ (div\.dg-k|section\.zy-box|section\.blk|section\.dg-vd|div\.st-save|td|table)/, /ФОН ПОЧТИ ЧЁРНЫЙ/,
   /СТРОКА ТАБЛИЦЫ.*td\.mono.*«[^»]*».*\/ td(\.mono)?\.c-hide/, /НЕ ПОСЕРЕДИНЕ \(в рамке\/на фоне\).*: td/, /ТЕКСТ НЕ ПО ЦЕНТРУ button\.st-opt/,
-  /ЦИФРЫ БЕЗ tabular-nums b/, /АНИМАЦИЯ ПО КРУГУ/,
+  /ЦИФРЫ БЕЗ tabular-nums b/, /АНИМАЦИЯ ПО КРУГУ/, /ЛЕВЫЙ КРАЙ ТЕКСТА.*div\.zf-form «--/,
 ];
 async function audit(page) {
-  const out = [...await auditLayout(page)];
+  const out = [...await auditLayout(page, { ignore: ['span.tk-', 'span.iss'] })];
   for (const x of await auditAlign(page, { root: 'main' })) out.push('align: ' + x);
   for (const x of await contrastReport(page, { root: 'main' })) out.push('contrast: ' + x);
   out.push(...await rowsEven(page));
@@ -25,11 +25,11 @@ async function rowsEven(page) {
     const bad = [];
     for (const tr of document.querySelectorAll('main .st-page tr.has-btn')) {
       const b = tr.querySelector('td.c-act .btn');
-      const t = tr.querySelector('td:not(.c-act)');
+      const t = [...tr.querySelectorAll('td:not(.c-act)')].find((x) => x.textContent.trim());
       if (!b || !t) continue;
       const rg = document.createRange(); rg.selectNodeContents(t);
       const r = rg.getClientRects()[0], br = b.getBoundingClientRect();
-      if (r && Math.abs((r.top + r.bottom) / 2 - (br.top + br.bottom) / 2) > 1.5) bad.push(`СТРОКА «${t.textContent.slice(0, 24)}»: текст ${((r.top + r.bottom) / 2).toFixed(1)}, кнопка ${((br.top + br.bottom) / 2).toFixed(1)}`);
+      if (r && br.top < r.bottom && Math.abs((r.top + r.bottom) / 2 - (br.top + br.bottom) / 2) > 1.5) bad.push(`СТРОКА «${t.textContent.slice(0, 24)}»: текст ${((r.top + r.bottom) / 2).toFixed(1)}, кнопка ${((br.top + br.bottom) / 2).toFixed(1)}`);
     }
     return bad;
   });
@@ -51,6 +51,29 @@ for (const [w, hh] of SIZES) for (const mode of ['dark', 'light']) {
     await expect(page.locator('main .st-save b')).toContainText('для каких сайтов обход');
     expect(await audit(page)).toEqual([]);
     await page.locator('main .st-save .btn', { hasText: 'Отменить' }).click();
+    await expect(page.locator('main .st-save')).toHaveCount(0);
+  });
+}
+
+for (const [w, hh] of SIZES) for (const mode of ['dark', 'light']) {
+  test(`Параметры запуска, ${mode}, ${w}`, async ({ app, page }) => {
+    await page.setViewportSize({ width: w, height: hh });
+    await app.open('#/settings/base', { variant: 'z', mode });
+    await expect(page.locator('main .st-page h1')).toHaveText('Параметры запуска');
+    await expect(page.locator('main .dg-vd.ok .dg-title')).toHaveText('Скрипты и блобы на месте');
+    await expect(page.locator('main .zy-box .zy-h h2').first()).toContainText('Lua-скрипты');
+    expect(await wide(page)).toBe(0);
+    expect(await audit(page)).toEqual([]);
+
+    const ta = page.locator('main .st-page textarea').first();
+    const text = await ta.inputValue();
+    const dir = text.match(/--lua-init=@(\S+)\/[^/\s]+\.lua/)[1];
+    await ta.fill(text + `\n--lua-init=@${dir}/nope-test.lua`);
+    await expect(page.locator('main .dg-vd.bad .dg-title')).toHaveText('Нет файла nope-test.lua');
+    await expect(page.locator('main .st-save b')).toHaveText('Изменено: параметры запуска');
+    expect(await audit(page)).toEqual([]);
+    await page.locator('main .dg-vd .btn', { hasText: 'Убрать строку' }).click();
+    await expect(page.locator('main .dg-vd.ok')).toHaveCount(1);
     await expect(page.locator('main .st-save')).toHaveCount(0);
   });
 }

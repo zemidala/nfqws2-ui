@@ -162,3 +162,117 @@ async function zPaneBasic(content) {
   draw();
   content.append(page);
 }
+
+// ---------- Параметры запуска ----------
+
+const ZS_LUA_INFO = { 'nfqws-ui.lua': 'обучение (learn) от интерфейса' };
+
+async function zPaneBase(content) {
+  const [sys] = await Promise.all([api('sysinfo').catch(() => null), loadCatalog()]);
+  const orig = tokensOf(S.conf.vars.NFQWS_BASE_ARGS).join('\n');
+  let issues = (S.state.lint?.issues || []).filter((x) => x.var === 'NFQWS_BASE_ARGS');
+  const help = h('div', { class: 'help' });
+  const sug = createSuggest();
+  const issBox = h('div', {});
+  const page = h('div', { class: 'st-page' });
+  const top = h('div', { class: 'st-col' });
+  const saveBox = h('div', {});
+  const relint = debounce(async (val) => {
+    const r = await api('lint', { vars: { NFQWS_BASE_ARGS: val } }).catch(() => null);
+    if (!r) return;
+    issues = r.issues.filter((x) => x.var === 'NFQWS_BASE_ARGS');
+    ed.setIssues(issues);
+    showIss();
+  }, 700);
+  const changed = (val) => { setDirty(val !== orig); drawSave(val); relint(val); drawParts(); };
+  const ed = codeEditor({ value: orig, mode: 'args', gutter: true, suggest: sug, maxHeight: 520,
+    onInput: changed,
+    onCaret: (pos, t) => { const tk = tokenize(t).map((x, i) => ({ ...x, i })).find((x) => pos >= x.start && pos <= x.end); renderHelp(help, tk ? helpFor(tk.text, pos - tk.start) : null, tk ? issues.filter((x) => x.tok === tk.i) : null); } });
+  const setText = (text) => { ed.setValue(text); changed(text); };
+  const addTok = (tok, needValue = false) => {
+    const cur = ed.ta.value.replace(/\s+$/, '');
+    const text = (cur ? cur + '\n' : '') + tok;
+    setText(text);
+    ed.ta.focus();
+    ed.select(text.length, text.length);
+    if (needValue) toast('Впишите значение после «=»');
+  };
+  const dropTok = (tok) => setText(tokensOf(ed.ta.value).filter((t) => t !== tok).join('\n'));
+  const pick = (label, items, onPick) => h('select', { class: 'select dd-fit', 'aria-label': label, disabled: !items.length, onchange: (e) => { const x = items[e.target.selectedIndex - 1]; e.target.selectedIndex = 0; if (x) onPick(x); } },
+    h('option', { text: items.length ? label : label + ' — всё уже добавлено' }), items.map((x) => h('option', { text: x.text })));
+  const fileState = (path, dir, list) => {
+    if (!sys) return ['skip', 'список файлов роутера не получен'];
+    if (path.replace(/\/[^/]*$/, '') !== dir) return ['skip', 'файл вне папки ' + dir + ' — не проверяется'];
+    return list.includes(base(path)) ? ['ok', 'файл на месте'] : ['bad', 'файла нет на роутере'];
+  };
+  const tblOf = (head, rows) => h('div', { class: 'scroll' }, h('table', { class: 'tbl st-t' }, h('thead', {}, h('tr', {}, head.map((t) => h('th', { text: t })))), h('tbody', {}, rows)));
+
+  function drawParts() {
+    const toks = tokensOf(ed.ta.value);
+    const luaToks = toks.filter((t) => t.startsWith('--lua-init=@'));
+    const blobToks = toks.filter((t) => t.startsWith('--blob='));
+    const luaOn = luaToks.map((t) => base(t.slice(12)));
+    const blobNames = blobToks.map((t) => t.slice(7).split(':')[0]);
+    const blobFiles = blobToks.map((t) => base(t.replace(/^[^@]*@/, '')));
+    const usedSet = new Set(S.conf.blobs_used || []);
+    const lua = luaToks.map((t) => [t, t.slice(12), ...fileState(t.slice(12), sys?.lua_dir, sys?.lua || [])]);
+    const blobs = blobToks.map((t) => [t, t.slice(7).split(':')[0], t.replace(/^[^@]*@/, ''), ...(t.includes(':@') ? fileState(t.replace(/^[^@]*@/, ''), sys?.blob_dir, sys?.blobs || []) : ['skip', 'блоб задан значением, без файла'])]);
+    const missing = [...lua, ...blobs].filter((x) => x[x.length - 2] === 'bad');
+    const n = lua.length + blobs.length;
+    const fileOf = (m) => base(m[0].replace(/^[^@]*@/, ''));
+    const vd = missing.length
+      ? zCheckVerdict('bad', 'параметры запуска', missing.length === 1 ? 'Нет файла ' + fileOf(missing[0]) : `Нет ${plural(missing.length, 'файла', 'файлов', 'файлов')}: ${missing.map(fileOf).join(', ')}`,
+        'nfqws2 не запустится с этим конфигом: при запуске он загружает ' + (missing.length === 1 ? 'файл, которого' : 'файлы, которых') + ' нет на роутере. Уберите ' + (missing.length === 1 ? 'строку' : 'строки') + ' или верните ' + (missing.length === 1 ? 'файл' : 'файлы') + '.',
+        [btn(missing.length === 1 ? 'Убрать строку' : 'Убрать строки', () => setText(tokensOf(ed.ta.value).filter((t) => !missing.some((m) => m[0] === t)).join('\n')))])
+      : !sys ? zCheckVerdict('skip', 'параметры запуска', 'Файлы не проверены', 'Список файлов роутера не получен. Здесь меняют редко: при обновлении nfqws2 или по совету из чата.')
+        : zCheckVerdict(n ? 'ok' : 'warn', 'параметры запуска', n ? 'Скрипты и блобы на месте' : 'Lua-скрипты не подключены',
+          (!n ? 'Стратегии --lua-desync без них работать не будут.' : n === 1 ? 'Файл, который nfqws2 загружает при запуске, есть на роутере.' : `Все ${plural(n, 'файл', 'файла', 'файлов')}, которые nfqws2 загружает при запуске, есть на роутере.`) + ' Здесь меняют редко: при обновлении nfqws2 или по совету из чата.');
+    const luaRows = lua.map(([t, path, k, tip]) => h('tr', { class: 'has-btn' }, h('td', { class: 'c-l' }, phLamp(k, tip)), h('td', { class: 'mono', text: base(path) }),
+      h('td', { class: 'mut' }, ...((info) => info ? [info, k === 'bad' ? h('small', { class: 'status-bad', text: 'файла нет: nfqws2 не запустится' }) : null]
+        : [k === 'bad' ? h('span', { class: 'status-bad', text: 'файла нет: nfqws2 не запустится' }) : ''])(LUA_INFO[base(path)] || ZS_LUA_INFO[base(path)])),
+      h('td', { class: 'c-act' }, h('div', { class: 'st-acts' }, btn('Убрать', () => dropTok(t), 'small ghost')))));
+    const blobRows = blobs.map(([t, n, path, k, tip]) => h('tr', { class: 'has-btn' }, h('td', { class: 'c-l' }, phLamp(k, tip)), h('td', { class: 'mono', text: n }),
+      h('td', { class: 'mono' }, base(path), usedSet.has(n) ? null : h('small', { text: 'не используется в стратегиях' }), k === 'bad' ? h('small', { class: 'status-bad', text: 'файла нет: nfqws2 не запустится' }) : null),
+      h('td', { class: 'c-act' }, h('div', { class: 'st-acts' }, btn('Убрать', () => dropTok(t), 'small ghost')))));
+    const luaAdd = sys ? pick('+ lua-скрипт', sys.lua.filter((f) => !luaOn.includes(f)).map((f) => ({ f, text: f + (LUA_INFO[f] ? ' — ' + LUA_INFO[f] : '') })), (x) => addTok('--lua-init=@' + sys.lua_dir + '/' + x.f)) : null;
+    const blobAdd = sys ? pick('+ блоб', sys.blobs.filter((f) => !blobFiles.includes(f)).map((f) => ({ f, text: f })),
+      (x) => { let n = x.f.replace(/\.[^.]+$/, '').replace(/[^\w-]/g, '_'); while (blobNames.includes(n)) n += '_2'; addTok('--blob=' + n + ':@' + sys.blob_dir + '/' + x.f); toast('Блоб «' + n + '» — это имя подставляется в шаги: blob=' + n); }) : null;
+    top.replaceChildren(vd,
+      zsCard(lua.length ? 'Lua-скрипты, ' + lua.length : 'Lua-скрипты', 'загружаются при запуске',
+        lua.length ? tblOf(['', 'Файл', 'Что это', ''], luaRows) : h('div', { class: 'zf-form' }, h('p', { class: 'zf-hint status-warn', text: 'Не подключены — стратегии --lua-desync работать не будут.' })),
+        h('div', { class: 'zy-foot' }, luaAdd, h('span', { class: 'st-sub', text: 'В списке — скрипты из папки lua, которых ещё нет в параметрах.' }))),
+      zsCard(blobs.length ? 'Блобы, ' + blobs.length : 'Блобы', 'имена для шагов стратегий: blob=…',
+        blobs.length ? tblOf(['', 'Имя', 'Файл', ''], blobRows) : h('div', { class: 'zf-form' }, h('p', { class: 'zf-hint', text: 'Блобов нет.' })),
+        h('div', { class: 'zy-foot' }, blobAdd, h('span', { class: 'st-sub', text: sys ? `В папке блобов ${plural(sys.blobs.length, 'файл', 'файла', 'файлов')}. Блоб с именем можно подставлять в шаги: blob=${blobNames[0] || 'имя'}.` : 'Блоб с именем можно подставлять в шаги: blob=имя.' }))));
+  }
+  const paramAdd = () => {
+    const used = new Set(tokensOf(ed.ta.value).map((t) => t.replace(/^--/, '').split('=')[0]));
+    const SKIP = ['user', 'uid', 'qnum', 'lua-init', 'blob', 'daemon', 'pidfile', 'dry-run', 'debug', 'bind-fix4', 'bind-fix6', 'version', 'help', 'intercept', 'fwmark'];
+    const opts = Object.entries(S.catalog?.help?.options || {}).filter(([n, o]) => o.global && !SKIP.includes(n) && !used.has(n));
+    return pick('+ параметр', opts.map(([n, o]) => ({ n, o, text: o.syntax + (o.desc ? ' — ' + o.desc.slice(0, 70) : '') })), (x) => addTok('--' + x.n + (x.o.value ? '=' : ''), x.o.value));
+  };
+  const foot = h('div', { class: 'st-ed-foot' });
+  const drawFoot = () => foot.replaceChildren(h('span', { text: 'Поставьте курсор на аргумент — ниже появится справка из nfqws2.' }), h('span', { class: 'grow' }), paramAdd(), copyBtn(() => ed.ta.value, 'Копировать', 'small ghost'));
+  function drawSave(val) {
+    drawFoot();
+    saveBox.replaceChildren(val === orig ? '' : h('div', { class: 'st-save' },
+      h('div', { class: 'grow' }, h('b', { text: 'Изменено: параметры запуска' }), h('span', { text: 'Применится после перезапуска nfqws2. Перед сохранением делается снимок.' })),
+      btn('Отменить', () => { setDirty(false); route(); }, 'ghost'),
+      btn('Сохранить и перезапустить', async () => {
+        if (!await saveVars({ NFQWS_BASE_ARGS: ed.ta.value }, 'параметры запуска')) return;
+        setDirty(false);
+        await safeRestart();
+        route();
+      }, 'primary')));
+  }
+  const showIss = () => issBox.replaceChildren(issuesListEl(issues, (x) => { const t = tokenize(ed.ta.value)[x.tok]; if (t) ed.select(t.start, t.end); }));
+  ed.setIssues(issues);
+  showIss();
+  drawParts();
+  drawSave(orig);
+  renderHelp(help, null);
+  page.append(h('div', { class: 'vh' }, h('h1', { text: 'Параметры запуска' })), top,
+    zsCard('Текст', 'NFQWS_BASE_ARGS', h('div', { class: 'zf-form' }, ed.el, sug.el, issBox, help), foot),
+    saveBox);
+  content.append(page);
+}

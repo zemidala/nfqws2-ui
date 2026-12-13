@@ -25,7 +25,7 @@ async function viewSettings(main, r) {
   // остальные страницы настроек открываются из меню или вкладок «Система»
   main.append(content);
   const panes = { basic: paneBasic, base: paneBase, raw: paneRaw, backup: paneBackup, hist: paneHistory, look: paneLook, about: paneAbout, report: paneReport, readme: (c) => paneDoc(c, 'readme'), changelog: (c) => paneDoc(c, 'changelog') };
-  if (z) Object.assign(panes, { basic: zPaneBasic });
+  if (z) Object.assign(panes, { basic: zPaneBasic, base: zPaneBase });
   await (panes[pane] || panes.basic)(content, r);
 }
 
