@@ -180,7 +180,27 @@ for (const [w, hh] of SIZES) for (const mode of ['dark', 'light']) {
   });
 }
 
-test('Журнал на Keenetic: системный журнал в прошивке', async ({ app, page }) => {
+for (const [w, hh] of SIZES) for (const mode of ['dark', 'light']) {
+  test(`Отчёт для помощи, ${mode}, ${w}`, async ({ app, page }) => {
+    await page.setViewportSize({ width: w, height: hh });
+    await app.open('#/settings/report', { variant: 'z', mode });
+    await expect(page.locator('main .st-page h1')).toHaveText('Отчёт для помощи');
+    await expect(page.locator('main .dg-vd.info')).toHaveCount(1);
+    await expect(page.locator('main .st-links a')).toHaveCount(2);
+    expect(await wide(page)).toBe(0);
+    expect(await audit(page)).toEqual([]);
+
+    await page.locator('main .st-page [role=switch]').click();
+    await page.locator('main .zf-foot .btn', { hasText: 'Собрать отчёт' }).click();
+    await expect(page.locator('main .dg-vd.ok .dg-title')).toContainText('Отчёт готов', { timeout: 60000 });
+    await expect(page.locator('main .pk-step')).toHaveCount(3);
+    await expect(page.locator('main pre.st-rep')).toContainText('== Профили');
+    expect(await wide(page)).toBe(0);
+    expect(await audit(page)).toEqual([]);
+  });
+}
+
+test('Журнал на Keenetic:системный журнал в прошивке', async ({ app, page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await mockLog(page, { keenetic: true });
   await app.open('#/log', { variant: 'z' });

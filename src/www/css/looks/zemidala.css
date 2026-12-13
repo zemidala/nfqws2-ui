@@ -1681,7 +1681,9 @@ pre.st-log { margin: 0; padding: 12px 0; max-height: 360px; overflow: auto; back
 .st-share span { font-family: var(--mono); font-size: var(--fs-xs); line-height: 20px; color: var(--muted); }
 
 /* report */
-.st-inc { display: flex; flex-wrap: wrap; gap: 8px; padding: 12px var(--sp-3) 0; }
+.st-rep-steps { grid-template-columns: repeat(3, minmax(0, 1fr)); padding: 12px var(--sp-3); }
+@container main (max-width: 599px) { .st-rep-steps.st-rep-steps { grid-template-columns: minmax(0, 1fr); } }
+.st-inc {display: flex; flex-wrap: wrap; gap: 8px; padding: 12px var(--sp-3) 0; }
 .st-rep { margin: 0; padding: 12px var(--sp-3); max-height: 420px; overflow: auto; background: var(--bg); border-top: 1px solid var(--line); font: 12px/18px var(--mono); white-space: pre-wrap; }
 
 /* help links and console */
