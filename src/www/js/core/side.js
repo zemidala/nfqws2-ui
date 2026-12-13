@@ -40,7 +40,8 @@ const RAIL_PAGES = ['diag', 'frz', 'dns', 'conns', 'voice', 'yt', 'cfg', 'pick',
 // main comes empty for every page (route): the rail is put together anew, its blocks (SIDE.*) move over as they are
 function railTarget(main, page) {
   main.classList.toggle('formy', RAIL_PAGES.includes(page));   // строки форм на широком экране — подсказки справа от поля
-  if (!isWide() || overviewCol() || !RAIL_PAGES.includes(page)) return main;
+  const rail = getLook().variant === 'z' ? [...RAIL_PAGES.filter((p) => p !== 'hist'), 'log'] : RAIL_PAGES;
+  if (!isWide() || overviewCol() || !rail.includes(page)) return main;
   sideBlocks(false);
   const col = h('div', { class: 'mcol' });
   main.replaceChildren(h('div', { class: 'mwrap' }, col, h('aside', { class: 'rail', 'aria-label': 'Состояние' }, SIDE.service, SIDE.problems, SIDE.monitor, SIDE.backup)));
