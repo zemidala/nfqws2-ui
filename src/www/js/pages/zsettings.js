@@ -276,3 +276,254 @@ async function zPaneBase(content) {
     saveBox);
   content.append(page);
 }
+
+// ---------- Откат и копии (История изменений + Резервные копии) ----------
+
+// A small menu beside a table row: fixed to the window, so a scrolling table does not clip it
+function zsRowMenu(title, items) {
+  const pop = h('div', { class: 'menu-list', hidden: true, role: 'menu', style: 'position:fixed' });
+  const close = () => { pop.hidden = true; document.removeEventListener('click', outside, true); window.removeEventListener('scroll', close, true); };
+  const outside = (e) => { if (!pop.contains(e.target) && !b.contains(e.target)) close(); };
+  const b = btn('', (e) => {
+    e.stopPropagation();
+    if (!pop.hidden) { close(); return; }
+    pop.replaceChildren(...items().map(([label, fn, attrs = {}]) => h('button', { type: 'button', role: 'menuitem', text: label, onclick: () => { close(); fn(); }, ...attrs })));
+    pop.hidden = false;
+    const r = b.getBoundingClientRect(), w = pop.offsetWidth;
+    pop.style.top = Math.round(r.bottom + 4) + 'px';
+    pop.style.left = Math.round(Math.max(8, Math.min(r.right - w, innerWidth - w - 8))) + 'px';
+    document.addEventListener('click', outside, true);
+    window.addEventListener('scroll', close, true);
+  }, 'small ghost icon', 'more', { 'aria-haspopup': 'menu', 'aria-label': title, 'data-tip': title });
+  return h('span', { class: 'menu' }, b, pop);
+}
+
+const ZS_SRC = { 'интерфейс': 'через интерфейс', 'вне интерфейса': 'вне интерфейса', 'обновление пакета': 'обновление пакета', 'восстановление': 'восстановление' };
+
+async function zPaneRollback(content, r, tab0) {
+  const [snaps, hist] = await Promise.all([api('snapshots'), api('history_log', { limit: 300 })]);
+  const R = snaps.remote, c = snaps.settings.remote, st = R.state || {};
+  const now = routerNow();
+  const edits = [...hist.items].sort((a, b) => b.ts - a.ts);
+  const first = edits.at(-1);
+  const nasBad = R.on && st.error;
+  let tab = r.q.get('tab') || tab0;
+  let fileF = r.q.get('file') || '', srcF = 'all', kindF = 'all';
+  const open = new Set();
+  let editForm = false;
+  const page = h('div', { class: 'st-page' });
+  const left = h('div', { class: 'st-col' });
+  const right = h('div', { class: 'st-col' });
+
+  const snapNow = async () => {
+    const note = await askText('Создать снимок', { hint: 'Подпись к снимку (необязательно):', ok: 'Создать', empty: true });
+    if (note === null) return;
+    if (await guarded(() => api('snapshot_create', { note }), 'Снимок создан')) route(true);
+  };
+  const testNas = async () => {
+    const x = await guarded(() => api('remote_test'));
+    if (x) toast('Связь есть' + (x.count != null ? ` · на NAS ${plural(x.count, 'снимок', 'снимка', 'снимков')}` : ''));
+  };
+  const lastSnap = snaps.items[0];
+  const lastEdit = edits[0];
+  const editText = (e) => e.file === '*' ? e.note : [e.file === 'nfqws2.conf' ? 'Конфиг' : listName(e.file), e.to === null ? 'удалён' : e.from === null ? 'создан' : null, e.note].filter(Boolean).join(': ');
+  const editWhen = lastEdit ? `Последняя правка — ${fmtDay(lastEdit.ts).toLowerCase()}, ${ZS_SRC[lastEdit.source] || lastEdit.source}.` : 'Правок конфига и списков пока не было.';
+  const snapWhen = lastSnap ? ` Снимок делается каждый день и перед каждой правкой${R.on ? ', все уходят на NAS' : ''}; последний — ${fmtDay(lastSnap.ts).toLowerCase()} в ${fmtTime(lastSnap.ts)}.` : ' Снимков пока нет.';
+  const vd = nasBad ? zCheckVerdict('warn', 'откат и копии', 'Вернуться есть куда, но NAS не отвечает', `Последняя отправка не удалась${st.error_ts ? ' ' + fmtAgo(now - st.error_ts) : ''}: ${st.error}. Снимки делаются и копятся на роутере. ` + editWhen, [btn('Проверить связь', testNas)])
+    : !lastSnap && !lastEdit ? zCheckVerdict('info', 'откат и копии', 'Возвращаться пока не к чему', 'Правок ещё не было, снимков тоже. Первый снимок появится перед первой правкой и каждую ночь.', [btn('Создать снимок сейчас', snapNow, '', 'plus')])
+      : zCheckVerdict('ok', 'откат и копии', 'Есть к чему вернуться', editWhen + snapWhen, [btn('Создать снимок сейчас', snapNow, '', 'plus')]);
+
+  const u = S.state.undo, rb = S.state.rollback;
+  const way = (n, k, title, text, b) => h('div', { class: 'st-way' }, h('small', { text: n + ' · ' + k }), h('b', { text: title }), h('span', {}, ...[].concat(text)), b);
+  const ways = zsCard('Если что-то перестало работать', 'от мягкого к сильному', h('div', { class: 'st-ways' },
+    way(1, 'Одну правку', 'Отменить последнюю правку', u ? [u.note || 'последнее изменение', u.files?.length ? ' · ' : '', u.files?.length ? h('code', { text: u.files.join(', ') }) : ''] : 'Отменять нечего: правок через интерфейс ещё не было.',
+      btn('Отменить', () => undoLast(true), '', 'undo', { disabled: !u })),
+    way(2, 'Всё после проверки', 'Вернуть рабочее состояние', rb?.files.length ? [`Как было на ${fmtDate(rb.since)}, до правок после последней проверки: `, h('code', { text: rb.files.join(', ') })] : 'После последнего перезапуска правок не было — возвращать нечего. Кнопка появится после правки.',
+      btn('Вернуть', rollbackToWorking, 'ghost', null, { disabled: !rb?.files.length })),
+    way(3, 'На любой день', 'Восстановить снимок', `Конфиг, списки и блобы целиком — на момент снимка. ${snaps.local} на роутере${R.stored ? `, ${R.stored} на NAS` : ''}${snaps.items.length ? ', с ' + fmtDay(snaps.items.at(-1).ts).toLowerCase() : ''}.`,
+      btn('Выбрать снимок', () => { tab = 'snaps'; drawLeft(); left.scrollIntoView({ block: 'start', behavior: 'smooth' }); }, 'ghost', null, { disabled: !snaps.items.length })),
+    way(4, 'С нуля', 'Вернуть как при установке', `Конфиг и списки — как ${first ? fmtDay(first.ts).toLowerCase() : 'в начале истории'}, когда интерфейс начал вести историю. Свои новые списки останутся.`,
+      btn('Вернуть…', resetInitial, 'danger ghost'))));
+
+  const tools = (...kids) => h('div', { class: 'st-tools' }, ...kids);
+  const segOf = (label, opts, cur, set) => h('div', { class: 'seg', role: 'radiogroup', 'aria-label': label }, opts.map(([v, t]) => h('button', { type: 'button', role: 'radio', 'aria-checked': String(v === cur), class: v === cur ? 'on' : null, text: t, onclick: () => { set(v); drawLeft(); } })));
+  const tblOf = (head, rows) => h('div', { class: 'scroll' }, h('table', { class: 'tbl st-t' }, h('thead', {}, h('tr', {}, head.map(([t, cls]) => h('th', { class: cls || null, text: t })))), h('tbody', {}, rows)));
+
+  function editsCard() {
+    const files = [...new Set(edits.map((e) => e.file).filter((f) => f !== '*'))].sort();
+    const list = edits.filter((e) => (!fileF || e.file === fileF) && (srcF === 'all' || (srcF === 'ui') === (e.source === 'интерфейс')));
+    const rows = [];
+    let day = '';
+    for (const e of list) {
+      const d = fmtDay(e.ts);
+      if (d !== day) { day = d; rows.push(h('tr', { class: 'st-day' }, h('td', { colspan: 5, text: d }))); }
+      const diff = h('div', { class: 'st-diff', hidden: !open.has(e.id) });
+      if (open.has(e.id)) api('history_diff', { id: e.id }).then((df) => diff.replaceChildren(renderDiff(diffLines(df.from ?? '', df.to ?? '')))).catch(() => diff.replaceChildren('Не удалось загрузить изменения'));
+      const hasFile = e.file !== '*';
+      rows.push(h('tr', { class: 'has-btn' }, h('td', { class: 'num', style: 'text-align:left', text: fmtTime(e.ts) }),
+        h('td', {}, h('div', { class: 'st-nm' }, h('b', { text: editText(e) }), hasFile ? h('small', { class: 'mono', text: e.file }) : null, diff)),
+        h('td', { class: 'mut c-hide', text: ZS_SRC[e.source] || e.source }),
+        h('td', { class: 'c-hide' }, e.n_added || e.n_removed ? h('span', { class: 'st-pm' }, h('span', { class: 'p', text: '+' + (e.n_added || 0) }), ' ', h('span', { class: 'm', text: '−' + (e.n_removed || 0) })) : null),
+        h('td', { class: 'c-act' }, h('div', { class: 'st-acts' }, hasFile ? btn(open.has(e.id) ? 'Скрыть' : 'Что изменилось', () => { open.has(e.id) ? open.delete(e.id) : open.add(e.id); drawLeft(); }, 'small ghost') : null,
+          hasFile && e.path ? btn('Откатить', async () => {
+            if (!await ask(`Вернуть ${e.file} к состоянию до этого изменения (${fmtDate(e.ts)})? Текущая версия останется в истории.`, 'Откатить')) return;
+            if (await guarded(() => api('history_revert', { id: e.id }), 'Изменение откачено')) route(true);
+          }, 'small ghost') : null))));
+    }
+    const fileSel = h('select', { class: 'select', 'aria-label': 'Файл', onchange: (ev) => { fileF = ev.target.value; drawLeft(); } },
+      h('option', { value: '', text: 'Все файлы' }), files.map((f) => h('option', { value: f, text: f, selected: f === fileF })));
+    return h('section', { class: 'zy-box z-fit' }, h('div', { class: 'zy-h' }, h('h2', { text: edits.length ? 'Правки, ' + edits.length : 'Правки' }), h('span', { text: 'конфиг и списки' + (first ? ' · с ' + fmtDay(first.ts).toLowerCase() : '') })),
+      tools(fileSel, segOf('Откуда', [['all', 'Все'], ['ui', 'Через интерфейс'], ['out', 'Вне интерфейса']], srcF, (v) => { srcF = v; }), h('span', { class: 'grow' }),
+        h('span', { class: 'st-sub', text: 'Правки по SSH и при обновлении пакета тоже видны.' })),
+      rows.length ? tblOf([['Время'], ['Что'], ['Откуда', 'c-hide'], ['Строк', 'c-hide'], ['']], rows)
+        : h('div', { class: 'zf-form' }, h('p', { class: 'zf-hint', text: edits.length ? 'Под этот выбор правок нет.' : 'Изменений пока нет. Здесь появятся все правки конфига и списков: через интерфейс, по SSH и при обновлении пакета.' })));
+  }
+
+  function snapsCard() {
+    const reason = { 'перед изменением': 'before', 'ежедневный': 'daily' };
+    const list = snaps.items.filter((e) => kindF === 'all' || reason[e.reason] === kindF);
+    const where = (e) => e.local && e.remote ? 'роутер и NAS' : e.local ? (R.on ? 'роутер, ждёт отправки' : 'роутер') : 'NAS';
+    const cmp = (e) => e.partial ? 'без конфига и списков: восстановить нечего' : e.differs === null ? (e.local ? 'сравнить нельзя: старый снимок' : 'сравнить — после загрузки с NAS')
+      : e.differs.length ? 'отличается: ' + e.differs.map(base).join(', ') : 'как сейчас';
+    const restore = async (e) => {
+      const gone = e.extra?.length ? `\n\nУдалятся (их не было в снимке): ${e.extra.map(base).join(', ')}.` : e.extra ? '' : '\n\nСписки и блобы, которых не было в снимке, удалятся.';
+      if (!await ask(`Вернуть конфиг и списки к снимку от ${fmtDate(e.ts)}? Текущее состояние сохранится отдельным снимком.${gone}`, 'Восстановить')) return;
+      const x = await guarded(() => api('snapshot_restore', { id: e.id }));
+      if (x) { toast(restoredText(x, 'Снимок совпадает с текущим состоянием')); route(true); }
+    };
+    const rows = list.map((e) => h('tr', { class: 'has-btn' }, h('td', { class: 'num', style: 'text-align:left', text: fmtDate(e.ts) }),
+      h('td', {}, h('div', { class: 'st-nm' }, h('span', { text: e.reason }), e.note ? h('small', { text: e.note }) : null, e.pinned ? h('small', { text: 'закреплён: не удаляется с роутера' }) : null)),
+      h('td', { class: 'mut c-hide st-cmp', text: cmp(e) }),
+      h('td', { class: 'c-hide' }, h('span', { class: 'st-tag' + (e.local ? ' ok' : ''), text: where(e) })),
+      h('td', { class: 'num c-hide', text: fmtBytes(e.size) }),
+      h('td', { class: 'c-act' }, h('div', { class: 'st-acts' },
+        btn('Сравнить', () => compareSnapshot(e), 'small ghost', null, { disabled: e.partial || !e.differs?.length }),
+        btn('Восстановить', () => restore(e), 'small ghost', null, { disabled: e.partial || e.differs !== null && !e.differs.length }),
+        zsRowMenu('Скачать, закрепить, удалить', () => [
+          ['Скачать', () => { location.href = 'api.php?download=' + e.id; }],
+          [e.pinned ? 'Открепить' : 'Закрепить на роутере', async () => { await guarded(() => api('snapshot_pin', { id: e.id, pinned: !e.pinned })); route(); }],
+          ['Удалить с роутера', () => deleteSnapshots([e], R), { disabled: !e.local, title: e.local ? null : 'Только на NAS — на роутере удалять нечего' }],
+        ])))));
+    return h('section', { class: 'zy-box z-fit' }, h('div', { class: 'zy-h' }, h('h2', { text: snaps.items.length ? 'Снимки, ' + snaps.items.length : 'Снимки' }), newTag('backup:delete'),
+      h('span', { text: `${snaps.local} на роутере${R.stored ? ` · ${R.stored} на NAS` : ''}` })),
+      tools(segOf('Какие', [['all', 'Все'], ['before', 'Перед правками'], ['daily', 'Ежедневные']], kindF, (v) => { kindF = v; }), h('span', { class: 'grow' }), btn('Создать снимок сейчас', snapNow, 'small', 'plus')),
+      rows.length ? tblOf([['Когда'], ['Почему'], ['По сравнению с текущим', 'c-hide'], ['Где', 'c-hide'], ['Размер', 'c-hide'], ['']], rows)
+        : h('div', { class: 'zf-form' }, h('p', { class: 'zf-hint', text: snaps.items.length ? 'Под этот выбор снимков нет.' : 'Снимков пока нет.' })));
+  }
+
+  function drawLeft() {
+    const hash = tab === 'snaps' ? '#/settings/backup' : '#/settings/hist';
+    if (location.hash.split('?')[0] !== hash) history.replaceState(null, '', hash);
+    left.replaceChildren(h('div', {}, h('div', { class: 'seg', role: 'tablist', 'aria-label': 'Что показать' },
+      [['edits', edits.length ? 'Правки, ' + edits.length : 'Правки'], ['snaps', snaps.items.length ? 'Снимки, ' + snaps.items.length : 'Снимки']].map(([v, t]) =>
+        h('button', { type: 'button', role: 'tab', 'aria-selected': String(v === tab), class: v === tab ? 'on' : null, text: t, onclick: () => { tab = v; drawLeft(); } })))),
+    tab === 'snaps' ? snapsCard() : editsCard());
+  }
+
+  function nasCard() {
+    const on = !!c.enabled;
+    const sub = !R.tool ? 'нет ssh-клиента' : !on ? 'выключено' : nasBad ? 'не отвечает' : 'включено';
+    const state = !R.tool ? [phLamp('bad', 'нет ssh-клиента'), ' На роутере нет ssh-клиента: нужен dbclient (dropbear) или ssh (OpenSSH).']
+      : !on ? [phLamp('skip', 'выключено'), ' Отправка выключена — снимки хранятся только на роутере.']
+        : nasBad ? [phLamp('bad', 'NAS не отвечает'), ` Последняя отправка не удалась${st.error_ts ? ' ' + fmtAgo(now - st.error_ts) : ''}: ${st.error}${R.pending ? ` Ждут отправки: ${R.pending}.` : ''} Снимки копятся на роутере и уйдут, когда NAS ответит.`]
+          : [phLamp('ok', 'работает'), ` Каждый новый снимок уходит на NAS.${st.ok ? ' Последняя отправка ' + fmtAgo(now - st.ok) + '.' : ''} На NAS ${plural(R.stored, 'снимок', 'снимка', 'снимков')}.${R.pending ? ` Ждут отправки: ${R.pending}.` : ''}`];
+    return zsCard('Копии на NAS', sub,
+      h('div', { class: 'st-x' }, h('p', {}, ...state), on && c.host ? h('p', { class: 'st-mut mono st-addr' }, `${c.user}@${c.host}:${c.port}`, h('br'), c.dir) : null),
+      h('div', { class: 'zy-foot' },
+        on ? btn('Проверить связь', testNas, 'small', null, { disabled: !R.pub }) : null,
+        on ? btn('Отправить сейчас', async () => {
+          const x = await guarded(() => api('remote_push'));
+          if (x) { x.error ? toast('Не отправлено: ' + x.error, { err: true }) : toast(x.busy ? 'Отправка уже идёт' : `Отправлено снимков: ${x.sent}`); route(); }
+        }, 'small ghost', null, { disabled: !R.on }) : null,
+        btn(editForm ? 'Скрыть настройку' : on ? 'Изменить' : 'Подключить NAS', () => { editForm = !editForm; drawRight(); }, on ? 'small ghost' : 'small', null, { disabled: !R.tool, 'aria-expanded': String(editForm) })),
+      editForm ? zsRemoteForm(snaps) : h('div', { class: 'st-x' }, h('p', { class: 'st-sub', text: 'Ключ роутера и команда для NAS нужны один раз, при подключении: они откроются по «' + (on ? 'Изменить' : 'Подключить NAS') + '».' })));
+  }
+
+  function keepCard() {
+    if (R.on) {
+      const keep = h('select', { class: 'select', 'aria-label': 'Оставлять на роутере', onchange: async (ev) => {
+        if (await guarded(() => api('remote_set', { enabled: true, host: c.host, port: c.port, user: c.user, dir: c.dir, keep_local: ev.target.value }), 'Сохранено')) route();
+      } }, [...new Set([3, 5, 10, 20, 50, Number(c.keep_local)])].sort((a, b) => a - b).map((n) => h('option', { value: n, text: String(n), selected: n === Number(c.keep_local) })));
+      return zsCard('Хранение на роутере', snaps.dir, h('div', { class: 'zf-form' },
+        zsLine(false, 'Оставлять', h('div', { class: 'row' }, keep, h('span', { class: 'zf-hint', text: 'последних снимков, плюс закреплённые и ещё не отправленные' }))),
+        h('p', { class: 'muted', text: `Остальные хранятся только на NAS. Сейчас на роутере ${plural(snaps.local, 'снимок', 'снимка', 'снимков')}, ${fmtBytes(snaps.total)}.` })));
+    }
+    const maxDays = h('input', { class: 'input num', type: 'number', min: 1, max: 3650, value: snaps.settings.max_days, style: 'width:90px', 'aria-label': 'Хранить дней' });
+    const maxCount = h('input', { class: 'input num', type: 'number', min: 5, max: 500, value: snaps.settings.max_count, style: 'width:90px', 'aria-label': 'Не больше снимков' });
+    return zsCard('Хранение на роутере', snaps.dir, h('div', { class: 'zf-form' },
+      zsLine(false, 'Хранить', h('div', { class: 'row' }, maxDays, h('span', { class: 'zf-hint', text: 'дней' }))),
+      zsLine(false, 'Не больше', h('div', { class: 'row' }, maxCount, h('span', { class: 'zf-hint', text: 'снимков' }))),
+      h('p', { class: 'muted', text: `Снимок — конфиг, все списки, блобы и настройки интерфейса. Сейчас на роутере ${plural(snaps.local, 'снимок', 'снимка', 'снимков')}, ${fmtBytes(snaps.total)}.` })),
+      h('div', { class: 'zy-foot' }, btn('Применить', async () => { if (await guarded(() => api('settings_set', { snapshots: { max_count: maxCount.value, max_days: maxDays.value } }), 'Сохранено')) route(); }, 'small')));
+  }
+
+  function archiveCard() {
+    const fileInput = h('input', { type: 'file', accept: '.tar.gz,.tgz,application/gzip', hidden: true, onchange: async (e) => {
+      const f = e.target.files[0];
+      if (!f) return;
+      if (!await ask(`Восстановить конфиг и списки из «${f.name}»? Текущее состояние сохранится снимком. Списки и блобы, которых нет в архиве, удалятся.`, 'Восстановить')) { e.target.value = ''; return; }
+      const fd = new FormData();
+      fd.append('archive', f);
+      const x = await fetch('api.php?upload=restore', { method: 'POST', body: fd, credentials: 'same-origin' });
+      const j = await x.json().catch(() => ({}));
+      if (!x.ok) { toast(j.error || 'Не удалось восстановить', { err: true }); return; }
+      toast(restoredText(j, 'Архив совпадает с текущим состоянием'));
+      route(true);
+    } });
+    return zsCard('Архив на этом компьютере', null,
+      h('div', { class: 'st-x' }, h('p', { class: 'muted', text: 'Всё, что в снимке, одним файлом .tar.gz — на ПК или телефон, с которого открыт интерфейс. Из него же можно восстановить.' })),
+      h('div', { class: 'zy-foot' }, h('a', { class: 'btn small', href: 'api.php?download=current' }, icon('download'), h('btn-l', {}, 'Скачать архив')),
+        h('label', { class: 'btn small ghost' }, icon('upload'), h('btn-l', {}, 'Восстановить из файла'), fileInput)));
+  }
+
+  function drawRight() { right.replaceChildren(nasCard(), keepCard(), archiveCard()); }
+
+  drawLeft();
+  drawRight();
+  page.append(h('div', { class: 'vh' }, h('h1', { text: 'Откат и копии' })), vd, ways, h('div', { class: 'st-wide' }, left, right));
+  content.append(page);
+}
+
+// NAS connection: address, key of the router, the one-time command for the NAS side
+function zsRemoteForm(data) {
+  const R = data.remote, c = data.settings.remote;
+  const f = {};
+  const field = (k, label, value, attrs = {}, hint = null) => {
+    f[k] = h('input', { class: 'input', value: value ?? '', spellcheck: 'false', autocapitalize: 'off', 'aria-label': label, ...attrs });
+    return zsLine(!!hint, label, f[k], hint ? h('p', { class: 'zf-hint', text: hint }) : null);
+  };
+  const on = c.enabled;
+  const save = async (enabled, quiet) => {
+    const r = await guarded(() => api('remote_set', { enabled, host: f.host.value.trim(), port: f.port.value.trim(), user: f.user.value.trim(), dir: f.dir.value.trim(), keep_local: c.keep_local }), quiet ? null : 'Сохранено');
+    if (r && !quiet) route();
+    return r;
+  };
+  const st = R.state || {};
+  return h('div', { class: 'zf-form st-nas' },
+    field('host', 'Адрес', c.host, { class: 'input mono', placeholder: 'адрес NAS в домашней сети' }),
+    field('port', 'Порт ssh', c.port, { type: 'number', min: 1, max: 65535, style: 'width:110px' }),
+    field('user', 'Пользователь', c.user, { class: 'input mono', placeholder: 'имя пользователя на NAS' }),
+    field('dir', 'Папка на NAS', c.dir, { class: 'input mono', placeholder: '/volume1/папка/для/снимков' }, 'Полный путь. Другую папку роутер выбрать не сможет — она записывается в разрешение ключа на NAS.'),
+    zsLine(true, 'Ключ роутера', R.pub
+      ? [h('code', { class: 'mono st-key', text: R.pub }),
+        h('div', { class: 'row' }, copyBtn(() => R.pub, 'Копировать ключ', 'small ghost'),
+          btn('Удалить ключ', async () => {
+            if (!await ask('Удалить ключ роутера?\n\nОтправка на NAS перестанет работать' + (c.enabled ? ' и выключится' : '') + ': чтобы вернуть её, понадобятся новый ключ и команда на NAS ещё раз.', 'Удалить', 'danger')) return;
+            if (await guarded(() => api('remote_key_del'), 'Ключ удалён')) route();
+          }, 'small ghost', 'trash'), newTag('backup:keydel')),
+        h('p', { class: 'zf-hint', text: 'Этим ключом роутер сам заходит на NAS и кладёт туда снимки. Войти по нему на роутер нельзя.' })]
+      : [h('div', { class: 'row' }, btn('Создать ключ роутера', async () => { if (await guarded(() => api('remote_key'), 'Ключ создан')) route(); }, 'small', 'plus', { disabled: !R.tool })),
+        h('p', { class: 'zf-hint', text: 'Нужен, только чтобы отправлять снимки на NAS. Войти по нему на роутер нельзя.' })]),
+    R.pub ? zsLine(true, 'Команда для NAS', R.setup
+      ? [h('details', { open: !(R.on && st.ok && !st.error) }, h('summary', { class: 'zf-hint', text: 'Выполнить один раз под этим пользователем на NAS (по ssh): кладёт скрипт приёма снимков и разрешает ключ роутера только для него.' }),
+        h('textarea', { class: 'input mono', rows: 6, readonly: true, style: 'width:100%;resize:vertical;font-size:var(--fs-xs)', text: R.setup })),
+        h('div', { class: 'row' }, copyBtn(() => R.setup, 'Копировать команду', 'small ghost'))]
+      : h('p', { class: 'zf-hint', text: 'Укажите папку на NAS и сохраните — здесь появится команда для NAS.' })) : null,
+    h('div', { class: 'row' }, btn(on ? 'Сохранить' : 'Сохранить и включить', () => save(true, false), 'primary small'),
+      btn('Проверить связь', async () => {
+        if (!(await save(on, true))) return;
+        const r = await guarded(() => api('remote_test'));
+        if (r) toast('Связь есть' + (r.count != null ? ` · на NAS ${plural(r.count, 'снимок', 'снимка', 'снимков')}` : ''));
+      }, 'small ghost', null, { disabled: !R.pub }),
+      on ? btn('Выключить отправку', () => save(false, false), 'small ghost') : null));
+}

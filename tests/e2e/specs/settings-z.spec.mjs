@@ -106,6 +106,38 @@ for (const [w, hh] of SIZES) for (const mode of ['dark', 'light']) {
   });
 }
 
+for (const [w, hh] of SIZES) for (const mode of ['dark', 'light']) {
+  test(`Откат и копии, ${mode}, ${w}`, async ({ app, page }) => {
+    await page.setViewportSize({ width: w, height: hh });
+    await app.open('#/settings/hist', { variant: 'z', mode });
+    await expect(page.locator('main .st-page h1')).toHaveText('Откат и копии');
+    await expect(page.locator('main .st-way')).toHaveCount(4);
+    await expect(page.locator('main .seg [role=tab][aria-selected=true]')).toContainText('Правки');
+    const days = await page.locator('main .st-day td').allTextContents();
+    expect(days.length).toBeGreaterThan(0);
+    expect(new Set(days).size, 'каждый день — одной группой').toBe(days.length);
+    expect(await wide(page)).toBe(0);
+    expect(await audit(page)).toEqual([]);
+
+    await page.locator('main .seg [role=tab]', { hasText: 'Снимки' }).click();
+    await expect(page).toHaveURL(/#\/settings\/backup$/);
+    await expect(page.locator('main .zy-box .zy-h h2', { hasText: /^Снимки/ })).toHaveCount(1);
+    expect(await audit(page)).toEqual([]);
+
+    const nas = page.locator('main .zy-box', { has: page.locator('h2', { hasText: 'Копии на NAS' }) });
+    await nas.locator('.zy-foot .btn', { hasText: /Изменить|Подключить NAS/ }).click();
+    await expect(nas.locator('.st-nas input').first()).toBeVisible();
+    expect(await audit(page)).toEqual([]);
+  });
+}
+
+test('Откат и копии: старый адрес копий открывает снимки, меню без «Истории изменений»', async ({ app, page }) => {
+  await app.open('#/settings/backup', { variant: 'z' });
+  await expect(page.locator('main .seg [role=tab][aria-selected=true]')).toContainText('Снимки');
+  await expect(page.locator('.zn-row .nm', { hasText: 'История изменений' })).toHaveCount(0);
+  await expect(page.locator('.zn-row.on .nm')).toHaveText('Откат и копии');
+});
+
 test('стиль K не изменился', async ({ app, page }) => {
   await app.open('#/settings/basic');
   await expect(page.locator('main .st-page')).toHaveCount(0);

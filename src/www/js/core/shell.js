@@ -263,15 +263,17 @@ const ZNAV_KEY = 'nfqws-ui-znav-open';
 function zMenuNav(menu, cur, pins) {
   let opened = [];
   try { opened = JSON.parse(localStorage.getItem(ZNAV_KEY)) || []; } catch { /* no storage */ }
-  const isOn = (id) => id === cur || (id === 'pick' && cur === 'site');
+  menu = menu.map(([head, ids]) => [head, [...new Set(ids.map((id) => id === 'hist' ? 'backup' : id))]]);
+  pins = [...new Set(pins.map((id) => id === 'hist' ? 'backup' : id))];
+  const isOn = (id) => id === cur || (id === 'pick' && cur === 'site') || (id === 'backup' && cur === 'hist');
   const marks = Object.fromEntries(menu.flatMap(([, ids]) => ids).map((id) => [id, zNavMark(id)]));
   const row = (id) => {
     if (!PAGES[id][0]) return h('span', { class: 'zn-row soon', title: SOON_HINT, 'aria-disabled': 'true' }, h('span', { class: 'nm', text: PAGES[id][1] }), h('span', { class: 'zn-tail', text: 'скоро' }));
     const pinned = pins.includes(id);
-    return h('a', { href: PAGES[id][0], 'data-pages': id === 'pick' ? 'pick site' : id, class: 'zn-row' + (isOn(id) ? ' on' : '') + (pinned ? ' pinned' : '') },
+    return h('a', { href: id === 'backup' ? PAGES.hist[0] : PAGES[id][0], 'data-pages': id === 'pick' ? 'pick site' : id === 'backup' ? 'backup hist' : id, class: 'zn-row' + (isOn(id) ? ' on' : '') + (pinned ? ' pinned' : '') },
       h('span', { class: 'zn-pin', 'aria-hidden': 'true', 'data-tip': pinned ? 'Открепить' : 'Закрепить наверху меню',
         onclick: (e) => { e.preventDefault(); e.stopPropagation(); pinPage(id, !pinned); } }, icon('pin')),
-      h('span', { class: 'nm', text: PAGES[id][1] }), marks[id] ? zNavTail(marks[id]) : null);
+      h('span', { class: 'nm', text: id === 'backup' ? 'Откат и копии' : PAGES[id][1] }), marks[id] ? zNavTail(marks[id]) : null);
   };
   const card = ([head, ids]) => {
     const open = head === PIN_HEAD || ids.some(isOn) || opened.includes(head);

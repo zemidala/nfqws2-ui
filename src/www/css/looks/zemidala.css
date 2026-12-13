@@ -1659,7 +1659,13 @@ button.ls-navh[aria-expanded="true"] svg { transform: rotate(90deg); }
 .st-outline button i.info { background: var(--accent); }
 .zy-h h2.st-cfg-path { font: 600 var(--fs-sm)/20px var(--mono); overflow-wrap: anywhere; }
 .st-help:empty { display: none; }
-.st-outline button span:last-child { color: var(--muted); }
+.st-addr { font-size: var(--fs-xs); line-height: 16px; overflow-wrap: anywhere; }
+.st-key { display: block; font-size: var(--fs-xs); line-height: 16px; overflow-wrap: anywhere; }
+.st-nas { border-top: 1px solid var(--line); }
+@media (max-width: 599px) {
+  :root:root:root .tbl.cardy tr.st-day { padding: 0; margin: 4px 0 8px; border: 0; background: none; box-shadow: none; }
+  :root:root:root .tbl.cardy tr.st-day td { padding: 0; background: none; }
+}.st-outline button span:last-child { color: var(--muted); }
 .st-raw { display: grid; grid-template-columns: 240px minmax(0, 1fr); gap: var(--sp-3); align-items: start; }
 @container main (max-width: 899px) { .st-raw { grid-template-columns: 100%; } .st-raw > .st-ol-box { display: none; } }
 .st-iss { display: grid; grid-template-columns: 16px minmax(0, 1fr) auto; gap: 8px 8px; align-items: center; padding: 12px var(--sp-3); border-top: 1px solid var(--line); font-size: var(--fs-sm); line-height: 20px; }
