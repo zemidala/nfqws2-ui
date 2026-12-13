@@ -138,6 +138,57 @@ test('Откат и копии: старый адрес копий открыв�
   await expect(page.locator('.zn-row.on .nm')).toHaveText('Откат и копии');
 });
 
+async function mockLog(page, { debug, keenetic }) {
+  await page.route('**/api.php*', async (route) => {
+    let b = {};
+    try { b = JSON.parse(route.request().postData() || '{}'); } catch { b = {}; }
+    if (b.cmd !== 'conf_get' && b.cmd !== 'log') return route.continue();
+    const r = await route.fetch();
+    const j = await r.json();
+    if (b.cmd === 'conf_get' && debug) j.vars.LOG_LEVEL = '1';
+    if (b.cmd === 'log') {
+      j.syslog = keenetic ? null : debug ? Array.from({ length: 40 }, (_, i) => `Dec 13 10:${String(i).padStart(2, '0')}:01 router daemon.err nfqws2[812]: profile 7: tls_client_hello example.org -> multisplit, a rather long line to see how the log card wraps on a phone`) : j.syslog;
+      if (debug) j.files = [{ name: 'nfqws2.log', size: 2516582, tail: Array.from({ length: 30 }, (_, i) => `packet ${i}: desync profile 3 example.com`).join('\n') }];
+    }
+    return route.fulfill({ response: r, json: j });
+  });
+}
+test.afterEach(async ({ page }) => { await page.unrouteAll({ behavior: 'ignoreErrors' }); });
+
+for (const [w, hh] of SIZES) for (const mode of ['dark', 'light']) {
+  test(`Журнал, ${mode}, ${w}`, async ({ app, page }) => {
+    await page.setViewportSize({ width: w, height: hh });
+    await app.open('#/log', { variant: 'z', mode });
+    await expect(page.locator('main .st-page h1')).toHaveText('Журнал');
+    await expect(page.locator('main .dg-vd')).toHaveCount(1);
+    await expect(page.locator('main .dg-kpi .dg-k')).toHaveCount(4);
+    await expect(page.locator('main .zy-box .zy-h h2', { hasText: 'Трафик в очередь nfqws2' })).toHaveCount(1);
+    expect(await wide(page)).toBe(0);
+    expect(await audit(page)).toEqual([]);
+  });
+  test(`Журнал с отладкой, ${mode}, ${w}`, async ({ app, page }) => {
+    await page.setViewportSize({ width: w, height: hh });
+    await mockLog(page, { debug: true });
+    await app.open('#/log', { variant: 'z', mode });
+    await expect(page.locator('main .dg-vd.warn .dg-title')).toHaveText('Отладочный журнал включён');
+    await expect(page.locator('main .dg-vd .btn', { hasText: 'Выключить' })).toHaveCount(1);
+    await expect(page.locator('main pre.st-log')).toHaveCount(2);
+    await page.locator('#log-filter').fill('10:05');
+    await expect(page.locator('main pre.st-log').first().locator('.lg')).toHaveCount(1);
+    expect(await wide(page)).toBe(0);
+    expect(await audit(page)).toEqual([]);
+  });
+}
+
+test('Журнал на Keenetic: системный журнал в прошивке', async ({ app, page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await mockLog(page, { keenetic: true });
+  await app.open('#/log', { variant: 'z' });
+  await expect(page.locator('main .dg-k').first()).toContainText('в прошивке');
+  await expect(page.locator('main .zy-box').first()).toContainText('раздел «Диагностика»');
+  expect(await audit(page)).toEqual([]);
+});
+
 test('стиль K не изменился', async ({ app, page }) => {
   await app.open('#/settings/basic');
   await expect(page.locator('main .st-page')).toHaveCount(0);
@@ -151,4 +202,8 @@ test('стиль K не изменился', async ({ app, page }) => {
   await expect(page.locator('main .st-page')).toHaveCount(0);
   await expect(page.locator('main .cfg .cfg-tools .btn', { hasText: 'Сохранить' })).toHaveCount(1);
   await expect(page.locator('main .cfg .outline')).toHaveCount(1);
+  await page.goto('about:blank');
+  await app.open('#/log');
+  await expect(page.locator('main .st-page')).toHaveCount(0);
+  await expect(page.locator('main .panel h2', { hasText: 'Трафик в очередь nfqws2' })).toHaveCount(1);
 });

@@ -1674,7 +1674,8 @@ button.ls-navh[aria-expanded="true"] svg { transform: rotate(90deg); }
 .st-iss small { display: block; color: var(--muted); font-size: var(--fs-xs); line-height: 16px; }
 
 /* log */
-.st-log { margin: 0; padding: 12px var(--sp-3); min-height: 120px; max-height: 360px; overflow: auto; background: var(--bg); font: 12px/18px var(--mono); color: var(--muted); }
+pre.st-log { margin: 0; padding: 12px 0; max-height: 360px; overflow: auto; background: var(--bg); font: 12px/18px var(--mono); color: var(--muted); }
+.st-log .lg { padding: 0 var(--sp-3); }
 .st-share { display: flex; align-items: center; gap: 8px; min-width: 120px; }
 .st-share i { flex: none; height: 8px; border-radius: 2px; background: var(--accent); }
 .st-share span { font-family: var(--mono); font-size: var(--fs-xs); line-height: 20px; color: var(--muted); }

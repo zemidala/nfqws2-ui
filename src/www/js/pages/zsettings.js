@@ -3,11 +3,6 @@
 // Отчёт для помощи, Оформление, О программе).
 // A plain script, loaded by index.html in a fixed order (see the list there); its names are shared by all.
 
-const zsCard = (title, sub, ...body) => h('section', { class: 'zy-box' }, h('div', { class: 'zy-h' }, h('h2', { text: title }), sub ? (typeof sub === 'string' ? h('span', { text: sub }) : sub) : null), ...body);
-const zsLine = (top, label, ...body) => h('div', { class: 'cf-line' + (top ? ' cf-top' : '') }, h('span', { class: 'cf-lbl au', text: label }), h('div', { class: 'au-set grow' }, ...body));
-const zsSw = (on, label, onclick) => h('button', { class: 'sw', type: 'button', role: 'switch', 'aria-checked': String(!!on), 'aria-label': label, onclick });
-const zsPage = (title, ...body) => h('div', { class: 'st-page' }, h('div', { class: 'vh' }, h('h1', { text: title })), ...body);
-
 // ---------- Основное ----------
 
 const ZS_VAR = { ISP_INTERFACE: 'интерфейс в интернет', NFQWS_EXTRA_ARGS: 'для каких сайтов обход', TCP_PORTS: 'TCP-порты', UDP_PORTS: 'UDP-порты', IPV6_ENABLED: 'IPv6', LOG_LEVEL: 'отладочный журнал' };
