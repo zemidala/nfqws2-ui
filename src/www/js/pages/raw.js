@@ -7,6 +7,11 @@
 async function paneRaw(content) {
   setFocus(overviewCol());   // конфигу нужна ширина: колонка обзора сворачивается
   const conf = S.conf;
+  const z = getLook().variant === 'z';
+  const vdBox = h('div', { class: 'st-vd' });
+  const olCount = h('span');
+  const issHead = h('h2');
+  const issCard = h('section', { class: 'zy-box' });
   // «Оформление» → without warnings: only errors are listed and underlined (nfqws2 will not start or works wrong with them)
   const shown = (list) => getLook().rawNoWarn ? list.filter((x) => x.level === 'error') : list;
   let issues = shown(S.state.lint.issues);
@@ -55,6 +60,15 @@ async function paneRaw(content) {
     const text = ed.ta.value;
     const ranges = [];
     for (const m of text.matchAll(/^([A-Z_][A-Z0-9_]*)=/gm)) ranges.push({ name: m[1], pos: m.index, line: text.slice(0, m.index).split('\n').length });
+    if (z) {
+      olCount.textContent = String(ranges.length);
+      outline.replaceChildren(...ranges.map((r) => {
+        const lvl = worst(issues.filter((x) => x.var === r.name));
+        return h('button', { type: 'button', title: lvl === 'error' ? 'Есть ошибки' : lvl === 'warning' ? 'Есть замечания' : null, onclick: () => ed.select(r.pos, r.pos + r.name.length) },
+          h('i', { class: lvl === 'error' ? 'bad' : lvl === 'warning' ? 'warn' : lvl === 'info' ? 'info' : '' }), h('span', { text: r.name }), h('span', { text: String(r.line) }));
+      }));
+      return;
+    }
     outline.replaceChildren(h('div', { class: 'nav-h', text: 'Структура' }), ranges.map((r) => {
       const lvl = worst(issues.filter((x) => x.var === r.name));
       return h('button', { type: 'button', class: lvl || '', onclick: () => ed.select(r.pos, r.pos + r.name.length) }, r.name, h('span', { class: 'tail', text: (lvl ? '● ' : '') + r.line }));
@@ -75,14 +89,30 @@ async function paneRaw(content) {
     // замечание «к сведению» подчёркнуто в тексте — по метке курсор встаёт на место, справка под редактором показывает текст
     let ni = 0;
     const toNote = () => { const x = notes[ni++ % notes.length]; const p = locate(x); if (p) ed.select(p.start, p.end); };
-    counts.replaceChildren(e ? chip(plural(e, 'ошибка', 'ошибки', 'ошибок'), 'bad') : null, w ? chip(plural(w, 'предупреждение', 'предупреждения', 'предупреждений'), 'warn') : null, !e && !w ? chip('ошибок нет', 'ok') : null,
+    const toFirst = () => { const x = issues.find((i) => i.level === 'error') || issues.find((i) => i.level === 'warning'); const p = x && locate(x); if (p) ed.select(p.start, p.end); };
+    if (z) {
+      const eye = dry ? 'проверка nfqws2 --dry-run ' + (dry.ok ? 'пройдена' : 'не пройдена') : 'конфиг не разобран';
+      const where = 'Они подчёркнуты в тексте и собраны в «Замечаниях» под редактором.';
+      vdBox.replaceChildren(dry && !dry.ok ? zCheckVerdict('bad', eye, 'nfqws2 не запустится с этим конфигом', dry.message, [btn('К ошибке', toFirst)])
+        : !dry ? zCheckVerdict('bad', eye, 'В конфиге ошибка синтаксиса', 'nfqws2 не прочитает такой конфиг. Место подсвечено в тексте.', e || w ? [btn('К ошибке', toFirst)] : null)
+          : e ? zCheckVerdict('bad', eye, plural(e, 'ошибка', 'ошибки', 'ошибок') + ' в конфиге', 'nfqws2 запустится, но эти места будут работать неправильно. ' + where, [btn('К ошибке', toFirst)])
+            : w ? zCheckVerdict('warn', eye, plural(w, 'замечание', 'замечания', 'замечаний') + ' к конфигу', 'Конфиг рабочий: замечания о местах, которые, скорее всего, работают не так, как задумано. ' + where, [btn('К замечанию', toFirst)])
+              : zCheckVerdict('ok', eye, 'Конфиг в порядке', 'Ошибок и замечаний нет. Перед каждым сохранением делается снимок: вернуть прежний конфиг можно в «Откате и копиях».'));
+    }
+    counts.replaceChildren(z ? null : e ? chip(plural(e, 'ошибка', 'ошибки', 'ошибок'), 'bad') : null, z ? null : w ? chip(plural(w, 'предупреждение', 'предупреждения', 'предупреждений'), 'warn') : null, !z && !e && !w ? chip('ошибок нет', 'ok') : null,
       notes.length ? h('button', { type: 'button', class: 'chip', title: 'Не ошибка, а пояснение. Нажмите — курсор встанет на место, текст появится под редактором', onclick: toNote }, plural(notes.length, 'замечание', 'замечания', 'замечаний')) : null,
       hidN ? h('button', { type: 'button', class: 'chip', title: 'Замечания, скрытые кнопкой «Не показывать». Нажмите — список, вернуть любое', onclick: hiddenNotesDialog }, `Скрыто: ${hidN}`) : null,
       getLook().rawNoWarn ? h('a', { class: 'chip', href: '#/settings/look', title: 'Показаны только ошибки. Включить предупреждения — «Оформление»' }, 'предупреждения выключены') : null,
-      e || w ? btn('К ошибке ↓', () => { const x = issues.find((i) => i.level === 'error') || issues.find((i) => i.level === 'warning'); const p = x && locate(x); if (p) ed.select(p.start, p.end); }, 'small') : null);
+      !z && (e || w) ? btn('К ошибке ↓', toFirst, 'small') : null);
   }
   function drawStatus() {
     const lines = ed.ta.value.split('\n').length;
+    if (z) {
+      status.replaceChildren(h('span', { text: caretInfo + ' · ' + plural(lines, 'строка', 'строки', 'строк') }),
+        dry ? h('span', { class: dry.ok ? null : 'status-bad', text: 'nfqws2 --dry-run: ' + (dry.ok ? 'пройдено' : dry.message) }) : h('span', { class: 'status-bad', text: 'проверка: ошибка синтаксиса' }),
+        h('span', { class: 'grow' }), diffBtn, saveBtn);
+      return;
+    }
     status.replaceChildren(h('span', { text: caretInfo }), h('span', { text: plural(lines, 'строка', 'строки', 'строк') }),
       dry ? h('span', { class: dry.ok ? 'status-ok' : 'status-bad', text: 'nfqws2 --dry-run: ' + (dry.ok ? 'пройдено' : dry.message) }) : h('span', { text: 'проверка: ошибка синтаксиса' }),
       h('span', { class: 'grow' }), h('span', { text: `сохранён ${fmtDate(conf.mtime)} · перед сохранением делается снимок` }));
@@ -107,6 +137,24 @@ async function paneRaw(content) {
   }
   function drawExtra() {
     drawBanner();
+    if (z) {
+      const pick = (x) => { const p = locate(x); if (p) ed.select(p.start, p.end); };
+      const where = (x) => { const p = locate(x); return (x.var || 'конфиг') + (p ? ', строка ' + ed.ta.value.slice(0, p.start).split('\n').length : ''); };
+      let tagged = false;
+      const rows = issues.map((x) => {
+        const tag = x.key && !tagged ? (tagged = true, newTag('raw:hide')) : null;
+        const row = h('div', { class: 'st-iss' }, phLamp(x.level === 'error' ? 'bad' : x.level === 'warning' ? 'warn' : 'info', x.level === 'error' ? 'ошибка' : x.level === 'warning' ? 'замечание' : 'к сведению'),
+          h('div', {}, where(x), h('small', { text: x.msg })),
+          h('div', { class: 'st-acts' }, locate(x) ? btn('К строке', () => pick(x), 'small ghost') : null, fixFor(x),
+            x.key ? btn('Не показывать', async () => { if (await lintHide(x, true)) row.remove(); }, 'small ghost', null,
+              { title: 'Скрыть это замечание на всех страницах и в «Проблемах». Вернуть — «Скрыто» внизу этой карточки' }) : null, tag));
+        return row;
+      });
+      issHead.textContent = issues.length ? 'Замечания, ' + issues.length : 'Замечания';
+      extra.replaceChildren(...(rows.length ? rows : [h('div', { class: 'zf-form' }, h('p', { class: 'zf-hint', text: 'Замечаний нет.' }))]));
+      issCard.hidden = !issues.length && !counts.childNodes.length;
+      return;
+    }
     extra.replaceChildren(issuesListEl(issues, (x) => { const p = locate(x); if (p) ed.select(p.start, p.end); }, (x) => { const p = locate(x); return (x.var || 'конфиг') + (p ? ', строка ' + ed.ta.value.slice(0, p.start).split('\n').length : ''); }, fixFor), sug.el, help);
   }
   const relint = debounce(async (val) => {
@@ -179,21 +227,21 @@ async function paneRaw(content) {
   const mark = (v) => { setDirty(v); saveBtn.disabled = diffBtn.disabled = !v; };
   const drawerBtn = h('button', { type: 'button', class: 'cfg-xh', onclick: () => { cfgEl.classList.toggle('xopen'); drawDrawer(); } });
   const fsBtn = h('button', { type: 'button', class: 'btn small icon cfg-fs', 'aria-label': 'Во весь экран', 'data-tip': 'Во весь экран — редактор на всё окно браузера, выход по Esc',
-    onclick: () => setFull(!cfgEl.classList.contains('full')) }, icon('expand'));
+    onclick: () => (zFull || setFull)(!cfgEl.classList.contains('full')) }, icon('expand'));
   // capture phase: runs before a dropdown, menu or dialog closes itself on the same Esc — then full screen stays
+  let zFull = null;
   document.addEventListener('keydown', function onEsc(e) {
-    if (!cfgEl.isConnected) { document.removeEventListener('keydown', onEsc, true); return; }
+    if (!ed.ta.isConnected) { document.removeEventListener('keydown', onEsc, true); return; }
     if (e.key !== 'Escape' || !cfgEl.classList.contains('full') || document.querySelector('.modal-bg, .dd-pop, .more-pop:not([hidden]), .menu-list')) return;
     e.preventDefault();
-    if (cfgEl.classList.contains('xopen')) { cfgEl.classList.remove('xopen'); drawDrawer(); } else setFull(false);
+    if (cfgEl.classList.contains('xopen')) { cfgEl.classList.remove('xopen'); drawDrawer(); } else (zFull || setFull)(false);
   }, true);
   // after «don't show» elsewhere on the page the editor's notes are checked again (the server leaves hidden ones out)
   S.lintHook = () => { if (ed.ta.isConnected) { relint(ed.ta.value); return true; } S.lintHook = null; return false; };
   const outlineBtn = btn('Структура', () => { setLook({ nooutline: !getLook().nooutline }); outlineBtn.classList.toggle('on', !getLook().nooutline); outlineBtn.setAttribute('aria-pressed', String(!getLook().nooutline)); }, 'small tog' + (getLook().nooutline ? '' : ' on'), 'layers',
     { title: 'Показать или скрыть колонку «Структура» — без неё больше места под текст конфига', 'aria-pressed': String(!getLook().nooutline) });
-  const tools = h('div', { class: 'cfg-tools' }, outlineBtn, find, findN, counts,
     // меняются только пробелы и переносы; сервер сверяет, что аргументы nfqws2 те же, иначе отказывает
-    btn('Оформить', async () => {
+  const fmtBtn = btn('Оформить', async () => {
       const r = await guarded(() => api('conf_format', { content: ed.ta.value }));
       if (!r) return;
       if (r.same) { toast('Конфиг уже оформлен'); return; }
@@ -207,13 +255,16 @@ async function paneRaw(content) {
       const text = ta.value;
       mark(text !== conf.content); relint(text); drawOutline();
       toast(`Оформлено: ${plural(r.lines, 'строка', 'строки', 'строк')} — только пробелы и переносы, аргументы nfqws2 те же. Ещё не сохранено; Ctrl+Z — вернуть как было`);
-    }, 'small', 'wand', { title: 'Привести конфиг к одному виду: параметр на строку, выравнивание под кавычку, пустая строка перед --new. Меняются только пробелы и переносы — nfqws2 получит те же аргументы. Текст попадает в редактор, сохранение — как обычно' }),
+    }, 'small', 'wand', { title: 'Привести конфиг к одному виду: параметр на строку, выравнивание под кавычку, пустая строка перед --new. Меняются только пробелы и переносы — nfqws2 получит те же аргументы. Текст попадает в редактор, сохранение — как обычно' });
+  const histOpen = () => openHistory('nfqws2.conf', () => route(true));
+  if (z) return zRawLayout();
+  const tools = h('div', { class: 'cfg-tools' }, outlineBtn, find, findN, counts, fmtBtn,
     newTag('raw:format'),
     copyBtn(() => ed.ta.value, 'Копировать', 'small'),
     fsBtn, newTag('raw:full'),
     h('span', { class: 'grow' }),
     diffBtn,
-    btn('История', () => openHistory('nfqws2.conf', () => route(true)), 'small', 'history'),
+    btn('История', histOpen, 'small', 'history'),
     saveBtn);
   ed.setIssues(issues);
   cfgEl.append(tools, banner, outline, h('div', { class: 'cfg-body' }, ed.el), status, h('div', { class: 'cfg-x' }, drawerBtn, extra));
@@ -222,4 +273,54 @@ async function paneRaw(content) {
     overviewCol() ? btn('Показать обзор', () => setFocus(false), 'small') : null),
   cfgEl);
   drawOutline(); drawCounts(); drawStatus(); drawExtra();
+
+  // Z: outline, editor and notes are cards; full screen gathers the same nodes into the K block and gives them back
+  function zRawLayout() {
+    outline.className = 'st-outline';
+    status.className = 'st-ed-foot';
+    extra.className = 'st-iss-list';
+    const zTools = h('div', { class: 'st-tools' }, find, findN, fmtBtn, newTag('raw:format'), copyBtn(() => ed.ta.value, 'Копировать', 'small ghost'),
+      btn('', histOpen, 'small ghost icon', 'history', { 'aria-label': 'История конфига', 'data-tip': 'История конфига: прошлые версии, сравнить, вернуть' }), fsBtn, newTag('raw:full'));
+    fsBtn.classList.add('ghost');
+    const body = h('div', { class: 'cfg-body' }, ed.el);
+    const olCard = h('section', { class: 'zy-box st-ol-box' }, h('div', { class: 'zy-h' }, h('h2', { text: 'Структура' }), olCount), outline);
+    const edCard = h('section', { class: 'zy-box' }, h('div', { class: 'zy-h' }, h('h2', { class: 'mono st-cfg-path', text: S.state?.ui?.conf_file || 'nfqws2.conf' }),
+      h('span', { text: `сохранён ${fmtDate(conf.mtime)} · перед сохранением делается снимок` })));
+    const xBox = h('div', { class: 'cfg-x' });
+    const issFoot = h('div', { class: 'zy-foot' }, counts);
+    issCard.append(h('div', { class: 'zy-h' }, issHead, h('span', { text: 'подчёркнуты в тексте волной' })));
+    const place = () => {
+      zTools.classList.remove('cfg-tools'); outline.className = 'st-outline'; status.className = 'st-ed-foot';
+      olCard.append(outline);
+      edCard.append(zTools, banner, body, sug.el, h('div', { class: 'zf-form st-help' }, help), status);
+      issCard.append(extra, issFoot);
+    };
+    const full = (on) => {
+      S.cfgFull = on;
+      if (on) {
+        zTools.classList.add('cfg-tools'); outline.className = 'outline'; status.className = 'cfg-status';
+        xBox.replaceChildren(drawerBtn, h('div', { class: 'cfg-extra' }, extra, counts, sug.el, help));
+        cfgEl.replaceChildren(zTools, banner, outline, body, status, xBox);
+        document.body.append(cfgEl);
+      } else {
+        cfgEl.remove();
+        place();
+        issFoot.replaceChildren(counts);
+      }
+      cfgEl.classList.toggle('full', on);
+      document.documentElement.classList.toggle('cfg-fs', on);
+      fsBtn.replaceChildren(icon(on ? 'shrink' : 'expand'));
+      fsBtn.setAttribute('aria-label', on ? 'Обычный размер' : 'Во весь экран');
+      fsBtn.dataset.tip = on ? 'Обычный размер (Esc)' : 'Во весь экран — редактор на всё окно браузера, выход по Esc';
+      ed.ta.focus();
+    };
+    zFull = full;
+    ed.setIssues(issues);
+    place();
+    content.append(h('div', { class: 'st-page' },
+      h('div', { class: 'vh' }, h('h1', { text: 'Конфиг целиком' }), overviewCol() ? h('span', { class: 'grow' }) : null, overviewCol() ? btn('Показать обзор', () => setFocus(false), 'small') : null),
+      vdBox, h('div', { class: 'st-raw' }, olCard, h('div', { class: 'st-col' }, edCard, issCard))));
+    drawOutline(); drawCounts(); drawStatus(); drawExtra();
+    if (S.cfgFull) queueMicrotask(() => full(true));
+  }
 }

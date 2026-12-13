@@ -78,8 +78,45 @@ for (const [w, hh] of SIZES) for (const mode of ['dark', 'light']) {
   });
 }
 
-test('Основное: стиль K не изменился', async ({ app, page }) => {
+for (const [w, hh] of SIZES) for (const mode of ['dark', 'light']) {
+  test(`Конфиг целиком, ${mode}, ${w}`, async ({ app, page }) => {
+    await page.setViewportSize({ width: w, height: hh });
+    await app.open('#/settings/raw', { variant: 'z', mode });
+    await expect(page.locator('main .st-page h1')).toHaveText('Конфиг целиком');
+    await expect(page.locator('main .dg-vd')).toHaveCount(1);
+    await expect(page.locator('main .st-raw .zy-box .zy-h h2.st-cfg-path')).toHaveCount(1);
+    await expect(page.locator('main .st-ed-foot .btn', { hasText: 'Сохранить' })).toBeDisabled();
+    if (w >= 1697) await expect(page.locator('main .st-ol-box .st-outline button').first()).toBeVisible();
+    expect(await wide(page)).toBe(0);
+    expect(await audit(page)).toEqual([]);
+
+    if (w >= 1100) {
+      await page.locator('main .st-tools .cfg-fs').click();
+      await expect(page.locator('body > .cfg.full .cfg-tools')).toBeVisible();
+      await expect(page.locator('body > .cfg.full .cfg-status .btn', { hasText: 'Сохранить' })).toHaveCount(1);
+      await page.keyboard.press('Escape');
+      await expect(page.locator('body > .cfg.full')).toHaveCount(0);
+      await expect(page.locator('main .st-raw .st-tools .cfg-fs')).toBeVisible();
+      await expect(page.locator('main .st-ed-foot .btn', { hasText: 'Сохранить' })).toHaveCount(1);
+    }
+    const ta = page.locator('main .st-page textarea').first();
+    await ta.press('End');
+    await ta.type(' ');
+    await expect(page.locator('main .st-ed-foot .btn', { hasText: 'Сохранить' })).toBeEnabled();
+  });
+}
+
+test('стиль K не изменился', async ({ app, page }) => {
   await app.open('#/settings/basic');
   await expect(page.locator('main .st-page')).toHaveCount(0);
   await expect(page.locator('main #f-mode')).toHaveCount(1);
+  await page.goto('about:blank');
+  await app.open('#/settings/base');
+  await expect(page.locator('main .st-page')).toHaveCount(0);
+  await expect(page.locator('main .base-add')).toHaveCount(1);
+  await page.goto('about:blank');
+  await app.open('#/settings/raw');
+  await expect(page.locator('main .st-page')).toHaveCount(0);
+  await expect(page.locator('main .cfg .cfg-tools .btn', { hasText: 'Сохранить' })).toHaveCount(1);
+  await expect(page.locator('main .cfg .outline')).toHaveCount(1);
 });
