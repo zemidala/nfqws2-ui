@@ -41,7 +41,7 @@ test('сеть хостинга: предупреждение, правка но
 });
 
 for (const [w, hgt] of [[390, 844], [1366, 900]]) {
-  for (const variant of ['z', 'k', 'a']) {
+  for (const variant of ['z']) {
     test(`вёрстка: предупреждение и правка — ${variant}, ${w}px`, async ({ app, page }) => {
       await page.setViewportSize({ width: w, height: hgt });
       mockAll(app, { asn: 215730, provider: NAMES[215730], hosting: true });

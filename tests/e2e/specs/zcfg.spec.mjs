@@ -51,7 +51,7 @@ const geometry = (page) => page.evaluate(() => {
 const open = async (app, page, st) => {
   await app.mock((b) => b.cmd === 'cfg_get' ? st : undefined);
   await page.goto('about:blank');
-  await app.open('#/tests/configs', { variant: 'z' });
+  await app.open('#/tests/configs');
   await expect(page.locator('main .dg-vd')).toBeVisible();
 };
 const tileB = (page) => page.locator('main .dg-k b');
@@ -153,7 +153,7 @@ test('Z, Чужой конфиг: чужой лучше вашего, занят
   await expect(page.locator('main .dg-vd .dg-desc')).toHaveText('nfqws2 не запустился');
   await app.mock((b) => b.cmd === 'cfg_get' ? RES : undefined);
   await page.goto('about:blank');
-  await app.open('#/tests/configs', { variant: 'k' });
+  await app.open('#/tests/configs');
   await expect(page.locator('main .cfg-card').first()).toBeVisible();
   await expect(page.locator('main .cf-mx, main .dg-vd')).toHaveCount(0);
 });

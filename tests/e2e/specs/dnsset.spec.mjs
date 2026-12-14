@@ -26,7 +26,7 @@ for (const [w, hgt] of [[390, 844], [1366, 900]]) {
   test(`Keenetic: кнопка на плитке и окно «Поставить в роутер», ${w}`, async ({ app, page }) => {
     await page.setViewportSize({ width: w, height: hgt });
     await mock(app, KEE);
-    await app.open('#/tests/dns', { variant: 'a' });
+    await app.open('#/tests/dns');
     const tiles = page.locator('.dnsx-tile');
     await expect(tiles).toHaveCount(3);
     await expect(tiles.getByRole('button', { name: 'Поставить в роутер' })).toHaveCount(3);
@@ -90,7 +90,7 @@ for (const w of [390, 1366]) {
 
 test('подбор для DNS виден всегда: кнопка на странице и режим в подборе', async ({ app, page }) => {
   await app.mock((b) => b.cmd === 'dns_get' ? {} : b.cmd === 'dnsx_get' ? {} : b.cmd === 'test_status' ? { state: 'idle' } : undefined);
-  await app.open('#/tests/dns', { variant: 'a' });
+  await app.open('#/tests/dns');
   await page.locator('main').getByRole('button', { name: 'Подобрать стратегию для DNS' }).click();
   await expect(page.locator('main').getByRole('radio', { name: 'DNS-серверы' })).toHaveAttribute('aria-checked', 'true');
   await expect(page.getByRole('textbox', { name: 'DNS-серверы, по одному в строке' })).toHaveValue('dns.google\ncloudflare-dns.com\ndns.quad9.net');
@@ -156,7 +156,7 @@ test('плашка об откате считает время по часам �
 test('во всех стилях один и тот же текст окна', async ({ app, page }) => {
   await mock(app, KEE);
   const texts = {};
-  for (const variant of ['a', 'b', 'c', 'k', 'z']) {
+  for (const variant of ['z']) {
     await app.open('#/tests/dns', { variant });
     await page.locator('.dnsx-tile').first().getByRole('button', { name: 'Поставить в роутер' }).click();
     const m = page.getByRole('dialog');
@@ -165,5 +165,5 @@ test('во всех стилях один и тот же текст окна', a
     await page.keyboard.press('Escape');
     await expect(m).toHaveCount(0);
   }
-  for (const v of ['b', 'c', 'k', 'z']) expect(texts[v], `стиль ${v} против a`).toBe(texts.a);
+  for (const v of ['z']) expect(texts[v], `стиль ${v} против a`).toBe(texts.a);
 });

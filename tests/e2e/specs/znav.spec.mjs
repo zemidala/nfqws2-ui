@@ -16,7 +16,7 @@ const busy = (st) => {
 const openZ = async (app, page, hash = '#/tests/monitor', look = {}) => {
   const st = busy(await app.api('state'));
   await app.mock((b) => b.cmd === 'state' ? st : undefined);
-  await app.open(hash, { variant: 'z', layout: 'menu', ...look });
+  await app.open(hash, { layout: 'menu', ...look });
   await expect(page.locator('#side nav.zk')).toBeVisible();
 };
 const nav = (page) => page.locator('#side nav.zk');
@@ -176,7 +176,7 @@ test('Z, меню: окно сужают и расширяют, на телеф�
 
 test('K: меню прежнее', async ({ app, page }) => {
   await page.setViewportSize({ width: 1366, height: 900 });
-  await app.open('#/tests/monitor', { variant: 'k', layout: 'menu' });
+  await app.open('#/tests/monitor', { layout: 'menu' });
   await expect(page.locator('#side nav.mnav .mgrp').first()).toBeVisible();
   await expect(page.locator('#side nav.zk')).toHaveCount(0);
 });

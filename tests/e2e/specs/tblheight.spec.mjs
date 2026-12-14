@@ -17,7 +17,7 @@ for (const w of [390, 1366]) {
           strategies: [{ n: 1, ok: i, fail: 1, score: 0.8, last: now, ...S1 }] })) };
       }
     });
-    await app.open('#/tests/learn', { variant: 'k' });
+    await app.open('#/tests/learn');
     const box = page.locator('.scroll:has(> table.learn-tbl)');
     await expect(page.locator('.learn-tbl tbody tr')).toHaveCount(60);
     const m = await box.evaluate((s) => ({ h: s.clientHeight, sh: s.scrollHeight, vh: innerHeight }));
@@ -38,7 +38,7 @@ for (const w of [390, 1366]) {
 for (const hash of ['#/tests/history', '#/tests', '#/settings/backups', '#/settings/history', '#/tests/monitor', '#/tests/dns', '#/tests/community']) {
   test(`таблицы не выше лимита: ${hash}`, async ({ app, page }) => {
     await page.setViewportSize({ width: 1366, height: 800 });
-    await app.open(hash, { variant: 'k' });
+    await app.open(hash);
     await page.waitForTimeout(1500);
     const bad = await page.evaluate(() => [...document.querySelectorAll('.scroll:not(.md-tbl)')].filter((s) => s.querySelector(':scope > table.tbl'))
       .map((s) => s.clientHeight).filter((h) => h > Math.min(innerHeight * 0.7, 720) + 1));

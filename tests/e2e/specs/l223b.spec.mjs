@@ -15,7 +15,7 @@ test('список во весь экран: на всё окно, «Сохра�
     if (b.cmd === 'list_lint') return { issues: [] };
     if (b.cmd === 'list_save') { saved.push(b.content); return { ok: true }; }
   });
-  await app.open('#/sites/user.list', { variant: 'k', listText: true });
+  await app.open('#/sites/user.list', { listText: true });
   const fs = page.getByRole('button', { name: 'Во весь экран' });
   await fs.click();
   const panel = page.locator('body > .lpanel.full');
@@ -45,7 +45,7 @@ test('список во весь экран: на всё окно, «Сохра�
 test('список во весь экран: уход со страницы снимает его', async ({ app, page }) => {
   await page.setViewportSize({ width: 1366, height: 800 });
   await app.mock((b) => b.cmd === 'list_get' && b.name === 'user.list' ? { content: CONTENT, issues: [] } : undefined);
-  await app.open('#/sites/user.list', { variant: 'k' });
+  await app.open('#/sites/user.list');
   await page.getByRole('button', { name: 'Во весь экран' }).click();
   await expect(page.locator('body > .lpanel.full')).toBeVisible();
   await page.evaluate(() => { location.hash = '#/settings/look'; });
@@ -57,7 +57,7 @@ test('список во весь экран: уход со страницы сн
 test('список на телефоне: кнопки «Во весь экран» нет', async ({ app, page }) => {
   await page.setViewportSize({ width: 390, height: 800 });
   await app.mock((b) => b.cmd === 'list_get' && b.name === 'user.list' ? { content: CONTENT, issues: [] } : undefined);
-  await app.open('#/sites/user.list', { variant: 'k' });
+  await app.open('#/sites/user.list');
   await expect(page.locator('h2.ltitle')).toHaveText('user.list');
   await expect(page.getByRole('button', { name: 'Во весь экран' })).toBeHidden();
 });
@@ -69,7 +69,7 @@ for (const w of [390, 1366]) {
       if (b.cmd === 'dns_get') return { servers: [], sites: [], own_servers: [], own_only: false };
       if (b.cmd === 'dnsx_get') return {};
     });
-    await app.open('#/tests/dns', { variant: 'k' });
+    await app.open('#/tests/dns');
     const btn = page.locator('main').getByRole('button', { name: /^Проверить/ }).first();
     const [b, own, only, h1] = await Promise.all([btn.boundingBox(), page.getByRole('textbox', { name: 'Свои DNS-серверы' }).boundingBox(),
       page.getByRole('checkbox', { name: /Только свои/ }).boundingBox(), page.locator('main h1').boundingBox()]);
@@ -83,7 +83,7 @@ for (const w of [390, 1366]) {
 
 test('меню: звёздочка закрепляет пункт под «Обзором», порядок и «Открепить» — в «Оформлении»', async ({ app, page }) => {
   await page.setViewportSize({ width: 1366, height: 900 });
-  await app.open('#/settings/look', { variant: 'k' });
+  await app.open('#/settings/look');
   const nav = page.locator('#side .mnav');
   await expect(nav.locator('.nav-h', { hasText: 'Закреплённые' })).toHaveCount(0);
   for (const name of ['Конфиг целиком', 'Списки']) {

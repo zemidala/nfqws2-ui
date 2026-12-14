@@ -55,7 +55,7 @@ const measure = (expl) => {
   return out;
 };
 
-for (const w of [390, 1366]) for (const variant of ['a', 'b', 'c', 'k', 'z']) {
+for (const w of [390, 1366]) for (const variant of ['z']) {
   test(`плашки: отступ 16 со всех сторон, значок по первой строке: стиль ${variant}, ${w} px`, async ({ app, page }) => {
     test.setTimeout(600_000);
     await page.setViewportSize({ width: w, height: 900 });
@@ -64,8 +64,8 @@ for (const w of [390, 1366]) for (const variant of ['a', 'b', 'c', 'k', 'z']) {
     for (const hash of PAGES) {
       await app.open(hash, { variant, mode: 'dark' });
       await page.waitForTimeout(1200);
-      const r = await page.evaluate(measure, variant === 'z' ? EXPL : null);
-      seen += await page.locator(variant === 'z' ? `main .notice, ${EXPL}` : 'main .notice').count();
+      const r = await page.evaluate(measure, EXPL);
+      seen += await page.locator(`main .notice, ${EXPL}`).count();
       for (const x of r) all.push(`${hash} ${x}`);
     }
     if (PAGES.length > 3) expect(seen, 'плашек на страницах не нашлось — проверять нечего').toBeGreaterThan(0);

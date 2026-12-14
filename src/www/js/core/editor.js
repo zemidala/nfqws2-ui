@@ -303,7 +303,7 @@ function createSuggest() {
     if (m) return { typed: m[2], items: blobs.filter((b) => b.startsWith(m[2])).map((b) => ({ ins: m[1] + b, name: b, doc: b, desc: 'блоб' })) };
     return null;
   }
-  const inPop = () => getLook().variant === 'z' && matchMedia('(min-width: 640px)').matches;
+  const inPop = () => matchMedia('(min-width: 640px)').matches;
   function insert(ta, ctx, text) {
     act = 0;
     ta.setRangeText(text, ctx.s, ctx.pos, 'end');
@@ -337,7 +337,7 @@ function createSuggest() {
       if (!current || current.ctx.s !== ctx.s || current.ctx.word !== ctx.word) act = 0;
       if (act >= items.length) act = 0;
       current = items.length ? { ctx, items: pop ? items : items.slice(0, 12), typed: c.typed, pop } : null;
-      box.replaceChildren(current && !pop ? [h('span', { class: 'muted', text: 'Подсказки:' }), current.items.map((it) => h('button', { type: 'button', text: getLook().variant === 'z' ? it.name : it.ins.replace(/^.*[=:,](?=[^=:,]*=?$)/, '') || it.ins, title: it.ins, onmousedown: (e) => { e.preventDefault(); insert(ta, ctx, it.ins); } })), h('kbd', { text: 'Tab' })] : []);
+      box.replaceChildren(current && !pop ? [h('span', { class: 'muted', text: 'Подсказки:' }), current.items.map((it) => h('button', { type: 'button', text: it.name, title: it.ins, onmousedown: (e) => { e.preventDefault(); insert(ta, ctx, it.ins); } })), h('kbd', { text: 'Tab' })] : []);
       if (current?.pop && document.activeElement === ta) drawPop();
       else self.hide();
     },

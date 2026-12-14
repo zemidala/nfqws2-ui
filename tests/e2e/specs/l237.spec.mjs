@@ -55,7 +55,7 @@ test('диагноз: галочка TLS 1.2 уходит в каждый шаг
   await page.setViewportSize({ width: 1366, height: 900 });
   const steps = [];
   page.on('request', (q) => { if (q.method() === 'POST' && q.url().includes('api.php')) { try { const b = q.postDataJSON(); if (b.cmd === 'diag') steps.push(b); } catch { /* not json */ } } });
-  await app.open('#/diag', { variant: 'k' });
+  await app.open('#/diag');
   const box = page.locator('#d-tls12');
   await expect(box).not.toBeChecked();
   expect(await auditLayout(page, { ignore: ['ПРОКРУТКА ВБОК nav.subtabs'] })).toEqual([]);

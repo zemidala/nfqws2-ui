@@ -50,7 +50,7 @@ test.afterEach(async ({ page }) => { await page.unrouteAll({ behavior: 'ignoreEr
 for (const mode of ['dark', 'light']) for (const [w, hgt] of SIZES) {
   test(`все списки, ${mode}, ${w}`, async ({ app, page }) => {
     await page.setViewportSize({ width: w, height: hgt });
-    await app.open(w < 760 ? '#/sites/~all' : '#/sites', { variant: 'z', mode });
+    await app.open(w < 760 ? '#/sites/~all' : '#/sites', { mode });
     const L = await lists(page);
     await expect(page.locator('main .ls-t tbody tr.ls-hit')).toHaveCount(L.length);
     await expect(page.locator('main .dg-k')).toHaveCount(4);
@@ -65,10 +65,10 @@ for (const mode of ['dark', 'light']) for (const [w, hgt] of SIZES) {
 for (const [w, hgt] of SIZES) test(`каждый список, ${w}`, async ({ app, page }) => {
   test.setTimeout(600000);
   await page.setViewportSize({ width: w, height: hgt });
-  await app.open('#/sites/~all', { variant: 'z', mode: w === 1100 ? 'light' : 'dark' });
+  await app.open('#/sites/~all', { mode: w === 1100 ? 'light' : 'dark' });
   const bad = [];
   for (const l of (await lists(page)).filter((x) => x.exists)) {
-    await app.open('#/sites/' + encodeURIComponent(l.name), { variant: 'z', mode: w === 1100 ? 'light' : 'dark' });
+    await app.open('#/sites/' + encodeURIComponent(l.name), { mode: w === 1100 ? 'light' : 'dark' });
     await expect(page.locator('main .pf-head :is(h1, h2)')).toContainText(l.name);
     await page.locator('main table.ls-ent').waitFor();
     await expect(page.locator('main .dg-k')).toHaveCount(4);
@@ -87,7 +87,7 @@ test('поиск: найти, открыть, добавить', async ({ app, p
     if (b.cmd === 'list_add') { added.push(b); return route.fulfill({ status: 200, contentType: 'application/json', body: '{"changed":1}' }); }
     return route.continue();
   });
-  await app.open('#/sites', { variant: 'z', mode: 'dark' });
+  await app.open('#/sites', { mode: 'dark' });
   const entry = await page.evaluate(async () => {
     for (const l of S.state.lists.filter((x) => x.kind === 'host' && x.entries)) {
       const r = await api('list_get', { name: l.name });
@@ -123,7 +123,7 @@ test('поиск: найти, открыть, добавить', async ({ app, p
 
 test('телефон: два экрана', async ({ app, page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  await app.open('#/sites', { variant: 'z', mode: 'dark' });
+  await app.open('#/sites', { mode: 'dark' });
   await expect(page.locator('main .ls-nav .ls-q input')).toBeVisible();
   await expect(page.locator('main .ls-main')).toHaveCount(0);
   await page.locator('main .ls-it').nth(1).click();
@@ -147,8 +147,8 @@ const segNames = (page, root) => page.evaluate((r) => {
   return it.filter((x) => x.dataset.seg === seg).map((x) => x.dataset.lo);
 }, root);
 
-for (const variant of ['z', 'k']) {
-  const root = variant === 'z' ? 'main .ls-nav' : 'main nav.lnav';
+for (const variant of ['z']) {
+  const root = 'main .ls-nav';
   for (const mode of ['dark', 'light']) for (const [w, hgt] of SIZES) test(`${variant}: свой порядок, ${mode}, ${w}`, async ({ app, page }) => {
     await page.setViewportSize({ width: w, height: hgt });
     const sent = [];
@@ -197,7 +197,7 @@ for (const [w, hgt] of SIZES) test(`K: поиск сайта во всех сп�
   await page.setViewportSize({ width: w, height: hgt });
   const sent = [];
   await orderRoute(page, sent);
-  await app.open('#/sites', { variant: 'k', mode: w === 1100 ? 'light' : 'dark' });
+  await app.open('#/sites', { mode: w === 1100 ? 'light' : 'dark' });
   const q = page.locator('main nav.lnav input[type="search"]');
   await expect(q).toHaveAttribute('placeholder', 'Найти список или сайт');
   const none = 'zz-nowhere-' + Date.now() + '.example';

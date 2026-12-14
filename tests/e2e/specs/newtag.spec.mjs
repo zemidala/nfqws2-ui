@@ -20,7 +20,7 @@ function freshSeen(page) {
 }
 
 for (const [w, hgt] of [[390, 844], [1366, 900]]) {
-  for (const variant of ['z', 'k', 'a', 'b', 'c']) {
+  for (const variant of ['z']) {
     for (const mode of ['dark', 'light']) {
       test(`метка «новое»: ${variant} ${mode} ${w}px`, async ({ app, page }) => {
         await page.setViewportSize({ width: w, height: hgt });

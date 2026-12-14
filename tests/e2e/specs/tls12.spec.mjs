@@ -14,7 +14,7 @@ for (const w of [390, 1366]) {
     await page.setViewportSize({ width: w, height: 900 });
     const sent = [];
     await app.mock((b) => { if (b.cmd === 'test_start' || b.cmd === 'multi_start') { sent.push(b); return { ok: true }; } });
-    await app.open('#/tests/pick', { variant: 'k' });
+    await app.open('#/tests/pick');
     const box = page.locator('#t-tls12');
     await expect(box).toBeVisible();
     await pickProto(page, 'HTTP (TCP 80)');

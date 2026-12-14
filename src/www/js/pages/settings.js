@@ -6,55 +6,17 @@
 
 async function viewSettings(main, r) {
   await Promise.all([loadCatalog(), loadConf()]);
-  const z = getLook().variant === 'z';
-  if (z && !r.arg) { zViewProfiles(main); return; }
-  const pane = r.arg || 'p' + (S.state.conf_profiles.find((p) => profIssues(p).some((x) => x.level === 'error'))?.index || 1);
+  if (!r.arg) { zViewProfiles(main); return; }
+  const pane = r.arg;
   const content = h('div', { class: 'stack' });
   const m = pane.match(/^p(\d+)$/);
-  if (m && z) {
-    main.append(content);
-    return viewProfile(content, Number(m[1]), r);
-  }
-  if (m) {
-    // «Профили»: слева список профилей, справа выбранный
-    const nav = h('nav', { class: 'nav lnav scrollable', 'aria-label': 'Профили' });
-    main.append(h('div', { class: 'vh' }, h('h1', { text: 'Профили' })), h('div', { class: 'split settings' }, nav, content));
-    drawSettingsNav(nav, pane);
-    return viewProfile(content, Number(m[1]), r);
-  }
-  // остальные страницы настроек открываются из меню или вкладок «Система»
   main.append(content);
-  const panes = { basic: paneBasic, base: paneBase, raw: paneRaw, backup: paneBackup, hist: paneHistory, look: paneLook, about: paneAbout, report: paneReport, readme: (c) => paneDoc(c, 'readme'), changelog: (c) => paneDoc(c, 'changelog') };
-  if (z) Object.assign(panes, { basic: zPaneBasic, base: zPaneBase, hist: (c, x) => zPaneRollback(c, x, 'edits'), backup: (c, x) => zPaneRollback(c, x, 'snaps') });
+  if (m) return viewProfile(content, Number(m[1]), r);
+  // остальные страницы настроек открываются из меню или вкладок «Система»
+  const panes = { basic: zPaneBasic, base: zPaneBase, raw: paneRaw, backup: (c, x) => zPaneRollback(c, x, 'snaps'), hist: (c, x) => zPaneRollback(c, x, 'edits'), look: paneLook, about: paneAbout, report: paneReport, readme: (c) => paneDoc(c, 'readme'), changelog: (c) => paneDoc(c, 'changelog') };
   await (panes[pane] || panes.basic)(content, r);
 }
 
-function drawSettingsNav(nav, current) {
-  const st = S.state;
-  const customs = st.conf_profiles.filter((p) => p.source?.source === 'NFQWS_ARGS_CUSTOM');
-  const item = (id, label, tail) => h('a', { href: '#/settings/' + id, class: id === current ? 'on' : null }, label, tail ? h('span', { class: 'tail' }, tail) : null);
-  let dragFrom = null;
-  nav.replaceChildren(
-    h('div', { class: 'nav-h', text: 'Профили — порядок проверки' }),
-    st.conf_profiles.map((p) => {
-      const iss = profIssues(p);
-      const lvl = worst(iss);
-      const isCustom = p.source?.source === 'NFQWS_ARGS_CUSTOM';
-      const off = p.state === 'off';
-      const a = item('p' + p.index, [h('span', { class: 'pn ' + (lvl === 'error' && !off ? 'err' : p.state), text: p.index }), h('span', { class: 'nm' + (off ? ' muted' : ''), text: profName(p), title: off ? 'Выключен' : null })],
-        [lvl === 'error' ? h('span', { class: 'errdot', title: 'Есть ошибки' }) : lvl === 'warning' ? h('span', { class: 'warndot', title: 'Есть предупреждения' }) : null, isCustom ? h('span', { class: 'grip', title: 'Перетащите, чтобы изменить порядок', text: '⋮⋮' }) : h('span', { title: 'Порядок задаёт скрипт запуска', text: '🔒︎' })]);
-      if (isCustom && customs.length > 1) {
-        a.draggable = true;
-        a.addEventListener('dragstart', () => { dragFrom = p.source.part; });
-        a.addEventListener('dragover', (e) => { e.preventDefault(); a.classList.add('drag-over'); });
-        a.addEventListener('dragleave', () => a.classList.remove('drag-over'));
-        a.addEventListener('drop', (e) => { e.preventDefault(); a.classList.remove('drag-over'); moveCustom(dragFrom, p.source.part); });
-      }
-      return a;
-    }),
-    h('button', { class: 'ni', type: 'button', onclick: addCustomProfile }, h('span', { class: 'pn pi' }, icon('plus')), h('span', { class: 'nm muted', text: 'Свой профиль' })),
-    h('button', { class: 'ni', type: 'button', onclick: pasteProfile }, h('span', { class: 'pn pi' }, icon('download')), h('span', { class: 'nm muted', text: 'Вставить чужой' })));
-}
 
 // Профиль одним куском для чата: подпись + параметры
 function shareProfile(index, args) {

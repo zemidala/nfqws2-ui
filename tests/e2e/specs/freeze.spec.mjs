@@ -35,7 +35,7 @@ for (const w of [390, 1366]) {
       st.nets = [net];
       net.in_conf = { profiles: [1], route: 1, why: '' };
     });
-    await app.open('#/tests/freeze', { variant: 'k' });
+    await app.open('#/tests/freeze');
     const row = page.locator('.frz-row').first();
     await expect(row).toContainText('Уже работает');
     await expect(row.locator('.btn', { hasText: 'Применить для сети' })).toHaveCount(0);
@@ -51,7 +51,7 @@ for (const w of [390, 1366]) {
       st.nets = [net];
       net.in_conf = { profiles: [1], route: null, why: 'IP 1.2.3.4 в исключениях (ipset_nc.list)' };
     });
-    await app.open('#/tests/freeze', { variant: 'a' });
+    await app.open('#/tests/freeze');
     const row = page.locator('.frz-row').first();
     await expect(row).toContainText('уже есть в профиле #1');
     await expect(row).toContainText('в исключениях');
@@ -77,7 +77,7 @@ for (const w of [390, 1366]) {
       if (body.cmd === 'safe_restart') return route.fulfill({ json: { ok: true, output: '' } });
       return route.fallback();
     });
-    await app.open('#/tests/freeze', { variant: 'k' });
+    await app.open('#/tests/freeze');
     const row = page.locator('.frz-row').first();
     await expect(row).toContainText('можно добавить в него');
     await expect(row.locator('.btn', { hasText: 'В профиль #1' })).toHaveCount(1);
@@ -92,7 +92,7 @@ for (const w of [390, 1366]) {
 }
 
 test('настоящий итог роутера отрисовывается и не пропадает', async ({ app, page }) => {
-  await app.open('#/tests/freeze', { variant: 'k' });
+  await app.open('#/tests/freeze');
   await expect(page.locator('.frz-row').first()).toBeVisible();
   await page.waitForTimeout(8000);   // страница перерисовывается по обновлению состояния — итог должен остаться
   await expect(page.locator('.frz-row').first()).toBeVisible();

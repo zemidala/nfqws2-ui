@@ -70,7 +70,7 @@ const open = async (app, page, st) => {
     return undefined;
   });
   await page.goto('about:blank');
-  await app.open('#/tests/auto', { variant: 'z' });
+  await app.open('#/tests/auto');
   await expect(page.locator('main .dg-vd')).toBeVisible();
 };
 const tile = (page, i) => page.locator('main .dg-k').nth(i);
@@ -155,7 +155,7 @@ test('Z, Автоподбор: идёт подбор, мониторинг вы�
   await expect(page.locator('main .dg-vd .dg-title')).toHaveText('Мониторинг выключен или пуст');
   await app.mock((b) => b.cmd === 'auto_get' ? WATCH : undefined);
   await page.goto('about:blank');
-  await app.open('#/tests/auto', { variant: 'k' });
+  await app.open('#/tests/auto');
   await expect(page.locator('main .panel').first()).toBeVisible();
   await expect(page.locator('main #au-on')).toHaveCount(1);
   await expect(page.locator('main .dg-vd, main .au-tbl')).toHaveCount(0);

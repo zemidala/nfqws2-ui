@@ -13,14 +13,12 @@ async function viewVoice(main, r) {
     h('span', { class: 'sm muted', text: 'Вставляйте как есть, каждая строка — отдельная стратегия (до 10). Они проверяются первыми, если голос режут и конфиг не помогает.' }), ownOut);
   const serverDet = h('details', { class: 'own-st', open: !!r.q.get('server') }, h('summary', {}, 'Сервер для проверки'), h('div', { class: 'row' }, serverIn),
     h('span', { class: 'sm muted', text: 'Голосовой сервер Discord, который отвечает без звонка. Можно вписать адрес из «Соединений устройства», записанных во время звонка.' }));
-  const z = getLook().variant === 'z';
   const box = h('div', { class: 'stack' });
   main.append(
     h('div', { class: 'vh' }, h('h1', { text: 'Голос Discord' })),
-    h('p', { class: 'muted dns-lead', text: z ? 'Для случая, когда в голосовом канале через 10–20 секунд пинг 5000 мс и отключение или висит «Подключение к RTC». Роутер проверит голос сам, без звонка, и, если нужно, подберёт настройку nfqws2.'
-      : 'Для случая, когда в голосовом канале через 10–20 секунд пинг 5000 мс и отключение или висит «Подключение к RTC». Обычно это провайдер режет голосовой поток. Роутер проверит голос сам, без звонка, и, если нужно, подберёт настройку nfqws2. Это эксперимент: проверяется начало голосового соединения, в звонке всё может быть иначе.' }),
-    z ? box : h('section', { class: 'panel' }, h('div', { class: 'panel-h' }, h('h2', { text: 'Проверка голоса' })), box, ownDet, serverDet),
-    z ? h('section', { class: 'panel' }, ownDet, serverDet) : null);
+    h('p', { class: 'muted dns-lead', text: 'Для случая, когда в голосовом канале через 10–20 секунд пинг 5000 мс и отключение или висит «Подключение к RTC». Роутер проверит голос сам, без звонка, и, если нужно, подберёт настройку nfqws2.' }),
+    box,
+    h('section', { class: 'panel' }, ownDet, serverDet));
 
   const fmtS = (ms) => String(Math.round(ms / 100) / 10).replace('.', ',');
   const passText = (x) => `проходит: ${x.secs} с, ${plural(x.got, 'ответ', 'ответа', 'ответов')}`;
@@ -219,17 +217,7 @@ async function viewVoice(main, r) {
 
   function draw(s) {
     const running = ['running', 'starting'].includes(s.state);
-    const x = best(s);
-    const runBlock = running ? [h('div', { class: 'row' }, h('span', { class: 'spin' }), h('b', { text: 'Проверяю голос Discord' }), h('span', { class: 'grow' }),
-      h('span', { class: 'sm muted num', text: s.total ? `${s.done} из ${s.total}` : 'запуск…' }), btn('Остановить', () => api('test_stop'), 'small danger', 'stop')),
-      s.total ? h('div', { class: 'progress', style: 'height:6px;border-radius:99px;background:var(--soft);overflow:hidden' }, h('i', { style: `display:block;height:100%;width:${Math.round(s.done / s.total * 100)}%;background:var(--accent)` })) : null,
-      h('p', { class: 'sm muted', text: `Сейчас: ${s.current || 'запуск'}. ${s.pick && ['pick', 'confirm', 'tcp'].includes(s.phase) ? 'Подбор занимает пару минут.' : 'Около 30 секунд.'}` })] : [];
-    if (z) { zDraw(s, running); return; }
-    const acts = running ? null : h('div', { class: 'vc-act' }, actList(s));
-    const pn = running ? null : profNoteText(s);
-    const profNote = pn ? h('p', { class: 'sm muted', text: pn }) : null;
-    morphKids(box, [...runBlock.map((el, i) => keyed(el, 'run' + i)), keyed(rows(s, running), 'rows'), keyed(running ? null : note(s), 'note'),
-      keyed(acts, 'acts'), keyed(profNote, 'prof'), keyed(running ? null : triedList(s), 'tried')].filter(Boolean));
+    zDraw(s, running);
   }
 
   async function ownStrategies() {

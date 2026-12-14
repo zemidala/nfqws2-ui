@@ -38,7 +38,7 @@ for (const [name, change, lvl, title, order] of STATES) for (const w of [1366, 3
   test(`состояние «${name}», ${w}`, async ({ app, page }) => {
     await page.setViewportSize({ width: w, height: 900 });
     await mock(page, change);
-    await app.open('#/tests/notify', { variant: 'z', mode: 'dark' });
+    await app.open('#/tests/notify', { mode: 'dark' });
     const vd = page.locator('main .dg-vd');
     await expect(vd.locator('.dg-title')).toHaveText(title);
     await expect(vd).toHaveClass(new RegExp('\\b' + lvl + '\\b'));
@@ -59,7 +59,7 @@ for (const [name, change, lvl, title, order] of STATES) for (const w of [1366, 3
 
 test('туннель и прокси появляются по выбору «Отправлять»', async ({ app, page }) => {
   await mock(page, () => {});
-  await app.open('#/tests/notify', { variant: 'z', mode: 'dark' });
+  await app.open('#/tests/notify', { mode: 'dark' });
   const line = (t) => page.locator('main .cf-line').filter({ has: page.locator(':scope > .cf-lbl', { hasText: new RegExp('^' + t + '$') }) });
   const iface = line('Интерфейс'), proxy = line('Прокси');
   await expect(iface).toBeHidden();

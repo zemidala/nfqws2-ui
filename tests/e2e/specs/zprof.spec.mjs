@@ -86,7 +86,7 @@ for (const mode of ['dark', 'light']) for (const [w, hgt] of SIZES) {
   test(`таблица профилей, ${mode}, ${w}`, async ({ app, page }) => {
     await page.setViewportSize({ width: w, height: hgt });
     await mock(page);
-    await app.open('#/settings', { variant: 'z', mode });
+    await app.open('#/settings', { mode });
     await expect(page.locator('main .pf-tbl tbody tr')).toHaveCount(SNAP.state.conf_profiles.length);
     await expect(page.locator('main .dg-vd')).toHaveClass(/\bwarn\b/);
     await expect(page.locator('main .dg-vd .dg-title')).toContainText('забирает #7');
@@ -102,7 +102,7 @@ for (const mode of ['dark', 'light']) for (const [w, hgt] of SIZES) {
   for (const n of [7, 18, 15]) test(`профиль #${n}, ${mode}, ${w}`, async ({ app, page }) => {
     await page.setViewportSize({ width: w, height: hgt });
     await mock(page);
-    await app.open('#/settings/p' + n, { variant: 'z', mode });
+    await app.open('#/settings/p' + n, { mode });
     await expect(page.locator('main .pf-head h1')).toHaveText(new RegExp('^#' + n + ' '));
     if (n === 15) {
       await expect(page.locator('main .dg-vd')).toHaveClass(/\binfo\b/);
@@ -126,7 +126,7 @@ for (const [w, hgt] of [[1697, 922], [1100, 800], [390, 844]]) test(`все пр
   await mock(page);
   const bad = [];
   for (let n = 1; n <= SNAP.state.conf_profiles.length; n++) {
-    await app.open('#/settings/p' + n, { variant: 'z', mode: 'dark' });
+    await app.open('#/settings/p' + n, { mode: 'dark' });
     await expect(page.locator('main .pf-head h1')).toHaveText(new RegExp('^#' + n + ' '));
     for (const s of [...await rows(page), ...await align(page), ...await auditLayout(page)]) bad.push(`#${n}: ${s}`);
   }
@@ -146,7 +146,7 @@ test('«Для кого»: другие профили списка и ошиб�
   });
   for (const [w, hgt] of [[1697, 922], [390, 844]]) {
     await page.setViewportSize({ width: w, height: hgt });
-    await app.open('#/settings/p1', { variant: 'z', mode: 'dark' });
+    await app.open('#/settings/p1', { mode: 'dark' });
     await expect(page.locator('main .pf-lists td.c-also')).toHaveText('ещё в #2');
     await expect(page.locator('main .pf-lists td.c-also a')).toHaveAttribute('href', '#/settings/p2');
     await expect(page.locator('main .pf-lists .hint.error')).toContainText('2 ошибки в списке');
@@ -154,13 +154,13 @@ test('«Для кого»: другие профили списка и ошиб�
     expect(await rows(page), 'элементы ряда одной высоты и на одном уровне').toEqual([]);
     expect(await auditLayout(page), 'раскладка').toEqual([]);
   }
-  await app.open('#/settings/p18', { variant: 'z', mode: 'dark' });
+  await app.open('#/settings/p18', { mode: 'dark' });
   await expect(page.locator('main .pf-lists td.c-also').first()).toHaveText('ещё в #16');
 });
 
 test('шаги #18 окрашены по смыслу параметров', async ({ app, page }) => {
   await mock(page);
-  await app.open('#/settings/p18', { variant: 'z', mode: 'dark' });
+  await app.open('#/settings/p18', { mode: 'dark' });
   const roles = await page.locator('main .pf-steps .param').evaluateAll((els) => els.map((e) => [e.querySelector('.k').textContent, e.dataset.role, getComputedStyle(e).borderTopColor]));
   const of = (k) => roles.find((r) => r[0] === k);
   expect(of('blob')[1]).toBe('fake');
@@ -174,7 +174,7 @@ test('перетаскивание своего профиля сохраняе�
   const saved = [];
   await page.setViewportSize({ width: 1366, height: 900 });
   await mock(page, saved);
-  await app.open('#/settings', { variant: 'z', mode: 'dark' });
+  await app.open('#/settings', { mode: 'dark' });
   const row = (n) => page.locator(`main .pf-tbl tr[data-key="p${n}"]`);
   await row(7).locator('.pf-grip').hover();
   await page.mouse.down();
@@ -192,7 +192,7 @@ test('перетаскивание своего профиля сохраняе�
 
 test('стрелки у своих профилей, замок у стандартных', async ({ app, page }) => {
   await mock(page);
-  await app.open('#/settings', { variant: 'z', mode: 'dark' });
+  await app.open('#/settings', { mode: 'dark' });
   await expect(page.locator('main .pf-tbl tr[data-key="p1"] .c-act .btn')).toHaveCount(2);
   await expect(page.locator('main .pf-tbl tr[data-key="p1"] .c-act .btn').first()).toBeDisabled();
   await expect(page.locator('main .pf-tbl tr[data-key="p18"] .pf-grip.lock')).toHaveCount(1);

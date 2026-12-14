@@ -26,7 +26,7 @@ const fractions = () => {
 };
 
 // K is the default style, Z the brand one: both
-for (const variant of ['z', 'k']) for (const w of [390, 1366]) {
+for (const variant of ['z']) for (const w of [390, 1366]) {
   test(`без размытия, ${w} px, стиль ${variant}`, async ({ app, page }) => {
     test.setTimeout(300_000);
     await page.setViewportSize({ width: w, height: 900 });
@@ -40,7 +40,7 @@ for (const variant of ['z', 'k']) for (const w of [390, 1366]) {
   });
 }
 
-for (const variant of ['z', 'k']) test(`текст в полях по центру, 1366 px, стиль ${variant}`, async ({ app, page }) => {
+for (const variant of ['z']) test(`текст в полях по центру, 1366 px, стиль ${variant}`, async ({ app, page }) => {
   test.setTimeout(900_000);
   await page.setViewportSize({ width: 1366, height: 900 });
   const bad = [];

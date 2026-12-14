@@ -103,7 +103,7 @@ test('Z, обзор: только плитки, без переключател�
   const st = monState(await app.api('state'));
   await app.mock((b) => b.cmd === 'state' ? st : undefined);
   for (const overview of ['brief', 'groups', 'masonry', 'panel']) {
-    await app.open('#/', { variant: 'z', overview });
+    await app.open('#/', { overview });
     await expect(page.locator('main .ov-tiles > .zv-top'), overview).toBeVisible();
     await expect(page.getByRole('radiogroup', { name: 'Вид обзора' })).toHaveCount(0);
     await expect(page.locator('main .ov-brief, main .ov-groups, main .ov-masonry, main .ov-panel')).toHaveCount(0);
@@ -120,7 +120,7 @@ test('Z, обзор: окно сужают и расширяют — графи�
 test('Z, мониторинг: графики в плитках и шкала по проверке, окно сужают и расширяют', async ({ app, page }) => {
   await page.setViewportSize({ width: 1366, height: 900 });
   await app.mock((b) => b.cmd === 'monitor_get' ? monGet() : b.cmd === 'monitor_set' ? { ok: true } : undefined);
-  await app.open('#/tests/monitor', { variant: 'z', monChart: 'ticks' });
+  await app.open('#/tests/monitor', { monChart: 'ticks' });
   const k = page.locator('main .dg-k');
   await expect(k).toHaveCount(4);
   for (const i of [0, 1, 2]) {

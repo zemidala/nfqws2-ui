@@ -38,7 +38,7 @@ for (const [w, hgt] of [[390, 844], [1366, 900]]) {
     await page.setViewportSize({ width: w, height: hgt });
     let st = {};
     await app.mock((b) => b.cmd === 'conns_get' ? st : b.cmd === 'conns_devices' ? DEV : undefined);
-    await app.open('#/tests/conns', { variant: 'z' });
+    await app.open('#/tests/conns');
     const vd = page.locator('main .dg-vd');
     await expect(page.locator('main .zy-box .zf-form .conn-form')).toBeVisible();
     await expect(vd.locator('.dg-title')).toHaveText('Запись ещё не запускалась');
@@ -122,7 +122,7 @@ for (const [w, hgt] of [[390, 844], [1366, 900]]) {
 
 test('K: соединения — прежний вид', async ({ app, page }) => {
   await app.mock((b) => b.cmd === 'conns_get' ? BAD : b.cmd === 'conns_devices' ? DEV : undefined);
-  await app.open('#/tests/conns', { variant: 'k' });
+  await app.open('#/tests/conns');
   await expect(page.locator('main .conn-tab')).toHaveCount(4);
   await expect(page.locator('main .notice.bad', { hasText: 'UDP без ответа' })).toBeVisible();
   await expect(page.locator('main .conn-b tbody tr')).toHaveCount(8);

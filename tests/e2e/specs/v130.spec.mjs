@@ -9,7 +9,7 @@ for (const w of [390, 1366]) {
     await page.setViewportSize({ width: w, height: 900 });
     const sent = [];
     await app.mock((b) => { if (b.cmd === 'monitor_set') { sent.push(b.interval); return { ok: true }; } });
-    await app.open('#/tests/monitor', { variant: 'k' });
+    await app.open('#/tests/monitor');
     const sel = page.locator('main .dd-btn[aria-label="Как часто"]');
     await sel.click();
     await page.locator('.dd-pop').getByRole('option', { name: 'свой…' }).click();
@@ -30,7 +30,7 @@ for (const w of [390, 1366]) {
 test('«Чужой конфиг»: галочка своего конфига стоит, снятая — уходит mine: false', async ({ app, page }) => {
   let sent = null;
   await app.mock((b) => { if (b.cmd === 'cfg_start') { sent = b; return { ok: true }; } });
-  await app.open('#/tests/configs', { variant: 'k' });
+  await app.open('#/tests/configs');
   const mine = page.locator('#cfg-mine');
   await expect(mine).toBeChecked();
   await page.getByRole('button', { name: 'Текстом' }).click();
@@ -61,9 +61,9 @@ test('«Оформление» → без предупреждений: в «К�
     lint.issues = [err, warn, ...(lint.issues || [])];
     return route.fulfill({ response: res, json: j });
   });
-  await app.open('#/settings/raw', { variant: 'k' });
+  await app.open('#/settings/raw');
   await expect(page.locator('.iss-item', { hasText: 'проверочное предупреждение e2e' })).toBeVisible();
-  await app.open('#/settings/look', { variant: 'k' });
+  await app.open('#/settings/look');
   await page.locator('label.chk', { hasText: 'Предупреждения в «Конфиге целиком»' }).locator('input').uncheck();
   await app.page.goto(app.page.url().replace(/#.*/, '#/settings/raw'));
   await expect(page.locator('.iss-item', { hasText: 'проверочная ошибка e2e' })).toBeVisible();

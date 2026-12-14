@@ -63,7 +63,7 @@ async function rowsEven(page) {
 for (const [w, hh] of SIZES) for (const mode of ['dark', 'light']) {
   test(`Основное, ${mode}, ${w}`, async ({ app, page }) => {
     await page.setViewportSize({ width: w, height: hh });
-    await app.open('#/settings/basic', { variant: 'z', mode });
+    await app.open('#/settings/basic', { mode });
     await expect(page.locator('main .st-page h1')).toHaveText('Основное');
     await expect(page.locator('main .dg-vd')).toHaveCount(1);
     await expect(page.locator('main .dg-kpi .dg-k')).toHaveCount(4);
@@ -83,7 +83,7 @@ for (const [w, hh] of SIZES) for (const mode of ['dark', 'light']) {
 for (const [w, hh] of SIZES) for (const mode of ['dark', 'light']) {
   test(`Параметры запуска, ${mode}, ${w}`, async ({ app, page }) => {
     await page.setViewportSize({ width: w, height: hh });
-    await app.open('#/settings/base', { variant: 'z', mode });
+    await app.open('#/settings/base', { mode });
     await expect(page.locator('main .st-page h1')).toHaveText('Параметры запуска');
     await expect(page.locator('main .dg-vd.ok .dg-title')).toHaveText('Скрипты и блобы на месте');
     await expect(page.locator('main .zy-box .zy-h h2').first()).toContainText('Lua-скрипты');
@@ -106,7 +106,7 @@ for (const [w, hh] of SIZES) for (const mode of ['dark', 'light']) {
 for (const [w, hh] of SIZES) for (const mode of ['dark', 'light']) {
   test(`Конфиг целиком, ${mode}, ${w}`, async ({ app, page }) => {
     await page.setViewportSize({ width: w, height: hh });
-    await app.open('#/settings/raw', { variant: 'z', mode });
+    await app.open('#/settings/raw', { mode });
     await expect(page.locator('main .st-page h1')).toHaveText('Конфиг целиком');
     await expect(page.locator('main .dg-vd')).toHaveCount(1);
     await expect(page.locator('main .st-raw .zy-box .zy-h h2.st-cfg-path')).toHaveCount(1);
@@ -134,7 +134,7 @@ for (const [w, hh] of SIZES) for (const mode of ['dark', 'light']) {
 for (const [w, hh] of SIZES) for (const mode of ['dark', 'light']) {
   test(`Откат и копии, ${mode}, ${w}`, async ({ app, page }) => {
     await page.setViewportSize({ width: w, height: hh });
-    await app.open('#/settings/hist', { variant: 'z', mode });
+    await app.open('#/settings/hist', { mode });
     await expect(page.locator('main .st-page h1')).toHaveText('Откат и копии');
     await expect(page.locator('main .st-way')).toHaveCount(4);
     await expect(page.locator('main .st-tabs [role=tab][aria-selected=true]')).toContainText('Правки');
@@ -166,7 +166,7 @@ for (const [w, hh] of SIZES) for (const mode of ['dark', 'light']) {
 }
 
 test('Откат и копии: старый адрес копий открывает снимки, меню без «Истории изменений»', async ({ app, page }) => {
-  await app.open('#/settings/backup', { variant: 'z' });
+  await app.open('#/settings/backup');
   await expect(page.locator('main .st-tabs [role=tab][aria-selected=true]')).toContainText('Снимки');
   await expect(page.locator('.zn-row .nm', { hasText: 'История изменений' })).toHaveCount(0);
   await expect(page.locator('.zn-row.on .nm')).toHaveText('Откат и копии');
@@ -192,7 +192,7 @@ test.afterEach(async ({ page }) => { await page.unrouteAll({ behavior: 'ignoreEr
 for (const [w, hh] of SIZES) for (const mode of ['dark', 'light']) {
   test(`Журнал, ${mode}, ${w}`, async ({ app, page }) => {
     await page.setViewportSize({ width: w, height: hh });
-    await app.open('#/log', { variant: 'z', mode });
+    await app.open('#/log', { mode });
     await expect(page.locator('main .st-page h1')).toHaveText('Журнал');
     await expect(page.locator('main .dg-vd')).toHaveCount(1);
     await expect(page.locator('main .dg-kpi .dg-k')).toHaveCount(4);
@@ -203,7 +203,7 @@ for (const [w, hh] of SIZES) for (const mode of ['dark', 'light']) {
   test(`Журнал с отладкой, ${mode}, ${w}`, async ({ app, page }) => {
     await page.setViewportSize({ width: w, height: hh });
     await mockLog(page, { debug: true });
-    await app.open('#/log', { variant: 'z', mode });
+    await app.open('#/log', { mode });
     await expect(page.locator('main .dg-vd.warn .dg-title')).toHaveText('Отладочный журнал включён');
     await expect(page.locator('main .dg-vd .btn', { hasText: 'Выключить' })).toHaveCount(1);
     await expect(page.locator('main pre.st-log')).toHaveCount(2);
@@ -217,7 +217,7 @@ for (const [w, hh] of SIZES) for (const mode of ['dark', 'light']) {
 for (const [w, hh] of SIZES) for (const mode of ['dark', 'light']) {
   test(`Отчёт для помощи, ${mode}, ${w}`, async ({ app, page }) => {
     await page.setViewportSize({ width: w, height: hh });
-    await app.open('#/settings/report', { variant: 'z', mode });
+    await app.open('#/settings/report', { mode });
     await expect(page.locator('main .st-page h1')).toHaveText('Отчёт для помощи');
     await expect(page.locator('main .dg-vd.info')).toHaveCount(1);
     await expect(page.locator('main .st-links a')).toHaveCount(2);
@@ -237,9 +237,10 @@ for (const [w, hh] of SIZES) for (const mode of ['dark', 'light']) {
 for (const [w, hh] of SIZES) for (const mode of ['dark', 'light']) {
   test(`Оформление, ${mode}, ${w}`, async ({ app, page }) => {
     await page.setViewportSize({ width: w, height: hh });
-    await app.open('#/settings/look', { variant: 'z', mode });
+    await app.open('#/settings/look', { mode });
     await expect(page.locator('main .st-page h1')).toHaveText('Оформление');
-    await expect(page.locator('main .st-looks input[name=look]:checked')).toHaveValue('z');
+    await expect(page.locator('main input[name=look]')).toHaveCount(0);
+    await expect(page.locator('main [role=radiogroup][aria-label="Тема"] [role=radio][aria-checked=true]')).toHaveText(mode === 'dark' ? 'Тёмная' : 'Светлая');
     await expect(page.locator('main .st-sw')).toHaveCount(5);
     expect(await wide(page)).toBe(0);
     expect(await audit(page)).toEqual([]);
@@ -252,7 +253,7 @@ for (const [w, hh] of SIZES) for (const mode of ['dark', 'light']) {
   });
   test(`Оформление с закреплёнными, ${mode}, ${w}`, async ({ app, page }) => {
     await page.setViewportSize({ width: w, height: hh });
-    await app.open('#/settings/look', { variant: 'z', mode, pins: ['log', 'diag', 'raw'] });
+    await app.open('#/settings/look', { mode, pins: ['log', 'diag', 'raw'] });
     const box = page.locator('main .zy-box', { has: page.locator('h2', { hasText: 'Закреплённые в меню' }) });
     await expect(box.locator('tr')).toHaveCount(3);
     expect(await audit(page)).toEqual([]);
@@ -273,7 +274,7 @@ for (const [w, hh] of SIZES) for (const mode of ['dark', 'light']) for (const up
       if (j.ui) j.ui.update = { ...(j.ui.update || {}), available: true, latest: '9.9.0', can_update: true, checked: j.now };
       return route.fulfill({ response: r, json: j });
     });
-    await app.open('#/settings/about', { variant: 'z', mode });
+    await app.open('#/settings/about', { mode });
     await expect(page.locator('main .st-page h1')).toHaveText('О программе');
     await expect(page.locator('main .dg-kpi .dg-k')).toHaveCount(4);
     await expect(page.locator('main .st-links a')).toHaveCount(6);
@@ -284,7 +285,7 @@ for (const [w, hh] of SIZES) for (const mode of ['dark', 'light']) for (const up
   });
 }
 
-for (const [w, hh] of SIZES) for (const mode of ['dark', 'light']) for (const variant of ['z', 'k']) {
+for (const [w, hh] of SIZES) for (const mode of ['dark', 'light']) for (const variant of ['z']) {
   test(`Скрытые замечания, ${variant}, ${mode}, ${w}`, async ({ app, page }) => {
     await page.setViewportSize({ width: w, height: hh });
     const msg = (n) => `Профиль #${n}: fake маскируется только через tcp_ts — это действует на устройствах с временными метками TCP. В Windows они по умолчанию выключены: там такой шаг не сработает, хотя подбор с роутера показывает, что сайт открывается. Включить в Windows — командная строка от имени администратора: netsh int…`;
@@ -320,33 +321,8 @@ for (const [w, hh] of SIZES) for (const mode of ['dark', 'light']) for (const va
 test('Журнал на Keenetic: системный журнал в прошивке', async ({ app, page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await mockLog(page, { keenetic: true });
-  await app.open('#/log', { variant: 'z' });
+  await app.open('#/log');
   await expect(page.locator('main .dg-k').first()).toContainText('в прошивке');
   await expect(page.locator('main .zy-box').first()).toContainText('раздел «Диагностика»');
   expect(await audit(page)).toEqual([]);
-});
-
-test('стиль K не изменился', async ({ app, page }) => {
-  await app.open('#/settings/basic');
-  await expect(page.locator('main .st-page')).toHaveCount(0);
-  await expect(page.locator('main #f-mode')).toHaveCount(1);
-  await page.goto('about:blank');
-  await app.open('#/settings/base');
-  await expect(page.locator('main .st-page')).toHaveCount(0);
-  await expect(page.locator('main .base-add')).toHaveCount(1);
-  await page.goto('about:blank');
-  await app.open('#/settings/raw');
-  await expect(page.locator('main .st-page')).toHaveCount(0);
-  await expect(page.locator('main .cfg .cfg-tools .btn', { hasText: 'Сохранить' })).toHaveCount(1);
-  await expect(page.locator('main .cfg .outline')).toHaveCount(1);
-  await page.goto('about:blank');
-  await app.open('#/log');
-  await expect(page.locator('main .st-page')).toHaveCount(0);
-  await expect(page.locator('main .panel h2', { hasText: 'Трафик в очередь nfqws2' })).toHaveCount(1);
-  for (const [hash, sel] of [['#/settings/look', 'main .panel fieldset.looks'], ['#/settings/about', 'main .about-brand'], ['#/settings/report', 'main #rep-hide'], ['#/settings/hist', 'main .panel']]) {
-    await page.goto('about:blank');
-    await app.open(hash);
-    await expect(page.locator('main .st-page')).toHaveCount(0);
-    await expect(page.locator(sel).first()).toBeVisible();
-  }
 });

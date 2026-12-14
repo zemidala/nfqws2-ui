@@ -60,7 +60,7 @@ for (const [w, hgt] of [[390, 844], [1366, 900]]) {
     await page.setViewportSize({ width: w, height: hgt });
     let st = ST.idle;
     await app.mock((b) => b.cmd === 'freeze_get' ? st : undefined);
-    await app.open('#/tests/freeze', { variant: 'z' });
+    await app.open('#/tests/freeze');
     const vd = page.locator('main .dg-vd');
     await expect(vd.locator('.dg-title')).toHaveText('Проба ещё не запускалась');
     await expect(page.locator('main .zf-form .btn', { hasText: 'Запустить пробу' })).toBeEnabled();
@@ -122,7 +122,7 @@ for (const [w, hgt] of [[390, 844], [1366, 900]]) {
 
 test('K: обрыв на 16 КБ — прежний вид', async ({ app, page }) => {
   await app.mock((b) => b.cmd === 'freeze_get' ? ST.router : undefined);
-  await app.open('#/tests/freeze', { variant: 'k' });
+  await app.open('#/tests/freeze');
   await expect(page.locator('main .frz-row')).toHaveCount(ROUTER.length);
   await expect(page.locator('main .notice', { hasText: 'Обрыв есть' })).toBeVisible();
   await expect(page.locator('main .dg-vd, main .dg-k, main .zf-form')).toHaveCount(0);

@@ -22,7 +22,7 @@ for (const w of [390, 1366]) {
       if (b.cmd === 'dnsx_get') return DNSX;
       if (b.cmd === 'dns_start') { sent = b; return { ...DNS, running: false }; }
     });
-    await app.open('#/tests/dns', { variant: 'k' });
+    await app.open('#/tests/dns');
     const field = page.getByRole('textbox', { name: 'Свои DNS-серверы' });
     await expect(field).toHaveValue('203.0.113.53, dns.example.org');
     const names = await page.locator('.dnsx-tbl tbody tr:not(.own):not(.sep) td.nm').allTextContents();

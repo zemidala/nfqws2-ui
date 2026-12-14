@@ -1,6 +1,6 @@
 import { test, expect } from '../fixtures.mjs';
 
-for (const variant of ['z', 'k', 'a', 'b', 'c']) {
+for (const variant of ['z']) {
   for (const hash of ['#/settings/basic', '#/settings/raw', '#/tests/community']) {
     test(`свёрнутое меню: всплывающий список поверх страницы — ${variant}, ${hash}`, async ({ app, page }) => {
       await page.setViewportSize({ width: 1366, height: 900 });

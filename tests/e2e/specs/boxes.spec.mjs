@@ -54,7 +54,7 @@ const audit = ({ expl, zd }) => {
   return out;
 };
 
-for (const width of [1366, 390]) for (const variant of ['z', 'k', 'a', 'b', 'c']) {
+for (const width of [1366, 390]) for (const variant of ['z']) {
   test(`коробки и пояснения по своду: стиль ${variant}, ${width} px`, async ({ app, page }) => {
     test.setTimeout(600_000);
     await page.setViewportSize({ width, height: 900 });
@@ -63,7 +63,7 @@ for (const width of [1366, 390]) for (const variant of ['z', 'k', 'a', 'b', 'c']
       await app.open(hash, { variant, mode: 'dark' });
       await page.waitForFunction(() => S.shownHash === location.hash, null, { timeout: 30_000 });
       await page.waitForTimeout(800);
-      for (const x of await page.evaluate(audit, { expl: EXPL, zd: variant === 'z' })) bad.push(`${hash} ${x}`);
+      for (const x of await page.evaluate(audit, { expl: EXPL, zd: true })) bad.push(`${hash} ${x}`);
     }
     expect([...new Set(bad)]).toEqual([]);
   });

@@ -64,7 +64,7 @@ test('снимок для Wiki', async ({ app, page }) => {
   test.skip(!process.env.PW_WIKISHOT, 'только по требованию (PW_WIKISHOT=1)');
   await page.setViewportSize({ width: 1366, height: 1000 });
   await app.mock((b) => b.cmd === 'conns_get' ? DATA : b.cmd === 'conns_devices' ? { items: [{ ip: '192.168.1.50', name: 'phone', flows: 12 }] } : undefined);
-  await app.open('#/tests/conns', { variant: 'k', mode: 'light' });
+  await app.open('#/tests/conns', { mode: 'light' });
   await page.locator('.conn-b tbody tr').first().waitFor();
   await page.waitForTimeout(500);
   await page.evaluate(() => scrollTo(0, 0));

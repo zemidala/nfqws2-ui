@@ -40,7 +40,7 @@ const RAIL_PAGES = ['diag', 'frz', 'dns', 'conns', 'voice', 'yt', 'cfg', 'pick',
 // main comes empty for every page (route): the rail is put together anew, its blocks (SIDE.*) move over as they are
 function railTarget(main, page) {
   main.classList.toggle('formy', RAIL_PAGES.includes(page));   // строки форм на широком экране — подсказки справа от поля
-  const rail = getLook().variant === 'z' ? [...RAIL_PAGES.filter((p) => p !== 'hist'), 'log'] : RAIL_PAGES;
+  const rail = [...RAIL_PAGES.filter((p) => p !== 'hist'), 'log'];
   if (!isWide() || overviewCol() || !rail.includes(page)) return main;
   sideBlocks(false);
   const col = h('div', { class: 'mcol' });
@@ -102,21 +102,6 @@ function chWords(items) {
     : h('span', {}, h('b', { class: 'bad', text: plural(runs.length, 'сбой', 'сбоя', 'сбоев') }), h('span', { class: 'muted', text: ' · последний ' + (items[runs.at(-1).end]?.when || '') }));
   return h('div', { class: 'ch-words' }, text, h('div', { class: 'ch-blocks' }, chBuckets(items, Math.ceil(items.length / 12)).map((x) => h('i', { class: chKind(x), title: x?.tip || null }))));
 }
-// the column's recent checks: response time in ms, 0 — failed (a server before 1.27 sends true/false)
-// The same look as chosen on «Мониторинг», in a short row (the column on the right, the tile on «Обзор»)
-function uptimeBar(recent) {
-  const all = recent.map((v) => ({ ok: !!v, ms: v === true ? 1 : Number(v) || 0 }));
-  const items = all.slice(-16);   // 16 × (4 + 4) px fits the row
-  const k = monChart();
-  if (k === 'cols') return chCols(items, 'mini');
-  // hours: the last 10 pairs of checks (an hour each at the usual 30 min) as 8 px squares
-  if (k === 'hours') return h('div', { class: 'ch-hmini' }, chBuckets(all.slice(-20), 2).map((x) => h('i', { class: chKind(x) })));
-  if (k === 'words') {
-    const bad = all.filter((x) => !x.ok).length;
-    return h('span', { class: 'ch-wmini ' + (bad ? 'bad' : 'ok'), text: !bad ? 'без сбоев' : all.at(-1) && !all.at(-1).ok ? 'не открывается' : plural(bad, 'сбой', 'сбоя', 'сбоев') });
-  }
-  return chTicks(items, 'mini');
-}
 
 const ZMON_N = 24;
 const fmtSpan = (s) => {
@@ -165,16 +150,7 @@ function renderSideMonitor(el) {
   const m = S.state.monitor;
   if (!m || !m.sites.length) { el.hidden = true; return; }
   el.hidden = false;
-  if (getLook().variant === 'z') return renderZMonitor(el, m);
-  el.classList.remove('zmon');
-  if (el._zrows) { zmonFit.unobserve(el._zrows); el._zrows = null; }
-  const okN = m.sites.filter((x) => x.last && x.last[1]).length;
-  el.replaceChildren(
-    h('div', { class: 'blk-h' }, h('h2', { text: 'Мониторинг' }), linkBtn('#/tests/monitor')),
-    h('p', { class: 'sm' }, h('span', { class: okN === m.sites.length ? 'status-ok' : 'status-bad', text: `${okN} из ${m.sites.length} открываются` }),
-      m.last ? h('span', { class: 'muted', text: ' · ' + fmtAgo(S.state.now - m.last) }) : null, m.enabled ? null : h('span', { class: 'muted', text: ' · выключен' })),
-    h('div', { class: 'mon-mini' }, m.sites.map((s) => h('button', { type: 'button', class: 'mon-row', onclick: () => checkHost(s.host), title: 'Проверить сейчас (повторный клик — свернуть)' },
-      levelIcon(!s.last ? 'info' : s.last[1] ? 'ok' : 'error'), h('span', { class: 'ellipsis mono sm', text: s.host }), uptimeBar(s.recent)))));
+  renderZMonitor(el, m);
 }
 
 // Z: three gauges of the router under the head of «Сервис». Load average has no fixed top, a full bar means one task per core
@@ -191,11 +167,10 @@ function svcGauges(l) {
 function renderSideService(el) {
   const st = S.state;
   const need = restartNeed(st);
-  const z = getLook().variant === 'z';
   const [stCls, stText] = svcState(st);
   el.replaceChildren(
-    h('div', { class: 'blk-h' }, h('h2', { text: 'Сервис' }), z ? h('span', { class: 'pill ' + stCls, text: stText.toLowerCase() }) : null),
-    z ? svcGauges(st.load) : h('div', { class: 'svc' }, h('div', { class: 'svc-state ' + stCls }, h('span', { class: 'dot' }), stText)),
+    h('div', { class: 'blk-h' }, h('h2', { text: 'Сервис' }), h('span', { class: 'pill ' + stCls, text: stText.toLowerCase() })),
+    svcGauges(st.load),
     // restart / stop live in the top bar; here only where the bar has none of them — «Вкладки» on a wide screen
     layout() !== 'tabs' || !isWide() ? null : h('div', { class: 'svc-buttons' },
       st.running
@@ -676,108 +651,18 @@ function actionsBlock(res) {
   return box;
 }
 
-// Виды страницы «Обзор»: одни и те же блоки, разложенные по-разному. Выбор хранится вместе с оформлением.
-const OVERVIEWS = [['brief', 'Кратко'], ['groups', 'Группы'], ['tiles', 'Плитки'], ['masonry', 'Кладка'], ['panel', 'Панель']];
 
 async function viewOverview(main, r) {
   sideBlocks();
-  const look = getLook();
-  const z = look.variant === 'z';
-  const view = z ? 'tiles' : OVERVIEWS.some(([v]) => v === look.overview) ? look.overview : simple() ? 'brief' : look.variant === 'z' ? 'tiles' : isKLike(look.variant) ? 'masonry' : 'groups';   // в стиле K — отдельные карточки, как «Системный монитор»
   const B = { svc: SIDE.service, check: S.check.el, prob: SIDE.problems, mon: SIDE.monitor, backup: SIDE.backup, traffic: SIDE.traffic, ...overviewExtra() };
-  const grp = (title, ...blocks) => h('div', { class: 'ogrp' }, h('h3', { text: title }), ...blocks);
-  const body = {
-    // главное сверху (всё ли работает, «сайт не открывается?»), остальное — свёрнутыми строками с итогом
-    brief: () => overviewBrief(B),
-    // три колонки по смыслу, внутри группы блоки соприкасаются
-    groups: () => h('div', { class: 'ov ov-groups' }, grp('Сейчас', B.svc, B.check, B.prob, B.mon, B.traffic), grp('Настроено', B.profs, B.lists, B.backup), grp('Недавно', B.picks, B.changes, B.ver)),
-    // ряд плиток с главными цифрами, ниже слева главное, справа недавнее
-    tiles: () => h('div', { class: 'ov ov-tiles' }, overviewTiles(),
-      h('div', { class: 'ov-cols' }, h('div', { class: 'stack' }, B.check, look.variant === 'z' ? [B.mon, B.profs] : h('div', { class: 'ov-pair' }, B.mon, B.profs)), h('div', { class: 'stack' }, B.prob, B.picks, B.changes, B.lists, B.traffic, B.ver))),
-    // отдельные карточки, плотно уложенные в колонки
-    masonry: () => h('div', { class: 'ov ov-masonry' }, B.svc, B.check, B.prob, B.mon, B.profs, B.lists, B.picks, B.changes, B.backup, B.traffic, B.ver),
-    // одна панель, поделённая линиями на ячейки
-    panel: () => h('div', { class: 'ov ov-panel' }, B.svc, B.check, B.prob, B.mon, B.profs, h('div', { class: 'ocell' }, B.lists, B.backup, B.traffic), B.picks, B.changes, B.ver),
-  }[view]();
-  main.append(
-    h('div', { class: 'vh' }, h('h1', { text: 'Обзор' }), z ? null : [h('span', { class: 'grow' }),
-      h('div', { class: 'seg', role: 'radiogroup', 'aria-label': 'Вид обзора' }, OVERVIEWS.map(([v, t]) =>
-        h('button', { type: 'button', role: 'radio', 'aria-checked': String(v === view), class: v === view ? 'on' : '', text: t, onclick: () => { setLook({ overview: v }); route(); } })))]),
-    body);
+  const body = h('div', { class: 'ov ov-tiles' }, zOverviewTop(),
+    h('div', { class: 'ov-cols' }, h('div', { class: 'stack' }, B.check, B.mon, B.profs), h('div', { class: 'stack' }, B.prob, B.picks, B.changes, B.lists, B.traffic, B.ver)));
+  main.append(h('div', { class: 'vh' }, h('h1', { text: 'Обзор' })), body);
   updateSide();
   if (r.q.get('q')) S.check.run(r.q.get('q'));
 }
 
-// «Кратко»: строка «всё ли работает», поле проверки сайта и свёрнутые подробности.
-// Что раскрыто, запоминается в браузере; при остановке или замечаниях нужный блок раскрыт сам.
-function overviewBrief(B) {
-  const st = S.state;
-  const KEY = 'nfqws-ui-ov-open';
-  let open = [];
-  try { open = JSON.parse(localStorage.getItem(KEY)) || []; } catch { /* нет хранилища */ }
-  const m = st.monitor?.sites || [];
-  const okN = m.filter((x) => x.last && x.last[1]).length;
-  const problems = visibleProblems().filter((x) => x.level !== 'info');
-  const profs = st.conf_profiles;
-  const bad = profs.filter((p) => worst(profIssues(p)) === 'error' || profShadowed(p)).length;
-  const used = st.lists.filter((l) => l.used.length);
-  const [lvl, title] = !st.running ? ['bad', 'nfqws2 остановлен'] : problems.length ? ['warn', 'Есть замечания']
-    : m.length && okN < m.length ? ['warn', 'Не все сайты открываются'] : ['ok', 'Всё работает'];
-  const facts = [st.running && st.process?.started ? 'nfqws2 запущен ' + fmtAgo(st.now - st.process.started) : null,
-    m.length ? `${okN} из ${m.length} сайтов открываются` : null,
-    problems.length ? plural(problems.length, 'замечание', 'замечания', 'замечаний') + ' к конфигу и спискам' : 'замечаний к конфигу нет'].filter(Boolean);
-  const HREF = { svc: null, prob: null, mon: PAGES.mon[0], profs: PAGES.prof[0], lists: PAGES.lists[0], picks: PAGES.phist[0], changes: PAGES.hist[0], backup: PAGES.backup[0], more: PAGES.about[0] };
-  const fold = (id, label, summary, block, force) => {
-    const d = h('details', { class: 'ofold', open: force || open.includes(id) }, h('summary', {}, h('b', { text: label }), h('span', { class: 'sm faint ellipsis' }, summary),
-      HREF[id] ? linkBtn(HREF[id], 'Открыть', { onclick: (e) => e.stopPropagation() }) : null), block);
-    d.addEventListener('toggle', () => {
-      // раскрытое самим интерфейсом (остановка, замечания, упавший сайт) не запоминаем — иначе останется раскрытым навсегда
-      if (force && d.open) return;
-      open = d.open ? [...new Set([...open, id])] : open.filter((x) => x !== id);
-      try { localStorage.setItem(KEY, JSON.stringify(open)); } catch { /* нет хранилища */ }
-    });
-    return d;
-  };
-  const picksSum = h('span', {});
-  const changesSum = h('span', {});
-  B.picksReq?.then((r) => { const x = r.items?.[0]; picksSum.textContent = x ? `${x.host} · ${fmtDate(x.ts)}` : 'ещё не запускался'; }).catch(() => {});
-  B.changesReq?.then((r) => { const x = r.items?.[0]; changesSum.textContent = x ? `${x.note || x.file} · ${fmtDate(x.ts)}` : 'не было'; }).catch(() => {});
-  const folds = [
-    problems.length ? fold('prob', 'Замечания', plural(problems.length, 'замечание', 'замечания', 'замечаний'), B.prob, true) : null,
-    fold('svc', 'Сервис', [st.version && 'nfqws2 v' + st.version, st.running ? 'работает' : 'остановлен'].filter(Boolean).join(' · '), B.svc, !st.running),
-    m.length ? fold('mon', 'Мониторинг', `${okN} из ${m.length}` + (st.monitor.last ? ' · ' + fmtAgo(st.now - st.monitor.last) : ''), B.mon, okN < m.length) : null,
-    fold('profs', 'Профили', `${profs.length} · ` + (bad ? `${bad} с проблемами` : 'все в порядке'), B.profs),
-    fold('lists', 'Списки', `${used.length} из ${st.lists.length} используются · ${fmtNum(used.reduce((a, l) => a + l.entries, 0))} записей`, B.lists),
-    fold('picks', 'Последние подборы', picksSum, B.picks),
-    fold('changes', 'Последние изменения', changesSum, B.changes),
-    fold('backup', 'Резервные копии', st.snap?.count ? `${st.snap.count} · последняя ` + fmtAgo(st.now - st.snap.last) : 'снимков нет', B.backup),
-    fold('more', 'Трафик и версии', `nfqws2-ui v${st.ui?.version || '?'}` + (st.ui?.update?.available ? ` · есть ${st.ui.update.latest}` : ''), h('div', {}, B.traffic, B.ver)),
-  ].filter(Boolean);
-  return h('div', { class: 'ov ov-brief' },
-    h('section', { class: 'blk ov-state ' + lvl }, h('span', { class: 'big' }, h('span', { class: 'dot' }), title), h('span', { class: 'sm muted', text: facts.join(' · ') })),
-    h('section', { class: 'blk ov-ask' }, h('h2', { text: 'Сайт не открывается?' }), B.check),
-    h('div', { class: 'blk ov-folds' }, folds));
-}
 
-// Плитки с главными цифрами — состояние читается с одного взгляда
-function overviewTiles() {
-  if (getLook().variant === 'z') return zOverviewTop();
-  const st = S.state;
-  const tile = (cls, href, label, value, sub) => h('a', { class: 'tile ' + cls, href }, h('small', {}, label), h('b', { text: value }), h('span', { text: sub }));
-  const m = st.monitor?.sites || [];
-  const okN = m.filter((x) => x.last && x.last[1]).length;
-  const problems = visibleProblems().filter((x) => x.level !== 'info');
-  const profs = st.conf_profiles;
-  const bad = profs.filter((p) => worst(profIssues(p)) === 'error' || profShadowed(p)).length;
-  const used = st.lists.filter((l) => l.used.length);
-  return h('div', { class: 'tiles' },
-    tile(svcState(st)[0], '#/', 'Сервис', svcState(st)[1], st.running && st.process?.started ? 'запущен ' + fmtAgo(st.now - st.process.started) : 'обход не работает'),
-    tile(!m.length ? '' : okN === m.length ? 'ok' : 'bad', PAGES.mon[0], 'Сайты', m.length ? `${okN} из ${m.length}` : '—', m.length ? (st.monitor.last ? 'проверены ' + fmtAgo(st.now - st.monitor.last) : 'ещё не проверялись') : 'мониторинг пуст'),
-    tile(problems.length ? 'bad' : 'ok', problems[0]?.href || PAGES.raw[0], 'Проблемы', String(problems.length), problems.length ? problems[0].title : 'конфиг и списки в порядке'),
-    tile(bad ? 'bad' : '', PAGES.prof[0], 'Профили', String(profs.length), bad ? `${bad} с проблемами` : 'все срабатывают'),
-    tile('', PAGES.lists[0], 'Списки', `${used.length} из ${st.lists.length}`, listEntriesText(used)),
-    tile('', PAGES.backup[0], 'Копии', String(st.snap?.count || 0), st.snap?.last ? 'последняя ' + fmtAgo(st.now - st.snap.last) : 'снимков нет'));
-}
 const listEntriesText = (used) => ((n) => fmtNum(n) + ' ' + (n >= 1e4 ? 'записей' : plural(n, 'запись', 'записи', 'записей').split(' ').pop()))(used.reduce((a, l) => a + l.entries, 0));
 const profBroken = (p) => worst(profIssues(p)) === 'error' || profShadowed(p);
 

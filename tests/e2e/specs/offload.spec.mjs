@@ -80,7 +80,7 @@ const withState = (page, patch) => page.route('**/api.php*', async (route) => {
 for (const [hw, what] of [[false, 'Включена программная разгрузка'], [true, 'Включена программная и аппаратная разгрузка']]) {
   test(`пункт в «Проблемах»${hw ? ' (с аппаратной)' : ''}`, async ({ app, page }) => {
     await withState(page, { running: true, offload: O({ sw: true, hw }) });
-    await app.open('#/', { variant: 'k' });
+    await app.open('#/');
     const item = page.locator('.problem', { hasText: TITLE }).first();
     await expect(item).toContainText(what);
     await expect(item.locator('a.problem-link')).toHaveAttribute('href', '#/devices');
@@ -90,7 +90,7 @@ for (const [hw, what] of [[false, 'Включена программная ра�
 for (const [name, patch] of [['разгрузка выключена', { running: true, offload: O({}) }], ['правило стоит', { running: true, offload: O({ sw: true, ours: true }) }], ['nfqws2 остановлен', { running: false, offload: O({ sw: true }) }]]) {
   test(`в «Проблемах» пункта нет: ${name}`, async ({ app, page }) => {
     await withState(page, patch);
-    await app.open('#/', { variant: 'k' });
+    await app.open('#/');
     await expect(page.locator('.problem', { hasText: 'Ускорение потоков' })).toHaveCount(0);
   });
 }

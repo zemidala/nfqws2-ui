@@ -3,7 +3,7 @@
 import { test, expect } from '../fixtures.mjs';
 
 for (const w of [390, 600, 700, 1366]) {
-  for (const variant of ['k', 'z']) {
+  for (const variant of ['z']) {
     test(`мониторинг: три кнопки в строке, ${w} px, стиль ${variant}`, async ({ app, page }) => {
       await page.setViewportSize({ width: w, height: 900 });
       await app.open('#/tests/monitor', { variant, mode: 'dark' });

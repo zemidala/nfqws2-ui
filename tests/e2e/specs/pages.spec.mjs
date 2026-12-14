@@ -1,5 +1,5 @@
 // Все страницы открываются: заголовок на месте, ошибок JS нет, нет плашки об ошибке вместо страницы.
-// «Обзор» — во всех трёх компоновках и четырёх стилях.
+// «Обзор» — во всех трёх компоновках; сохранённый старый стиль (variant) не включает ничего, кроме Z.
 import { test, expect } from '../fixtures.mjs';
 
 const PAGES = [
@@ -19,11 +19,9 @@ for (const [hash, title] of PAGES) {
 }
 
 for (const layout of ['menu', 'tabs', 'site']) {
-  for (const variant of ['k', 'a', 'b', 'c']) {
-    test(`«Обзор»: компоновка ${layout}, стиль ${variant}`, async ({ app }) => {
-      await app.open('#/', { layout, variant });
-      await expect(app.page.locator('html')).toHaveAttribute('data-layout', layout);
-      await expect(app.page.locator('html')).toHaveAttribute('data-variant', variant);
-    });
-  }
+  test(`«Обзор»: компоновка ${layout}`, async ({ app }) => {
+    await app.open('#/', { layout, variant: 'k' });
+    await expect(app.page.locator('html')).toHaveAttribute('data-layout', layout);
+    await expect(app.page.locator('html')).not.toHaveAttribute('data-variant', /./);
+  });
 }

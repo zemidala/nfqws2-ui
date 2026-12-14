@@ -24,7 +24,7 @@ for (const w of [390, 1366]) {
       if (b.cmd === 'freeze_start') { sent = b; return { ok: true }; }
       if (b.cmd === 'freeze_get') return RESULT;
     });
-    await app.open('#/tests/freeze', { variant: 'k' });
+    await app.open('#/tests/freeze');
     await page.getByRole('textbox', { name: 'Свои сайты и адреса' }).fill('203.0.113.7, 203.0.113.8:8443 king.hr');
     await page.getByRole('button', { name: 'Запустить пробу' }).click();
     await expect.poll(() => sent).not.toBeNull();

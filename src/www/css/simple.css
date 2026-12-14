@@ -1,5 +1,4 @@
 /* Interface styles: the simple view. Loaded by index.html in a fixed order (see the list there) — the order matters. */
-
 /* ---------- упрощённый вид (#9, по выбору): короткое меню, «⋯» в шапке; «Обзор» — «Кратко» для всех ---------- */
 :root[data-simple] .mnav a { min-height: 40px; gap: 8px; font-size: var(--fs-md); }
 .mnav a > svg { color: var(--muted); }
@@ -14,31 +13,6 @@
 .more-pop svg, .more-pop .mi { width: var(--ic); color: var(--muted); text-align: center; }
 .more-pop #https-slot:empty { display: none; }
 .more-pop #https-slot { display: grid; }
-/* на узком экране кнопка «⋯» у левого края — меню прижимаем к краю экрана, чтобы оно не уходило за него */
-@media (max-width: 759px) { .more-pop { position: fixed; top: calc(var(--top-h) + 4px); left: 8px; right: auto; max-width: calc(100vw - 16px); } }
-
-.ov-brief { display: grid; gap: 16px; max-width: 980px; }
-.ov-state { display: flex; align-items: baseline; gap: 8px 16px; flex-wrap: wrap; padding: 16px 16px; }
-.ov-state .big { font-size: var(--fs-xl); font-weight: 700; display: inline-flex; align-items: center; gap: 8px; }
-.ov-state .dot { width: 10px; height: 10px; border-radius: 50%; background: currentColor; }
-.ov-state.ok .big { color: var(--ok); } .ov-state.warn .big { color: var(--warn); } .ov-state.bad .big { color: var(--bad); }
-.ov-ask { padding: 16px 16px; }
-.ov-ask > h2 { margin: 0 0 8px; font-size: var(--fs-md); }
-.ov-ask > .blk { border: 0; padding: 0; background: none; box-shadow: none; }
-.ov-ask > .blk > .blk-h { display: none; }
-/* в стиле K у вложенного блока оставались своя рамка и поля — на телефоне поле ввода сжималось до пары букв */
-:root[data-variant="k"] .ov .ov-ask > .blk { border: 0; padding: 0; box-shadow: none; }
-.ov-folds { padding: 0; overflow: hidden; }
-.ofold { border-bottom: 1px solid var(--line); }
-.ofold:last-child { border-bottom: 0; }
-.ofold > summary { display: flex; align-items: center; gap: 12px; padding: 12px 16px; cursor: pointer; list-style: none; min-height: 44px; }
-.ofold > summary::-webkit-details-marker { display: none; }
-.ofold > summary::before { content: ""; width: 7px; height: 7px; flex: none; border-right: 2px solid var(--faint); border-bottom: 2px solid var(--faint); transform: rotate(-45deg); transition: transform .15s; }
-.ofold[open] > summary::before { transform: translateY(-2px) rotate(45deg); }
-.ofold > summary:hover { background: var(--soft); }
-.ofold > summary b { flex: none; font-weight: 600; }
-.ofold > summary .sm.ellipsis { margin-left: auto; min-width: 0; text-align: right; }
-.ofold > .blk, .ofold > div > .blk { border: 0; border-radius: 0; box-shadow: none; background: none; padding: 4px 16px 16px 35px; margin: 0; }
-.ofold .blk > .blk-h { display: none; }
-.ofold > summary > a { flex: none; }
-@media (max-width: 759px) { .ofold > summary { flex-wrap: wrap; gap: 2px 8px; } .ofold > summary > a { margin-left: auto; } .ofold > summary .sm.ellipsis { order: 3; margin-left: 19px; flex-basis: 100%; text-align: left; } .ofold > .blk, .ofold > div > .blk { padding-left: 16px; } }
+@media (max-width: 759px) {
+  .more-pop { position: fixed; top: calc(var(--top-h) + 4px); left: 8px; right: auto; max-width: calc(100vw - 16px); }
+}

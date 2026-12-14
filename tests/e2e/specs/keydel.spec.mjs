@@ -21,15 +21,13 @@ async function open(app, page, st, look) {
     return undefined;
   });
   await app.open('#/settings/backup', look);
-  if (look?.variant === 'z') {
-    const card = page.locator('main .zy-box', { hasText: 'Копии на NAS' });
-    await expect(card).toBeVisible();
-    await card.getByRole('button', { name: /Изменить|Подключить NAS/ }).click();
-  } else await expect(page.locator('main .panel', { hasText: 'Копии на NAS' })).toBeVisible();
+  const card = page.locator('main .zy-box', { hasText: 'Копии на NAS' });
+  await expect(card).toBeVisible();
+  await card.getByRole('button', { name: /Изменить|Подключить NAS/ }).click();
 }
 const keyRow = (page) => page.locator('main :is(.frow, .cf-line)', { has: page.locator(':scope > :is(.lbl, .cf-lbl)', { hasText: 'Ключ роутера' }) });
 
-for (const [w, mode, variant] of [[1366, 'dark', 'z'], [390, 'light', 'z'], [1366, 'light', 'k'], [390, 'dark', 'k'], [1366, 'dark', 'a'], [390, 'light', 'c']]) {
+for (const [w, mode, variant] of [[1366, 'dark', 'z'], [390, 'light', 'z']]) {
   test(`L263: ключ с пояснением и удалением, ${variant}, ${w} px, ${mode}`, async ({ app, page }) => {
     await page.setViewportSize({ width: w, height: 900 });
     const st = { pub: PUB, enabled: true, deleted: 0 };
@@ -64,7 +62,7 @@ for (const [w, mode, variant] of [[1366, 'dark', 'z'], [390, 'light', 'z'], [136
 
 test('L263: отправка выключена — в вопросе не говорится, что она выключится', async ({ app, page }) => {
   const st = { pub: PUB, enabled: false, deleted: 0 };
-  await open(app, page, st, { variant: 'k' });
+  await open(app, page, st, {});
   await keyRow(page).getByRole('button', { name: 'Удалить ключ' }).click();
   const m = page.locator('.modal.ask').last();
   await expect(m).toBeVisible();

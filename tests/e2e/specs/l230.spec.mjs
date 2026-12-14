@@ -14,7 +14,7 @@ for (const w of [390, 1366]) {
       if (b.cmd === 'settings_set') { sent.push(b); return { ok: true }; }
       if (b.cmd === 'service' || b.cmd === 'safe_restart') { sent.push(b); return { ok: true, output: '' }; }
     });
-    await app.open('#/settings/basic', { variant: 'k' });
+    await app.open('#/settings/basic');
     test.skip(!(await page.evaluate(() => restartChecks())), 'на этом устройстве проверка после перезапуска выключена');
     const box = page.locator('#f-restart-check');
     await expect(box).toBeChecked();   // on by default
@@ -42,7 +42,7 @@ test('«Подбор»: «и из профилей для других порт�
   await page.setViewportSize({ width: 1366, height: 900 });
   const sent = [];
   await app.mock((b) => { if (b.cmd === 'test_start' || b.cmd === 'multi_start') { sent.push(b); return { ok: true }; } });
-  await app.open('#/tests/pick', { variant: 'k' });
+  await app.open('#/tests/pick');
   const ports = page.locator('#t-ports');
   await expect(ports).toBeVisible();
   await expect(ports).not.toBeChecked();

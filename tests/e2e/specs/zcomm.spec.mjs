@@ -54,7 +54,7 @@ const edges = (page) => page.evaluate(() => {
 const open = async (app, page, c) => {
   await app.mock((b) => b.cmd === 'community_get' ? CASES[c] : b.cmd === 'share_get' ? SHARE : undefined);
   await page.goto('about:blank');
-  await app.open('#/tests/community', { variant: 'z' });
+  await app.open('#/tests/community');
   await expect(page.locator('main .dg-vd')).toBeVisible();
 };
 
@@ -140,7 +140,7 @@ test('Z, Стратегии сообщества: «Изменить прова�
   await vd.locator('.btn', { hasText: 'Отмена' }).click();
   await expect(vd.locator('.dg-title')).toHaveText('Для вашего провайдера 3 стратегии');
   await page.goto('about:blank');
-  await app.open('#/tests/community', { variant: 'k' });
+  await app.open('#/tests/community');
   await expect(page.locator('main .contrib')).toBeVisible();
   await expect(page.locator('main .cm-box')).toHaveCount(0);
 });

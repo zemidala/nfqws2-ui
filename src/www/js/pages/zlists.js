@@ -37,7 +37,7 @@ function zlCross(d, n, entry) {
 }
 
 
-async function zViewSites(main, r) {
+async function viewSites(main, r) {
   const phone = matchMedia('(max-width: 759px)').matches;
   const arg = r.arg || (phone ? '' : '~all');
   if (S.zlQHash !== location.hash) S.zlQ = '';

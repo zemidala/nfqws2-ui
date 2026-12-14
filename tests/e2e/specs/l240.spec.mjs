@@ -11,7 +11,7 @@ for (const mode of ['light', 'dark']) {
   test(`профиль, «Текст»: поле «Имя» и строка --name идут вместе (${mode})`, async ({ app, page }) => {
     for (const w of [390, 1366]) {
       await page.setViewportSize({ width: w, height: 900 });
-      await app.open('#/settings/p1', { variant: 'a', mode });
+      await app.open('#/settings/p1', { mode });
       await page.locator('main .vh').getByRole('button', { name: 'Текст' }).click();
       const field = page.getByLabel('Имя профиля');
       const text = page.locator('main .ed-ta');
@@ -60,7 +60,7 @@ test('диагноз: между выводом и блоком «Если на 
   test.setTimeout(120_000);
   for (const w of [390, 1366]) {
     await page.setViewportSize({ width: w, height: 900 });
-    await app.open('#/diag?host=ya.ru', { variant: 'a' });
+    await app.open('#/diag?host=ya.ru');
     const next = page.locator('.diag-next');
     await expect(next).toBeVisible({ timeout: 90_000 });
     const gap = await next.evaluate((el) => el.getBoundingClientRect().top - el.previousElementSibling.getBoundingClientRect().bottom);

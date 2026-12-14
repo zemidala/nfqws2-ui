@@ -13,15 +13,14 @@ const OUT = path.join(import.meta.dirname, '..', 'test-results', 'contrast');
 
 test.skip(!process.env.PW_CONTRAST, 'обзор контраста — только по требованию (PW_CONTRAST=1)');
 
-for (const variant of ['z', 'k', 'a', 'b', 'c']) {
+for (const variant of ['z']) {
   for (const mode of ['light', 'dark']) {
     test(`контраст: стиль ${variant}, тема ${mode}`, async ({ app }) => {
       test.setTimeout(240_000);
       await app.page.setViewportSize({ width: 1366, height: 900 });
       const all = new Map();
       for (const hash of PAGES) {
-        // PW_SCHEME=night — every style but z in that colour scheme
-        await app.open(hash, { variant, mode, ...(process.env.PW_SCHEME ? { scheme: process.env.PW_SCHEME } : {}) });
+        await app.open(hash, { variant, mode });
         await app.page.waitForTimeout(700);
         const { items } = await auditContrast(app.page);
         for (const g of items) {

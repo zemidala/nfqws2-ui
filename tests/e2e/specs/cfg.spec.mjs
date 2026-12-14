@@ -23,7 +23,7 @@ async function mockDone(app, extra = () => undefined) {
 
 test('итог: лучший сверху, свой — последним, у своего нет «Применить», непроверенный с причиной', async ({ app, page }) => {
   await mockDone(app);
-  await app.open('#/tests/configs', { variant: 'k' });
+  await app.open('#/tests/configs');
   const cards = page.locator('.cfg-card');
   await expect(cards).toHaveCount(4);
   await expect(cards.nth(0)).toContainText('Конфиг 2');
@@ -43,7 +43,7 @@ test('итог: лучший сверху, свой — последним, у �
 
 test('«Профили…» → «Взять» открывает «Вставить чужой» с текстом профиля', async ({ app, page }) => {
   await mockDone(app, (b) => (b.cmd === 'profile_check' ? { tokens: b.tokens, steps: b.tokens.filter((t) => t.startsWith('--lua-desync=')), rejected: [], fixed: [], missing: [], dry_run: { ok: true } } : undefined));
-  await app.open('#/tests/configs', { variant: 'k' });
+  await app.open('#/tests/configs');
   await page.locator('.cfg-card', { hasText: 'Конфиг 1' }).getByRole('button', { name: 'Профили…' }).click();
   const m = page.locator('.modal');
   await expect(m.locator('.row', { hasText: '#2' })).toContainText('user.list');
@@ -60,7 +60,7 @@ test('добавить конфиг текстом и запустить: на �
     if (b.cmd === 'cfg_get') return running ? { state: 'running', type: 'cfg', total: 8, done: 3, current: 'Конфиг 1: x.com', busy: null, sites: [], configs: [] } : { state: 'idle', type: 'cfg', busy: null };
     return undefined;
   });
-  await app.open('#/tests/configs', { variant: 'k' });
+  await app.open('#/tests/configs');
   await page.getByRole('button', { name: 'Текстом' }).click();
   await page.locator('.modal textarea').fill('NFQWS_ARGS="--filter-tcp=443 --lua-desync=fake:blob=tls_clienthello"\n');
   await page.locator('.modal input').fill('из чата');
@@ -77,7 +77,7 @@ for (const [w, hgt] of [[390, 844], [1366, 900]]) {
   test(`вёрстка итога — ${w}px`, async ({ app, page }) => {
     await page.setViewportSize({ width: w, height: hgt });
     await mockDone(app);
-    await app.open('#/tests/configs', { variant: 'k' });
+    await app.open('#/tests/configs');
     await page.getByRole('button', { name: 'Подробно по сайтам' }).click();
     await page.waitForTimeout(300);
     expect(await auditLayout(page, { ignore: ['ПРОКРУТКА ВБОК nav.subtabs'] })).toEqual([]);

@@ -35,7 +35,7 @@ for (const [w, hgt] of [[390, 844], [1366, 900]]) {
     await page.setViewportSize({ width: w, height: hgt });
     let st = M.stand();
     await app.mock((b) => b.cmd === 'monitor_get' ? st : b.cmd === 'monitor_set' ? { ok: true } : undefined);
-    await app.open('#/tests/monitor', { variant: 'z' });
+    await app.open('#/tests/monitor');
     const vd = page.locator('main .dg-vd');
     await expect(vd.locator('.dg-title')).toHaveText('3 из 4 сайтов не открываются');
     await expect(vd).toHaveClass(/\bbad\b/);
@@ -91,7 +91,7 @@ for (const [w, hgt] of [[390, 844], [1366, 900]]) {
 
 test('K: мониторинг — прежний вид', async ({ app, page }) => {
   await app.mock((b) => b.cmd === 'monitor_get' ? M.stand() : undefined);
-  await app.open('#/tests/monitor', { variant: 'k' });
+  await app.open('#/tests/monitor');
   await expect(page.locator('main .mon-tiles .mon-tile')).toHaveCount(3);
   await expect(page.locator('main .panel .mon-ctrls').getByRole('button', { name: 'Проверить все' })).toBeVisible();
   await expect(page.locator('main .dg-vd, main .dg-k, main .zm-box, main table.zmon')).toHaveCount(0);

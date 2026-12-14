@@ -18,7 +18,7 @@ async function open(app, page, yt, profiles = []) {
     }
     return route.continue();
   });
-  await app.open('#/tests/youtube', { variant: 'k', mode: 'dark' });
+  await app.open('#/tests/youtube', { mode: 'dark' });
   await page.waitForTimeout(800);
   return page.locator('main');
 }

@@ -22,7 +22,7 @@ for (const w of [390, 900, 1366]) {
       if (b.cmd === 'learn_get') return DATA;
       if (b.cmd === 'learn_forget') { sent.push(b); return { ...DATA, items: DATA.items.filter((x) => x.host !== b.host) }; }
     });
-    await app.open('#/tests/learn', { variant: 'k' });
+    await app.open('#/tests/learn');
     const rows = page.locator('.learn-tbl tbody tr:not(.lmore)');
     await expect(rows).toHaveCount(3);
     const rt = rows.filter({ hasText: 'rutracker.org' });
@@ -48,7 +48,7 @@ for (const w of [390, 900, 1366]) {
 
 test('пусто — объяснение, как включить обучение', async ({ app, page }) => {
   await app.mock((b) => { if (b.cmd === 'learn_get') return { module: false, updated: null, items: [] }; });
-  await app.open('#/tests/learn', { variant: 'k' });
+  await app.open('#/tests/learn');
   await expect(page.locator('main')).toContainText('Пока ничего не выучено');
   await expect(page.locator('main')).toContainText('Модуля обучения на роутере нет');
 });

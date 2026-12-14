@@ -1,19 +1,3 @@
-/* Interface styles: one spacing grid, the same in every style. Loaded by index.html in a fixed order (see the list there) — the order matters. */
-
-/* ---------- one spacing grid: four steps, never other numbers ----------
-   4  — lines of one item (a name and its grey line under it, a label over its field on a phone);
-   8  — an item and its caption or explanation, the choices of one field, a fold's title over its content;
-   16 — neighbours in a panel, a panel's padding, panels, and the page heading over them.
-   Panels were 24 apart: with their paddings the text of two neighbours stood 56–66 px apart and pages ran long for
-   nothing — a panel's edge already parts it from the next (the owner, 2026-11-11). 24 is not used.
-   A container spaces its parts with gap; a caption pulls itself up to 8 from its container's 16.
-   Lists of choices are .stack.items (8), lines of one item .stack.lines (4) — no gap in the markup.
-   :root ×3 — above every style's own paddings, margins and gaps */
-:root { --sp-1: 4px; --sp-2: 8px; --sp-3: 16px; --sp-4: 24px;
-  --gap-expl: 8px;
-  --pad-box: 16px; --pad-card: 12px; --pad-ctl: 12px; --pad-cell-y: 8px; --pad-cell-x: 12px; --pad-chip-y: 2px; --pad-chip-x: 8px;
-  --ic-xs: 12px; --ic: 16px; --ic-box: 20px; --ic-lg: 24px; }
-
 /* panels and the page heading: 16 (main itself is a grid: its parts take its gap, no margins of their own) */
 :root:root:root main { row-gap: var(--sp-3); }
 :root:root:root main > * { margin-block: 0; }
@@ -24,9 +8,6 @@
 :root:root:root :is(main, .modal) .stack:empty { display: none; }
 /* panels side by side or in pairs */
 :root:root:root :is(.cards2, .ov-pair, .ov-tiles, .ov-groups, .two) { gap: var(--sp-3); }
-/* the overview's blocks in columns (no gap there): 16 under each, 16 between the columns */
-:root:root:root .ov-masonry { column-gap: var(--sp-3); }
-:root:root:root .ov-masonry > .blk { margin-bottom: var(--sp-3); }
 @container main (min-width: 1500px) {
   :root:root:root .ov-tiles .blk, :root:root:root .ov-tiles > :is(.tiles, .zv-top) { margin-bottom: var(--sp-3); }
 }
@@ -35,7 +16,6 @@
 /* the page's lead line under its heading: 8 below the heading, the panels 16 below it */
 :root:root:root :is(main, .modal) :is(.mcol, .stack) > .vh + p { margin: calc(var(--sp-2) - var(--sp-3)) 0 0; }
 :root:root:root :is(main, .modal) .stack:not(:has(> :is(.panel, .blk))) > .vh + p { margin-top: calc(var(--sp-2) - var(--sp-3)); }
-
 /* neighbours in a panel: one gap, no margins of their own */
 :root:root:root :is(main, .modal) :is(.panel, .blk) { row-gap: var(--sp-3); }
 :root:root:root :is(main, .modal) :is(.panel, .blk) > * { margin-block: 0; }
@@ -50,70 +30,57 @@
 /* the profile editor: groups of fields 16 apart (and 16 on each side of the line between them), a step's lines 8 */
 :root:root:root :is(main, .modal) .group { row-gap: var(--sp-3); }
 :root:root:root :is(main, .modal) .group + .group { padding-top: var(--sp-3); }
-:root:root:root :is(main, .modal) .step-main { row-gap: var(--sp-2); }
-:root:root:root :is(main, .modal) .params { row-gap: var(--sp-2); }   /* its parameters wrap into lines 8 apart */
+:root:root:root :is(main, .modal) .params { row-gap: var(--sp-2); } /* its parameters wrap into lines 8 apart */
 /* a list's head: its name row and the action rows under it, 8 */
 :root:root:root :is(main, .modal) .lhead { row-gap: var(--sp-2); }
-
 /* an item and its caption or explanation: 8 */
 :root:root:root :is(main, .modal) .frow { row-gap: var(--sp-2); }
 :root:root:root :is(main, .modal) .frow > :is(.hint, .sm.muted) { margin-top: calc(var(--gap-expl) - var(--sp-2)); }
 :root:root:root :is(main, .modal) :is(.panel, .blk, .stack:not(.items, .lines)) > :is(label.chk, .swl, .row, .frow, .stack, .input, textarea, .dd-btn, div:not([class])) + :is(.sm.muted, .hint, p.muted) { margin-top: calc(var(--gap-expl) - var(--sp-3)); }
-:root:root:root :is(main, .modal) :is(.panel, .blk, .stack:not(.items, .lines)) > :is(label.chk, .swl, .row, .frow, .stack, .input, textarea, .dd-btn, .look-sub, div:not([class])) + :empty + :is(.sm.muted, .hint, p.muted),
-:root:root:root :is(main, .modal) :is(.panel, .blk, .stack:not(.items, .lines)) > .look-sub + :is(.sm.muted, .hint, p.muted) { margin-top: calc(var(--gap-expl) - var(--sp-3)); }
+:root:root:root :is(main, .modal) :is(.panel, .blk, .stack:not(.items, .lines)) > :is(label.chk, .swl, .row, .frow, .stack, .input, textarea, .dd-btn, .look-sub, div:not([class])) + :empty + :is(.sm.muted, .hint, p.muted) { margin-top: calc(var(--gap-expl) - var(--sp-3)); }
 :root:root:root :is(main, .modal) .stack.items > * + :is(.sm.muted, .hint) { margin-top: calc(var(--gap-expl) - var(--sp-2)); }
 :root:root:root :is(main, .modal) .row > .btn + .sm.muted { margin-top: calc(var(--gap-expl) - var(--sp-2)); }
 :root:root:root:root :is(main, .modal) .frow > :is(.hint, .sm.muted) + :is(.hint, .sm.muted) { margin-top: calc(var(--gap-expl) - var(--sp-2)); }
 :root:root:root :is(main, .modal) :is(.panel-h, .blk-h) + :is(p, .sm.muted) { margin-top: calc(var(--gap-expl) - var(--sp-3)); }
 /* a caption is a block of its own: the distance is counted from its line, not from its letters.
-   Inline tags only: a div with its own layout (the legends of «DNS-серверы» and «Мониторинг» are flex rows) was made
-   a block, and its items ran together into one line */
+Inline tags only: a div with its own layout (the legends of «DNS-серверы» and «Мониторинг» are flex rows) was made
+a block, and its items ran together into one line */
 :root:root:root :is(main, .modal) :is(.panel, .blk, .stack, details) > :is(span, small, a, b, code).sm.muted { display: block; }
 /* a text area on a line of its own kept a descender's room under it (6 px): a block has none */
 :root:root:root :is(main, .modal) textarea.input { display: block; }
-/* the choices of one field (a list of boxes): 8 */
-:root:root:root :is(main, .modal) .pick-sets { row-gap: var(--sp-2); }
 /* a box's explanation under its title (in Z a card): 8, as any caption; a name and its grey line: 4 */
 :root:root:root :is(main, .modal) label.chk span > br + .sm { display: block; margin-top: var(--gap-expl); }
 :root:root:root :is(main, .modal) label.chk > span > :is(b, span:not(.tag)) + :is(.sm, span.sm) { display: block; margin-top: var(--sp-1); }
-
 /* a fold's content: the gap of <details> applies in some styles and not in others, so none — the steps are margins:
-   8 under its title and to a caption, 16 else */
+8 under its title and to a caption, 16 else */
 :root:root:root :is(main, .modal) details { row-gap: 0; }
 :root:root:root :is(main, .modal) details > :not(summary) + :not(.sm.muted, .hint) { margin-top: var(--sp-3); }
-:root:root:root :is(main, .modal) details > :not(summary) ~ :is(.sm.muted, .hint) { margin-top: var(--gap-expl); }   /* ~: a hidden part may stand between */
+:root:root:root :is(main, .modal) details > :not(summary) ~ :is(.sm.muted, .hint) { margin-top: var(--gap-expl); } /* ~: a hidden part may stand between */
 :root:root:root :is(main, .modal) details > summary + * { margin-top: var(--sp-2); }
-
-/* «О программе»: the name and its grey line under it, 4 */
-:root:root:root :is(main, .modal) .about-brand h2 + .sm { margin-top: var(--sp-1); }
 /* an item of a list (name, its grey line, its buttons): lines 4 apart, its buttons or chips 8 below */
 :root:root:root :is(main, .modal) .item-main { row-gap: var(--sp-1); }
 :root:root:root :is(main, .modal) .item-main > :is(.row, .chips, pre, div:has(> .btn)) { margin-top: calc(var(--sp-2) - var(--sp-1)); }
-
 /* a heading row that did not fit (markWraps in app.js): heading on the first line, the rest from the left under it */
 :root:root:root .wrapped { row-gap: var(--sp-2); }
 :root:root:root .wrapped > :first-child:is(h1, h2, h3, input.input) { flex: 1 1 100%; }
 :root:root:root .wrapped > :not(:first-child) { margin-left: 0; }
 /* in a wrapped heading row the note («0 Б в памяти», a date, a count) takes its own line under the heading and the
-   buttons stay together in one row — not a staircase of note, button, button */
+buttons stay together in one row — not a staircase of note, button, button */
 :root:root:root :is(.panel-h, .blk-h, .vh).wrapped > :not(:first-child):not(.btn, a, button, .tag, .grow, .seg, .dd-btn, label, :has(.btn, button)) { flex: 1 1 100%; }
-:root:root:root .wrapped > span.grow:empty { display: none; }   /* the spacer only: a field with class grow is :empty too */
+:root:root:root .wrapped > span.grow:empty { display: none; } /* the spacer only: a field with class grow is :empty too */
 /* read-only «label — value» rows: one line, close together */
 :root:root:root .frow.kv { grid-template-columns: 170px minmax(0, 1fr); align-items: baseline; }
 :root:root:root .frow.kv + .frow.kv { margin-top: calc(var(--sp-2) - var(--sp-3)); }
 :root:root:root .mon-tile { padding: calc(var(--pad-card) - 1px); }
-:root:root:root:is([data-variant="b"], [data-palette="zd"]) .mon-tile { padding: var(--pad-card); }
-:root:root:root[data-variant="k"] .frow:not(.kv) > .lbl { margin-bottom: calc(var(--sp-1) - var(--sp-2)); }
+:root:root:root:root .frow:not(.kv) > .lbl { margin-bottom: calc(var(--sp-1) - var(--sp-2)); }
 /* a panel's padding: 16 in every style and at every width (Z had 14–22, A 12/14, B 22/24 — off the grid). K's plain
-   panels are open sections under a line, their text on the page's edge: no side padding there */
+panels are open sections under a line, their text on the page's edge: no side padding there */
 :root:root:root :is(.blk, .panel), :root:root:root :is(main, .modal) .panel + .panel { padding: var(--sp-3); }
-@media (min-width: 600px) { :root:root:root[data-variant="k"]:not([data-scheme], [data-palette]) main :is(.panel, .panel + .panel) { padding-inline: 0; } }
 @media (max-width: 599px) {
   /* a label over its field: 4 (one item), the field's explanation 8 below it; no field-high label box */
   :root:root:root .frow:not(.kv) > .lbl { min-height: 0; display: block; padding: 0; margin-bottom: calc(var(--sp-1) - var(--sp-2)); }
   /* the phone table has no history column: the chart switch would change nothing (the timeline keeps it) */
-  :root:root:root .mon-viewrow:has(+ * .mon-tbl) > .mon-chartseg,
-  :root:root:root .mon-viewrow:has(+ * .mon-tbl) > .mon-chartseg + .tag { display: none; }
+  :root:root:root .mon-viewrow:has(+ * .mon-tbl) > .mon-chartseg, :root:root:root .mon-viewrow:has(+ * .mon-tbl) > .mon-chartseg + .tag { display: none; }
   /* table rows as cards: lines 2 px apart, cards 8 px apart */
   :root:root:root:root .tbl.cardy tr { padding: calc(var(--pad-card) - 1px); margin-bottom: var(--pad-card); }
   :root:root:root:root .tbl.cardy td { padding: 2px 0; }
@@ -122,7 +89,7 @@
   /* the empty «put the cursor on an argument» frame: on a phone it only takes room */
   :root:root:root .help:has(> span.muted:only-child) { display: none; }
   :root:root:root .frow.kv { grid-template-columns: max-content minmax(0, 1fr); column-gap: 16px; }
-  :root:root:root .frow.kv > .lbl { white-space: nowrap; }   /* «Описание и помощь» in one line, the value wraps instead */
+  :root:root:root .frow.kv > .lbl { white-space: nowrap; } /* «Описание и помощь» in one line, the value wraps instead */
   /* a switch spans the width in equal parts and never breaks into two lines */
   :root:root:root .seg { display: flex; flex-wrap: nowrap; width: 100%; }
   :root:root:root .seg > button { flex: 1 1 0; min-width: 0; padding: 4px 8px; white-space: normal; --lh: 1.15; line-height: 16px; text-box: none; }
