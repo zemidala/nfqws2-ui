@@ -19,6 +19,8 @@ const open = async (app, page, variant) => {
   await app.mock((b) => b.cmd === 'state' ? st : b.cmd === 'leftovers' ? LEFT : b.cmd === 'history' ? HIST
     : b.cmd === 'history_get' ? { content: b.id === 'tpl' ? 'A=1\nB=2\n' : 'A=1\nB=3\n' } : b.cmd === 'conf_get' ? { content: 'A=1\nB=3\n' } : undefined);
   await app.open('#/', { variant, overview: 'tiles' });
+  const all = page.getByRole('button', { name: /^Показать все/ });
+  if (await all.count()) await all.first().click();
   await page.getByRole('button', { name: 'Посмотреть' }).first().click();
   const list = page.locator('.modal').last();
   await expect(list.locator('.modal-h h2')).toHaveText('Файлы от обновления nfqws2');
