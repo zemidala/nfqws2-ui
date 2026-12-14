@@ -305,7 +305,6 @@ async function zPaneRollback(content, r, tab0) {
   let tab = r.q.get('tab') || tab0;
   let fileF = r.q.get('file') || '', srcF = 'all', kindF = 'all';
   const open = new Set();
-  let editForm = false;
   const page = h('div', { class: 'st-page' });
   const left = h('div', { class: 'st-col' });
   const right = h('div', { class: 'st-col' });
@@ -444,8 +443,8 @@ async function zPaneRollback(content, r, tab0) {
           const x = await guarded(() => api('remote_push'));
           if (x) { x.error ? toast('Не отправлено: ' + x.error, { err: true }) : toast(x.busy ? 'Отправка уже идёт' : `Отправлено снимков: ${x.sent}`); route(); }
         }, 'small ghost', null, { disabled: !R.on }) : null,
-        btn(editForm ? 'Скрыть настройку' : on ? 'Изменить' : 'Подключить NAS', () => { editForm = !editForm; drawRight(); }, on ? 'small ghost' : 'small', null, { disabled: !R.tool, 'aria-expanded': String(editForm) })),
-      editForm ? zsRemoteForm(snaps) : h('div', { class: 'st-x' }, h('p', { class: 'st-sub', text: 'Ключ роутера и команда для NAS нужны один раз, при подключении: они откроются по «' + (on ? 'Изменить' : 'Подключить NAS') + '».' })));
+        btn(S.zsNasEdit ? 'Скрыть настройку' : on ? 'Изменить' : 'Подключить NAS', () => { S.zsNasEdit = !S.zsNasEdit; drawRight(); }, on ? 'small ghost' : 'small', null, { disabled: !R.tool, 'aria-expanded': String(!!S.zsNasEdit) })),
+      S.zsNasEdit ? zsRemoteForm(snaps) : h('div', { class: 'st-x' }, h('p', { class: 'st-sub', text: 'Ключ роутера и команда для NAS нужны один раз, при подключении: они откроются по «' + (on ? 'Изменить' : 'Подключить NAS') + '».' })));
   }
 
   function keepCard() {
@@ -515,7 +514,7 @@ function zsRemoteForm(data) {
     field('dir', 'Папка на NAS', c.dir, { class: 'input mono', placeholder: '/volume1/папка/для/снимков' }, 'Полный путь. Другую папку роутер выбрать не сможет — она записывается в разрешение ключа на NAS.'),
     zsLine(true, 'Ключ роутера', R.pub
       ? [h('code', { class: 'mono st-key', text: R.pub }),
-        h('div', { class: 'row' }, copyBtn(() => R.pub, 'Копировать ключ', 'small ghost'),
+        h('div', { class: 'row' }, copyBtn(() => R.pub),
           btn('Удалить ключ', async () => {
             if (!await ask('Удалить ключ роутера?\n\nОтправка на NAS перестанет работать' + (c.enabled ? ' и выключится' : '') + ': чтобы вернуть её, понадобятся новый ключ и команда на NAS ещё раз.', 'Удалить', 'danger')) return;
             if (await guarded(() => api('remote_key_del'), 'Ключ удалён')) route();

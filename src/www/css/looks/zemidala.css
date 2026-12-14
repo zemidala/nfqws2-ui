@@ -1594,7 +1594,7 @@ button.ls-navh[aria-expanded="true"] svg { transform: rotate(90deg); }
 .st-opt > em { grid-column: 2; font-style: normal; font-size: var(--fs-xs); line-height: 16px; color: var(--accent-ink); }
 
 /* the ways back: a cell with what it returns and its button */
-.st-ways { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: var(--sp-2); padding: var(--sp-3); }
+.st-ways { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: var(--sp-3); padding: var(--sp-3); }
 .st-way { display: grid; grid-template-rows: auto auto 1fr auto; gap: 4px; padding: 12px; border: 1px solid var(--line); border-radius: var(--radius); min-width: 0; }
 .st-way small { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: var(--fs-xs); line-height: 16px; }
 .st-way b { font-size: var(--fs-sm); line-height: 20px; font-weight: 600; }

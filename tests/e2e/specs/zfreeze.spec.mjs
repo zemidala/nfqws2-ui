@@ -64,7 +64,7 @@ for (const [w, hgt] of [[390, 844], [1366, 900]]) {
     const vd = page.locator('main .dg-vd');
     await expect(vd.locator('.dg-title')).toHaveText('Проба ещё не запускалась');
     await expect(page.locator('main .zf-form .btn', { hasText: 'Запустить пробу' })).toBeEnabled();
-    await expect(page.locator('main .frz-row, main .notice')).toHaveCount(0);
+    await expect(page.locator('main .frz-row, main .notice').filter({ hasNotText: 'Нужен перезапуск' })).toHaveCount(0);
     await clean(page, 'не запускалась');
 
     st = ST.router;

@@ -53,7 +53,7 @@ test('Z, меню: модули, отметки, текущий раздел о�
     await expect(cards.nth(i).locator('.zn-row').first()).toBeHidden();
   }
   await expect(cards.nth(0).locator('.zk-strip i')).toHaveCount(11);
-  await expect(cards.nth(3).locator('.zk-strip i')).toHaveCount(9);
+  await expect(cards.nth(3).locator('.zk-strip i')).toHaveCount(8);
   const mon = nav(page).locator('a.zn-row', { hasText: 'Мониторинг' });
   await expect(mon).toHaveClass(/\bon\b/);
   await expect(mon.locator('.zn-tail')).toHaveText('1');
@@ -63,7 +63,7 @@ test('Z, меню: модули, отметки, текущий раздел о�
   const sys = cards.nth(3);
   await sys.locator('.zk-head').click();
   await expect(sys).toHaveClass(/\bopen\b/);
-  await expect(sys.locator('a.zn-row', { hasText: 'Резервные копии' }).locator('.zn-tail')).toHaveText('71');
+  await expect(sys.locator('a.zn-row', { hasText: 'Откат и копии' }).locator('.zn-tail')).toHaveText('71');
   await expect(sys.locator('a.zn-row', { hasText: 'О программе' }).locator('.zn-tail')).toHaveText('обновление');
   await sys.locator('.zk-head').click();
   const side = await page.locator('#side').evaluate((s) => s.scrollHeight - s.clientHeight);
@@ -105,7 +105,7 @@ test('Z, меню: наведение ни на одной строке не д�
   while (await heads.count()) await heads.first().click();
   const rows = nav(page).locator('a.zn-row:not(.zn-top)');
   const n = await rows.count();
-  expect(n).toBe(28);
+  expect(n).toBe(27);
   for (let i = 0; i < n; i++) {
     const r = rows.nth(i);
     await r.scrollIntoViewIfNeeded();

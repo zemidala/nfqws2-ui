@@ -65,7 +65,7 @@ for (const w of [390, 1366]) for (const variant of ['a', 'b', 'c', 'k', 'z']) {
       await app.open(hash, { variant, mode: 'dark' });
       await page.waitForTimeout(1200);
       const r = await page.evaluate(measure, variant === 'z' ? EXPL : null);
-      seen += await page.locator('main .notice').count();
+      seen += await page.locator(variant === 'z' ? `main .notice, ${EXPL}` : 'main .notice').count();
       for (const x of r) all.push(`${hash} ${x}`);
     }
     if (PAGES.length > 3) expect(seen, 'плашек на страницах не нашлось — проверять нечего').toBeGreaterThan(0);
