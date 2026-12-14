@@ -272,14 +272,18 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'GET' && isset($_GET['download'])) {
     $file = snapArchive($id);
     $name = "nfqws2-snapshot-$id.tar.gz";
   }
-  header('Content-Type: application/gzip');
-  header('Content-Disposition: attachment; filename="' . $name . '"');
-  header('Content-Length: ' . filesize($file));
-  header('Cache-Control: no-store');
-  readfile($file);
-  if ($id === 'current' || $file !== snapFileOf($id)) {
+  $temp = $id === 'current' || $file !== snapFileOf($id);
+  $size = filesize($file);
+  $fh = fopen($file, 'rb');
+  if ($temp) {
     unlink($file);
   }
+  $fh || fail('Не удалось открыть архив снимка', 500);
+  header('Content-Type: application/gzip');
+  header('Content-Disposition: attachment; filename="' . $name . '"');
+  header('Content-Length: ' . $size);
+  header('Cache-Control: no-store');
+  fpassthru($fh);
   exit();
 }
 

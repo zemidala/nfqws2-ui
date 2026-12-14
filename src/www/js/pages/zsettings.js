@@ -378,7 +378,7 @@ async function zPaneRollback(content, r, tab0) {
   function snapsCard() {
     const reason = { 'перед изменением': 'before', 'ежедневный': 'daily' };
     const list = snaps.items.filter((e) => kindF === 'all' || reason[e.reason] === kindF);
-    const where = (e) => e.local && e.remote ? 'роутер и NAS' : e.local ? (R.on ? 'роутер, ждёт отправки' : 'роутер') : 'NAS';
+    const where = (e) => e.local && e.remote ? 'роутер и NAS' : e.local ? (R.on ? 'роутер, ждёт отправки' : 'роутер') : e.remote_elsewhere ? 'другой NAS' : e.remote_unknown ? 'NAS не проверен' : 'NAS';
     const cmp = (e) => e.partial ? 'без конфига и списков: восстановить нечего' : e.differs === null ? (e.local ? 'сравнить нельзя: старый снимок' : 'сравнить — после загрузки с NAS')
       : e.differs.length ? 'отличается: ' + e.differs.map(base).join(', ') : 'как сейчас';
     const restore = async (e) => {
@@ -403,10 +403,10 @@ async function zPaneRollback(content, r, tab0) {
       h('td', { class: 'c-hide' }, h('span', { class: 'st-tag' + (e.local ? ' ok' : ''), text: where(e) })),
       h('td', { class: 'num c-hide st-size', text: fmtBytes(e.size) }),
       h('td', { class: 'c-act' }, h('div', { class: 'st-acts' },
-        btn('Сравнить', () => compareSnapshot(e), 'small ghost', null, { disabled: e.partial || !e.differs?.length }),
-        btn('Восстановить', () => restore(e), 'small ghost', null, { disabled: e.partial || e.differs !== null && !e.differs.length }),
+        btn('Сравнить', () => compareSnapshot(e), 'small ghost', null, { disabled: e.available === false || e.partial || !e.differs?.length }),
+        btn('Восстановить', () => restore(e), 'small ghost', null, { disabled: e.available === false || e.partial || e.differs !== null && !e.differs.length }),
         zsRowMenu('Скачать, закрепить, удалить', () => [
-          ['Скачать', () => { location.href = 'api.php?download=' + e.id; }],
+          ['Скачать', () => { location.href = 'api.php?download=' + e.id; }, { disabled: e.available === false, title: e.available === false ? 'Снимка нет на роутере, а его копия на NAS сейчас недоступна' : null }],
           [e.pinned ? 'Открепить' : 'Закрепить на роутере', async () => { await guarded(() => api('snapshot_pin', { id: e.id, pinned: !e.pinned })); route(); }],
           ['Удалить с роутера', () => deleteSnapshots([e], R), { disabled: !e.local, title: e.local ? null : 'Только на NAS — на роутере удалять нечего' }],
         ]))));
