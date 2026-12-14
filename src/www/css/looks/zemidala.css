@@ -383,6 +383,7 @@
 @media (max-width: 759px) { .pk-bar3.no-host { grid-template-columns: minmax(0, 1fr) auto; justify-content: stretch; } }
 .pk-top3 .sum .muted { color: var(--muted); }
 .pk-base { display: flex; align-items: center; gap: var(--sp-2); font-size: var(--fs-sm); line-height: 20px; }
+.pk-verdict + .pk-base { margin-top: var(--sp-2); }
 .pk-base b { color: var(--bad); font-weight: 600; } .pk-base b.ok { color: var(--ok); }
 @media (max-width: 759px) {
   .pk-bar3 { grid-template-columns: minmax(0, 1fr) auto; }

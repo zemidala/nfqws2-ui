@@ -13,6 +13,7 @@ const KNOWN = [
   /ЦИФРЫ БЕЗ tabular-nums b/, /АНИМАЦИЯ ПО КРУГУ/, /ЛЕВЫЙ КРАЙ ТЕКСТА.*div\.zf-form «--/,
 ];
 async function audit(page) {
+  await page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== 'running' || a.effect?.getComputedTiming().iterations === Infinity), null, { timeout: 5000 }).catch(() => {});
   const out = [...await auditLayout(page, { ignore: ['span.tk-', 'span.iss'] })];
   for (const x of await auditAlign(page, { root: 'main' })) out.push('align: ' + x);
   for (const x of await contrastReport(page, { root: 'main' })) out.push('contrast: ' + x);
