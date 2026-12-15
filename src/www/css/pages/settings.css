@@ -358,4 +358,5 @@ pre.st-log { margin: 0; padding: 12px 0; max-height: 360px; overflow: auto; back
   .st-t .c-hide { display: none; }
   .st-t td.c-act { white-space: normal; }
   .st-acts { flex-wrap: wrap; justify-content: flex-start; }
+  .st-tools > .st-sub { flex-basis: 100%; }
 }

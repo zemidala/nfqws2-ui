@@ -15,7 +15,8 @@ const align = async (page) => (await auditAlign(page, { root: 'main' }))
   .filter((s) => !(s.startsWith('НЕ ПОСЕРЕДИНЕ') && s.includes(': div.dg-k'))
     && !(s.startsWith('НЕ ПОСЕРЕДИНЕ') && s.includes(': section.zy-box.ph-box «Для кого')) && !(s.startsWith('ТЕКСТ НЕ ПО ЦЕНТРУ') && /«(Включён|Выключен)»/.test(s))
     && !(s.startsWith('ЛЕВЫЙ КРАЙ ТЕКСТА') && s.includes('«+ Добавить шаг…'))
-    && !(s.startsWith('НЕ ПОСЕРЕДИНЕ') && s.includes(': table.tbl.pf-t «⋮⋮')));
+    && !(s.startsWith('НЕ ПОСЕРЕДИНЕ') && s.includes(': table.tbl.pf-t «⋮⋮'))
+    && !(s.startsWith('НЕ ПОСЕРЕДИНЕ (в рамке/на фоне)') && /: td(\.c-(grip|cond|ctl))?( «|$)/.test(s)));
 
 // auditAlign looks at text only: chips, fields and buttons standing side by side must also share one top and height
 async function rows(page) {

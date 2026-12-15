@@ -216,7 +216,7 @@
   --kn-btn: #e1f0f9;
   --kn-btn-bd: #8fc3e3;
   --kn-btn-bd-hover: #7fb9dd;
-  --kn-btn-hover: #d6eaf7;
+  --kn-btn-hover: #dcedf8;
   --kn-out-bd: #8fc3e3;
   --kn-out-bg: #ffffff;
   --kn-out-hover: #1c6c9a;
@@ -343,6 +343,7 @@
   --kn-th: #2f3745;
   --kn-td-bd: #4d545f;
   --kn-opt-hover: #3d5073;
+  --kn-ac-act: #e6e6e6;
   --kn-opt-sel: #2e3d57;
   --kn-tip: #2e3d57;
   --kn-tip-fg: #c2c2c2;
@@ -448,6 +449,7 @@
     --kn-th: #2f3745;
     --kn-td-bd: #4d545f;
     --kn-opt-hover: #3d5073;
+    --kn-ac-act: #e6e6e6;
     --kn-opt-sel: #2e3d57;
     --kn-tip: #2e3d57;
     --kn-tip-fg: #c2c2c2;
@@ -585,5 +587,15 @@
 :root:root:root:root:root[data-colors="keenetic"] .ed-hl .tk-new { color: var(--accent-ink); background: var(--kn-seg-on); font-weight: 600; }
 :root:root:root:root:root[data-colors="keenetic"] .ed-hl .tk-bad { color: var(--bad); text-decoration: underline wavy var(--bad); text-underline-offset: 3px; }
 :root:root:root:root[data-colors="keenetic"] .svc-cell { box-shadow: inset 0 0 0 1px var(--line); }
-:root:root:root:root:root[data-colors="keenetic"] :is(.pf-tbl, .ls-ent) > tbody > tr > td { vertical-align: top; }
-:root:root:root:root:root[data-colors="keenetic"] :is(.pf-tbl, .ls-ent) > tbody > tr > td.c-act { padding-top: var(--pad-cell-y); }
+@container main (max-width: 760px) {
+  :root:root:root:root:root[data-colors="keenetic"] .tbl > tbody > tr { height: auto; }
+}
+@container pfc (max-width: 760px) {
+  :root:root:root:root:root[data-colors="keenetic"] :is(.pf-steps, .pf-lists) > tbody > tr { height: auto; }
+}
+:root:root:root:root:root[data-colors="keenetic"] :is(.pf-tbl, .ls-ent, .pf-lists, .pf-steps) > tbody > tr > td { vertical-align: top; }
+:root:root:root:root:root[data-colors="keenetic"] :is(.pf-tbl, .ls-ent) > tbody > tr > td.c-act, :root:root:root:root:root[data-colors="keenetic"] .pf-lists > tbody > tr > td.c-x { padding-top: var(--pad-cell-y); }
+:root:root:root:root:root[data-colors="keenetic"] .pf-steps > tbody > tr.cond > td { padding-top: 8px; padding-bottom: 8px; }
+:root:root:root:root:root[data-colors="keenetic"] .st-t tr.has-btn > td { vertical-align: top; }
+:root:root:root:root:root[data-colors="keenetic"] .st-t tr.has-btn > td:not(.c-act) { padding-top: calc(6px + (var(--ctl-hs) - 20px) / 2); line-height: 20px; }
+:root:root:root:root:root[data-colors="keenetic"] .ac-pop .dd-o.act .ac-n { color: var(--kn-ac-act, var(--fg)); }
