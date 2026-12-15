@@ -14,7 +14,7 @@
 .dg-vd.bad .dg-title { color: var(--bad); }
 .dg-vd.warn .dg-title { color: var(--warn); }
 .dg-vd.info .dg-title { color: var(--zd-blue); }
-.dg-desc { margin: 0; font-size: var(--fs-sm); line-height: 20px; }
+.dg-desc { margin: 0; font-size: var(--fs-sm); line-height: 20px; overflow-wrap: anywhere; }
 .dg-acts { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); }
 .dg-prog { height: 4px; border-radius: 2px; background: var(--soft); overflow: hidden; margin-top: var(--sp-1); }
 .dg-prog > i { display: block; height: 100%; background: var(--accent); }

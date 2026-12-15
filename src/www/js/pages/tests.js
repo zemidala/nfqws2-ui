@@ -28,7 +28,7 @@ async function viewMonitor(main) {
   const enabled = h('button', { class: 'sw', type: 'button', id: 'mon-on', role: 'switch', 'aria-checked': String(on), 'aria-label': 'Проверять по расписанию',
     onclick: () => { on = !on; enabled.setAttribute('aria-checked', String(on)); save(); draw(); } });
   const listBox = h('div', { class: 'mon-box' });
-  let evItems = [], ev = { runs: [], groups: [] }, evCard = h('section', { hidden: true });
+  let evLoaded = false, evItems = [], ev ={ runs: [], groups: [] }, evCard = h('section', { hidden: true });
   const evSt = { sel: null, guides: null, redraw: () => draw() };
   const checking = new Set();
   const save = async (extra = {}) => guarded(() => api('monitor_set', { sites, interval: ivl(), enabled: on, ...extra }));
@@ -90,8 +90,8 @@ async function viewMonitor(main) {
     return h('div', { class: 'ch-axis' }, h('span', { text: t(hrs) + ' назад' }), h('span', { text: t(half) }), h('span', { text: 'сейчас' })); };
   const colHead = () => { const hourly = ivl() === 30;
     return { ticks: hourly ? 'По часам' : spanText(), hours: 'По часам, 00 → 23', cols: hourly ? 'Время ответа по часам' : 'Время ответа', words: 'За ' + spanText() }[monChart()]; };
-  const tblLegend = () => monChart() === 'hours' ? [['cell', 'всё хорошо'], ['slow', 'медленно'], ['bad', 'не открывался']]
-    : monChart() === 'cols' ? [['ln', 'время ответа'], ['slow', 'медленно'], ['bad', 'не открывался']] : null;
+  const tblLegend = () => [monChart() === 'cols' ? ['ln', 'время ответа'] : monChart() === 'ticks' ? ['ok', 'открывался'] : ['cell', 'всё хорошо'],
+    ['slow', 'медленно, больше 5 с'], ['bad', 'не открывался'], ['none', 'не проверялся']];
   // the chart look — a switch of buttons like «Таблица / Шкала времени», right after it
   const chartSeg = h('div', { class: 'seg mon-chartseg', role: 'group', 'aria-label': 'Вид графика' });
   const drawChartSeg = () => chartSeg.replaceChildren(...MON_CHARTS.map(([k, t]) => h('button', { type: 'button', class: monChart() === k ? 'on' : '', 'aria-pressed': String(monChart() === k), text: t,
@@ -187,17 +187,16 @@ async function viewMonitor(main) {
         const down = x && !x[1] && !checking.has(host);
         return h('tr', { class: dupHosts.has(host) ? 'mon-dup' : down ? 'mon-down' : '' },
           // a long name may wrap only after a dot, never in the middle of a word; why it does not open — under the name
-          h('td', { class: 'mono mon-host' }, h('button', { class: 'linkish', type: 'button', title: 'Подробно: какой профиль обрабатывает сайт', onclick: () => checkHost(host) },
-            host.split('.').flatMap((p, j) => j ? [h('wbr'), '.' + p] : [p])), down ? h('div', { class: 'mon-why', text: x[3], title: x[3] }) : null, acts(host, ' mon-under')),
+          h('td', { class: 'mono mon-host' }, h('button', { class: 'linkish mon-name', type: 'button', title: host + ' — подробно: какой профиль обрабатывает сайт', onclick: () => checkHost(host), text: host }), down ? h('div', { class: 'mon-why', text: x[3], title: x[3] }) : null, acts(host, ' mon-under')),
           h('td', {}, statusChip(host, x)),
           h('td', { class: 'mon-wide mon-hcell' }, histBar(hist)),
           h('td', { class: 'num', text: p === null ? '—' : p + '%' }),
           h('td', { class: 'num sm muted mon-wide mon-when', text: x ? fmtAgo(nowS() - x[0]) : '—' }),
           h('td', { class: 'mon-actcol' }, acts(host)));
       }));
-    if (ev.groups.length) evRow();
-    return h('div', { class: 'scroll' }, h('table', { class: 'tbl mon-tbl ch-fixed' + ' zmon' }, h('thead', {}, h('tr', {}, heads.map(th))), tbody),
-      ev.groups.length ? monEvLegend() : null, tblLegend() ? h('div', { class: 'mtl-legend sm muted mon-wide' }, tblLegend().map(([k, t]) => h('span', { class: k, text: t }))) : null);
+    if (evLoaded) evRow();
+    return [h('div', { class: 'scroll' }, h('table', { class: 'tbl mon-tbl ch-fixed' + ' zmon' }, h('thead', {}, h('tr', {}, heads.map(th))), tbody)),
+      h('div', { class: 'mon-legs' }, h('div', { class: 'mtl-legend sm muted' }, tblLegend().map(([k, t]) => h('span', { class: k, text: t }))), evLoaded ? monEvLegend() : null)];
   };
   // Timeline: every site on one time axis — the window from the oldest check to now in 96 slots, each slot shows the
   // worst result in it. A slot where every checked site failed points at the provider or the router, not a block.
@@ -233,21 +232,45 @@ async function viewMonitor(main) {
     const line = (cells) => { let prev = null; return cells.map((c) => (prev = c.xs.length ? slotItem(c) : c.k !== 'none' ? prev : null)); };   // a drifted slot repeats the one before
     const box = h('div', { class: 'mtl ch-fixed' },
       grid.map(([host, cells]) => [
-        h('div', { class: 'mono mtl-host' }, h('span', { class: 'mtl-dot ' + kindOf(histOf(host).at(-1)) }), host),
+        h('div', { class: 'mono mtl-host', title: host }, h('span', { class: 'mtl-dot ' + kindOf(histOf(host).at(-1)) }),
+          h('span', { class: 'mtl-name', text: host })),
         (() => { const its = line(cells), k = monChart(), b = its.length > 48 ? chBuckets(its, 2) : its;
           // each look keeps its own face on the shared time axis: hours — grey squares, words — 12 big blocks
           return k === 'cols' ? chCols(b) : k === 'hours' ? chTicks(b, 'hsq') : k === 'words' ? h('div', { class: 'ch-blocks tl' }, chBuckets(its, Math.ceil(its.length / 12)).map((x) => h('i', { class: chKind(x), title: x?.tip || null, 'data-t': x?.t ?? null }))) : chTicks(b); })(),
         h('div', { class: 'num sm', text: pctOf(histOf(host)) === null ? '—' : pctOf(histOf(host)) + '%' })]).flat(),
       h('div', { class: 'mtl-axis' }, [1, 0.75, 0.5, 0.25, 0].map((f) => h('span', { text: f ? ago(span * f) + ' назад' : 'сейчас' }))),
       run ? h('div', { class: 'mtl-note', text: `${fmtDate(Math.round(slotT(run[0])))} — ${fmtDate(Math.round(slotT(run[1] + 1)))}: не открывался ни один сайт. Похоже на сбой провайдера или роутера, а не на блокировку.` }) : null,
-      h('div', { class: 'mtl-legend sm muted' }, [monChart() === 'cols' ? ['ln', 'время ответа'] : monChart() === 'ticks' ? ['ok', 'открывался'] : ['cell', 'всё хорошо'],
-        ['slow', 'медленно, больше 5 с'], ['bad', 'не открывался'], ['none', 'не проверялся']].map(([k, t]) => h('span', { class: k, text: t }))));
-    if (ev.groups.length) {
+      h('div', { class: 'mtl-legend sm muted' }, tblLegend().map(([k, t]) => h('span', { class: k, text: t }))));
+    if (evLoaded) {
       const strip = box.children[1];
       box.prepend(h('div', { class: 'mono mtl-host ev-host', text: 'Правки' }), monEvLane(strip, ev, evSt), h('div', { class: 'num sm' }));
       monEvGuides(box, evSt);
       box.querySelector('.mtl-legend').after(monEvLegend());
     }
+    const spread = (strip) => {
+      const sr = strip.getBoundingClientRect(), off = Math.ceil(sr.left) - sr.left;
+      const items = [...strip.children], n = items.length, room = Math.floor(sr.right) - Math.ceil(sr.left);
+      if (!n || !room) return;
+      const s = room / n, blocks = strip.classList.contains('ch-blocks'), sq = strip.classList.contains('hsq');
+      const w = blocks ? Math.max(4, Math.floor((room - (n - 1) * 4) / n))
+        : sq ? Math.max(4, Math.min(16, Math.round(s * 0.65))) : Math.max(2, Math.round(s * 0.65));
+      const gaps = Math.max(0, room - n * w);
+      strip.style.gap = '0px';
+      strip.style.justifyContent = 'flex-start';
+      items.forEach((el, i) => {
+        el.style.width = w + 'px';
+        if (sq) el.style.height = w + 'px';
+        el.style.marginLeft = i ? (Math.floor(i * gaps / (n - 1)) - Math.floor((i - 1) * gaps / (n - 1))) + 'px' : off.toFixed(3) + 'px';
+      });
+    };
+    const fit = () => {
+      if (!box.isConnected) { fitRo.disconnect(); return; }
+      box.querySelectorAll(':scope > .mtl-host:not(.ev-host) + *').forEach(spread);
+    };
+    const fitRo = new ResizeObserver(() => requestAnimationFrame(fit));
+    fitRo.observe(box);
+    box.querySelectorAll(':scope > .mtl-host:not(.ev-host) + *').forEach((s) => fitRo.observe(s));
+    document.fonts?.ready.then(() => requestAnimationFrame(fit));
     return box;
   };
   const drawEv = () => {
@@ -262,7 +285,7 @@ async function viewMonitor(main) {
     drawEv();
     drawSum();
     sitesH.textContent = 'Сайты, ' + sites.length;
-    listBox.replaceChildren(!sites.length ? h('p', { class: 'muted', text: 'Сайтов нет — добавьте хотя бы один.' }) : view === 'tl' ? drawTimeline() : drawTable());
+    listBox.replaceChildren(...[!sites.length ? h('p', { class: 'muted', text: 'Сайтов нет — добавьте хотя бы один.' }) : view === 'tl' ? drawTimeline() : drawTable()].flat());
   };
   const addNote = h('div', { class: 'mon-note' });
   let dupHosts = new Set();
@@ -304,7 +327,7 @@ async function viewMonitor(main) {
       listBox,
       h('div', { class: 'zm-foot' }, h('p', { text: hint }))), evCard);
   drawSeg();
-  api('history_log', { limit: 500 }).then((r) => { evItems = r?.items || []; if (evItems.length && main.isConnected) draw(); }).catch(() => {});
+  api('history_log', { limit: 500 }).then((r) => { evItems = r?.items || []; evLoaded = true; if (main.isConnected) draw(); }).catch(() => {});
   interval.addEventListener('change', () => { ownBox.hidden = interval.value !== 'own'; save(); draw(); });
   // own interval: saved once the number settles; the field shows what was actually set (rounded to 10 minutes)
   let ownSync = false;   // the page itself switches hours → minutes (1.5 h → 90 min): that change is not the reader's

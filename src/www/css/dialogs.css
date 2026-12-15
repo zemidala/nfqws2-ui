@@ -111,16 +111,26 @@ with even less a fixed chart shows only its newest marks — max-width also caps
   .mon-tbl .mon-when { display: none; }
 }
 @container monbox (max-width: 880px) {
-  .ch-ticks, .ch-cols, .ch-axis { max-width: 188px; }
+  .mon-tbl :is(.ch-ticks, .ch-cols, .ch-axis) { max-width: 188px; }
   /* hours and blocks get smaller instead of cut: all 24 hours and all 12 blocks stay (8 and 12 px — still whole pixels) */
   .ch-hours > div { grid-template-columns: repeat(24, 8px); grid-auto-rows: 8px; }
   .ch-hours i { border-radius: 2px; }
   .ch-words .ch-blocks i { width: 12px; }
   .ch-words { min-width: 0; }
 }
-@container monbox (max-width: 700px) {
+@container monbox (max-width: 1100px) {
+  .mon-tbl .ch-hours > div { grid-template-columns: repeat(24, 8px); grid-auto-rows: 8px; }
+  .mon-tbl .ch-hours i { border-radius: 2px; }
+}
+@container monbox (max-width: 760px) {
+  .mon-tbl .ch-hours > div { grid-template-columns: repeat(24, 5px); grid-auto-rows: 8px; gap: 4px 2px; }
+  .mon-tbl .ch-hours i { border-radius: 1px; }
+}
+@container monbox (max-width: 1000px) {
   .mon-tbl .mon-actcol { display: none; }
-  .mon-tbl .mon-acts.mon-under { display: flex; justify-content: flex-start; margin-top: 8px; }
+  .mon-tbl .mon-acts.mon-under { display: flex; flex-wrap: wrap; justify-content: flex-start; margin-top: 8px; }
+}
+@container monbox (max-width: 700px) {
   .scroll > table.tbl.mon-tbl:has(th) { min-width: 0; } /* the tables' 600 px floor: here the table fits without it */
 }
 @container monbox (max-width: 600px) {
@@ -148,7 +158,6 @@ with even less a fixed chart shows only its newest marks — max-width also caps
 .mtl-legend .ln::before { background: var(--muted); }
 .mtl-legend .ok::before { background: var(--ok); }
 .mtl-legend .cell::before { background: color-mix(in srgb, var(--fg) 16%, var(--surface)); }
-.mon-box .scroll > .mtl-legend { padding: 12px 2px 2px; }
 .mon-viewrow { margin-top: 4px; }
 .mon-viewrow > .tag { margin-left: 0; } /* the «new» mark next to its switch, not pushed to the far edge */
 /* vertical-align top: a 24 px mark on the 22 px text line, set on its baseline, stood a quarter of a pixel off */

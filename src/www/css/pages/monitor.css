@@ -28,12 +28,19 @@
 .ev-out { --ev: var(--muted); }
 .ev-host { color: var(--muted); font-family: var(--sans); font-weight: 600; }
 .mtl { position: relative; }
+@media (min-width: 600px) {
+  .mtl.ch-fixed { grid-template-columns: max-content minmax(0, 1fr) max-content; justify-content: stretch; }
+}
+.mtl > .mtl-host { max-width: 280px; min-width: 0; white-space: nowrap; }
+.mtl-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.mon-host .linkish.mon-name { display: block; max-width: clamp(120px, 17cqi, 220px); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ev-lane { position: relative; height: 24px; min-width: 0; }
 .ev-lane > button { position: absolute; width: 8px; height: 24px; padding: 0; border: 0; background: none; cursor: pointer; }
 .ev-lane > button::before { content: ""; position: absolute; left: 0; top: 6px; width: 8px; height: 12px; border-radius: 2px; background: var(--ev); }
 .ev-lane > button[aria-pressed="true"]::before { box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--ev); }
 .ev-lane > button.many::after { content: ""; position: absolute; left: 2px; top: 8px; width: 4px; height: 2px; border-radius: 1px; background: var(--surface); opacity: .7; }
 .ev-lane > button:focus-visible { outline: 2px solid var(--ev); outline-offset: 2px; }
+.ev-none { display: block; font-size: var(--fs-xs); line-height: 24px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ev-day { position: absolute; left: 0; font-size: var(--fs-xs); line-height: 24px; color: var(--muted); }
 .ev-guides { position: absolute; inset: 0; pointer-events: none; }
 .ev-guides > i { position: absolute; width: 0; border-left: 1px dashed color-mix(in oklab, var(--ev) 55%, transparent); }
@@ -42,7 +49,7 @@
 .ev-legend > span { display: inline-flex; align-items: center; gap: 10px; }
 .ev-legend > span > i { width: 8px; height: 12px; border-radius: 2px; background: var(--ev); }
 .mtl > .ev-legend { grid-column: 1 / -1; }
-.mon-box .scroll > .ev-legend { padding: 12px 2px 2px; }
+.mon-legs { display: grid; gap: 8px; padding: 12px var(--sp-3); }
 .ev-box { display: grid; }
 .ev-row { display: grid; grid-template-columns: 112px 16px minmax(0, 1fr); gap: 0 12px; align-items: start; padding: 8px var(--sp-3); border-top: 1px solid var(--line); font-size: var(--fs-sm); line-height: 20px; }
 .zy-h + .ev-row { border-top: 0; }
@@ -55,11 +62,12 @@
 .ev-foot { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; justify-content: space-between; padding: 12px var(--sp-3); border-top: 1px solid var(--line); }
 .ev-foot > span { color: var(--muted); font-size: var(--fs-xs); line-height: 16px; overflow-wrap: anywhere; min-width: 0; }
 @container monbox (max-width: 600px) {
-  .mon-box .scroll > .ev-legend { display: none; }
+  .mon-legs > .ev-legend { display: none; }
 }
 @media (max-width: 599px) {
   .mtl > .ev-lane { grid-column: 1 / -1; }
-  .mon-box .scroll > .ev-legend { display: none; }
+  .mon-host .linkish.mon-name { max-width: 160px; }
+  .mon-legs > .ev-legend { display: none; }
   .ev-foot { display: grid; gap: 8px; justify-items: start; }
   .ev-row { grid-template-columns: 16px minmax(0, 1fr); }
   .ev-row > time { grid-column: 2; grid-row: 1; }

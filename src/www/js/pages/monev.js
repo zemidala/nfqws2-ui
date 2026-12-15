@@ -69,6 +69,7 @@ function monEvLane(strip, ev, st, labels = []) {
     const rows = Math.max(1, labels.length, ...marks.map((m) => m.row + 1));
     lane.style.height = rows * 24 + 'px';
     const lr = lane.getBoundingClientRect();
+    if (!marks.length) { lane.style.height = '24px'; lane.replaceChildren(h('span', { class: 'ev-none', text: 'Правок за это время не было' })); st.guides?.(); return; }
     lane.replaceChildren(...labels.map((t, i) => h('span', { class: 'ev-day', style: `top:${i * 24}px`, text: t })),
       ...marks.map(({ g, x, row }) => {
         const on = monEvIs(g, st.sel);
@@ -81,7 +82,7 @@ function monEvLane(strip, ev, st, labels = []) {
   const ro = new ResizeObserver(() => requestAnimationFrame(draw));
   const mo = new MutationObserver(() => requestAnimationFrame(draw));
   ro.observe(strip);
-  mo.observe(strip, { childList: true });
+  mo.observe(strip, { childList: true, subtree: true, attributes: true, attributeFilter: ['style'] });
   requestAnimationFrame(draw);
   return lane;
 }
