@@ -9,7 +9,7 @@
 <link rel="manifest" href="manifest.json">
 <script>
   // Оформление и компоновка применяются до отрисовки, чтобы не мелькал другой вид
-  try { var l = JSON.parse(localStorage.getItem('nfqws-ui-look') || '{}'); if (l.mode) document.documentElement.dataset.mode = l.mode; if (l.layout) document.documentElement.dataset.layout = l.layout; } catch (e) {}
+  try { var l = JSON.parse(localStorage.getItem('nfqws-ui-look') || '{}'); if (l.mode) document.documentElement.dataset.mode = l.mode; if (l.layout) document.documentElement.dataset.layout = l.layout; if (l.colors === 'graphite' || l.colors === 'keenetic') document.documentElement.dataset.colors = l.colors; } catch (e) {}
 </script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -17,6 +17,7 @@
      (a render-blocking stylesheet also holds every script after it). Until they come, the system font is used. -->
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Golos+Text:wght@400;500;600;700&family=Geologica:wght@600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" media="print" onload="this.media='all'">
 <link rel="stylesheet" href="css/theme.css?v=1.42.1">
+<link rel="stylesheet" href="css/palettes.css?v=1.42.1">
 <link rel="stylesheet" href="css/base.css?v=1.42.1">
 <link rel="stylesheet" href="css/frame.css?v=1.42.1">
 <link rel="stylesheet" href="css/components.css?v=1.42.1">

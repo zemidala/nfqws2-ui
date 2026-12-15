@@ -111,10 +111,15 @@ function paneLook(content) {
   drawPins();
   const theme = h('div', { class: 'seg', role: 'radiogroup', 'aria-label': 'Тема' }, [['auto', 'Как в системе'], ['light', 'Светлая'], ['dark', 'Тёмная']].map(([m, t]) =>
     h('button', { type: 'button', role: 'radio', 'aria-checked': String(look.mode === m), class: look.mode === m ? 'on' : '', text: t, onclick: () => { setLook({ mode: m }); route(); } })));
+  const curColors = LOOK_COLORS.includes(look.colors) ? look.colors : '';
+  const colors = h('div', { class: 'seg', role: 'radiogroup', 'aria-label': 'Цвета' }, [['', 'Стандартные'], ['graphite', 'Графит'], ['keenetic', 'Как в Keenetic']].map(([c, t]) =>
+    h('button', { type: 'button', role: 'radio', 'aria-checked': String(curColors === c), class: curColors === c ? 'on' : '', text: t, onclick: () => { setLook({ colors: c }); route(); } })));
   content.append(zsPage('Оформление', h('div', { class: 'st-wide' },
     h('div', { class: 'st-col' },
       zsCard('Тема', 'в этом браузере',
         h('div', { class: 'st-x' }, h('div', { class: 'row' }, theme), h('span', { class: 'st-sub', text: 'На телефоне и компьютере можно выбрать разное.' }))),
+      zsCard('Цвета', h('span', {}, 'в этом браузере', newTag('look:colors') ? [' ', newTag('look:colors')] : null),
+        h('div', { class: 'st-x' }, h('div', { class: 'row' }, colors), h('span', { class: 'st-sub', text: '«Графит» — мягче: фон не чёрный и не белый, текст спокойнее. «Как в Keenetic» — цвета веб-интерфейса Keenetic. Меняются только цвета, страницы те же.' }))),
       zsCard('Раскладка', 'в этом браузере', h('div', { class: 'st-looks' }, lookLayoutFs()),
         h('div', { class: 'st-sw-list st-sw-top' }, swRow('Упрощённый вид', null, 'Шесть разделов в меню, страницы раздела — вкладками над страницей; «Обзор» по умолчанию «Кратко». Функции те же.', !!look.simple, (v) => { setLook({ simple: v }); renderShell(); route(); })))),
     h('div', { class: 'st-col' },
