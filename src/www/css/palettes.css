@@ -233,7 +233,7 @@
   --sb-thumb: #d6d8d9;
   --kn-focus: #0097dc;
   --kn-head-shadow: 0 5px 20px rgb(0 0 0 / 5%);
-  --kn-card-bd: transparent;
+  --kn-card-bd: #ebebeb;
   --kn-card-shadow: 0 6px 30px rgb(0 0 0 / 5%);
   --kn-pop-shadow: 0 0 10px rgb(0 0 0 / 16%);
   --shadow: 0 6px 30px rgb(0 0 0 / 5%);
@@ -437,12 +437,12 @@
     color-scheme: dark;
   }
 }
-:root:root:root:root[data-colors="keenetic"] .zk-card { background: var(--k-side); border-color: transparent; }
+:root:root:root:root[data-colors="keenetic"] .zk-card { background: var(--k-side); }
 :root:root:root:root[data-colors="keenetic"] .zk-head { color: var(--kn-head); font-weight: 700; text-transform: uppercase; }
 :root:root:root:root[data-colors="keenetic"] .zk-head > svg { color: var(--kn-head); }
 :root:root:root:root[data-colors="keenetic"] .zk-head:hover { background: var(--kn-menu-hover); }
 :root:root:root:root[data-colors="keenetic"] .zk .zn-row:hover { background: var(--kn-menu-hover); }
-:root:root:root:root[data-colors="keenetic"] .zk .zn-row.on { background: var(--kn-menu-on); box-shadow: none; }
+:root:root:root:root[data-colors="keenetic"] .zk .zn-row.on { background: var(--kn-menu-on); }
 :root:root:root:root[data-colors="keenetic"] .zk .zn-pin:hover { background: var(--kn-menu-on); }
 :root:root:root:root[data-colors="keenetic"] .zk-strip i.zk-here { background: var(--kn-head); }
 :root:root:root:root[data-colors="keenetic"] .mnav .nav-h { color: var(--kn-head); font-weight: 700; text-transform: uppercase; }
@@ -476,7 +476,7 @@
 :root:root:root:root[data-colors="keenetic"] .tbl th { background: var(--kn-th); color: var(--fg); }
 :root:root:root:root[data-colors="keenetic"] .tbl :is(th, td) { border-color: var(--kn-td-bd); }
 :root:root:root:root[data-colors="keenetic"] .tbl tbody tr:hover > td { background: var(--kn-row-hover); }
-:root:root:root:root[data-colors="keenetic"] :is(.input, .select, .textarea):focus { border-color: var(--kn-focus); box-shadow: none; }
+:root:root:root:root[data-colors="keenetic"] :is(.input, .select, .textarea):focus { border-color: var(--kn-focus); }
 :root:root:root:root[data-colors="keenetic"] .dd-o.act, :root:root:root:root[data-colors="keenetic"] .dd-pop .dd-o:hover { background: var(--kn-opt-hover); }
 :root:root:root:root[data-colors="keenetic"] .dd-o[aria-selected="true"] { background: var(--kn-opt-sel); }
 :root:root:root:root[data-colors="keenetic"] .dd-o[aria-selected="true"].act, :root:root:root:root[data-colors="keenetic"] .dd-pop .dd-o[aria-selected="true"]:hover { background: var(--kn-opt-hover); }
@@ -487,4 +487,4 @@
 :root:root:root:root[data-colors="keenetic"] :is(.zy-box, .blk, .tile) :is(.zy-box, .blk, .tile, .dg-k) { box-shadow: none; border-color: var(--line); }
 :root:root:root:root[data-colors="keenetic"] .panel { box-shadow: none; }
 :root:root:root:root[data-colors="keenetic"] :is(.dd-pop, .menu-list, .more-pop, .modal) { box-shadow: var(--kn-pop-shadow); }
-:root:root:root:root[data-colors="keenetic"] .top { border-bottom-color: transparent; box-shadow: var(--kn-head-shadow); }
+:root:root:root:root[data-colors="keenetic"] .top { box-shadow: var(--kn-head-shadow); }
