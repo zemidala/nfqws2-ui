@@ -588,6 +588,7 @@ cron)
 	say "Задания cron $([ "$CRON" = true ] && echo включены || echo выключены)."
 	;;
 apply)
+	rmdir "$WWW/css/looks" 2>/dev/null
 	# a profile already uses learn: give nfqws2 the module of this version (it takes it at the next restart)
 	if [ -f "$LEARN_LUA" ] && [ -f "$SHARE/nfqws-ui.lua" ] && ! cmp -s "$SHARE/nfqws-ui.lua" "$LEARN_LUA"; then
 		cp "$SHARE/nfqws-ui.lua" "$LEARN_LUA.new" && chmod 644 "$LEARN_LUA.new" && mv "$LEARN_LUA.new" "$LEARN_LUA"
