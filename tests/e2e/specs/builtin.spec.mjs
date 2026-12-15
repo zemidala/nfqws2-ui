@@ -21,7 +21,7 @@ test('служебный профиль исключений: конфиг со�
   await expect(link).toContainText('Исключения (exclude.list)');
   await link.click();
   await expect(page.locator('main h1').last()).toHaveText(`#${b.index} Исключения (exclude.list)`);
-  const n = page.locator('main .notice.info', { hasText: 'Этот профиль добавляет скрипт запуска nfqws2' });
+  const n = page.locator('main .dg-vd', { hasText: 'Этот профиль добавляет скрипт запуска nfqws2' });
   await expect(n).toContainText('nfqws2-keenetic 1.4 и новее');
   await expect(page.locator('main pre')).toContainText('--hostlist-domains=@&()');
   await expect(page.locator('main .btn', { hasText: 'Сохранить' })).toHaveCount(0);

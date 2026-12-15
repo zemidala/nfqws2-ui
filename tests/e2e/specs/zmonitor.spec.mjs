@@ -53,7 +53,6 @@ for (const [w, hgt] of [[390, 844], [1366, 900]]) {
     else await expect(box.locator('.zm-addbar #mon-add')).toBeVisible();
     expect(await box.locator('.zm-addbar').evaluate((e) => e.getBoundingClientRect().top < e.parentElement.querySelector('.mon-box').getBoundingClientRect().top)).toBe(true);
     await expect(box.locator('.zm-foot p')).toContainText('История — последние 96 проверок');
-    await expect(page.locator('main .mon-tiles, main .panel .mon-ctrls')).toHaveCount(0);
     await clean(page, 'не открываются');
 
     if (w > 600) {
@@ -88,11 +87,3 @@ for (const [w, hgt] of [[390, 844], [1366, 900]]) {
     await clean(page, 'пусто');
   });
 }
-
-test('K: мониторинг — прежний вид', async ({ app, page }) => {
-  await app.mock((b) => b.cmd === 'monitor_get' ? M.stand() : undefined);
-  await app.open('#/tests/monitor');
-  await expect(page.locator('main .mon-tiles .mon-tile')).toHaveCount(3);
-  await expect(page.locator('main .panel .mon-ctrls').getByRole('button', { name: 'Проверить все' })).toBeVisible();
-  await expect(page.locator('main .dg-vd, main .dg-k, main .zm-box, main table.zmon')).toHaveCount(0);
-});

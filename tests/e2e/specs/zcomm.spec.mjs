@@ -129,7 +129,7 @@ for (const [w, hgt] of [[390, 844], [1366, 900]]) {
   });
 }
 
-test('Z, Стратегии сообщества: «Изменить провайдера» открывает поле номера AS в итоге, «Отмена» возвращает итог; K прежняя', async ({ app, page }) => {
+test('Z, Стратегии сообщества: «Изменить провайдера» открывает поле номера AS в итоге, «Отмена» возвращает итог', async ({ app, page }) => {
   await page.setViewportSize({ width: 1366, height: 900 });
   await open(app, page, 'mine');
   await page.locator('main .dg-vd .btn', { hasText: 'Изменить провайдера' }).click();
@@ -139,8 +139,4 @@ test('Z, Стратегии сообщества: «Изменить прова�
   expect(await edges(page)).toEqual([]);
   await vd.locator('.btn', { hasText: 'Отмена' }).click();
   await expect(vd.locator('.dg-title')).toHaveText('Для вашего провайдера 3 стратегии');
-  await page.goto('about:blank');
-  await app.open('#/tests/community');
-  await expect(page.locator('main .contrib')).toBeVisible();
-  await expect(page.locator('main .cm-box')).toHaveCount(0);
 });

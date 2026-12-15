@@ -27,9 +27,9 @@ for (const [w, hgt] of [[390, 844], [1366, 900]]) {
     await page.setViewportSize({ width: w, height: hgt });
     await mockDns(app, quick({ hosts: [], ips: [] }), allClosed);
     await app.open('#/tests/dns');
-    const adv = page.locator('.dns-adv', { has: page.getByRole('heading', { name: 'Защищённый DNS закрыт провайдером' }) });
+    const adv = page.locator('main .dg-vd', { hasText: 'Защищённый DNS закрыт провайдером' });
     await expect(adv).toBeVisible();
-    await expect(adv).toContainText('подбор проверит стратегии на самых быстрых серверах, Google, Cloudflare и Quad9, по DoH и по DoT.');
+    await expect(adv).toContainText('подбор проверит стратегии на самых быстрых серверах, Google, Cloudflare, Quad9, по DoH и по DoT.');
     for (const mode of ['light', 'dark']) {
       await page.evaluate((m) => { document.documentElement.dataset.mode = m; }, mode);
       await page.waitForTimeout(200);
@@ -41,27 +41,10 @@ for (const [w, hgt] of [[390, 844], [1366, 900]]) {
   });
 }
 
-test('во всех стилях один и тот же текст: блок DNS и форма подбора', async ({ app, page }) => {
-  await mockDns(app, quick({ hosts: [], ips: [] }), allClosed);
-  const texts = {};
-  for (const variant of ['z']) {
-    await app.open('#/tests/dns', { variant });
-    const adv = page.locator('.dns-adv').first();
-    await expect(adv).toBeVisible();
-    const a = (await adv.innerText()).replace(/новое/g, '').replace(/\s+/g, ' ').trim();
-    await app.open('#/tests/pick?dns=dns.google@8.8.8.8', { variant });
-    await expect(page.locator('main h1').first()).toHaveText('Подбор стратегии');
-    await expect(page.getByRole('checkbox', { name: 'DoT — TLS, порт 853' })).toBeVisible();
-    const f = (await page.locator('main .panel').first().innerText()).replace(/новое/g, '').replace(/\s+/g, ' ').trim();
-    texts[variant] = a + ' || ' + f;
-  }
-  for (const v of ['z']) expect(texts[v], `стиль ${v} против a`).toBe(texts.a);
-});
-
 test('закрыт сервер, который стоит в роутере: строка со ссылкой на подбор', async ({ app, page }) => {
   await mockDns(app, quick({ hosts: ['dns.google'], ips: [] }), partClosed);
   await app.open('#/tests/dns');
-  const line = page.locator('.dns-adv p', { hasText: 'который стоит в роутере' });
+  const line = page.locator('main .dg-vd .dg-note', { hasText: 'который стоит в роутере' });
   await expect(line).toHaveText('Google, который стоит в роутере, провайдер закрыл. Чтобы оставить его, подберите стратегию для DNS.');
   await expect(line.getByRole('link')).toHaveAttribute('href', /\?dns=dns\.google%408\.8\.8\.8$/);
 });

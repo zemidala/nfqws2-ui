@@ -120,11 +120,3 @@ for (const [w, hgt] of [[390, 844], [1366, 900]]) {
     await clean(page, 'не запускалась');
   });
 }
-
-test('K: DNS-серверы — прежний вид', async ({ app, page }) => {
-  await app.mock((b) => b.cmd === 'dns_get' ? ST.ok.q : b.cmd === 'dnsx_get' ? ST.ok.x : b.cmd === 'dns_set_info' ? INFO : undefined);
-  await app.open('#/tests/dns');
-  await expect(page.locator('main .dns-tiles .dns-tile')).toHaveCount(3);
-  await expect(page.locator('main .dns-adv h2')).toHaveText('Менять ничего не нужно');
-  await expect(page.locator('main .dg-vd, main .dg-k, main .zd-best, main .zd-list, main .zs-box')).toHaveCount(0);
-});

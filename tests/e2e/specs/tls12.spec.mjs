@@ -15,6 +15,7 @@ for (const w of [390, 1366]) {
     const sent = [];
     await app.mock((b) => { if (b.cmd === 'test_start' || b.cmd === 'multi_start') { sent.push(b); return { ok: true }; } });
     await app.open('#/tests/pick');
+    await page.locator('main').getByRole('button', { name: 'Параметры' }).click();
     const box = page.locator('#t-tls12');
     await expect(box).toBeVisible();
     await pickProto(page, 'HTTP (TCP 80)');
@@ -29,14 +30,14 @@ for (const w of [390, 1366]) {
     expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
 
     await page.locator('#t-host').fill('rutracker.org');
-    await page.getByRole('button', { name: 'Запустить тест' }).click();
+    await page.getByRole('button', { name: 'Подобрать', exact: true }).click();
     await expect.poll(() => sent.length).toBe(1);
     expect(sent[0]).toMatchObject({ cmd: 'test_start', tls12: true, proto: 'https' });
 
     await page.getByRole('radio', { name: 'Несколько сайтов или список' }).click();
     await expect(box).toBeVisible();
     await page.locator('textarea[aria-label="Сайты, по одному в строке"]').fill('rutracker.org\nnnmclub.to');
-    await page.getByRole('button', { name: 'Запустить тест' }).click();
+    await page.getByRole('button', { name: 'Подобрать', exact: true }).click();
     await expect.poll(() => sent.length).toBe(2);
     expect(sent[1]).toMatchObject({ cmd: 'multi_start', tls12: true });
   });

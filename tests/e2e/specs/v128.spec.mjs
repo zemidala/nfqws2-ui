@@ -2,8 +2,8 @@
 // Hiding writes settings.json on the device; the test shows the note again at the end.
 import { test, expect } from '../fixtures.mjs';
 
-// a checkbox in «Оформление» by its bold title — the way a person switches it
-const lookBox = (app, title) => app.page.locator('label.chk', { has: app.page.locator('b', { hasText: title }) }).locator('input');
+// a switch in «Оформление» by its title — the way a person switches it
+const lookBox = (app, title) => app.page.getByRole('switch', { name: title, exact: true });
 
 test('«Конфиг целиком» во весь экран: на всё окно, Esc — обратно', async ({ app }) => {
   await app.page.setViewportSize({ width: 1366, height: 800 });
@@ -24,7 +24,7 @@ test('«Конфиг целиком» во весь экран: на всё ок
   const ol = app.page.locator('.cfg.full > .outline');
   if (await ol.isVisible()) expect((await ol.boundingBox()).x).toBe(0);
   // one line — unless the config has notes: their chips (on a test stand's config) take a second line at 1366
-  if (!await app.page.locator('.cfg.full > .cfg-tools .chip').count()) expect((await app.page.locator('.cfg.full > .cfg-tools').boundingBox()).height).toBeLessThan(60);
+  if (!await app.page.locator('.cfg.full > .cfg-tools .chip').count()) expect(new Set(await app.page.locator('.cfg.full > .cfg-tools > *').evaluateAll((els) => els.filter((e) => e.offsetHeight).map((e) => Math.round(e.getBoundingClientRect().top)))).size).toBe(1);
   expect(await app.page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   // the page behind does not scroll: no second scrollbar beside the editor's own, the block spans the whole width
   expect(await app.page.evaluate(() => getComputedStyle(document.documentElement).overflowY)).toBe('hidden');
@@ -43,9 +43,9 @@ test('«Конфиг целиком» во весь экран: на всё ок
   await expect(extra).toBeHidden();
   await expect(cfg).toHaveClass(/full/);
   await app.page.keyboard.press('Escape');
-  await expect(cfg).not.toHaveClass(/full/);
+  await expect(app.page.locator('.cfg.full')).toHaveCount(0);
   expect(await app.page.evaluate(() => getComputedStyle(document.documentElement).overflowY)).not.toBe('hidden');
-  await expect(app.page.locator('main .cfg-extra')).toBeVisible();   // normal size — the block is open as before
+  await expect(app.page.locator('main .st-iss-list')).toBeVisible();
   // on a phone there is no button
   await app.page.setViewportSize({ width: 390, height: 800 });
   await expect(fs).toBeHidden();
@@ -108,17 +108,17 @@ test('«Не показывать»: замечание пропадает из 
   const st = await app.api('state');
   const note = (st.lint.issues || []).find((x) => x.key);
   test.skip(!note, 'в конфиге устройства нет предупреждений и советов');
-  const item = app.page.locator('.cfg-extra .iss-list li', { hasText: note.msg }).first();
+  const item = app.page.locator('main .st-iss', { hasText: note.msg }).first();
   await expect(item).toBeVisible();
   try {
     await item.getByRole('button', { name: 'Не показывать' }).click();
     await expect(item).toBeHidden();
     await expect.poll(async () => (await app.api('state')).lint.issues.some((x) => x.key === note.key)).toBe(false);
-    const hid = app.page.locator('.cfg-tools .chip', { hasText: /^Скрыто: \d+/ });
+    const hid = app.page.locator('main .chip', { hasText: /^Скрыто: \d+/ });
     await expect(hid).toBeVisible();
     // errors have no button
-    for (const li of await app.page.locator('.cfg-extra .iss-list li').all()) {
-      if (await li.locator('.lvl-error, .ic-bad').count()) await expect(li.getByRole('button', { name: 'Не показывать' })).toHaveCount(0);
+    for (const li of await app.page.locator('main .st-iss').all()) {
+      if (await li.locator('.zlamp.bad').count()) await expect(li.getByRole('button', { name: 'Не показывать' })).toHaveCount(0);
     }
     await hid.click();
     const dlg = app.page.locator('.modal');
@@ -135,7 +135,7 @@ test('нагрузка роутера в шапке: только с галоч�
   await app.page.setViewportSize({ width: 1920, height: 900 });   // on a narrower window the numbers leave the bar when it is full
   await app.open('#/settings/look');
   await expect(app.page.locator('#load')).toBeHidden();
-  await lookBox(app, 'Показывать нагрузку роутера').check();
+  await lookBox(app, 'Нагрузка роутера в шапке').check();
   const load = app.page.locator('#load');
   await expect(load).toBeVisible();
   await expect(load).toContainText(/Память \d{1,3} %/);

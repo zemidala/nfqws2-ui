@@ -1,36 +1,15 @@
-/* Interface styles: lists, snapshots, history, the look page, scheme style C. Loaded by index.html in a fixed order (see the list there) — the order matters. */
-/* ---------- списки ---------- */
-.lhead { display: grid; gap: 8px; }
 /* a list on the whole window (the button in its bar), like the full-screen config editor; the text fills the height */
 .lpanel.full { position: fixed; inset: 0; z-index: 45; margin: 0; border: 0; border-radius: 0; box-shadow: none; display: flex; flex-direction: column; gap: 8px; overflow: hidden; }
 .lpanel.full > .stack { flex: 1 1 auto; min-height: 0; overflow: auto; display: flex; flex-direction: column; }
 .lpanel.full > .stack > .ed { flex: 1 1 0; min-height: 120px; display: flex; flex-direction: column; }
 .lpanel.full > .stack > .ed > .ed-ta { flex: 1 1 auto; height: auto !important; resize: none; }
 .lpanel.full .lfs-hide, .lpanel:not(.full) .lfs-only { display: none; }
+.lpanel.full .zy-h > .lfs-only { display: inline-flex; align-items: center; gap: 8px; }
+.lpanel.full .zy-h > :is(.lfs-only, .btn) { align-self: center; }
 @media (max-width: 899px) {
   .lpanel.full { position: static; }
 }
 .entries { display: grid; border: 1px solid var(--line); border-radius: calc(var(--radius) * .8 + 2px); overflow: hidden; }
-.ent { display: grid; grid-template-columns: 22px 16px minmax(0, 1fr) auto auto; gap: 8px; align-items: center; padding: 4px 12px; min-height: 38px; border-top: 1px solid var(--line); background: var(--surface); }
-.ent:first-child { border-top: 0; }
-.ent.sel-on { background: var(--accent-soft); }
-.ent.cm { color: var(--faint); font-family: var(--mono); font-size: var(--fs-sm); }
-.ent .t { font-family: var(--mono); font-size: var(--fs-sm); overflow-wrap: anywhere; color: var(--fg); background: none; border: 0; text-align: left; padding: 0; cursor: pointer; }
-.ent .t:hover { color: var(--accent-ink); }
-.ent .t.error { text-decoration: underline wavy var(--bad); text-underline-offset: 3px; }
-.ent .note { font-size: var(--fs-xs); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 38ch; }
-.ent .note.error { color: var(--bad); }
-.ent .note.warning { color: var(--warn); }
-.ent .note.info { color: var(--accent-ink); }
-.ent input[type="checkbox"] { width: 16px; height: 16px; accent-color: var(--accent); margin: 0; }
-.ent.dragging { opacity: .5; }
-.ent.drop { box-shadow: 0 -2px 0 var(--accent) inset; }
-@media (max-width: 759px) {
-  .ent { grid-template-columns: 22px minmax(0, 1fr) auto; }
-  .ent .grip, .ent .note { display: none; }
-}
-.bulk { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 8px 12px; border-radius: calc(var(--radius) * .8 + 2px); background: var(--accent-soft); border: 1px solid var(--accent); }
-.bulk b { color: var(--accent-ink); }
 .ls-page { display: grid; gap: var(--sp-3); min-width: 0; }
 .ls-page > .vh { margin: 0; }
 .ls-t td { vertical-align: top; }
@@ -150,6 +129,9 @@ button.ls-navh[aria-expanded="true"] svg { transform: rotate(90deg); }
 :root:root:root .ls-box .ls-ent tr.cm td.c-n[colspan] { padding-top: 12px; padding-bottom: 12px; }
 .ls-ed { display: grid; gap: 8px; padding: 12px var(--sp-3); min-width: 0; }
 :root:root:root .lpanel.full.ls-box > :is(.scroll, .ls-ed) { flex: 1 1 auto; min-height: 0; max-height: none; overflow: auto; }
+.lpanel.full .ls-ed { grid-template-rows: minmax(120px, 1fr); grid-auto-rows: auto; }
+.lpanel.full .ls-ed > .ed { display: flex; flex-direction: column; min-height: 0; }
+.lpanel.full .ls-ed > .ed > .ed-ta { flex: 1 1 auto; height: auto !important; resize: none; }
 .ls-split.c { grid-template-columns: 280px minmax(0, 1fr); }
 @container main (max-width: 1099px) {
   .ls-split.c { grid-template-columns: 240px minmax(0, 1fr); }

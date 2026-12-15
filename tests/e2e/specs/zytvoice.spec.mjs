@@ -162,13 +162,3 @@ test('Z, YouTube: настройка открыла часть адресов, �
   await expect(page.locator('main')).not.toContainText('не помогла');
   await clean(page, 'ненадёжна');
 });
-
-test('K: YouTube и голос — прежний вид', async ({ app, page }) => {
-  await app.mock((b) => b.cmd === 'yt_get' ? YT.found : b.cmd === 'voice_get' ? VC.tcp : undefined);
-  await app.open('#/tests/youtube');
-  await expect(page.locator('main ul.vc-checks').first()).toBeVisible();
-  await expect(page.locator('main .dg-vd, main .dg-k')).toHaveCount(0);
-  await app.open('#/tests/voice');
-  await expect(page.locator('main ul.vc-checks').first()).toBeVisible();
-  await expect(page.locator('main .dg-vd, main .zv-row')).toHaveCount(0);
-});

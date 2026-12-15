@@ -167,12 +167,3 @@ for (const [w, hgt] of [[390, 844], [1366, 900]]) {
     }
   });
 }
-
-test('K: трассировка — прежний вид', async ({ app, page }) => {
-  await app.mock((b) => b.cmd === 'test_status' ? OK : undefined);
-  await app.open('#/tests/trace');
-  await expect(page.locator('main .notice.ok', { hasText: 'Открылся через текущую конфигурацию: HTTP 302, 342 мс' })).toBeVisible({ timeout: 10_000 });
-  await expect(page.locator('main ol.trace-acts li')).toHaveCount(14);
-  await expect(page.locator('main section.panel', { hasText: 'Что произошло' })).toBeVisible();
-  await expect(page.locator('main .dg-vd, main .zt-a, main .zr-box')).toHaveCount(0);
-});

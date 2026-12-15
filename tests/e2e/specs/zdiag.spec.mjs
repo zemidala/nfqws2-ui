@@ -174,12 +174,3 @@ for (const [w, hgt] of [[390, 844], [1366, 900]]) {
     await clean(page, 'идёт');
   });
 }
-
-test('K: диагноз остаётся прежним — плашка итога и строки шагов', async ({ app, page }) => {
-  await mockCase(app, 'rutracker.org');
-  await app.open('#/diag?host=rutracker.org');
-  await expect(page.locator('main .notice.ok')).toContainText('Заблокирован, но nfqws2 справляется', { timeout: 30_000 });
-  await expect(page.locator('main .dstep')).toHaveCount(7);
-  await expect(page.locator('main .dg-k, main .dg-vd')).toHaveCount(0);
-  await expect(page.locator('main .diag-next')).toBeVisible();
-});

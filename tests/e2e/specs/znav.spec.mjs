@@ -173,10 +173,3 @@ test('Z, меню: окно сужают и расширяют, на телеф�
   await settled(page);
   expect(await auditLayout(page), 'выезжающее меню').toEqual([]);
 });
-
-test('K: меню прежнее', async ({ app, page }) => {
-  await page.setViewportSize({ width: 1366, height: 900 });
-  await app.open('#/tests/monitor', { layout: 'menu' });
-  await expect(page.locator('#side nav.mnav .mgrp').first()).toBeVisible();
-  await expect(page.locator('#side nav.zk')).toHaveCount(0);
-});

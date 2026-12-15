@@ -6,7 +6,7 @@ const PAGES = [
   ['#/', 'Обзор'], ['#/diag', 'Диагноз'], ['#/tests/freeze', 'Обрыв'], ['#/tests/dns', 'DNS-серверы'], ['#/tests/conns', 'Соединения устройства'], ['#/tests/voice', 'Голос Discord'], ['#/tests/youtube', 'YouTube'],['#/devices', 'Устройства'],['#/tests/configs', 'Чужой конфиг'], ['#/tests/pick', 'Подбор'], ['#/tests/trace', 'Трассировка'],
   ['#/tests/history', 'История подборов'], ['#/tests/community', 'сообщества'], ['#/tests/monitor', 'Мониторинг'], ['#/tests/auto', 'Автоподбор'],
   ['#/tests/notify', 'Уведомления'], ['#/settings', 'Профили'], ['#/sites', 'Списки'], ['#/asn', 'ASN'], ['#/settings/basic', 'Основное'],
-  ['#/settings/base', 'Параметры запуска'], ['#/settings/raw', 'Конфиг'], ['#/settings/backup', 'Резервные копии'], ['#/settings/hist', 'История изменений'],
+  ['#/settings/base', 'Параметры запуска'], ['#/settings/raw', 'Конфиг'], ['#/settings/backup', 'Откат и копии'], ['#/settings/hist', 'Откат и копии'],
   ['#/log', 'Журнал'], ['#/settings/report', 'Отчёт'], ['#/settings/look', 'Оформление'], ['#/settings/about', 'О программе'],
 ];
 

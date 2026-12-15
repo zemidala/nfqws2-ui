@@ -4,7 +4,7 @@ import { test, expect } from '../fixtures.mjs';
 
 test('подсказка своя: по наведению, без системной, в пределах окна', async ({ app, page }) => {
   await app.open('#/settings/raw');
-  const btn = page.locator('.cfg-tools .btn', { hasText: 'Оформить' });
+  const btn = page.locator('main .st-tools .btn', { hasText: 'Оформить' });
   await expect(btn).toBeVisible();
   const text = await btn.getAttribute('title');
   expect(text).toBeTruthy();

@@ -31,8 +31,6 @@
 :root:root:root :is(main, .modal) .group { row-gap: var(--sp-3); }
 :root:root:root :is(main, .modal) .group + .group { padding-top: var(--sp-3); }
 :root:root:root :is(main, .modal) .params { row-gap: var(--sp-2); } /* its parameters wrap into lines 8 apart */
-/* a list's head: its name row and the action rows under it, 8 */
-:root:root:root :is(main, .modal) .lhead { row-gap: var(--sp-2); }
 /* an item and its caption or explanation: 8 */
 :root:root:root :is(main, .modal) .frow { row-gap: var(--sp-2); }
 :root:root:root :is(main, .modal) .frow > :is(.hint, .sm.muted) { margin-top: calc(var(--gap-expl) - var(--sp-2)); }

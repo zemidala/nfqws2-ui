@@ -17,8 +17,6 @@ test('во время перезапуска состояние — «Перез
   await page.locator('#svc-ctl').getByRole('button', { name: 'Перезапустить' }).click();
   await expect(pill).toHaveText('перезапуск');
   await expect(pill).toHaveClass(/\bwarn\b/);
-  const side = page.locator('.svc-state').first();
-  if (await side.count()) await expect(side).toHaveText('Перезапуск');
   release();
   await expect(pill).toHaveText('работает');
   await expect(pill).toHaveClass(/\bok\b/);

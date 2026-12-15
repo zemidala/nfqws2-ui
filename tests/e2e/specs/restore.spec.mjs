@@ -15,7 +15,7 @@ test('восстановление удаляет список, которого
   try {
     ssh(target, `echo example.org > ${extra}`);
     await app.open('#/settings/backup');
-    const row = page.locator('.tbl.snaps tbody tr').filter({ hasText: 'e2e restore' }).first();
+    const row = page.locator('main table.st-t tbody tr').filter({ hasText: 'e2e restore' }).first();
     await expect(row).toContainText('e2e-restore.list');
 
     await row.getByRole('button', { name: 'Восстановить' }).click();
@@ -23,7 +23,7 @@ test('восстановление удаляет список, которого
     await expect(page.locator('.toast').last()).toContainText('удалено: 1', { timeout: 60_000 });
     expect(asked).toContain('Удалятся (их не было в снимке): e2e-restore.list');
 
-    await expect(page.locator('.tbl.snaps tbody tr').filter({ hasText: 'e2e restore' }).first()).toContainText('как сейчас', { timeout: 30_000 });
+    await expect(page.locator('main table.st-t tbody tr').filter({ hasText: 'e2e restore' }).first()).toContainText('как сейчас', { timeout: 30_000 });
     expect(ssh(target, `test -e ${extra} && echo yes || echo no`).trim()).toBe('no');
     expect(sum()).toBe(before);
   } finally {

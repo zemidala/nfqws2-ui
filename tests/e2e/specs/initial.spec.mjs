@@ -16,7 +16,7 @@ test('окно: дата, файлы, «был удалён»; возврат в
   });
   await app.open('#/settings/hist');
   test.skip(!(await page.evaluate(() => restartChecks())), 'на этом устройстве проверка после перезапуска выключена');
-  await app.page.getByRole('button', { name: 'Вернуть как при установке' }).click();
+  await app.page.locator('main .st-way', { hasText: 'Вернуть как при установке' }).getByRole('button', { name: 'Вернуть…' }).click();
   const dlg = app.page.getByRole('dialog', { name: 'Вернуть как при установке' });
   await expect(dlg).toContainText('07.10');
   await expect(dlg).toContainText('nfqws2.conf');
@@ -31,7 +31,7 @@ test('окно: дата, файлы, «был удалён»; возврат в
 test('менять нечего — сообщение, окна нет', async ({ app }) => {
   await app.mock((b) => (b.cmd === 'initial_get' ? { at: 1791403087, files: [] } : undefined));
   await app.open('#/settings/hist');
-  await app.page.getByRole('button', { name: 'Вернуть как при установке' }).click();
+  await app.page.locator('main .st-way', { hasText: 'Вернуть как при установке' }).getByRole('button', { name: 'Вернуть…' }).click();
   await expect(app.page.getByText('возвращать нечего')).toBeVisible();
   await expect(app.page.getByRole('dialog')).toHaveCount(0);
 });

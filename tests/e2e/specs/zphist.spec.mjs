@@ -121,15 +121,10 @@ for (const [w, hgt] of [[390, 844], [1366, 900]]) {
   });
 }
 
-test('Z, История подборов: пусто — итог с кнопкой подбора; K прежняя', async ({ app, page }) => {
+test('Z, История подборов: пусто — итог с кнопкой подбора', async ({ app, page }) => {
   await page.setViewportSize({ width: 1366, height: 900 });
   await app.mock((b) => b.cmd === 'tests_history' ? { items: [] } : undefined);
   await app.open('#/tests/history');
   await expect(page.locator('main .dg-vd .dg-title')).toHaveText('Подбор стратегии ещё не запускался');
   await expect(page.locator('main .dg-vd .dg-acts a')).toHaveText('Подобрать стратегию');
-  await app.mock((b) => b.cmd === 'tests_history' ? { items: ITEMS } : undefined);
-  await page.goto('about:blank');
-  await app.open('#/tests/history');
-  await expect(page.locator('main .ph-box')).toHaveCount(0);
-  await expect(page.locator('main .tbl tbody tr')).toHaveCount(3);
 });

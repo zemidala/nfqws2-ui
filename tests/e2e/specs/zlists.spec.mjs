@@ -191,36 +191,3 @@ for (const variant of ['z']) {
     await expect(page.locator(root + ' .dd-btn', { hasText: 'Свой' })).toHaveCount(1);
   });
 }
-
-const kNotice = (a) => a.filter((s) => !(s.startsWith('НЕ ПОСЕРЕДИНЕ (в рамке/на фоне)') && /: div\.(notice|k-rg)\b/.test(s)));
-for (const [w, hgt] of SIZES) test(`K: поиск сайта во всех списках, ${w}`, async ({ app, page }) => {
-  await page.setViewportSize({ width: w, height: hgt });
-  const sent = [];
-  await orderRoute(page, sent);
-  await app.open('#/sites', { mode: w === 1100 ? 'light' : 'dark' });
-  const q = page.locator('main nav.lnav input[type="search"]');
-  await expect(q).toHaveAttribute('placeholder', 'Найти список или сайт');
-  const none = 'zz-nowhere-' + Date.now() + '.example';
-  await q.fill(none);
-  await expect(page.locator('main .k-find')).toBeVisible();
-  await expect(page.locator('main .k-find .k-add')).toBeVisible();
-  const r = [await wide(page) > 0 ? 'шире экрана' : null, ...await auditLayout(page), ...kNotice(await align(page)), ...await rows(page)].filter(Boolean);
-  expect(r, 'выдача K ровная').toEqual([]);
-  await page.locator('main .k-find .k-add .btn.primary').click();
-  await expect.poll(() => sent.length).toBe(1);
-  expect(sent[0]).toEqual(['add', none]);
-  const entry = await page.evaluate(async () => {
-    for (const l of S.state.lists.filter((x) => x.kind === 'host' && x.entries)) {
-      const r = await api('list_get', { name: l.name });
-      const e = r.content.split('\n').map((x) => x.trim()).find((x) => /^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(x));
-      if (e) return e;
-    }
-    return null;
-  });
-  await q.fill(entry);
-  await expect(page.locator('main .k-find .k-rg').first()).toBeVisible();
-  const r2 = [await wide(page) > 0 ? 'шире экрана' : null, ...await auditLayout(page), ...kNotice(await align(page)), ...await rows(page)].filter(Boolean);
-  expect(r2, 'найденные записи K ровные').toEqual([]);
-  await q.fill('');
-  await expect(page.locator('main .k-find')).toHaveCount(0);
-});

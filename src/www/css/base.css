@@ -34,7 +34,6 @@ svg { width: var(--ic); height: var(--ic); flex: none; }
 .num { font-variant-numeric: tabular-nums; }
 .grow { flex: 1; }
 .row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-.between { justify-content: space-between; }
 .stack { display: grid; gap: 8px; align-content: start; min-width: 0; }
 /* clip, not hidden, with room around: a line trimmed to its capitals (text-box) must not lose descenders, commas and
 brackets, while the end still turns into «…» */

@@ -5,6 +5,7 @@ import { auditLayout } from 'pw-lib/layout.mjs';
 
 const repeatsBtn = (page) => page.locator('main .dd-btn[aria-label="Повторов"]');
 const repeatsSel = (page) => page.locator('main select[aria-label="Повторов"]');
+const openPick = async (app, page) => { await app.open('#/tests'); await page.locator('main').getByRole('button', { name: 'Параметры' }).click(); await expect(repeatsBtn(page)).toBeVisible(); };
 
 test('нет видимых системных списков', async ({ app, page }) => {
   for (const hash of ['#/tests', '#/settings/p1', '#/tests/auto', '#/settings/hist']) {
@@ -16,7 +17,7 @@ test('нет видимых системных списков', async ({ app, pa
 });
 
 test('мышью: выбор меняет значение и шлёт change', async ({ app, page }) => {
-  await app.open('#/tests');
+  await openPick(app, page);
   await expect(repeatsBtn(page)).toHaveText(/3 повтора/);
   await repeatsSel(page).evaluate((s) => { window.__chg = 0; s.addEventListener('change', () => window.__chg++); });
   await repeatsBtn(page).click();
@@ -32,7 +33,7 @@ test('мышью: выбор меняет значение и шлёт change', 
 });
 
 test('клавиатура: стрелки, буква, Enter, Esc', async ({ app, page }) => {
-  await app.open('#/tests');
+  await openPick(app, page);
   await repeatsBtn(page).focus();
   await page.keyboard.press('ArrowDown');
   await expect(page.locator('.dd-pop')).toBeVisible();
@@ -51,7 +52,7 @@ test('клавиатура: стрелки, буква, Enter, Esc', async ({ ap
 });
 
 test('код меняет значение и подписи — кнопка следом', async ({ app, page }) => {
-  await app.open('#/tests');
+  await openPick(app, page);
   await repeatsSel(page).evaluate((s) => { s.value = '1'; });
   await expect(repeatsBtn(page)).toHaveText(/1 повтор/);
   await repeatsSel(page).evaluate((s) => { s.options[0].text = 'один раз'; });
@@ -80,7 +81,7 @@ test('длинный список: поиск и группы, у края — �
 
 test('телефон: список снизу экрана, «Готово» закрывает', async ({ app, page }) => {
   await page.setViewportSize({ width: 390, height: 800 });
-  await app.open('#/tests');
+  await openPick(app, page);
   await repeatsBtn(page).click();
   const pop = page.locator('.dd-pop.sheet');
   await expect(pop).toBeVisible();

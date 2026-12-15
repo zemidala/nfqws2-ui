@@ -79,7 +79,6 @@ select, .select, .mini-sel, .fn-sel { max-width: 100%; min-width: 0; }
   .two { grid-template-columns: minmax(0, 1fr) 300px; }
 }
 @media (max-width: 759px) {
-  .step { position: relative; grid-template-columns: 26px minmax(0, 1fr); }
   .cfg-tools .input { width: 100%; }
 }
 /* мониторинг */
@@ -96,7 +95,6 @@ Laid out from the right: when the cell is narrower, the oldest are cut, the newe
 .ch-cols i.none { height: 4px; }
 :is(.ch-ticks, .ch-cols, .ch-blocks, .ch-hours) i.bad { background: var(--bad); }
 :is(.ch-ticks, .ch-cols, .ch-blocks, .ch-hours) i.slow { background: var(--warn); }
-.ch-ticks.mini, .ch-cols.mini { height: 14px; min-width: 60px; }
 .ch-hours { display: grid; grid-template-columns: max-content max-content; gap: 4px 8px; align-items: center; font-size: var(--fs-xs); color: var(--muted); }
 .ch-hours > div { display: grid; grid-template-columns: repeat(24, 12px); grid-auto-rows: 12px; gap: 4px; }
 .ch-hours i { border-radius: 3px; background: color-mix(in srgb, var(--fg) 16%, var(--surface)); }

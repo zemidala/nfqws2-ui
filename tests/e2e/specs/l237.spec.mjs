@@ -17,7 +17,7 @@ test('профиль: «Выключен» пишет --skip, в списке о
     for (const w of [390, 1366]) {
       await page.setViewportSize({ width: w, height: 900 });
       await app.open('#/settings/p1');
-      const sw = page.locator('main .vh').getByRole('button', { name: 'Включён' });
+      const sw = page.locator('main').getByRole('button', { name: 'Включён' });
       await expect(sw).toHaveAttribute('aria-pressed', 'true');
       expect(await auditLayout(page, { ignore: ['ПРОКРУТКА ВБОК nav.subtabs'] })).toEqual([]);
       const src = (await app.api('state')).conf_profiles[0].source.source;
@@ -25,23 +25,27 @@ test('профиль: «Выключен» пишет --skip, в списке о
       // a shared variable or errors already in the config ask first; a clean own profile does not
       const confirm = async (name) => {
         const ask = page.locator('.modal.ask').last();
-        await expect(ask.or(page.locator('main .vh').getByRole('button', { name }))).toBeVisible({ timeout: 30_000 });
+        await expect(ask.or(page.locator('main').getByRole('button', { name }))).toBeVisible({ timeout: 30_000 });
         if (await ask.isVisible()) await ask.locator('.modal-f .btn').last().click();
       };
       await sw.click();
       await confirm('Выключен');
-      await expect(page.locator('main .vh').getByRole('button', { name: 'Выключен' })).toHaveAttribute('aria-pressed', 'false', { timeout: 30_000 });
+      await expect(page.locator('main').getByRole('button', { name: 'Выключен' })).toHaveAttribute('aria-pressed', 'false', { timeout: 30_000 });
       await expect(page.locator('main')).toContainText('Профиль выключен');
       expect(first((await app.api('conf_get')).vars)).toMatch(/(^|\s)--skip(\s|$)/);
       const st = await app.api('state');
       expect(st.conf_profiles[0].state).toBe('off');
       // nothing of the next profiles is «taken» by the switched-off one
       expect(st.conf_profiles.some((p) => (p.taken || []).some((t) => t.by === 1))).toBe(false);
-      if (w > 760) await expect(page.locator('nav.lnav a').first().locator('.pn')).toHaveClass(/\boff\b/);
+      if (w > 760) {
+        await app.open('#/settings');
+        await expect(page.locator('main tr[data-key="p1"]')).toHaveClass(/\boff\b/);
+        await app.open('#/settings/p1');
+      }
       expect(await auditLayout(page, { ignore: ['ПРОКРУТКА ВБОК nav.subtabs'] })).toEqual([]);
-      await page.locator('main .vh').getByRole('button', { name: 'Выключен' }).click();
+      await page.locator('main').getByRole('button', { name: 'Выключен' }).click();
       await confirm('Включён');
-      await expect(page.locator('main .vh').getByRole('button', { name: 'Включён' })).toBeVisible({ timeout: 30_000 });
+      await expect(page.locator('main').getByRole('button', { name: 'Включён' })).toBeVisible({ timeout: 30_000 });
       expect(first((await app.api('conf_get')).vars)).not.toMatch(/(^|\s)--skip(\s|$)/);
       expect((await app.api('state')).conf_profiles[0].state).not.toBe('off');
     }

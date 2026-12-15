@@ -29,12 +29,8 @@ main { container: main / inline-size; } /* at every width: the narrow-table rule
   .ov-tiles .blk { break-inside: avoid; margin-bottom: 16px; }
   /* list entries in several columns instead of one long strip */
   .entries { display: block; columns: 640px; column-gap: 0; column-rule: 1px solid var(--line); }
-  .entries > .ent { break-inside: avoid; }
   .two { grid-template-columns: minmax(0, 1fr) minmax(340px, 30%); }
 }
-.cfg-tbl td.ok { color: var(--ok); }
-.cfg-tbl td.bad { color: var(--bad); }
-.cfg-tbl th, .cfg-tbl td { white-space: nowrap; }
 @supports not selector(::-webkit-scrollbar) {
   * { scrollbar-width: thin; scrollbar-color: var(--sb-thumb) var(--sb-track); }
 }

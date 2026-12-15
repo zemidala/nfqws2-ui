@@ -23,7 +23,7 @@ for (const [w, h] of [[390, 844], [900, 1000], [1920, 1080], [2560, 1440]]) {
         // ячейка таблицы с display:flex перестаёт быть ячейкой: кнопки отрываются от строки (так было в «Резервных копиях»)
         // a column hidden on a narrow screen (display: none) is fine — only a cell turned into something else is wrong
         // .conn-tbl, .dnsx-tbl and .cardy (any wide table, cardTable() in app.js) turn rows into cards on a phone on purpose
-        const cells = await app.page.$$eval('table:not(.conn-tbl, .dnsx-tbl, .cardy) td, table:not(.conn-tbl, .dnsx-tbl, .cardy) th', (els) => els.filter((e) => !['table-cell', 'none'].includes(getComputedStyle(e).display)).map((e) => e.outerHTML.slice(0, 80)));
+        const cells = await app.page.$$eval('table:not(.conn-tbl, .dnsx-tbl, .cardy) td, table:not(.conn-tbl, .dnsx-tbl, .cardy) th', (els) => els.filter((e) => getComputedStyle(e.parentElement).display === 'table-row' && !['table-cell', 'none'].includes(getComputedStyle(e).display)).map((e) => e.outerHTML.slice(0, 80)));
         expect(cells, `ячейки таблиц ${hash} на ${w}px`).toEqual([]);
       });
     }

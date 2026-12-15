@@ -39,7 +39,8 @@ test('конфиг не менялся с запуска, но не совпад
 test('конфиг изменён после запуска: перезапуск просим, как раньше', async ({ app, page }) => {
   await patchState(page, { running: true, in_sync: false, restart_needed: true, restart_why: ['профиль #1 не совпадает'] });
   await app.open('#/');
-  await expect(page.locator('.notice', { hasText: 'Нужен перезапуск' }).first()).toBeVisible();
+  await expect(page.locator('#banner .banner')).toContainText('Конфиг изменён после запуска');
+  await expect(page.locator('#banner .banner')).toBeVisible();
   await expect(page.locator('.problem', { hasText: 'Интерфейс не узнаёт' })).toHaveCount(0);
 });
 

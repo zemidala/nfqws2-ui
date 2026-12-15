@@ -119,23 +119,12 @@ button.chip:focus-visible { outline: 2px solid var(--accent); outline-offset: 2p
 .sw[aria-checked="true"] { background: var(--accent); }
 .sw[aria-checked="true"]::after { left: 21px; background: var(--accent-fg); }
 .sw:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-.tbl.devs td { vertical-align: middle; }
-.tbl.devs tr.off td:not(:last-child) { color: var(--muted); }
-.tbl.devs td:last-child { width: 1%; }
 /* sortable header: the whole header text is the button; the arrow shows the column and direction */
 .th-sort { all: unset; display: inline-flex; align-items: center; gap: 4px; cursor: pointer; font: inherit; color: inherit; white-space: nowrap;
   min-height: 24px; margin-block: -4px; } /* a finger's room over the 16 px head line («%» alone was 10×18); the head keeps its height */
 .th-sort:hover { color: var(--accent-ink); }
 .th-sort:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 2px; }
 .th-sort svg { width: var(--ic); height: var(--ic); flex: none; }
-@media (max-width: 599px) {
-  :root:root .scroll > table.tbl.devs { table-layout: fixed; width: 100%; min-width: 0; }
-  :root:root .tbl.devs td:last-child, :root:root .tbl.devs th:last-child { width: 96px; }
-}
-@media (max-width: 599px) {
-  .tbl.devs .hide-narrow { display: none; }
-  .scroll > table.tbl.devs:has(th) { min-width: 0; }
-}
 .lvl { display: inline-flex; flex: none; margin-top: 2px; }
 .lvl.error { color: var(--bad); }
 .lvl.warning { color: var(--warn); }

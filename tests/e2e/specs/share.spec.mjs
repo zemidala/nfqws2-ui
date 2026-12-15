@@ -17,12 +17,12 @@ for (const w of [390, 1366]) {
       if (b.cmd === 'share_set') { set.push(b); return { ok: true }; }
     });
     await app.open('#/tests/community');
-    const p = page.locator('section.panel').filter({ hasText: 'Ваш вклад' });
+    const p = page.locator('main section.cm-box', { hasText: 'Ваш вклад' });
     await expect(p).toContainText('4');
     await expect(p).toContainText('37');
-    await expect(p).toContainText('роутеров подтвердили');
-    await expect(p).toContainText('1 стратегия ждёт второго подтверждения');
-    await p.getByText('Помогать базе').click();
+    await expect(p).toContainText('роутеров отметили «сработала»');
+    await expect(p).toContainText('ждёт второго подтверждения: 1');
+    await p.getByRole('switch', { name: 'Помогать базе' }).click();
     await expect.poll(() => set.length).toBe(1);
     expect(set[0]).toMatchObject({ auto: true });
     await p.getByRole('textbox', { name: 'Подпись в базе' }).fill('Vasya');

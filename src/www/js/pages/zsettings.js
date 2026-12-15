@@ -277,18 +277,21 @@ async function zPaneBase(content) {
 // A small menu beside a table row: fixed to the window, so a scrolling table does not clip it
 function zsRowMenu(title, items) {
   const pop = h('div', { class: 'menu-list', hidden: true, role: 'menu', style: 'position:fixed' });
-  const close = () => { pop.hidden = true; document.removeEventListener('click', outside, true); window.removeEventListener('scroll', close, true); };
+  let at = 0;
+  const close = () => { pop.hidden = true; document.removeEventListener('click', outside, true); window.removeEventListener('scroll', moved, true); };
+  const moved = () => { if (Math.abs(b.getBoundingClientRect().top - at) > 1) close(); };
   const outside = (e) => { if (!pop.contains(e.target) && !b.contains(e.target)) close(); };
   const b = btn('', (e) => {
     e.stopPropagation();
     if (!pop.hidden) { close(); return; }
     pop.replaceChildren(...items().map(([label, fn, attrs = {}]) => h('button', { type: 'button', role: 'menuitem', text: label, onclick: () => { close(); fn(); }, ...attrs })));
     pop.hidden = false;
-    const r = b.getBoundingClientRect(), w = pop.offsetWidth;
-    pop.style.top = Math.round(r.bottom + 4) + 'px';
+    const r = b.getBoundingClientRect(), w = pop.offsetWidth, ph = pop.offsetHeight;
+    at = r.top;
+    pop.style.top = Math.round(r.bottom + 4 + ph > innerHeight - 8 ? Math.max(8, r.top - 4 - ph) : r.bottom + 4) + 'px';
     pop.style.left = Math.round(Math.max(8, Math.min(r.right - w, innerWidth - w - 8))) + 'px';
     document.addEventListener('click', outside, true);
-    window.addEventListener('scroll', close, true);
+    window.addEventListener('scroll', moved, true);
   }, 'small ghost icon', 'more', { 'aria-haspopup': 'menu', 'aria-label': title, 'data-tip': title });
   return h('span', { class: 'menu' }, b, pop);
 }

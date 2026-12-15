@@ -54,6 +54,13 @@ async function viewFreeze(main) {
     zDraw(s, running);
   }
 
+  function netActs(n) {
+    return n.found && n.asn && !n.found.via && (n.pad?.port ?? 443) !== 443 ? h('span', { class: 'sm muted', text: `Найдено для порта ${n.pad.port}: профилем на сеть ставится только 443 — добавьте порт в профиль вручную` }) : n.found && n.asn && !n.found.via ? [
+      inConfWorks(n) || !n.in_conf?.join ? null : [btn(`В профиль #${n.in_conf.join}`, () => joinNet(n), 'small primary', 'ok', { title: `Список адресов AS${n.asn} — строкой --ipset в профиль ${profLabel(n.in_conf.join)} с той же стратегией, без нового профиля` }), newTag('frz:join')],
+      inConfWorks(n) ? null : btn(n.in_conf?.join ? 'Отдельным профилем' : 'Применить для сети', () => applyNet(n), n.in_conf?.join ? 'small' : 'small primary', n.in_conf?.join ? null : 'ok', { title: `Список адресов AS${n.asn} и профиль с найденным именем — для всех сайтов этой сети` }),
+      shareBtn({ steps: n.found.steps, ok: 3, tries: 3, name: n.found.strategy }, { host: '', proto: 'https', asn: n.asn })] : null;
+  }
+
   const ZWHERE = 'Опорные адреса самой компании-хостинга провайдер иногда режет строже, чем сайты её клиентов, — впишите в «Свои сайты» сайт, который живёт в этой сети и не открывается у вас, или запустите на нём подбор с уточнением.';
   const zMs = (v) => v >= 1000 ? String(Math.round(v / 100) / 10).replace('.', ',') + ' с' : v + ' мс';
   const zKey = (n) => n.asn || n.host;
@@ -170,6 +177,32 @@ async function viewFreeze(main) {
       }
     }
     morphKids(out, [keyed(vd, 'vd'), nets.length ? keyed(zCheckTiles(zTiles(s, nets, running)), 'tiles') : null, ...(nets.length ? zGroups(s, nets, running) : [])].filter(Boolean));
+  }
+
+  // Профиль на всю сеть: список адресов по ASN (обновляется сам) + найденная стратегия, первым, с перезапуском и проверкой
+  async function applyNet(n) {
+    if (!await ask(`Применить для всей сети AS${n.asn} (${n.label})?\n\nБудет создан список адресов этой сети (по данным RIPEstat, обновляется раз в сутки) и профиль первым в «своих профилях»: TLS на 443 к адресам сети — стратегия ${n.found.strategy} с именем ${n.found.name}.\n\nnfqws2 перезапустится с проверкой: если сайты мониторинга перестанут открываться или вы не подтвердите за 3 минуты, всё вернётся как было.`, 'Применить')) return;
+    toast('Получаю адреса сети…');
+    const r = await guarded(() => api('asn_create', { asn: n.asn, auto: true }));
+    if (!r) return;
+    await loadConf();
+    const cur = S.conf.vars.NFQWS_ARGS_CUSTOM.trim() ? splitParts(tokensOf(S.conf.vars.NFQWS_ARGS_CUSTOM)) : [];
+    const part = ['--filter-tcp=443', '--filter-l7=tls', `--ipset=${r.path}`, '--payload=tls_client_hello', ...n.found.steps];
+    if (!await saveVars({ NFQWS_ARGS_CUSTOM: joinParts([part, ...cur]) }, `профиль для сети AS${n.asn}: обрыв на 16 КБ`)) return;
+    await safeRestart();
+    go('#/settings/p1');
+  }
+
+  // Та же стратегия уже есть в профиле, который отбирает по IP-спискам, — сеть добавляется в него одной строкой --ipset
+  async function joinNet(n) {
+    const k = n.in_conf.join;
+    if (!await ask(`Добавить сеть AS${n.asn} (${n.label}) в профиль ${profLabel(k)}?\n\nБудет создан список адресов этой сети (по данным RIPEstat, обновляется раз в сутки), а в профиль добавится строка --ipset с этим списком. Стратегия профиля та же, что нашла проба, — нового профиля не будет.\n\nnfqws2 перезапустится с проверкой: если сайты мониторинга перестанут открываться или вы не подтвердите за 3 минуты, всё вернётся как было.`, 'Добавить')) return;
+    toast('Получаю адреса сети…');
+    const r = await guarded(() => api('freeze_join', { asn: n.asn, profile: k }));
+    if (!r) return;
+    await loadConf();
+    await safeRestart();
+    go('#/settings/p' + k);
   }
 
   poll();

@@ -21,30 +21,30 @@ async function mockDone(app, extra = () => undefined) {
   await app.mock((b) => (b.cmd === 'cfg_get' ? DONE : extra(b)));
 }
 
-test('итог: лучший сверху, свой — последним, у своего нет «Применить», непроверенный с причиной', async ({ app, page }) => {
+test('итог: лучший отмечен, у своего и непроверенного нет «Применить», таблица по сайтам', async ({ app, page }) => {
   await mockDone(app);
   await app.open('#/tests/configs');
-  const cards = page.locator('.cfg-card');
-  await expect(cards).toHaveCount(4);
-  await expect(cards.nth(0)).toContainText('Конфиг 2');
-  await expect(cards.nth(0)).toContainText('лучше вашего');
-  await expect(cards.nth(0)).toHaveClass(/best/);
-  await expect(cards.nth(1)).toContainText('как ваш');
-  await expect(cards.nth(1)).toContainText('У вас открываются, а с ним нет: king.hr');
-  await expect(cards.nth(1)).toContainText('Открылись, а у вас нет: u.gg');
-  await expect(cards.nth(2)).toContainText('кроме переменных в нём есть команды');
-  await expect(cards.nth(2).locator('.btn', { hasText: 'Применить' })).toHaveCount(0);
-  await expect(cards.nth(3)).toContainText('мой (сейчас)');
-  await expect(cards.nth(3).locator('.btn', { hasText: 'Применить' })).toHaveCount(0);
-  await page.getByRole('button', { name: 'Подробно по сайтам' }).click();
-  await expect(page.locator('.cfg-tbl tbody tr')).toHaveCount(HOSTS.length);
-  await expect(page.locator('.cfg-tbl thead th')).toHaveCount(2 + 4);
+  const th = page.locator('main .cf-mx thead th');
+  await expect(th).toHaveCount(2 + 4);
+  await expect(page.locator('main .cf-mx tbody tr')).toHaveCount(HOSTS.length);
+  const col = (name) => th.filter({ has: page.locator('b', { hasText: name }) });
+  await expect(col('Конфиг 2')).toHaveClass(/\bbest\b/);
+  await expect(col('Конфиг 2').locator('.cf-tag')).toHaveText('лучше вашего');
+  await expect(col('Конфиг 1').locator('.cf-tag')).toHaveText('как ваш');
+  await expect(col('Конфиг 3').locator('.cf-tag')).toHaveText('не проверяется');
+  const idx = async (name) => (await th.locator('b').allTextContents()).indexOf(name) + 2;
+  const foot = page.locator('main .cf-mx tfoot td');
+  await expect(foot.nth(await idx('Конфиг 2')).locator('.btn.primary')).toHaveText('Применить');
+  await expect(foot.nth(await idx('Конфиг 3')).getByRole('button', { name: 'Применить' })).toHaveCount(0);
+  const mine = (await th.locator('b').allTextContents()).findIndex((t) => /мой|Ваш/.test(t)) + 2;
+  await expect(foot.nth(mine).getByRole('button', { name: 'Применить' })).toHaveCount(0);
 });
 
 test('«Профили…» → «Взять» открывает «Вставить чужой» с текстом профиля', async ({ app, page }) => {
   await mockDone(app, (b) => (b.cmd === 'profile_check' ? { tokens: b.tokens, steps: b.tokens.filter((t) => t.startsWith('--lua-desync=')), rejected: [], fixed: [], missing: [], dry_run: { ok: true } } : undefined));
   await app.open('#/tests/configs');
-  await page.locator('.cfg-card', { hasText: 'Конфиг 1' }).getByRole('button', { name: 'Профили…' }).click();
+  const names = await page.locator('main .cf-mx thead th b').allTextContents();
+  await page.locator('main .cf-mx tfoot td').nth(names.indexOf('Конфиг 1') + 2).getByRole('button', { name: 'Профили…' }).click();
   const m = page.locator('.modal');
   await expect(m.locator('.row', { hasText: '#2' })).toContainText('user.list');
   await m.getByRole('button', { name: 'Взять' }).first().click();
@@ -65,7 +65,7 @@ test('добавить конфиг текстом и запустить: на �
   await page.locator('.modal textarea').fill('NFQWS_ARGS="--filter-tcp=443 --lua-desync=fake:blob=tls_clienthello"\n');
   await page.locator('.modal input').fill('из чата');
   await page.locator('.modal').getByRole('button', { name: 'Добавить' }).click();
-  await expect(page.locator('.chip', { hasText: 'из чата' })).toBeVisible();
+  await expect(page.locator('main .cf-item', { hasText: 'из чата' })).toBeVisible();
   await page.getByLabel('Сайты для проверки').fill('rutracker.org, king.hr');
   await page.locator('main').getByRole('button', { name: 'Проверить', exact: true }).click();
   await expect(page.getByText('Проверяю конфиги')).toBeVisible();
@@ -78,7 +78,7 @@ for (const [w, hgt] of [[390, 844], [1366, 900]]) {
     await page.setViewportSize({ width: w, height: hgt });
     await mockDone(app);
     await app.open('#/tests/configs');
-    await page.getByRole('button', { name: 'Подробно по сайтам' }).click();
+    await expect(page.locator('main .cf-mx')).toBeVisible();
     await page.waitForTimeout(300);
     expect(await auditLayout(page, { ignore: ['ПРОКРУТКА ВБОК nav.subtabs'] })).toEqual([]);
   });
@@ -100,9 +100,9 @@ test('«Из файла»: конфиги из файлов, неподходя�
     { name: 'notes.txt', mimeType: 'text/plain', buffer: Buffer.from('just some text\n') },
     { name: 'big.conf', mimeType: 'text/plain', buffer: Buffer.from('NFQWS_ARGS=""\n' + '#'.repeat(70000)) },
   ]);
-  await expect(page.locator('.chip.accent')).toHaveCount(2);
-  await expect(page.locator('.chip.accent').nth(0)).toContainText('nfqws2');
-  await expect(page.locator('.chip.accent').nth(1)).toContainText('from chat');
+  await expect(page.locator('main .cf-item')).toHaveCount(2);
+  await expect(page.locator('main .cf-item').nth(0)).toContainText('nfqws2');
+  await expect(page.locator('main .cf-item').nth(1)).toContainText('from chat');
   await expect(page.locator('.toast.err')).toHaveCount(2);
   await page.locator('main').getByRole('button', { name: 'Проверить', exact: true }).click();
   await expect.poll(() => sent).not.toBeNull();

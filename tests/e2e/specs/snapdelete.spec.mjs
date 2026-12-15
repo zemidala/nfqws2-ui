@@ -24,58 +24,41 @@ async function open(app, page, sent) {
     return undefined;
   });
   await app.open('#/settings/backup');
-  await expect(page.locator('.tbl.snaps')).toBeVisible();
+  const rows = page.locator('main .zy-box', { has: page.locator('h2', { hasText: 'Снимки' }) }).locator('tbody tr.has-btn');
+  await expect(rows).toHaveCount(ITEMS.length);
+  return rows;
 }
 
+const menuItem = async (page, row, name) => {
+  await row.locator('.menu > .btn').click();
+  return page.locator('.menu-list:not([hidden]) [role=menuitem]', { hasText: name });
+};
+
 for (const vp of [{ width: 1366, height: 900 }, { width: 390, height: 800 }]) {
-  test(`выбор снимков не сдвигает таблицу ${vp.width}`, async ({ app, page }) => {
+  test(`окно удаления: предупреждения у каждого снимка, ${vp.width}`, async ({ app, page }) => {
     await page.setViewportSize(vp);
-    await open(app, page, []);
-    const boxes = page.locator('.tbl.snaps tbody input[type=checkbox]');
-    await expect(boxes).toHaveCount(4);   // NAS only: nothing to delete on the router — no box in that row
-    await expect(page.locator('.tbl.snaps tbody tr').nth(4).locator('td.chk input')).toHaveCount(0);
-    const bar = page.locator('.snapsel');
-    await expect(bar).toHaveClass(/off/);
-    // table offset inside its panel: check() scrolls the page, so viewport coordinates would move anyway
-    const top = () => page.locator('.tbl.snaps').evaluate((t) => t.getBoundingClientRect().top - t.closest('.panel').getBoundingClientRect().top);
-    const before = await top();
-    await boxes.nth(0).check();
-    await expect(bar).not.toHaveClass(/off/);
-    await expect(bar.locator('.cnt')).toHaveText('Выбрано: 1');
-    expect(await top()).toBe(before);
-    // «select all» takes only router snapshots
-    await page.locator('.tbl.snaps thead input').check();
-    await expect(bar.locator('.cnt')).toHaveText('Выбрано: 4');
-    expect(await top()).toBe(before);
-    await page.locator('.tbl.snaps thead input').uncheck();
-    await expect(bar).toHaveClass(/off/);
-    expect(await top()).toBe(before);
+    const rows = await open(app, page, []);
+    const dlg = page.locator('.modal');
+    const want = [['ещё не отправлен на NAS', 'удалённое не вернуть'], [null, 'На NAS копия останется'],
+      ['«Вернуть» nfqws2 вернёт только программу', null], ['закреплён. Копия на NAS останется', 'На NAS копия останется']];
+    for (const [i, [warn, tail]] of want.entries()) {
+      await (await menuItem(page, rows.nth(i), 'Удалить с роутера')).click();
+      await expect(dlg.locator('h2')).toHaveText(/^Удалить снимок от /);
+      if (warn) await expect(dlg.locator('.snapwarn li')).toHaveText([new RegExp(warn.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))]);
+      else await expect(dlg.locator('.snapwarn')).toHaveCount(0);
+      if (tail) await expect(dlg).toContainText(tail);
+      await dlg.locator('.modal-f').getByRole('button', { name: 'Закрыть' }).click();
+      await expect(dlg).toHaveCount(0);
+    }
+    await expect(await menuItem(page, rows.nth(4), 'Удалить с роутера'), 'снимок только на NAS: на роутере удалять нечего').toBeDisabled();
   });
 }
 
-test('окно удаления: предупреждения и отправка', async ({ app, page }) => {
+test('удаление уходит на роутер одним снимком', async ({ app, page }) => {
   const sent = [];
-  await open(app, page, sent);
-  await page.locator('.tbl.snaps thead input').check();
-  await page.locator('.snapsel .btn.danger').click();
-  const dlg = page.locator('.modal');
-  await expect(dlg.locator('h2')).toHaveText('Удалить снимки: 4?');
-  const warn = dlg.locator('.snapwarn li');
-  await expect(warn).toHaveCount(3);
-  await expect(warn.nth(0)).toContainText('ещё не отправлен на NAS');
-  await expect(warn.nth(1)).toContainText('«Вернуть» nfqws2 вернёт только программу');
-  await expect(warn.nth(2)).toContainText('закреплён. Копия на NAS останется');
-  await expect(dlg).toContainText('На NAS останутся копии 2 из 4');
-  await dlg.getByRole('button', { name: 'Удалить' }).click();
-  await expect(page.locator('.toast')).toContainText('Удалено с роутера: 4');
-  expect(sent).toEqual([['20261029-120000', '20261029-110000', '20261022-001200', '20261019-162000']]);
-});
-
-test('один снимок с копией на NAS — без предупреждений', async ({ app, page }) => {
-  await open(app, page, []);
-  await page.locator('.tbl.snaps tbody input[type=checkbox]').nth(1).check();
-  await page.locator('.snapsel .btn.danger').click();
-  const dlg = page.locator('.modal');
-  await expect(dlg.locator('.snapwarn')).toHaveCount(0);
-  await expect(dlg).toContainText('На NAS копия останется');
+  const rows = await open(app, page, sent);
+  await (await menuItem(page, rows.nth(0), 'Удалить с роутера')).click();
+  await page.locator('.modal').getByRole('button', { name: 'Удалить' }).click();
+  await expect(page.locator('.toast')).toContainText('Удалено с роутера: 1');
+  expect(sent).toEqual([['20261029-120000']]);
 });

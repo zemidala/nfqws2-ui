@@ -114,7 +114,7 @@ function paneLook(content) {
   content.append(zsPage('Оформление', h('div', { class: 'st-wide' },
     h('div', { class: 'st-col' },
       zsCard('Тема', 'в этом браузере',
-        h('div', { class: 'zy-foot' }, theme, h('span', { class: 'st-sub', text: 'На телефоне и компьютере можно выбрать разное.' }))),
+        h('div', { class: 'st-x' }, h('div', { class: 'row' }, theme), h('span', { class: 'st-sub', text: 'На телефоне и компьютере можно выбрать разное.' }))),
       zsCard('Раскладка', 'в этом браузере', h('div', { class: 'st-looks' }, lookLayoutFs()),
         h('div', { class: 'st-sw-list st-sw-top' }, swRow('Упрощённый вид', null, 'Шесть разделов в меню, страницы раздела — вкладками над страницей; «Обзор» по умолчанию «Кратко». Функции те же.', !!look.simple, (v) => { setLook({ simple: v }); renderShell(); route(); })))),
     h('div', { class: 'st-col' },

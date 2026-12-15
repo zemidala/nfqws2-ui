@@ -28,7 +28,7 @@ for (const [w, mode] of [[1366, 'dark'], [390, 'dark']]) {
     await page.setViewportSize({ width: w, height: w > 500 ? 1700 : 3000 });   // fullPage resizes the window and the page re-renders
     await app.mock((b) => b.cmd === 'dns_get' ? DATA : undefined);
     await app.open('#/tests/dns', { mode });
-    await page.locator('.dns-site').last().waitFor();
+    await page.locator('main .dg-kpi').waitFor();
     await page.waitForTimeout(500);
     await page.screenshot({ path: `test-results/dnsmock-${test.info().project.name}-${w}.png` });
   });
