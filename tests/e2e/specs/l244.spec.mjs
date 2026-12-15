@@ -11,6 +11,8 @@ test('«Оформление»: смена темы не прокручивае�
   const was = await page.evaluate(() => Math.round(window.scrollY));
   expect(was).toBeGreaterThan(0);
   for (const i of [1, 2, 0]) {
+    // a click during a view transition hits its picture: Playwright would scroll around to reach the radio
+    await page.waitForFunction(() => !document.documentElement.matches(':active-view-transition'));
     await page.locator('main [role="radiogroup"][aria-label="Тема"]').getByRole('radio').nth(i).click();
     // a slow device is still rebuilding the page for a moment: the place comes back when it is done
     await expect.poll(() => page.evaluate(() => Math.round(window.scrollY)), { timeout: 10_000 }).toBe(was);

@@ -45,8 +45,12 @@ test('группы по профилю, поиск, порядок по запи
   await pick(page, 'Группы', 'Без групп');
   await pick(page, 'Порядок', 'По записям');
   await expect(rows(page)).toHaveCount(total);
+  // connected lists first, then the rest; each part by the number of entries
+  const used = await rows(page).evaluateAll((els) => els.map((a) => S.state.lists.find((l) => l.name === decodeURIComponent(a.getAttribute('href').split('/').pop())).used.length > 0));
   const n = await entries(page);
-  expect(n).toEqual([...n].sort((a, b) => b - a));
+  const k = used.indexOf(false) < 0 ? used.length : used.indexOf(false);
+  expect(used.slice(k).every((u) => !u)).toBe(true);
+  for (const part of [n.slice(0, k), n.slice(k)]) expect(part).toEqual([...part].sort((a, b) => b - a));
 
   // the choice survives a reload; back to the default afterwards
   await page.reload();

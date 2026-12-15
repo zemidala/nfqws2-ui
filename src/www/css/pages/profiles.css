@@ -23,7 +23,8 @@
 .pf-tbl tr.pf-row-hit:hover td { background: var(--soft); cursor: pointer; }
 .pf-tbl td.c-grip { width: 16px; padding-right: 0; }
 @container main (min-width: 561px) {
-  .pf-tbl td.c-ports { min-width: 160px; }
+  .pf-tbl td.c-ports, .pf-tbl td.c-lists { min-width: 140px; }
+  .pf-tbl td.c-strat { min-width: 180px; }
 }
 .pf-grip { display: inline-flex; width: 16px; height: 20px; align-items: center; justify-content: center; color: var(--muted); cursor: grab; }
 .pf-grip svg { width: 16px; height: 16px; }

@@ -58,8 +58,8 @@ test('во весь экран: сохранение (Ctrl+S) не выкиды�
   await app.page.locator('.cfg-fs').click();
   await expect(app.page.locator('body > .cfg.full')).toHaveCount(1);
   // nothing changed — «Save» is grey and Ctrl+S only says so
-  const saveB = app.page.locator('.cfg-tools button', { hasText: 'Сохранить' });
-  const diffB = app.page.locator('.cfg-tools button', { hasText: 'Сравнить с сохранённым' });
+  const saveB = app.page.locator('.cfg.full').getByRole('button', { name: 'Сохранить', exact: true });
+  const diffB = app.page.locator('.cfg.full').getByRole('button', { name: 'Сравнить с сохранённым', exact: true });
   await expect(saveB).toBeDisabled(); await expect(diffB).toBeDisabled();
   const ta = app.page.locator('.cfg-body .ed-ta');
   await ta.focus();
@@ -75,7 +75,7 @@ test('во весь экран: сохранение (Ctrl+S) не выкиды�
   await app.page.keyboard.press('Control+S');
   await expect(app.page.locator('.toast').last()).toContainText('Конфиг сохранён', { timeout: 20_000 });
   await expect(app.page.locator('body > .cfg.full')).toHaveCount(1, { timeout: 15_000 });
-  await expect(app.page.locator('main .cfg')).toHaveCount(0);
+  await expect(app.page.locator('main .cfg-body')).toHaveCount(0);
   // the empty line goes away again: the stand's file ends up byte for byte as before
   await app.page.waitForLoadState('networkidle');   // the page redraws after a save: type into the new editor
   await expect(saveB).toBeDisabled({ timeout: 15_000 });
@@ -87,7 +87,8 @@ test('во весь экран: сохранение (Ctrl+S) не выкиды�
   await expect(app.page.locator('.toast').last()).toContainText('Конфиг сохранён', { timeout: 20_000 });
   await expect(saveB).toBeDisabled({ timeout: 15_000 });
   await app.page.keyboard.press('Escape');
-  await expect(app.page.locator('main .cfg:not(.full)')).toHaveCount(1);
+  await expect(app.page.locator('.cfg.full')).toHaveCount(0);
+  await expect(app.page.locator('main .cfg-body .ed-ta')).toBeVisible();
   // leaving the page ends full screen
   await app.page.locator('.cfg-fs').click();
   await app.page.evaluate(() => { location.hash = '#/settings/look'; });
