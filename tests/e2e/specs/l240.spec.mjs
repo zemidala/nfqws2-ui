@@ -1,7 +1,7 @@
 // NFQ-L240: the «Имя» field in the text view of a profile, tied to the --name line. Nothing is saved.
 import { test, expect } from '../fixtures.mjs';
 import { auditLayout } from 'pw-lib/layout.mjs';
-import { contrastReport } from 'pw-lib/contrast.mjs';
+import { contrastReport } from '../contrast.mjs';
 import { Z_ACCEPTED } from '../z-palette.mjs';
 
 test.afterEach(async ({ page }) => { await page.unrouteAll({ behavior: 'ignoreErrors' }); });

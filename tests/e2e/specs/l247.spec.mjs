@@ -2,7 +2,7 @@
 // question «what is this page for?». Keenetic only (the stand); elsewhere the OpenWrt line is checked to stay.
 import { test, expect } from '../fixtures.mjs';
 import { auditLayout } from 'pw-lib/layout.mjs';
-import { contrastReport } from 'pw-lib/contrast.mjs';
+import { contrastReport } from '../contrast.mjs';
 import { Z_ACCEPTED } from '../z-palette.mjs';
 
 for (const [w, mode, variant] of [[1366, 'dark', 'z'], [390, 'light', 'z']]) {

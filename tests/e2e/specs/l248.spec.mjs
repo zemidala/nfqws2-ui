@@ -2,7 +2,7 @@
 // result (statuses as the stand returned them with a stubbed rutracker.org), so nothing runs on the router.
 import { test, expect } from '../fixtures.mjs';
 import { auditLayout } from 'pw-lib/layout.mjs';
-import { contrastReport } from 'pw-lib/contrast.mjs';
+import { contrastReport } from '../contrast.mjs';
 
 const steps = ['--lua-desync=fake:blob=tls_clienthello:tcp_md5', '--lua-desync=multisplit:pos=1,midsld'];
 const filter = ['--filter-tcp=443', '--filter-l7=tls', '--payload=tls_client_hello'];

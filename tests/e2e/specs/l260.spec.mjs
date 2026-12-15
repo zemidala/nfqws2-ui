@@ -3,7 +3,7 @@
 // Shown on recorded answers: nothing runs on the router.
 import { test, expect } from '../fixtures.mjs';
 import { auditLayout } from 'pw-lib/layout.mjs';
-import { contrastReport } from 'pw-lib/contrast.mjs';
+import { contrastReport } from '../contrast.mjs';
 import { Z_ACCEPTED } from '../z-palette.mjs';
 
 const pick = (host, proto) => ({

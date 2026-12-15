@@ -2,7 +2,7 @@
 // The DNS page answers are mocked: a real block of DoT/DoH cannot be made at home. The pick page is the real one.
 import { test, expect } from '../fixtures.mjs';
 import { auditLayout } from 'pw-lib/layout.mjs';
-import { contrastReport } from 'pw-lib/contrast.mjs';
+import { contrastReport } from '../contrast.mjs';
 
 test.afterEach(async ({ page }) => { await page.unrouteAll({ behavior: 'ignoreErrors' }); });
 

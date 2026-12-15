@@ -1,7 +1,7 @@
 import { test, expect } from '../fixtures.mjs';
 import { auditLayout } from 'pw-lib/layout.mjs';
 import { auditAlign } from 'pw-lib/design.mjs';
-import { contrastReport } from 'pw-lib/contrast.mjs';
+import { contrastReport } from '../contrast.mjs';
 
 const SIZES = [[1697, 922], [1100, 800], [390, 844]];
 const NOW = Math.floor(Date.now() / 1000);

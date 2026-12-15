@@ -3,7 +3,7 @@
 // The snapshot list is mocked and remote_key_del is caught — nothing on the router changes.
 import { test, expect } from '../fixtures.mjs';
 import { auditLayout } from 'pw-lib/layout.mjs';
-import { contrastReport } from 'pw-lib/contrast.mjs';
+import { contrastReport } from '../contrast.mjs';
 import { Z_ACCEPTED } from '../z-palette.mjs';
 
 const now = Math.floor(Date.now() / 1000);

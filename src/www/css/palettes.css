@@ -169,15 +169,15 @@
 :root[data-colors="keenetic"] {
   --bg: #edeef0;
   --surface: #ffffff;
-  --line: #ebebeb;
-  --soft: #fafafa;
+  --line: #dde1e6;
+  --soft: #f1f3f5;
   --fg: #000000;
   --muted: #6e6e6e;
   --faint: #6e6e6e;
   --accent: #0097dc;
-  --accent-ink: #0097dc;
+  --accent-ink: #0078b0;
   --accent-fg: #ffffff;
-  --accent-soft: #ecf5fa;
+  --accent-soft: #e1f0f9;
   --k-side: #fafafa;
   --k-active: #ebebeb;
   --k-field: #949b9f;
@@ -185,10 +185,10 @@
   --ok: #1e7049;
   --ok-soft: #e4faef;
   --ok-fill: #25c478;
-  --warn: #e8951a;
+  --warn: #9a5b00;
   --warn-soft: #fff7e1;
   --warn-fill: #e8951a;
-  --bad: #de3d3d;
+  --bad: #c42e2e;
   --bad-soft: #ffece9;
   --bad-fill: #de3d3d;
   --tip-soft: #fff7e1;
@@ -196,7 +196,7 @@
   --pop-soft: #f5fafc;
   --sel: #0097dc;
   --sel-fg: #ffffff;
-  --zd-blue: #0097dc;
+  --zd-blue: #0078b0;
   --zd-blue-soft: #ecf5fa;
   --ex-bg: #ecf5fa;
   --ex-ic: #0097dc;
@@ -213,9 +213,11 @@
   --ag-bad: #de3d3d;
   --kn-menu-hover: #f0f0f0;
   --kn-menu-on: #ebebeb;
-  --kn-btn: #f5fafc;
-  --kn-btn-hover: #ecf5fa;
-  --kn-out-bd: #c1dded;
+  --kn-btn: #e1f0f9;
+  --kn-btn-bd: #8fc3e3;
+  --kn-btn-bd-hover: #7fb9dd;
+  --kn-btn-hover: #d6eaf7;
+  --kn-out-bd: #8fc3e3;
   --kn-out-bg: #ffffff;
   --kn-out-hover: #1c6c9a;
   --kn-chip-on: #e6f5fc;
@@ -225,7 +227,7 @@
   --kn-seg-hover: #cacdcf;
   --kn-seg-fg: #6e6e6e;
   --kn-seg-on: #ecf5fa;
-  --kn-syn-opt: #0097dc;
+  --kn-syn-opt: #0078b0;
   --kn-sw-off: #d6d8d9;
   --kn-sw-thumb: #ffffff;
   --kn-sw-on: #cce6f5;
@@ -251,7 +253,7 @@
   --kn-track: #d6d8d9;
   --kn-focus: #0097dc;
   --kn-head-shadow: 0 5px 20px rgb(0 0 0 / 5%);
-  --kn-card-bd: #ebebeb;
+  --kn-card-bd: #dde1e6;
   --kn-card-shadow: 0 6px 30px rgb(0 0 0 / 5%);
   --kn-pop-shadow: 0 0 10px rgb(0 0 0 / 16%);
   --shadow: 0 6px 30px rgb(0 0 0 / 5%);
@@ -261,35 +263,35 @@
   --tk-var: #6c3f00;
   --tk-p: #474a50;
   --track-fg: #6e6e6e;
-  --kn-head: #0097dc;
-  --kn-chip-on-fg: #0097dc;
-  --kn-btn-fg: #0097dc;
-  --kn-out-fg: #0097dc;
+  --kn-head: #0078b0;
+  --kn-chip-on-fg: #0078b0;
+  --kn-btn-fg: #0078b0;
+  --kn-out-fg: #0078b0;
   --kn-primary-hover: #1c6c9a;
 }
 :root[data-colors="keenetic"][data-mode="dark"] {
   --bg: #1b2434;
   --surface: #1b2434;
-  --line: #2e3d57;
+  --line: #3a4c6b;
   --soft: #2f3745;
   --fg: #c2c2c2;
-  --muted: #949b9f;
-  --faint: #949b9f;
+  --muted: #bcc2c5;
+  --faint: #bcc2c5;
   --accent: #0097dc;
-  --accent-ink: #77bce4;
+  --accent-ink: #8cc8ea;
   --accent-fg: #ffffff;
   --accent-soft: #253249;
   --k-side: #161c27;
   --k-active: #2e3d57;
   --k-field: #4d545f;
   --box-line: #6f737b;
-  --ok: #25c478;
+  --ok: #3fd98c;
   --ok-soft: #233e33;
   --ok-fill: #25c478;
   --warn: #ffbb57;
   --warn-soft: #383730;
   --warn-fill: #ffbb57;
-  --bad: #ff6565;
+  --bad: #ffa4a4;
   --bad-soft: #3e2a2e;
   --bad-fill: #ff6565;
   --tip-soft: #383730;
@@ -297,7 +299,7 @@
   --pop-soft: #3d5073;
   --sel: #0097dc;
   --sel-fg: #ffffff;
-  --zd-blue: #77bce4;
+  --zd-blue: #8cc8ea;
   --zd-blue-soft: #253249;
   --ex-bg: #253249;
   --ex-ic: #0097dc;
@@ -305,16 +307,18 @@
   --ag-soft: #1b2434;
   --ag-line: #2e3d57;
   --ag-fg: #c2c2c2;
-  --ag-muted: #949b9f;
-  --ag-ok: #25c478;
+  --ag-muted: #bcc2c5;
+  --ag-ok: #3fd98c;
   --sb-track: #1f2a3d;
   --pop: #1b2434;
   --pop-line: #3d5073;
   --pop-sel: #253249;
-  --ag-bad: #ff6565;
+  --ag-bad: #ffa4a4;
   --kn-menu-hover: #1b2434;
   --kn-menu-on: #2e3d57;
   --kn-btn: #2e3d57;
+  --kn-btn-bd: #5a7aab;
+  --kn-btn-bd-hover: #6f8fc0;
   --kn-btn-hover: #253249;
   --kn-out-bd: #0097dc;
   --kn-out-bg: #1b2434;
@@ -326,7 +330,7 @@
   --kn-seg-hover: #6f737b;
   --kn-seg-fg: #c2c2c2;
   --kn-seg-on: #2e3d57;
-  --kn-syn-opt: #77bce4;
+  --kn-syn-opt: #8cc8ea;
   --kn-sw-off: #2e3d57;
   --kn-sw-thumb: #808b96;
   --kn-sw-on: #3d5073;
@@ -361,11 +365,11 @@
   --tk-key: #ffe4ff;
   --tk-var: #ffebab;
   --tk-p: #e8ecf3;
-  --track-fg: #949b9f;
-  --kn-head: #0097dc;
-  --kn-chip-on-fg: #0097dc;
-  --kn-btn-fg: #0097dc;
-  --kn-out-fg: #0097dc;
+  --track-fg: #bcc2c5;
+  --kn-head: #8cc8ea;
+  --kn-chip-on-fg: #8cc8ea;
+  --kn-btn-fg: #8cc8ea;
+  --kn-out-fg: #8cc8ea;
   --kn-primary-hover: #1c6c9a;
   color-scheme: dark;
 }
@@ -373,26 +377,26 @@
   :root[data-colors="keenetic"]:not([data-mode="light"]) {
     --bg: #1b2434;
     --surface: #1b2434;
-    --line: #2e3d57;
+    --line: #3a4c6b;
     --soft: #2f3745;
     --fg: #c2c2c2;
-    --muted: #949b9f;
-    --faint: #949b9f;
+    --muted: #bcc2c5;
+    --faint: #bcc2c5;
     --accent: #0097dc;
-    --accent-ink: #77bce4;
+    --accent-ink: #8cc8ea;
     --accent-fg: #ffffff;
     --accent-soft: #253249;
     --k-side: #161c27;
     --k-active: #2e3d57;
     --k-field: #4d545f;
     --box-line: #6f737b;
-    --ok: #25c478;
+    --ok: #3fd98c;
     --ok-soft: #233e33;
     --ok-fill: #25c478;
     --warn: #ffbb57;
     --warn-soft: #383730;
     --warn-fill: #ffbb57;
-    --bad: #ff6565;
+    --bad: #ffa4a4;
     --bad-soft: #3e2a2e;
     --bad-fill: #ff6565;
     --tip-soft: #383730;
@@ -400,7 +404,7 @@
     --pop-soft: #3d5073;
     --sel: #0097dc;
     --sel-fg: #ffffff;
-    --zd-blue: #77bce4;
+    --zd-blue: #8cc8ea;
     --zd-blue-soft: #253249;
     --ex-bg: #253249;
     --ex-ic: #0097dc;
@@ -408,16 +412,18 @@
     --ag-soft: #1b2434;
     --ag-line: #2e3d57;
     --ag-fg: #c2c2c2;
-    --ag-muted: #949b9f;
-    --ag-ok: #25c478;
+    --ag-muted: #bcc2c5;
+    --ag-ok: #3fd98c;
     --sb-track: #1f2a3d;
     --pop: #1b2434;
     --pop-line: #3d5073;
     --pop-sel: #253249;
-    --ag-bad: #ff6565;
+    --ag-bad: #ffa4a4;
     --kn-menu-hover: #1b2434;
     --kn-menu-on: #2e3d57;
     --kn-btn: #2e3d57;
+    --kn-btn-bd: #5a7aab;
+    --kn-btn-bd-hover: #6f8fc0;
     --kn-btn-hover: #253249;
     --kn-out-bd: #0097dc;
     --kn-out-bg: #1b2434;
@@ -429,7 +435,7 @@
     --kn-seg-hover: #6f737b;
     --kn-seg-fg: #c2c2c2;
     --kn-seg-on: #2e3d57;
-    --kn-syn-opt: #77bce4;
+    --kn-syn-opt: #8cc8ea;
     --kn-sw-off: #2e3d57;
     --kn-sw-thumb: #808b96;
     --kn-sw-on: #3d5073;
@@ -464,11 +470,11 @@
     --tk-key: #ffe4ff;
     --tk-var: #ffebab;
     --tk-p: #e8ecf3;
-    --track-fg: #949b9f;
-    --kn-head: #0097dc;
-    --kn-chip-on-fg: #0097dc;
-    --kn-btn-fg: #0097dc;
-    --kn-out-fg: #0097dc;
+    --track-fg: #bcc2c5;
+    --kn-head: #8cc8ea;
+    --kn-chip-on-fg: #8cc8ea;
+    --kn-btn-fg: #8cc8ea;
+    --kn-out-fg: #8cc8ea;
     --kn-primary-hover: #1c6c9a;
     color-scheme: dark;
   }
@@ -485,8 +491,8 @@
 :root:root:root:root[data-colors="keenetic"] .mnav a:hover { background: var(--kn-menu-hover); }
 :root:root:root:root[data-colors="keenetic"] .mnav a.on { background: var(--kn-menu-on); }
 :root:root:root:root[data-colors="keenetic"] .mnav .mpin:hover, :root:root:root:root[data-colors="keenetic"] .mnav .mpin.on { color: var(--kn-head); }
-:root:root:root:root[data-colors="keenetic"] .btn:not(.ghost):not(.primary):not(.danger):not(.warn) { background: var(--kn-btn); border-color: var(--kn-btn); color: var(--kn-btn-fg); }
-:root:root:root:root[data-colors="keenetic"] .btn:not(.ghost):not(.primary):not(.danger):not(.warn):hover { background: var(--kn-btn-hover); border-color: var(--kn-btn-hover); }
+:root:root:root:root[data-colors="keenetic"] .btn:not(.ghost):not(.primary):not(.danger):not(.warn) { background: var(--kn-btn); border-color: var(--kn-btn-bd); color: var(--kn-btn-fg); }
+:root:root:root:root[data-colors="keenetic"] .btn:not(.ghost):not(.primary):not(.danger):not(.warn):hover { background: var(--kn-btn-hover); border-color: var(--kn-btn-bd-hover); }
 :root:root:root:root[data-colors="keenetic"] .btn:not(.ghost):not(.primary):focus-visible { border-color: var(--kn-focus); }
 :root:root:root:root[data-colors="keenetic"] .btn.primary, :root:root:root:root[data-colors="keenetic"] .btn.primary:hover { filter: none; }
 :root:root:root:root[data-colors="keenetic"] .btn.primary:hover { background: var(--kn-primary-hover); border-color: var(--kn-primary-hover); }
@@ -497,7 +503,7 @@
 :root:root:root:root[data-colors="keenetic"] .seg button:first-child { border-radius: 4px 0 0 4px; }
 :root:root:root:root[data-colors="keenetic"] .seg button:last-child { border-radius: 0 4px 4px 0; }
 :root:root:root:root[data-colors="keenetic"] .seg button:hover:not(.on) { background: var(--surface); color: var(--kn-seg-fg); border-color: var(--kn-seg-hover); position: relative; z-index: 1; }
-:root:root:root:root[data-colors="keenetic"] .seg button.on { background: var(--kn-seg-on); border-color: #0097dc; color: #0097dc; position: relative; z-index: 2; }
+:root:root:root:root[data-colors="keenetic"] .seg button.on { background: var(--kn-seg-on); border-color: #0097dc; color: var(--kn-btn-fg); position: relative; z-index: 2; }
 :root:root:root:root[data-colors="keenetic"] .seg button:focus-visible { border-color: #0097dc; outline: none; position: relative; z-index: 3; }
 :root:root:root:root[data-colors="keenetic"] button.chip:hover { border-color: var(--kn-chip-on-bd); background: var(--kn-chip-on); color: var(--kn-chip-on-fg); }
 :root:root:root:root[data-colors="keenetic"] .sw { background: var(--kn-sw-off); }
@@ -547,8 +553,8 @@
 :root:root:root:root[data-colors="keenetic"] .notice.info { background: var(--kn-info-bg); }
 @media (min-width: 760px) { :root:root:root:root[data-colors="keenetic"] .dg-first .dg-st { grid-template-columns: 16px 240px minmax(0, 1fr); } }
 :root:root:root:root:root[data-colors="keenetic"] :is(a, button):hover, :root:root:root:root:root[data-colors="keenetic"] :is(a, button):hover * { text-decoration-line: none; }
-:root:root:root:root:root[data-colors="keenetic"] .blk-h > a.btn.small { border-color: var(--kn-btn); background: var(--kn-btn); color: var(--kn-btn-fg); padding: 0 var(--pad-ctl); font-weight: 500; }
-:root:root:root:root:root[data-colors="keenetic"] .blk-h > a.btn.small:hover { border-color: var(--kn-btn-hover); background: var(--kn-btn-hover); }
+:root:root:root:root:root[data-colors="keenetic"] .blk-h > a.btn.small { border-color: var(--kn-btn-bd); background: var(--kn-btn); color: var(--kn-btn-fg); padding: 0 var(--pad-ctl); font-weight: 500; }
+:root:root:root:root:root[data-colors="keenetic"] .blk-h > a.btn.small:hover { border-color: var(--kn-btn-bd-hover); background: var(--kn-btn-hover); }
 :root:root:root:root[data-colors="keenetic"] .zv-facts { align-content: stretch; }
 :root:root:root:root[data-colors="keenetic"] .zlamp.skip { box-shadow: inset 0 0 0 1.5px var(--muted); }
 :root:root:root:root[data-colors="keenetic"] .ph-tbl .ph-acts:has(> :nth-child(3)) { grid-template-columns: minmax(0, 1fr) auto auto; gap: 8px; }
@@ -576,5 +582,8 @@
 :root:root:root:root:root[data-colors="keenetic"] .ed-hl .tk-fn { color: var(--fg); font-weight: 600; }
 :root:root:root:root:root[data-colors="keenetic"] .ed-hl .tk-key { color: var(--rc, var(--fg)); }
 :root:root:root:root:root[data-colors="keenetic"] .ed-hl .tk-key:is(.kr-other, .kr-fool) { color: var(--fg); }
-:root:root:root:root:root[data-colors="keenetic"] .ed-hl .tk-new { color: var(--accent); background: var(--kn-seg-on); font-weight: 600; }
+:root:root:root:root:root[data-colors="keenetic"] .ed-hl .tk-new { color: var(--accent-ink); background: var(--kn-seg-on); font-weight: 600; }
 :root:root:root:root:root[data-colors="keenetic"] .ed-hl .tk-bad { color: var(--bad); text-decoration: underline wavy var(--bad); text-underline-offset: 3px; }
+:root:root:root:root[data-colors="keenetic"] .svc-cell { box-shadow: inset 0 0 0 1px var(--line); }
+:root:root:root:root:root[data-colors="keenetic"] :is(.pf-tbl, .ls-ent) > tbody > tr > td { vertical-align: top; }
+:root:root:root:root:root[data-colors="keenetic"] :is(.pf-tbl, .ls-ent) > tbody > tr > td.c-act { padding-top: var(--pad-cell-y); }

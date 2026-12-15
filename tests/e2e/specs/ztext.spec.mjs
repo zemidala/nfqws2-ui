@@ -3,7 +3,7 @@
 import { test, expect } from '../fixtures.mjs';
 import { readFileSync } from 'node:fs';
 import { auditLayout } from 'pw-lib/layout.mjs';
-import { contrastReport } from 'pw-lib/contrast.mjs';
+import { contrastReport } from '../contrast.mjs';
 
 const SNAP = JSON.parse(readFileSync(new URL('../../../local/design/visual/prof_api.json', import.meta.url), 'utf8'));
 const SIZES = [[1697, 922], [1100, 800], [390, 844]];
