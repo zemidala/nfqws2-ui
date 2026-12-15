@@ -235,7 +235,7 @@ function curlInstallBtn(missing) {
     if (!r) return;
     if (r.ok) toast('curl установлен — подбор и проверки снова работают');
     else toast(`curl не заработал: ${r.error}. ${r.log ? 'Последние строки: ' + r.log.split('\n').slice(-3).join(' · ') : ''}`, { err: true });
-    loadState().catch(() => {});
+    loadState().then(() => route(true)).catch(() => {});
   }, 'small primary', 'download');
   return h('span', { class: 'row' }, b, note);
 }
@@ -244,16 +244,17 @@ function curlInstallBtn(missing) {
 // Если модуль собран под более новый PHP (state.php_upgrade), та же кнопка обновляет PHP со всеми модулями
 function phpCurlInstallBtn() {
   const note = h('span', { class: 'sm muted' });
-  const b = btn(S.state.php_upgrade ? 'Обновить PHP' : 'Установить модуль curl', async () => {
+  const up = !!S.state.php_upgrade;
+  const b = btn(up ? 'Обновить PHP' : 'Установить модуль curl', async () => {
     b.disabled = true;
-    note.textContent = S.state.php_upgrade ? 'обновляю — до 3 минут…' : 'ставлю — до 2–3 минут…';
+    note.textContent = up ? 'обновляю — до 3 минут…' : 'ставлю — до 2–3 минут…';
     const r = await guarded(() => api('php_curl_install'));
     b.disabled = false;
     note.textContent = '';
     if (!r) return;
-    if (r.ok) toast('Модуль curl установлен — диагноз, подбор и проверки снова работают');
+    if (r.ok) toast(up ? 'PHP обновлён — диагноз, подбор и проверки снова работают' : 'Модуль curl установлен — диагноз, подбор и проверки снова работают');
     else toast(`Модуль curl не заработал: ${r.error}. ${r.log ? 'Последние строки: ' + r.log.split('\n').slice(-3).join(' · ') : ''}`, { err: true });
-    loadState().catch(() => {});
+    loadState().then(() => route(true)).catch(() => {});
   }, 'small primary', 'download');
   return h('span', { class: 'row' }, b, note);
 }
