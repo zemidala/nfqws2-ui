@@ -28,6 +28,8 @@ async function viewMonitor(main) {
   const enabled = h('button', { class: 'sw', type: 'button', id: 'mon-on', role: 'switch', 'aria-checked': String(on), 'aria-label': 'Проверять по расписанию',
     onclick: () => { on = !on; enabled.setAttribute('aria-checked', String(on)); save(); draw(); } });
   const listBox = h('div', { class: 'mon-box' });
+  let evItems = [], ev = { runs: [], groups: [] }, evCard = h('section', { hidden: true });
+  const evSt = { sel: null, guides: null, redraw: () => draw() };
   const checking = new Set();
   const save = async (extra = {}) => guarded(() => api('monitor_set', { sites, interval: ivl(), enabled: on, ...extra }));
   // Проверка отдельных сайтов сразу — результат попадает в историю мониторинга
@@ -77,7 +79,7 @@ async function viewMonitor(main) {
     const items = [...Array(Math.max(0, 96 - hist.length)).fill(null), ...hist.slice(-96).map(item)];
     const k = monChart();
     if (k === 'ticks') return h('div', { class: 'ch-wrap' }, zSpark([...Array(Math.max(0, 96 - hist.length)).fill({ k: 'none', t: 'не проверялся' }),
-      ...hist.slice(-96).map((x) => ({ k: !x[1] ? 'bar' : x[2] > SLOW_MS ? 'warn' : 'ok', v: 1, t: cellTitle(x) }))], 'zv-ticks'), axisRow());
+      ...hist.slice(-96).map((x) => ({ k: !x[1] ? 'bar' : x[2] > SLOW_MS ? 'warn' : 'ok', v: 1, t: cellTitle(x), ts: x[0] }))], 'zv-ticks'), axisRow());
     if (k === 'hours') return chHours(hist.map(item));
     if (k === 'words') return chWords(hist.slice(-96).map(item));
     // ticks and columns carry their time axis under them, as in the mockup
@@ -172,8 +174,15 @@ async function viewMonitor(main) {
         try { localStorage.setItem('nfqws-ui-mon-sort', JSON.stringify(sort)); } catch { /* no storage */ }
         draw();
       } }, k === 'pct' ? [h('span', { class: 'mon-wide', text: t }), h('span', { class: 'mon-narrow', text: '%' })] : t, sort.key === k ? icon(sort.dir > 0 ? 'up' : 'down') : null));
-    return h('div', { class: 'scroll' }, h('table', { class: 'tbl mon-tbl ch-fixed' + ' zmon' }, h('thead', {}, h('tr', {}, heads.map(th))),
-      h('tbody', {}, sorted().map((host) => {
+    const evRow = () => {
+      const strip = tbody.querySelector('.mon-hcell')?.querySelector('.zv-spark, .ch-cols, .ch-hours, .ch-blocks');
+      if (!strip) return;
+      const hrs = strip.classList.contains('ch-hours');
+      tbody.prepend(h('tr', { class: 'ev-tr mon-wide' }, h('td', { class: 'mon-host ev-host', text: 'Правки' }), h('td'),
+        h('td', { class: 'mon-wide mon-hcell' }, monEvLane(strip, ev, evSt, hrs ? ['вчера', 'сегодня'] : [])),
+        h('td'), h('td', { class: 'mon-wide mon-when' }), h('td', { class: 'mon-actcol' })));
+    };
+    const tbody = h('tbody', {}, sorted().map((host) => {
         const hist = histOf(host), x = hist.at(-1), p = pctOf(hist);
         const down = x && !x[1] && !checking.has(host);
         return h('tr', { class: dupHosts.has(host) ? 'mon-dup' : down ? 'mon-down' : '' },
@@ -185,7 +194,10 @@ async function viewMonitor(main) {
           h('td', { class: 'num', text: p === null ? '—' : p + '%' }),
           h('td', { class: 'num sm muted mon-wide mon-when', text: x ? fmtAgo(nowS() - x[0]) : '—' }),
           h('td', { class: 'mon-actcol' }, acts(host)));
-      }))), tblLegend() ? h('div', { class: 'mtl-legend sm muted mon-wide' }, tblLegend().map(([k, t]) => h('span', { class: k, text: t }))) : null);
+      }));
+    if (ev.groups.length) evRow();
+    return h('div', { class: 'scroll' }, h('table', { class: 'tbl mon-tbl ch-fixed' + ' zmon' }, h('thead', {}, h('tr', {}, heads.map(th))), tbody),
+      ev.groups.length ? monEvLegend() : null, tblLegend() ? h('div', { class: 'mtl-legend sm muted mon-wide' }, tblLegend().map(([k, t]) => h('span', { class: k, text: t }))) : null);
   };
   // Timeline: every site on one time axis — the window from the oldest check to now in 96 slots, each slot shows the
   // worst result in it. A slot where every checked site failed points at the provider or the router, not a block.
@@ -216,22 +228,38 @@ async function viewMonitor(main) {
     // one point of the line per slot: failed if any check in it failed, otherwise the slowest answer when slow, else the mean
     const slotItem = (c) => {
       const okMs = c.xs.filter((x) => x[1]).map((x) => x[2]);
-      return { ok: c.k !== 'bad', ms: c.k === 'slow' ? Math.max(...okMs) : Math.round(okMs.reduce((a, b) => a + b, 0) / (okMs.length || 1)), tip: c.xs.map(cellTitle).join('\n') };
+      return { ok: c.k !== 'bad', ms: c.k === 'slow' ? Math.max(...okMs) : Math.round(okMs.reduce((a, b) => a + b, 0) / (okMs.length || 1)), tip: c.xs.map(cellTitle).join('\n'), t: c.xs[0]?.[0] };
     };
     const line = (cells) => { let prev = null; return cells.map((c) => (prev = c.xs.length ? slotItem(c) : c.k !== 'none' ? prev : null)); };   // a drifted slot repeats the one before
-    return h('div', { class: 'mtl ch-fixed' },
+    const box = h('div', { class: 'mtl ch-fixed' },
       grid.map(([host, cells]) => [
         h('div', { class: 'mono mtl-host' }, h('span', { class: 'mtl-dot ' + kindOf(histOf(host).at(-1)) }), host),
         (() => { const its = line(cells), k = monChart(), b = its.length > 48 ? chBuckets(its, 2) : its;
           // each look keeps its own face on the shared time axis: hours — grey squares, words — 12 big blocks
-          return k === 'cols' ? chCols(b) : k === 'hours' ? chTicks(b, 'hsq') : k === 'words' ? h('div', { class: 'ch-blocks tl' }, chBuckets(its, Math.ceil(its.length / 12)).map((x) => h('i', { class: chKind(x), title: x?.tip || null }))) : chTicks(b); })(),
+          return k === 'cols' ? chCols(b) : k === 'hours' ? chTicks(b, 'hsq') : k === 'words' ? h('div', { class: 'ch-blocks tl' }, chBuckets(its, Math.ceil(its.length / 12)).map((x) => h('i', { class: chKind(x), title: x?.tip || null, 'data-t': x?.t ?? null }))) : chTicks(b); })(),
         h('div', { class: 'num sm', text: pctOf(histOf(host)) === null ? '—' : pctOf(histOf(host)) + '%' })]).flat(),
       h('div', { class: 'mtl-axis' }, [1, 0.75, 0.5, 0.25, 0].map((f) => h('span', { text: f ? ago(span * f) + ' назад' : 'сейчас' }))),
       run ? h('div', { class: 'mtl-note', text: `${fmtDate(Math.round(slotT(run[0])))} — ${fmtDate(Math.round(slotT(run[1] + 1)))}: не открывался ни один сайт. Похоже на сбой провайдера или роутера, а не на блокировку.` }) : null,
       h('div', { class: 'mtl-legend sm muted' }, [monChart() === 'cols' ? ['ln', 'время ответа'] : monChart() === 'ticks' ? ['ok', 'открывался'] : ['cell', 'всё хорошо'],
         ['slow', 'медленно, больше 5 с'], ['bad', 'не открывался'], ['none', 'не проверялся']].map(([k, t]) => h('span', { class: k, text: t }))));
+    if (ev.groups.length) {
+      const strip = box.children[1];
+      box.prepend(h('div', { class: 'mono mtl-host ev-host', text: 'Правки' }), monEvLane(strip, ev, evSt), h('div', { class: 'num sm' }));
+      monEvGuides(box, evSt);
+      box.querySelector('.mtl-legend').after(monEvLegend());
+    }
+    return box;
+  };
+  const drawEv = () => {
+    ev = evItems.length ? monEvGroups(evItems, m.data.sites) : { runs: [], groups: [] };
+    evSt.guides = null;
+    evSt.sel = ev.groups.find((g) => g.key === evSt.sel?.key) || (evSt.sel?.parts ? evSt.sel : null) || monEvPick(ev.groups);
+    const next = evSt.sel && sites.length ? monEvCard(evSt.sel) : h('section', { hidden: true });
+    evCard.replaceWith(next);
+    evCard = next;
   };
   const draw = () => {
+    drawEv();
     drawSum();
     sitesH.textContent = 'Сайты, ' + sites.length;
     listBox.replaceChildren(!sites.length ? h('p', { class: 'muted', text: 'Сайтов нет — добавьте хотя бы один.' }) : view === 'tl' ? drawTimeline() : drawTable());
@@ -274,8 +302,9 @@ async function viewMonitor(main) {
       h('div', { class: 'zm-addbar' }, h('div', { class: 'zm-add' }, add, btn('Добавить', addSite, 'primary', 'plus')), addNote),
       h('div', { class: 'row zm-bar mon-viewrow' }, viewSeg, newTag('mon:view'), chartSeg, newTag('mon:chart')),
       listBox,
-      h('div', { class: 'zm-foot' }, h('p', { text: hint }))));
+      h('div', { class: 'zm-foot' }, h('p', { text: hint }))), evCard);
   drawSeg();
+  api('history_log', { limit: 500 }).then((r) => { evItems = r?.items || []; if (evItems.length && main.isConnected) draw(); }).catch(() => {});
   interval.addEventListener('change', () => { ownBox.hidden = interval.value !== 'own'; save(); draw(); });
   // own interval: saved once the number settles; the field shows what was actually set (rounded to 10 minutes)
   let ownSync = false;   // the page itself switches hours → minutes (1.5 h → 90 min): that change is not the reader's

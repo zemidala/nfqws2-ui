@@ -73,14 +73,14 @@ function chBuckets(items, size) {
     if (!xs.length) { out.push(null); continue; }
     const okMs = xs.filter((x) => x.ok).map((x) => x.ms);
     const bad = xs.some((x) => !x.ok), slow = okMs.some((m) => m > SLOW_MS);
-    out.push({ ok: !bad, ms: slow ? Math.max(...okMs) : Math.round(okMs.reduce((a, b) => a + b, 0) / (okMs.length || 1)), tip: xs.map((x) => x.tip).filter(Boolean).join('\n') });
+    out.push({ ok: !bad, ms: slow ? Math.max(...okMs) : Math.round(okMs.reduce((a, b) => a + b, 0) / (okMs.length || 1)), tip: xs.map((x) => x.tip).filter(Boolean).join('\n'), t: xs[0].t });
   }
   return out;
 }
-const chTicks = (items, cls = '') => h('div', { class: ('ch-ticks ' + cls).trim() }, items.map((x) => h('i', { class: chKind(x), title: x?.tip || null })));
+const chTicks = (items, cls = '') => h('div', { class: ('ch-ticks ' + cls).trim() }, items.map((x) => h('i', { class: chKind(x), title: x?.tip || null, 'data-t': x?.t ?? null })));
 function chCols(items, cls = '') {
   const max = Math.max(1, ...items.filter((x) => x?.ok).map((x) => Math.min(x.ms, 3000)));
-  return h('div', { class: ('ch-cols ' + cls).trim() }, items.map((x) => h('i', { class: chKind(x), title: x?.tip || null,
+  return h('div', { class: ('ch-cols ' + cls).trim() }, items.map((x) => h('i', { class: chKind(x), title: x?.tip || null, 'data-t': x?.t ?? null,
     style: x?.ok && x.ms <= SLOW_MS ? `height:${Math.max(12, Math.round(Math.min(x.ms, 3000) / max * 100))}%` : null })));
 }
 // by the clock: yesterday and today, an hour per cell; hours still to come are empty frames
@@ -88,7 +88,7 @@ function chHours(checks) {
   const d = new Date(), t0 = new Date(d.getFullYear(), d.getMonth(), d.getDate() - 1).getTime() / 1000, now = d.getTime() / 1000;
   const cells = Array.from({ length: 48 }, () => []);
   for (const x of checks) { const i = Math.floor((x.t - t0) / 3600); if (i >= 0 && i < 48) cells[i].push(x); }
-  const cell = (xs, i) => { const b = xs.length ? chBuckets(xs, xs.length)[0] : null; return h('i', { class: t0 + i * 3600 > now ? 'future' : chKind(b), title: b?.tip || null }); };
+  const cell = (xs, i) => { const b = xs.length ? chBuckets(xs, xs.length)[0] : null; return h('i', { class: t0 + i * 3600 > now ? 'future' : chKind(b), title: b?.tip || null, 'data-t': t0 + i * 3600 }); };
   return h('div', { class: 'ch-hours' }, h('span', { text: 'вчера' }), h('div', {}, cells.slice(0, 24).map((xs, i) => cell(xs, i))),
     h('span', { text: 'сегодня' }), h('div', {}, cells.slice(24).map((xs, i) => cell(xs, i + 24))));
 }
@@ -100,7 +100,7 @@ function chWords(items) {
   const text = !runs.length ? h('b', { class: 'ok', text: 'без сбоев' })
     : down ? h('b', { class: 'bad', text: 'не открывается' + (runs.at(-1).end - runs.at(-1).start ? `, ${runs.at(-1).end - runs.at(-1).start + 1} проверок подряд` : '') })
     : h('span', {}, h('b', { class: 'bad', text: plural(runs.length, 'сбой', 'сбоя', 'сбоев') }), h('span', { class: 'muted', text: ' · последний ' + (items[runs.at(-1).end]?.when || '') }));
-  return h('div', { class: 'ch-words' }, text, h('div', { class: 'ch-blocks' }, chBuckets(items, Math.ceil(items.length / 12)).map((x) => h('i', { class: chKind(x), title: x?.tip || null }))));
+  return h('div', { class: 'ch-words' }, text, h('div', { class: 'ch-blocks' }, chBuckets(items, Math.ceil(items.length / 12)).map((x) => h('i', { class: chKind(x), title: x?.tip || null, 'data-t': x?.t ?? null }))));
 }
 
 const ZMON_N = 24;
