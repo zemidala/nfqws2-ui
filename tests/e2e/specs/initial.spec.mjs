@@ -32,6 +32,6 @@ test('менять нечего — сообщение, окна нет', async 
   await app.mock((b) => (b.cmd === 'initial_get' ? { at: 1791403087, files: [] } : undefined));
   await app.open('#/settings/hist');
   await app.page.locator('main .st-way', { hasText: 'Вернуть как при установке' }).getByRole('button', { name: 'Вернуть…' }).click();
-  await expect(app.page.getByText('возвращать нечего')).toBeVisible();
+  await expect(app.page.locator('.toast').last()).toContainText('возвращать нечего');
   await expect(app.page.getByRole('dialog')).toHaveCount(0);
 });

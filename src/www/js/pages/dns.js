@@ -16,6 +16,9 @@ async function viewDns(main) {
   // own servers: checked with the public ones and kept on the router for the next checks
   const ownIn = h('input', { class: 'input mono grow', placeholder: '1.2.3.4, dns.example.com, https://dns.example.com/dns-query', autocapitalize: 'off', spellcheck: 'false', 'aria-label': 'Свои DNS-серверы' });
   const onlyIn = h('input', { type: 'checkbox' });
+  let touched = false;
+  ownIn.addEventListener('input', () => { touched = true; });
+  onlyIn.addEventListener('change', () => { touched = true; });
   main.append(
     h('div', { class: 'vh' }, h('h1', { text: 'DNS-серверы' })),
     h('section', { class: 'zy-box' }, h('div', { class: 'zf-form' },
@@ -424,8 +427,10 @@ async function viewDns(main) {
   q = a0; x = b0;
   info = await api('dns_set_info').catch((e) => ({ error: e.message }));
   if (info?.job?.state === 'working') watchSet();
-  ownIn.value = (a0.own_servers || []).join(', ');
-  onlyIn.checked = !!a0.own_only;
+  if (!touched) {
+    ownIn.value = (a0.own_servers || []).join(', ');
+    onlyIn.checked = !!a0.own_only;
+  }
   draw();
   if (busy()) poll();
 }
