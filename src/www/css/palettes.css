@@ -158,7 +158,7 @@
   }
 }
 :root[data-colors="keenetic"] {
-  --bg: #ffffff;
+  --bg: #edeef0;
   --surface: #ffffff;
   --line: #ebebeb;
   --soft: #fafafa;
@@ -173,17 +173,17 @@
   --k-active: #ebebeb;
   --k-field: #949b9f;
   --box-line: #bdb7b7;
-  --ok: #00602f;
+  --ok: #005525;
   --ok-soft: #e4faef;
   --ok-fill: #25c478;
-  --warn: #854700;
+  --warn: #753800;
   --warn-soft: #fff7e1;
   --warn-fill: #e8951a;
-  --bad: #930014;
+  --bad: #8d000e;
   --bad-soft: #ffece9;
   --bad-fill: #de3d3d;
   --tip-soft: #fff7e1;
-  --ag-warn: #854700;
+  --ag-warn: #753800;
   --pop-soft: #f5fafc;
   --sel: #006faf;
   --sel-fg: #ffffff;
@@ -196,18 +196,58 @@
   --ag-line: #ebebeb;
   --ag-fg: #000000;
   --ag-muted: #4d4d4d;
-  --ag-ok: #00602f;
-  --sb-track: #fafafa;
+  --ag-ok: #005525;
+  --sb-track: #f0f0f0;
   --pop: #ffffff;
   --pop-line: #ebebeb;
   --pop-sel: #ecf5fa;
-  --ag-bad: #930014;
-  --tk-opt: #7a3a1a;
-  --tk-fn: #14582b;
-  --tk-key: #5d407b;
-  --tk-var: #704200;
-  --tk-p: #4a4e53;
+  --ag-bad: #8d000e;
+  --kn-menu-hover: #f0f0f0;
+  --kn-menu-on: #ebebeb;
+  --kn-btn: #f5fafc;
+  --kn-btn-hover: #ecf5fa;
+  --kn-out-bd: #c1dded;
+  --kn-out-bg: #ffffff;
+  --kn-out-hover: #1c6c9a;
+  --kn-chip-on: #ecf5fa;
+  --kn-chip-on-bd: #1c6c9a;
+  --kn-chip-bd: #ebebeb;
+  --kn-sw-off: #d6d8d9;
+  --kn-sw-thumb: #ffffff;
+  --kn-sw-on: #cce6f5;
+  --kn-sw-thumb-on: #0097dc;
+  --kn-check-bd: #bdb7b7;
+  --kn-check-hover: #77bce4;
+  --kn-radio-on: #cce6f5;
+  --kn-radio-dot: #0097dc;
+  --kn-row-hover: #f5fafc;
+  --kn-th: #fafafa;
+  --kn-td-bd: #ebebeb;
+  --kn-opt-hover: #ecf5fa;
+  --kn-opt-sel: #fafafa;
+  --kn-tip: #4b4b4b;
+  --kn-tip-fg: #e9e9e9;
+  --kn-note: #ffffff;
+  --kn-note-bd: #ededed;
+  --kn-note-fg: #000000;
+  --sb-thumb: #d6d8d9;
+  --kn-focus: #0097dc;
+  --kn-head-shadow: 0 5px 20px rgb(0 0 0 / 5%);
+  --kn-card-bd: transparent;
+  --kn-card-shadow: 0 6px 30px rgb(0 0 0 / 5%);
+  --kn-pop-shadow: 0 0 10px rgb(0 0 0 / 16%);
+  --shadow: 0 6px 30px rgb(0 0 0 / 5%);
+  --tk-opt: #763716;
+  --tk-fn: #0f5427;
+  --tk-key: #593d78;
+  --tk-var: #6c3f00;
+  --tk-p: #474a50;
   --track-fg: #4d4d4d;
+  --kn-head: #00569f;
+  --kn-chip-on-fg: #005a8f;
+  --kn-btn-fg: #005897;
+  --kn-out-fg: #006aaa;
+  --kn-primary-hover: #005f97;
 }
 :root[data-colors="keenetic"][data-mode="dark"] {
   --bg: #1b2434;
@@ -249,18 +289,57 @@
   --ag-fg: #e9e9e9;
   --ag-muted: #e7e7e7;
   --ag-ok: #a4ffc5;
-  --sb-track: #2f3745;
+  --sb-track: #2e3d57;
   --pop: #2e3d57;
   --pop-line: #3d5073;
   --pop-sel: #253249;
   --ag-bad: #ffdfd6;
+  --kn-menu-hover: #1b2434;
+  --kn-menu-on: #2e3d57;
+  --kn-btn: #2e3d57;
+  --kn-btn-hover: #253249;
+  --kn-out-bd: #0097dc;
+  --kn-out-bg: #1b2434;
+  --kn-out-hover: #1c6c9a;
+  --kn-chip-on: #243146;
+  --kn-chip-on-bd: #738594;
+  --kn-chip-bd: #3d5073;
+  --kn-sw-off: #2e3d57;
+  --kn-sw-thumb: #808b96;
+  --kn-sw-on: #3d5073;
+  --kn-sw-thumb-on: #0097dc;
+  --kn-check-bd: #3d5073;
+  --kn-check-hover: #77bce4;
+  --kn-radio-on: #0097dc;
+  --kn-radio-dot: #ffffff;
+  --kn-row-hover: #161c27;
+  --kn-th: #2f3745;
+  --kn-td-bd: #4d545f;
+  --kn-opt-hover: #3d5073;
+  --kn-opt-sel: #2e3d57;
+  --kn-tip: #2e3d57;
+  --kn-tip-fg: #e2e2e2;
+  --kn-note: #263041;
+  --kn-note-bd: #2f394a;
+  --kn-note-fg: #ffffff;
+  --sb-thumb: #3d5073;
+  --kn-focus: #0097dc;
+  --kn-head-shadow: 0 0 18px 0 #06080b;
+  --kn-card-bd: #4d545f;
+  --kn-card-shadow: 0 0 18px 0 #06080b;
+  --kn-pop-shadow: 0 0 18px 0 rgba(6, 8, 11, .5);
+  --shadow: 0 0 18px 0 #06080b;
   --tk-opt: #ffe9c6;
   --tk-fn: #b8fcc5;
   --tk-key: #ffe4ff;
   --tk-var: #ffebab;
   --tk-p: #e8ecf3;
   --track-fg: #e7e7e7;
-  --shadow: none;
+  --kn-head: #78dfff;
+  --kn-chip-on-fg: #c7dceb;
+  --kn-btn-fg: #d3e1eb;
+  --kn-out-fg: #97deff;
+  --kn-primary-hover: #005f97;
   color-scheme: dark;
 }
 @media (prefers-color-scheme: dark) {
@@ -304,18 +383,108 @@
     --ag-fg: #e9e9e9;
     --ag-muted: #e7e7e7;
     --ag-ok: #a4ffc5;
-    --sb-track: #2f3745;
+    --sb-track: #2e3d57;
     --pop: #2e3d57;
     --pop-line: #3d5073;
     --pop-sel: #253249;
     --ag-bad: #ffdfd6;
+    --kn-menu-hover: #1b2434;
+    --kn-menu-on: #2e3d57;
+    --kn-btn: #2e3d57;
+    --kn-btn-hover: #253249;
+    --kn-out-bd: #0097dc;
+    --kn-out-bg: #1b2434;
+    --kn-out-hover: #1c6c9a;
+    --kn-chip-on: #243146;
+    --kn-chip-on-bd: #738594;
+    --kn-chip-bd: #3d5073;
+    --kn-sw-off: #2e3d57;
+    --kn-sw-thumb: #808b96;
+    --kn-sw-on: #3d5073;
+    --kn-sw-thumb-on: #0097dc;
+    --kn-check-bd: #3d5073;
+    --kn-check-hover: #77bce4;
+    --kn-radio-on: #0097dc;
+    --kn-radio-dot: #ffffff;
+    --kn-row-hover: #161c27;
+    --kn-th: #2f3745;
+    --kn-td-bd: #4d545f;
+    --kn-opt-hover: #3d5073;
+    --kn-opt-sel: #2e3d57;
+    --kn-tip: #2e3d57;
+    --kn-tip-fg: #e2e2e2;
+    --kn-note: #263041;
+    --kn-note-bd: #2f394a;
+    --kn-note-fg: #ffffff;
+    --sb-thumb: #3d5073;
+    --kn-focus: #0097dc;
+    --kn-head-shadow: 0 0 18px 0 #06080b;
+    --kn-card-bd: #4d545f;
+    --kn-card-shadow: 0 0 18px 0 #06080b;
+    --kn-pop-shadow: 0 0 18px 0 rgba(6, 8, 11, .5);
+    --shadow: 0 0 18px 0 #06080b;
     --tk-opt: #ffe9c6;
     --tk-fn: #b8fcc5;
     --tk-key: #ffe4ff;
     --tk-var: #ffebab;
     --tk-p: #e8ecf3;
     --track-fg: #e7e7e7;
-    --shadow: none;
+    --kn-head: #78dfff;
+    --kn-chip-on-fg: #c7dceb;
+    --kn-btn-fg: #d3e1eb;
+    --kn-out-fg: #97deff;
+    --kn-primary-hover: #005f97;
     color-scheme: dark;
   }
 }
+:root:root:root:root[data-colors="keenetic"] .zk-card { background: var(--k-side); border-color: transparent; }
+:root:root:root:root[data-colors="keenetic"] .zk-head { color: var(--kn-head); font-weight: 700; text-transform: uppercase; }
+:root:root:root:root[data-colors="keenetic"] .zk-head > svg { color: var(--kn-head); }
+:root:root:root:root[data-colors="keenetic"] .zk-head:hover { background: var(--kn-menu-hover); }
+:root:root:root:root[data-colors="keenetic"] .zk .zn-row:hover { background: var(--kn-menu-hover); }
+:root:root:root:root[data-colors="keenetic"] .zk .zn-row.on { background: var(--kn-menu-on); box-shadow: none; }
+:root:root:root:root[data-colors="keenetic"] .zk .zn-pin:hover { background: var(--kn-menu-on); }
+:root:root:root:root[data-colors="keenetic"] .zk-strip i.zk-here { background: var(--kn-head); }
+:root:root:root:root[data-colors="keenetic"] .mnav .nav-h { color: var(--kn-head); font-weight: 700; text-transform: uppercase; }
+:root:root:root:root[data-colors="keenetic"] .mnav a:hover { background: var(--kn-menu-hover); }
+:root:root:root:root[data-colors="keenetic"] .mnav a.on { background: var(--kn-menu-on); }
+:root:root:root:root[data-colors="keenetic"] .mnav .mpin:hover, :root:root:root:root[data-colors="keenetic"] .mnav .mpin.on { color: var(--kn-head); }
+:root:root:root:root[data-colors="keenetic"] .btn:not(.ghost):not(.primary):not(.danger):not(.warn) { background: var(--kn-btn); border-color: var(--kn-btn); color: var(--kn-btn-fg); }
+:root:root:root:root[data-colors="keenetic"] .btn:not(.ghost):not(.primary):not(.danger):not(.warn):hover { background: var(--kn-btn-hover); border-color: var(--kn-btn-hover); }
+:root:root:root:root[data-colors="keenetic"] .btn:not(.ghost):not(.primary):focus-visible { border-color: var(--kn-focus); }
+:root:root:root:root[data-colors="keenetic"] .btn.primary, :root:root:root:root[data-colors="keenetic"] .btn.primary:hover { filter: none; }
+:root:root:root:root[data-colors="keenetic"] .btn.primary:hover { background: var(--kn-primary-hover); border-color: var(--kn-primary-hover); }
+:root:root:root:root[data-colors="keenetic"] :is(main, #side) .btn.ghost:not(.icon) { background: var(--kn-out-bg); border-color: var(--kn-out-bd); color: var(--kn-out-fg); }
+:root:root:root:root[data-colors="keenetic"] :is(main, #side) .btn.ghost:not(.icon):hover { background: var(--kn-out-hover); border-color: var(--kn-out-hover); color: #ffffff; }
+:root:root:root:root[data-colors="keenetic"] .btn.ghost.icon:hover { background: var(--kn-btn-hover); }
+:root:root:root:root[data-colors="keenetic"] .seg button { border-color: var(--kn-chip-bd); background: var(--kn-out-bg); }
+:root:root:root:root[data-colors="keenetic"] .seg button:hover:not(.on) { background: var(--kn-btn-hover); color: var(--fg); }
+:root:root:root:root[data-colors="keenetic"] .seg button.on { background: var(--kn-chip-on); border-color: var(--kn-chip-on-bd); color: var(--kn-chip-on-fg); }
+:root:root:root:root[data-colors="keenetic"] button.chip:hover { border-color: var(--kn-chip-on-bd); background: var(--kn-chip-on); color: var(--kn-chip-on-fg); }
+:root:root:root:root[data-colors="keenetic"] .sw { background: var(--kn-sw-off); }
+:root:root:root:root[data-colors="keenetic"] .sw::after { background: var(--kn-sw-thumb); }
+:root:root:root:root[data-colors="keenetic"] .sw[aria-checked="true"] { background: var(--kn-sw-on); }
+:root:root:root:root[data-colors="keenetic"] .sw[aria-checked="true"]::after { background: var(--kn-sw-thumb-on); }
+:root:root:root:root[data-colors="keenetic"] :is(.sw, input[type="checkbox"], input[type="radio"]):focus-visible { outline-color: var(--kn-focus); }
+:root:root:root:root[data-colors="keenetic"] input[type="checkbox"], :root:root:root:root[data-colors="keenetic"] input[type="radio"] { border-color: var(--kn-check-bd); background: var(--surface); }
+:root:root:root:root[data-colors="keenetic"] input[type="checkbox"]:hover:not(:disabled), :root:root:root:root[data-colors="keenetic"] input[type="radio"]:hover:not(:disabled) { border-color: var(--kn-check-hover); }
+:root:root:root:root[data-colors="keenetic"] input[type="checkbox"]:is(:checked, :indeterminate) { background: var(--kn-focus); border-color: var(--kn-focus); }
+:root:root:root:root[data-colors="keenetic"] input[type="checkbox"]:checked::after { border-color: #ffffff; }
+:root:root:root:root[data-colors="keenetic"] input[type="checkbox"]:indeterminate::after { background: #ffffff; }
+:root:root:root:root[data-colors="keenetic"] input[type="radio"]:checked { background: var(--kn-radio-on); border-color: var(--kn-focus); }
+:root:root:root:root[data-colors="keenetic"] input[type="radio"]:checked::after { background: var(--kn-radio-dot); }
+:root:root:root:root[data-colors="keenetic"] .tbl th { background: var(--kn-th); color: var(--fg); }
+:root:root:root:root[data-colors="keenetic"] .tbl :is(th, td) { border-color: var(--kn-td-bd); }
+:root:root:root:root[data-colors="keenetic"] .tbl tbody tr:hover > td { background: var(--kn-row-hover); }
+:root:root:root:root[data-colors="keenetic"] :is(.input, .select, .textarea):focus { border-color: var(--kn-focus); box-shadow: none; }
+:root:root:root:root[data-colors="keenetic"] .dd-o.act, :root:root:root:root[data-colors="keenetic"] .dd-pop .dd-o:hover { background: var(--kn-opt-hover); }
+:root:root:root:root[data-colors="keenetic"] .dd-o[aria-selected="true"] { background: var(--kn-opt-sel); }
+:root:root:root:root[data-colors="keenetic"] .dd-o[aria-selected="true"].act, :root:root:root:root[data-colors="keenetic"] .dd-pop .dd-o[aria-selected="true"]:hover { background: var(--kn-opt-hover); }
+:root:root:root:root[data-colors="keenetic"] .ui-tip, :root:root:root:root[data-colors="keenetic"] .ui-tip::before { background: var(--kn-tip); border-color: var(--kn-tip); }
+:root:root:root:root[data-colors="keenetic"] .ui-tip { color: var(--kn-tip-fg); box-shadow: 0 0 10px rgba(0, 0, 0, .16); }
+:root:root:root:root[data-colors="keenetic"] .toast:not(.err) { background: var(--kn-note); color: var(--kn-note-fg); box-shadow: 0 0 0 1px var(--kn-note-bd), 0 4px 10px rgba(0, 0, 0, .12); }
+:root:root:root:root[data-colors="keenetic"] :is(.blk, .zy-box, .tile, .cfg, .dg-vd, .dg-k) { border-color: var(--kn-card-bd); box-shadow: var(--kn-card-shadow); }
+:root:root:root:root[data-colors="keenetic"] :is(.zy-box, .blk, .tile) :is(.zy-box, .blk, .tile, .dg-k) { box-shadow: none; border-color: var(--line); }
+:root:root:root:root[data-colors="keenetic"] .panel { box-shadow: none; }
+:root:root:root:root[data-colors="keenetic"] :is(.dd-pop, .menu-list, .more-pop, .modal) { box-shadow: var(--kn-pop-shadow); }
+:root:root:root:root[data-colors="keenetic"] .top { border-bottom-color: transparent; box-shadow: var(--kn-head-shadow); }
