@@ -119,7 +119,7 @@ const phFoot = () => h('div', { class: 'zy-foot' },
 
 async function viewPickHistSite(main, host, bare) {
   const runs = (await api('tests_history', { host }).catch(() => ({ items: [] }))).items;
-  const head = bare ? null : h('div', { class: 'vh' }, h('a', { class: 'btn ghost small', href: PAGES.phist[0] }, icon('back'), 'Вся история'), h('h1', { class: 'site-name', text: host }));
+  const head = bare ? null : h('div', { class: 'vh' }, h('a', { class: 'btn ghost small', href: PAGES.phist[0] }, icon('back'), h('btn-l', {}, 'Вся история')), h('h1', { class: 'site-name', text: host }));
   if (!runs.length) {
     main.append(head, zCheckVerdict('skip', host, 'Подбор для этого сайта ещё не запускался', null,
       [h('a', { class: 'btn primary', href: pickHref(host) }, h('btn-l', {}, 'Подобрать стратегию'))]));

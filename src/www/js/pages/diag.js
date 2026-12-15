@@ -358,7 +358,7 @@ async function viewSite(main, r) {
   const sub = ['diag', 'pick', 'trace', 'hist'].includes(r.sub) ? r.sub : 'check';
   const href = (s) => '#/site/' + encodeURIComponent(host) + (s === 'check' ? '' : '/' + s);
   main.append(
-    h('div', { class: 'vh' }, h('a', { class: 'btn ghost small', href: PAGES.mon[0] }, icon('back'), 'Сайты'), h('h1', { class: 'site-name', text: host })),
+    h('div', { class: 'vh' }, h('a', { class: 'btn ghost small', href: PAGES.mon[0] }, icon('back'), h('btn-l', {}, 'Сайты')), h('h1', { class: 'site-name', text: host })),
     h('nav', { class: 'subtabs', 'aria-label': 'Сайт' },
       [['check', 'Проверка'], ['diag', 'Диагноз'], ['pick', 'Подбор стратегии'], ['trace', 'Трассировка'], ['hist', 'История подборов']].map(([s, t]) => h('a', { href: href(s), class: s === sub ? 'on' : null, text: t }))));
   if (sub === 'hist') return viewPickHist(main, { q: new URLSearchParams({ host }) }, true);
