@@ -219,7 +219,7 @@ ticks and columns stay narrow bars (--bw) with a growing gap, hours stay squares
   .mon-tbl .mon-host { font-size: var(--fs-sm); min-width: 120px; } /* room for the reason under the name */
   .mon-tbl .mon-why { font-size: var(--fs-xs); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; } /* two lines; the whole reason is in the tooltip */
   .scroll > table.tbl.mon-tbl:has(th) { min-width: 0; }
-  .mtl, .mtl.ch-fixed { grid-template-columns: minmax(0, 1fr) max-content; }
+  .mtl, .mtl.ch-fixed { grid-template-columns: minmax(0, 1fr) max-content; grid-auto-flow: row dense; }
   .mtl > :is(.ch-ticks, .ch-cols), .mtl-axis { grid-column: 1 / -1; min-width: 0; }
   .mtl-host { white-space: normal; overflow-wrap: anywhere; }
 }
