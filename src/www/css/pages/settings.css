@@ -243,6 +243,7 @@ the text in the page's; a button or link goes under the text, a spinner stays at
 :root:root:root .st-t tr.has-btn td:not(.c-act) { padding-top: calc(var(--pad-cell-y, 8px) + (var(--ctl-hs, 30px) - 20px) / 2); }
 .st-acts { display: flex; gap: 8px; justify-content: flex-end; }
 .st-day .pill { height: 24px; padding-block: 0; }
+.hint > .btn { display: flex; width: fit-content; margin-top: 8px; }
 .st-day td { background: var(--soft); color: var(--fg); font-size: var(--fs-sm); line-height: 20px; font-weight: 600; padding-top: 6px; padding-bottom: 6px; }
 :root:root:root .st-t td.st-time { text-align: left; font-family: var(--mono); color: var(--accent-ink); }
 .st-tag.info { color: var(--accent-ink); border-color: color-mix(in oklab, var(--accent) 50%, var(--line)); background: var(--accent-soft); }
