@@ -4,8 +4,8 @@
 
 // ============ оформление ============
 
-const LOOK_DEFAULT = { mode: 'auto', layout: 'menu' };
-const LOOK_COLORS = ['graphite', 'keenetic'];
+const LOOK_DEFAULT = { mode: 'auto', layout: 'menu', colors: 'keenetic' };
+const LOOK_COLORS = ['z', 'graphite', 'keenetic'];
 function lookStored() {
   try { return JSON.parse(localStorage.getItem('nfqws-ui-look') || '{}') || {}; } catch { return {}; }
 }
@@ -18,7 +18,8 @@ function applyLook(look = getLook()) {
   try { localStorage.removeItem('nfqws-ui-scheme-css'); localStorage.removeItem('nfqws-ui-look-default'); } catch { /* no storage */ }
   document.documentElement.dataset.mode = look.mode;
   document.documentElement.dataset.layout = ['menu', 'tabs', 'site'].includes(look.layout) ? look.layout : 'menu';
-  if (LOOK_COLORS.includes(look.colors)) document.documentElement.dataset.colors = look.colors; else delete document.documentElement.dataset.colors;
+  const colors = LOOK_COLORS.includes(look.colors) ? look.colors : LOOK_DEFAULT.colors;
+  if (colors === 'z') delete document.documentElement.dataset.colors; else document.documentElement.dataset.colors = colors;
   document.documentElement.toggleAttribute('data-simple', !!look.simple);
   document.documentElement.toggleAttribute('data-navmini', !!look.navmini);
   document.documentElement.toggleAttribute('data-noanim', !!look.noanim);
