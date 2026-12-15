@@ -176,6 +176,19 @@ const PHP_UPGRADE_OPKG = 'opkg update >/dev/null 2>&1; P=$(opkg list-upgradable 
   . '&& opkg install php8-mod-curl libcurl; r=$?; cd /; rm -rf $D; exit $r';
 const PHP_UPGRADE_APK = 'apk update >/dev/null 2>&1; apk add --upgrade php8-mod-curl libcurl $(apk info 2>/dev/null | grep -E \'^(php8|libpcre2|libxml2)\')';
 
+function phpCurlSkew(bool $fresh = false): ?array
+{
+  if (($all = opkgVersions($fresh)) === null || !isset($all['php8-mod-curl'])) {
+    return null;
+  }
+  $php = $all['php8'] ?? $all['php8-cgi'] ?? null;
+  if ($php === null) {
+    return null;
+  }
+  $up = fn(string $v) => preg_replace('/-r?\d+$/', '', $v);
+  return $up($php) === $up($all['php8-mod-curl']) ? null : ['php' => $up($php), 'curl' => $up($all['php8-mod-curl'])];
+}
+
 function phpCurlOld(?string $err): bool
 {
   // "Unable to initialize module" is PHP's module API mismatch message (module built for another PHP version)
@@ -186,7 +199,7 @@ function phpCurlOld(?string $err): bool
 function phpCurlInstall(): array
 {
   set_time_limit(200);
-  $cmd = phpCurlOld(phpCurlError()) ? (pkgApk() ? PHP_UPGRADE_APK : PHP_UPGRADE_OPKG)
+  $cmd = phpCurlOld(phpCurlError()) || phpCurlSkew() ? (pkgApk() ? PHP_UPGRADE_APK : PHP_UPGRADE_OPKG)
     : (pkgApk() ? 'apk add php8-mod-curl && apk fix php8-mod-curl libcurl'
     : opkgReinstall('php8-mod-curl libcurl'));
   [$rc, $out] = runTimeout(['sh', '-c', 'PATH=' . JOB_PATH . '; ' . $cmd], 190);
@@ -194,8 +207,10 @@ function phpCurlInstall(): array
   // в этом процессе модуль уже не появится — проверяем новым php-cgi
   $bin = PHP_BINARY !== '' && is_executable(PHP_BINARY) ? PHP_BINARY : 'php-cgi';
   $ok = (bool)preg_match('/^curl$/mi', (string)runTimeout(['sh', '-c', 'exec env -i PATH=' . JOB_PATH . ' ' . escapeshellarg($bin) . ' -m 2>/dev/null'], 5)[1]);
-  return $ok ? ['ok' => true, 'log' => $log]
-    : ['ok' => false, 'error' => $rc === 124 ? 'источник пакетов не ответил' : ($rc === 3 ? 'в источнике пакетов нет более новой версии PHP' : 'модуль curl всё ещё не загружается'), 'log' => $log, 'code' => $rc];
+  $skew = $ok ? phpCurlSkew(true) : null;
+  return $ok && !$skew ? ['ok' => true, 'log' => $log]
+    : ['ok' => false, 'error' => $rc === 124 ? 'источник пакетов не ответил' : ($rc === 3 ? 'в источнике пакетов нет более новой версии PHP'
+      : ($skew ? 'PHP и модуль curl по-прежнему разных версий (' . $skew['php'] . ' и ' . $skew['curl'] . ')' : 'модуль curl всё ещё не загружается')), 'log' => $log, 'code' => $rc];
 }
 
 function curlRequire(): void

@@ -337,7 +337,8 @@ function reportText(array $sites, bool $hide, string $build): string
   $L[] = '';
   $L[] = '== PHP, пакеты, память ==';
   $L[] = 'PHP ' . PHP_VERSION . ' (' . (PHP_INT_SIZE * 8) . ' бит), memory_limit ' . ini_get('memory_limit') . ', модуль curl: '
-    . ($st['php_curl'] !== null ? 'НЕТ — ' . $st['php_curl'] : (function_exists('curl_init') ? 'загружен' : 'установлен, но в этом запросе не загрузился (похоже, не хватило памяти)')) . ', программа curl: ' . ($st['curl'] === null ? 'работает' : 'НЕТ — ' . $st['curl']);
+    . ($st['php_curl'] !== null ? 'НЕТ — ' . $st['php_curl'] : (function_exists('curl_init') ? 'загружен' : 'установлен, но в этом запросе не загрузился (похоже, не хватило памяти)'))
+    . (!empty($st['php_skew']) ? ' (НО версия модуля ' . $st['php_skew']['curl'] . ', а PHP ' . $st['php_skew']['php'] . ' — PHP падает при обращении к curl)' : '') . ', программа curl: ' . ($st['curl'] === null ? 'работает' : 'НЕТ — ' . $st['curl']);
   $L[] = 'модули PHP: ' . implode(' ', array_map('strtolower', get_loaded_extensions()));
   $pk = [];
   foreach (['php8', 'php8-cgi', 'php8-mod-curl', 'libcurl', 'libcurl4', 'curl', 'libpcre2', 'libxml2', 'lighttpd'] as $n) {

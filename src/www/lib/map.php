@@ -531,6 +531,7 @@ return array (
       5 => 'state',
     ),
     'php_curl_install' => array (
+      0 => 'service',
     ),
     'pick_applied' => array (
       0 => 'picks',
