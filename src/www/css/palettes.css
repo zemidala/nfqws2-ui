@@ -437,7 +437,7 @@
     color-scheme: dark;
   }
 }
-:root:root:root:root[data-colors="keenetic"] .zk-card { background: var(--k-side); }
+:root:root:root:root[data-colors="keenetic"] .zk-card { background: var(--k-side); box-shadow: var(--kn-card-shadow); }
 :root:root:root:root[data-colors="keenetic"] .zk-head { color: var(--kn-head); font-weight: 700; text-transform: uppercase; }
 :root:root:root:root[data-colors="keenetic"] .zk-head > svg { color: var(--kn-head); }
 :root:root:root:root[data-colors="keenetic"] .zk-head:hover { background: var(--kn-menu-hover); }
