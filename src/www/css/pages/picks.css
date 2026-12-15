@@ -61,9 +61,7 @@
 .ph-run > .ph-in { padding: 0 0 12px 32px; display: grid; gap: 8px; }
 .ph-run > .ph-in > p { margin: 0; }
 .ph-legend { display: flex; flex-wrap: wrap; gap: 4px 16px; color: var(--muted); font-size: var(--fs-xs); line-height: 16px; }
-.ph-legend > span { display: inline-flex; align-items: center; gap: 6px; }
-.zy-foot:has(> .ph-legend) > p { flex-basis: 100%; }
-@container main (max-width: 560px) {
+.ph-legend > span { display: inline-flex; align-items: center; gap: 6px; }@container main (max-width: 560px) {
   .ph-box > .scroll:has(> .ph-tbl) { overflow: visible; }
   .ph-tbl, .ph-tbl tbody { display: block; min-width: 0 !important; width: auto !important; }
   .ph-tbl thead { display: none; }

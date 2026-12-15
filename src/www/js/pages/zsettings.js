@@ -355,7 +355,7 @@ async function zPaneRollback(content, r, tab0) {
     let day = '';
     for (const e of list) {
       const d = fmtDay(e.ts);
-      if (d !== day) { day = d; rows.push(h('tr', { class: 'st-day' }, h('td', { colspan: 5, text: d }))); }
+      if (d !== day) { day = d; rows.push(h('tr', { class: 'st-day' }, h('td', { colspan: 5 }, h('span', { class: 'pill ok' }, h('span', { class: 'dot' }), d)))); }
       const diff = h('div', { class: 'st-diff', hidden: !open.has(e.id) });
       if (open.has(e.id)) api('history_diff', { id: e.id }).then((df) => diff.replaceChildren(renderDiff(diffLines(df.from ?? '', df.to ?? '')))).catch(() => diff.replaceChildren('Не удалось загрузить изменения'));
       const hasFile = e.file !== '*';
@@ -396,7 +396,7 @@ async function zPaneRollback(content, r, tab0) {
     let day = '';
     for (const e of list) {
       const d = fmtDay(e.ts);
-      if (d !== day) { day = d; rows.push(h('tr', { class: 'st-day' }, h('td', { colspan: 6, text: d }))); }
+      if (d !== day) { day = d; rows.push(h('tr', { class: 'st-day' }, h('td', { colspan: 6 }, h('span', { class: 'pill ok' }, h('span', { class: 'dot' }), d)))); }
       rows.push(snapRow(e));
     }
     function snapRow(e) {

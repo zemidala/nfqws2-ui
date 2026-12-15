@@ -174,7 +174,7 @@ function renderSideService(el) {
     // restart / stop live in the top bar; here only where the bar has none of them — «Вкладки» on a wide screen
     layout() !== 'tabs' || !isWide() ? null : h('div', { class: 'svc-buttons' },
       st.running
-        ? [svcBtn('Перезапустить', 'restart', safeRestart, 'small', 'power', { title: restartTip(), disabled: pendingActive() }),
+        ? [svcBtn('Перезапустить', 'restart', safeRestart, 'small', 'restart', { title: restartTip(), disabled: pendingActive() }),
           svcBtn('Остановить', 'stop', () => service('stop'), 'small danger', 'stop', { title: 'Остановить nfqws2 — обход блокировок перестанет работать', disabled: pendingActive() })]
         : svcBtn('Запустить', 'start', () => service('start'), 'small primary', 'play')),
     h('p', { class: 'muted sm num', text: [st.version && 'nfqws2 v' + st.version, st.running && st.process.started && 'запущен ' + fmtAgo(st.now - st.process.started), st.running && st.process.rss_kb && (st.process.rss_kb / 1024).toFixed(1).replace('.', ',') + ' МБ'].filter(Boolean).join(' · ') }),
@@ -328,7 +328,7 @@ function problemItems() {
   }
   if (st.running && st.pid_lost) {
     items.push({ level: 'error', title: 'nfqws2 не перезапускается', text: `Скрипт запуска nfqws2 не видит работающий процесс (PID ${st.process?.pid}): его файл PID с ним не совпадает. Так бывает, если при перезапуске рядом работал ещё один nfqws2. Пока это так, «Перезапустить» и restart в консоли его не трогают — новый конфиг не применяется. Кнопка остановит процесс сама и запустит сервис заново.`,
-      href: PAGES.log[0], fix: btn('Перезапустить', safeRestart, 'small', 'refresh', { title: restartTip() }) });
+      href: PAGES.log[0], fix: btn('Перезапустить', safeRestart, 'small', 'restart', { title: restartTip() }) });
   }
   if (st.rivals?.length) {
     items.push({ level: 'warning', title: 'Работает другой обходчик', text: `${st.rivals.join(', ')} — он правит те же пакеты, что и nfqws2: стратегии мешают друг другу, результаты подбора ненадёжны. Оставьте что-то одно.`, href: PAGES.log[0] });
