@@ -62,6 +62,7 @@
 .ph-run > .ph-in > p { margin: 0; }
 .ph-legend { display: flex; flex-wrap: wrap; gap: 4px 16px; color: var(--muted); font-size: var(--fs-xs); line-height: 16px; }
 .ph-legend > span { display: inline-flex; align-items: center; gap: 6px; }
+.zy-foot:has(> .ph-legend) > p { flex-basis: 100%; }
 @container main (max-width: 560px) {
   .ph-box > .scroll:has(> .ph-tbl) { overflow: visible; }
   .ph-tbl, .ph-tbl tbody { display: block; min-width: 0 !important; width: auto !important; }
