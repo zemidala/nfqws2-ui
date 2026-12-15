@@ -1,5 +1,4 @@
 // NFQ-L240: the «Имя» field in the text view of a profile, tied to the --name line. Nothing is saved.
-// NFQ-L241: a gap between the messages of «Диагноз блокировки».
 import { test, expect } from '../fixtures.mjs';
 import { auditLayout } from 'pw-lib/layout.mjs';
 import { contrastReport } from 'pw-lib/contrast.mjs';
@@ -11,8 +10,8 @@ for (const mode of ['light', 'dark']) {
   test(`профиль, «Текст»: поле «Имя» и строка --name идут вместе (${mode})`, async ({ app, page }) => {
     for (const w of [390, 1366]) {
       await page.setViewportSize({ width: w, height: 900 });
-      await app.open('#/settings/p1', { variant: 'a', mode });
-      await page.locator('main .vh').getByRole('button', { name: 'Текст' }).click();
+      await app.open('#/settings/p1', { mode });
+      await page.locator('main .pf-head').getByRole('button', { name: 'Текст' }).click();
       const field = page.getByLabel('Имя профиля');
       const text = page.locator('main .ed-ta');
       await expect(field).toBeVisible();
@@ -43,7 +42,7 @@ for (const mode of ['light', 'dark']) {
       const box = await page.evaluate(() => {
         const r = (el) => { const b = el.getBoundingClientRect(); return { l: b.left, r: b.right, t: b.top, b: b.bottom, h: b.height }; };
         return { ed: r(document.querySelector('main .ed')), name: r(document.querySelector('main [data-fk="name"]')),
-          row: r(document.querySelector('main .panel > .row')), scroll: document.documentElement.scrollWidth, win: innerWidth };
+          row: r(document.querySelector('main .pf-cards > section.zy-box:last-child')), scroll: document.documentElement.scrollWidth, win: innerWidth };
       });
       console.log(`w=${w} ${mode}`, JSON.stringify(box));
       expect(box.ed.l).toBeGreaterThanOrEqual(0);
@@ -55,15 +54,3 @@ for (const mode of ['light', 'dark']) {
     }
   });
 }
-
-test('диагноз: между выводом и блоком «Если на устройстве…» есть отступ', async ({ app, page }) => {
-  test.setTimeout(120_000);
-  for (const w of [390, 1366]) {
-    await page.setViewportSize({ width: w, height: 900 });
-    await app.open('#/diag?host=ya.ru', { variant: 'a' });
-    const next = page.locator('.diag-next');
-    await expect(next).toBeVisible({ timeout: 90_000 });
-    const gap = await next.evaluate((el) => el.getBoundingClientRect().top - el.previousElementSibling.getBoundingClientRect().bottom);
-    expect(gap).toBe(16);
-  }
-});

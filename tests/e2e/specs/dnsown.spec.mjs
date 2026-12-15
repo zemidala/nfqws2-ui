@@ -22,16 +22,20 @@ for (const w of [390, 1366]) {
       if (b.cmd === 'dnsx_get') return DNSX;
       if (b.cmd === 'dns_start') { sent = b; return { ...DNS, running: false }; }
     });
-    await app.open('#/tests/dns', { variant: 'k' });
+    await app.open('#/tests/dns');
     const field = page.getByRole('textbox', { name: 'Свои DNS-серверы' });
     await expect(field).toHaveValue('203.0.113.53, dns.example.org');
-    const names = await page.locator('.dnsx-tbl tbody tr:not(.own):not(.sep) td.nm').allTextContents();
-    expect(names.slice(0, 2)).toEqual(['Свой: 203.0.113.53', 'Свой: dns.example.org']);
+    const names = w < 700 ? await page.locator('main .zd-list .zd-sr:not(.cap) > b').allTextContents()
+      : await page.locator('main table.dnsx-tbl tbody td.nm').allTextContents();
+    const at = (n) => names.indexOf(n);
+    expect(at('Свой: 203.0.113.53'), names.join(' | ')).toBeGreaterThanOrEqual(0);
+    expect(at('Свой: 203.0.113.53')).toBeLessThan(at('Cloudflare'));
+    expect(at('Свой: dns.example.org')).toBeLessThan(at('Cloudflare'));
     await page.screenshot({ path: test.info().outputPath(`dns-own-${w}.png`), fullPage: true });
     expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
 
     await field.fill('203.0.113.53 https://dns.example.org/dns-query');
-    await page.locator('main .panel:has(.dns-own)').getByRole('button', { name: /Проверить/ }).click();   // not the site check in the top bar
+    await page.locator('main .zf-form').getByRole('button', { name: /Проверить/ }).click();
     await expect.poll(() => sent).not.toBeNull();
     expect(sent.own).toEqual(['203.0.113.53', 'https://dns.example.org/dns-query']);
   });

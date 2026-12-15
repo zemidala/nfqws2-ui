@@ -17,7 +17,7 @@ const withTmp = (page, locked) => page.route('**/api.php*', async (route) => {
   return route.fulfill({ response: res, json: j });
 });
 
-for (const variant of ['k', 'z']) for (const w of [390, 1366]) {
+for (const variant of ['z']) for (const w of [390, 1366]) {
   test(`/tmp не дала писать — заметка в «Проблемах», стиль ${variant}, ${w}px`, async ({ app, page }) => {
     await page.setViewportSize({ width: w, height: 900 });
     await withTmp(page, true);
@@ -35,7 +35,7 @@ for (const variant of ['k', 'z']) for (const w of [390, 1366]) {
 
 test('права в порядке — заметки нет', async ({ app, page }) => {
   await withTmp(page, false);
-  await app.open('#/', { variant: 'k' });
+  await app.open('#/');
   await expect(page.locator('main h1').first()).toBeVisible();
   await page.waitForTimeout(1500);
   await expect(page.locator('.problem', { hasText: 'Обучение не сохраняет выученное' })).toHaveCount(0);

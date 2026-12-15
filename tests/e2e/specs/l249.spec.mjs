@@ -31,8 +31,7 @@ const CONNS = {
 };
 const DEVICES = (tcpdump) => ({ items: [{ ip: '192.168.1.140', name: 'Pixel-8', flows: 37 }], noacct: false, tcpdump });
 
-const RUNS = [[1366, 'light', 'z'], [1366, 'dark', 'z'], [390, 'light', 'z'], [390, 'dark', 'z'],
-  ...['k', 'a', 'b', 'c'].flatMap((v) => [[1366, 'light', v], [1366, 'dark', v]])];
+const RUNS = [[1366, 'light', 'z'], [1366, 'dark', 'z'], [390, 'light', 'z'], [390, 'dark', 'z']];
 
 async function check(page, what) {
   await page.waitForTimeout(1000);   // blocks fade in: measured mid-way they look pale
@@ -49,15 +48,14 @@ for (const [w, mode, variant] of RUNS) {
     await app.open('#/tests', { variant, mode });
     // the results table only: «Последние подборы» below may hold the same strategy names
     const row = (name) => page.locator('main section.panel:not([hidden])', { hasText: 'Результаты для nnmclub.to' }).locator('tr', { hasText: name });
-    if (variant === 'z') await page.locator('main .btn', { hasText: /^Все \d+ стратег/ }).click({ timeout: 20_000 });
+    await page.locator('main .btn', { hasText: /^Все \d+ стратег/ }).click({ timeout: 20_000 });
     await expect(row('fake tcp_md5 + multisplit')).toBeVisible({ timeout: 20_000 });
     // the first byte only where it says something of its own; the speed for the measured ones
     await expect(row('fake tcp_md5 + multisplit').locator('td.num .sm')).toHaveText('ответ 567 мс · 370 КБ/с');
     await expect(row('fake tcp_seq + multidisorder').locator('td.num .sm')).toHaveText('1,5 МБ/с');
     await expect(row('hostfakesplit google.com').locator('td.num .sm')).toHaveText('ответ 569 мс');
     await expect(row('multisplit pos=2').locator('td.num .sm')).toHaveCount(0);
-    if (variant === 'z') await expect(page.locator('main .pk-k', { hasText: 'Скачивание' }).locator('b')).toHaveText('1,5 МБ/с');
-    else await expect(page.locator('main .notice.ok .t').first()).toHaveText(/^Скачивание до 1 МБ: 1,5 МБ\/с\. /);
+    await expect(page.locator('main .pk-k', { hasText: 'Скачивание' }).locator('b')).toHaveText('1,5 МБ/с');
     await check(page, 'подбор');
   });
 
@@ -66,12 +64,12 @@ for (const [w, mode, variant] of RUNS) {
     let tcpdump = true;
     await app.mock((b) => b.cmd === 'conns_get' ? CONNS : b.cmd === 'conns_devices' ? DEVICES(tcpdump) : undefined);
     await app.open('#/tests/conns', { variant, mode });
-    const zList = variant === 'z' && w < 600;
-    const row = (ip) => page.locator(variant !== 'z' ? 'main .conn-b tr' : zList ? 'main .zc-sr' : 'main .zc-tbl tr', { hasText: ip });
+    const zList = w < 600;
+    const row = (ip) => page.locator(zList ? 'main .zc-sr' : 'main .zc-tbl tr', { hasText: ip });
     await expect(row('198.51.100.7')).toBeVisible({ timeout: 20_000 });
     // the site's name first, the address under it
-    await expect(row('198.51.100.7').locator(variant !== 'z' ? '.c-host' : zList ? 'b' : '.zc-host')).toHaveText('gateway.discord.gg');
-    await expect(row('198.51.100.7').locator(variant !== 'z' ? '.c-ip' : '.zc-ip')).toHaveText(zList ? '198.51.100.7, ' : '198.51.100.7');
+    await expect(row('198.51.100.7').locator(zList ? 'b' : '.zc-host')).toHaveText('gateway.discord.gg');
+    await expect(row('198.51.100.7').locator('.zc-ip')).toHaveText(zList ? '198.51.100.7, ' : '198.51.100.7');
     // «Подобрать»: a named web connection with a problem; not for UDP, not for one that answers
     await expect(row('198.51.100.7').getByRole('link', { name: 'Подобрать' })).toHaveAttribute('href', /host=gateway\.discord\.gg/);
     await expect(row('203.0.113.80').getByRole('link', { name: 'Подобрать' })).toHaveAttribute('href', /host=example\.com&proto=http/);

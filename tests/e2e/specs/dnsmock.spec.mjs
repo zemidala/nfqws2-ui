@@ -27,8 +27,8 @@ for (const [w, mode] of [[1366, 'dark'], [390, 'dark']]) {
     test.skip(!process.env.PW_DNSMOCK, 'только по требованию (PW_DNSMOCK=1)');
     await page.setViewportSize({ width: w, height: w > 500 ? 1700 : 3000 });   // fullPage resizes the window and the page re-renders
     await app.mock((b) => b.cmd === 'dns_get' ? DATA : undefined);
-    await app.open('#/tests/dns', { variant: 'z', mode });
-    await page.locator('.dns-site').last().waitFor();
+    await app.open('#/tests/dns', { mode });
+    await page.locator('main .dg-kpi').waitFor();
     await page.waitForTimeout(500);
     await page.screenshot({ path: `test-results/dnsmock-${test.info().project.name}-${w}.png` });
   });

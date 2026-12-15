@@ -51,7 +51,7 @@ const geometry = (page) => page.evaluate(() => {
 const open = async (app, page, st) => {
   await app.mock((b) => b.cmd === 'cfg_get' ? st : undefined);
   await page.goto('about:blank');
-  await app.open('#/tests/configs', { variant: 'z' });
+  await app.open('#/tests/configs');
   await expect(page.locator('main .dg-vd')).toBeVisible();
 };
 const tileB = (page) => page.locator('main .dg-k b');
@@ -138,7 +138,7 @@ for (const [w, hgt] of [[390, 844], [1366, 900]]) {
   });
 }
 
-test('Z, Чужой конфиг: чужой лучше вашего, занято, ошибка; K прежняя', async ({ app, page }) => {
+test('Z, Чужой конфиг: чужой лучше вашего, занято, ошибка', async ({ app, page }) => {
   await page.setViewportSize({ width: 1366, height: 900 });
   await open(app, page, BETTER);
   await expect(page.locator('main .dg-vd')).toHaveClass(/\bok\b/);
@@ -151,9 +151,4 @@ test('Z, Чужой конфиг: чужой лучше вашего, занят
   await open(app, page, { state: 'error', error: 'nfqws2 не запустился' });
   await expect(page.locator('main .dg-vd')).toHaveClass(/\bbad\b/);
   await expect(page.locator('main .dg-vd .dg-desc')).toHaveText('nfqws2 не запустился');
-  await app.mock((b) => b.cmd === 'cfg_get' ? RES : undefined);
-  await page.goto('about:blank');
-  await app.open('#/tests/configs', { variant: 'k' });
-  await expect(page.locator('main .cfg-card').first()).toBeVisible();
-  await expect(page.locator('main .cf-mx, main .dg-vd')).toHaveCount(0);
 });

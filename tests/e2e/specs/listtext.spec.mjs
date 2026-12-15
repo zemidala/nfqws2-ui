@@ -10,20 +10,20 @@ const listBtn = (page) => page.getByRole('button', { name: 'Списком', exa
 test('вид списка запоминается', async ({ app, page }) => {
   await mockList(app);
   await app.open('#/sites/user.list');
-  await expect(page.locator('.ent').first()).toBeVisible();
+  await expect(page.locator('main .ls-ent tbody tr').first()).toBeVisible();
   await textBtn(page).click();
   await expect(page.locator('textarea.ed-ta')).toBeVisible();
   // другой список и обратно — оба открываются текстом
   await page.evaluate(() => { location.hash = '#/sites/exclude.list'; });
-  await expect(page.locator('h2.ltitle')).toHaveText('exclude.list');
+  await expect(page.locator('main .pf-head .ls-file')).toHaveText('exclude.list');
   await expect(page.locator('textarea.ed-ta')).toBeVisible();
   await page.evaluate(() => { location.hash = '#/sites/user.list'; });
-  await expect(page.locator('h2.ltitle')).toHaveText('user.list');
+  await expect(page.locator('main .pf-head .ls-file')).toHaveText('user.list');
   await expect(page.locator('textarea.ed-ta')).toBeVisible();
   await listBtn(page).click();
   await page.evaluate(() => { location.hash = '#/sites/exclude.list'; });
-  await expect(page.locator('h2.ltitle')).toHaveText('exclude.list');
-  await expect(page.locator('.ent').first()).toBeVisible();
+  await expect(page.locator('main .pf-head .ls-file')).toHaveText('exclude.list');
+  await expect(page.locator('main .ls-ent tbody tr').first()).toBeVisible();
   await expect(page.locator('textarea.ed-ta')).toHaveCount(0);
 });
 

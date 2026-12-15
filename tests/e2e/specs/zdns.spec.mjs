@@ -53,7 +53,7 @@ for (const [w, hgt] of [[390, 844], [1366, 900]]) {
     await page.setViewportSize({ width: w, height: hgt });
     let st = ST.ok;
     await app.mock((b) => b.cmd === 'dns_get' ? st.q : b.cmd === 'dnsx_get' ? st.x : b.cmd === 'dns_set_info' ? INFO : undefined);
-    await app.open('#/tests/dns', { variant: 'z' });
+    await app.open('#/tests/dns');
     const vd = page.locator('main .dg-vd');
     await expect(vd.locator('.dg-title')).toHaveText('Менять ничего не нужно');
     await expect(vd).toHaveClass(/\bok\b/);
@@ -120,11 +120,3 @@ for (const [w, hgt] of [[390, 844], [1366, 900]]) {
     await clean(page, 'не запускалась');
   });
 }
-
-test('K: DNS-серверы — прежний вид', async ({ app, page }) => {
-  await app.mock((b) => b.cmd === 'dns_get' ? ST.ok.q : b.cmd === 'dnsx_get' ? ST.ok.x : b.cmd === 'dns_set_info' ? INFO : undefined);
-  await app.open('#/tests/dns', { variant: 'k' });
-  await expect(page.locator('main .dns-tiles .dns-tile')).toHaveCount(3);
-  await expect(page.locator('main .dns-adv h2')).toHaveText('Менять ничего не нужно');
-  await expect(page.locator('main .dg-vd, main .dg-k, main .zd-best, main .zd-list, main .zs-box')).toHaveCount(0);
-});

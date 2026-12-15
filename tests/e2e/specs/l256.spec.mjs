@@ -10,7 +10,7 @@ const multi = (phase, done, total) => ({ state: 'running', type: 'multi', host: 
   current: phase === 'baseline' ? 'rutracker.org без обхода' : 'пачка 2', list: { name: 'user.list' }, sites: [], hosts: [] });
 const dns = (system, isp) => ({ ok: false, reason: 'не открывается', dns: { system, real: ['93.184.215.14'], isp, fake: true, real_ok: true, real_code: 200, real_ms: 120 } });
 
-for (const [w, mode, variant] of [[1366, 'dark', 'z'], [390, 'light', 'z'], [1366, 'light', 'k'], [390, 'dark', 'k']]) {
+for (const [w, mode, variant] of [[1366, 'dark', 'z'], [390, 'light', 'z']]) {
   test(`L256: шаги подбора по списку, ${variant}, ${w} px, ${mode}`, async ({ app, page }) => {
     await page.setViewportSize({ width: w, height: 900 });
     let st = multi('baseline', 3, 10);

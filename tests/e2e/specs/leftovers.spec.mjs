@@ -37,16 +37,14 @@ const versionsFit = (page) => page.locator('.modal').last().evaluate((m) => {
   return [...new Set(out)].slice(0, 6);
 });
 
-for (const variant of ['z', 'k']) for (const [w, hgt] of [[1697, 922], [390, 844]]) {
+for (const variant of ['z']) for (const [w, hgt] of [[1697, 922], [390, 844]]) {
   test(`файлы от обновления → «Сравнить»: шаблон выбран, список версий без прокрутки вбок, ${variant}, ${w}`, async ({ app, page }) => {
     await page.setViewportSize({ width: w, height: hgt });
     const list = await open(app, page, variant);
-    if (variant === 'z') {
-      for (const mode of ['dark', 'light']) {
-        await page.evaluate((m) => { document.documentElement.dataset.mode = m; }, mode);
-        const b = await list.evaluate((m) => getComputedStyle(m).borderTopWidth);
-        expect(b, `у окна рамка, ${mode}`).toBe('1px');
-      }
+    for (const mode of ['dark', 'light']) {
+      await page.evaluate((m) => { document.documentElement.dataset.mode = m; }, mode);
+      const b = await list.evaluate((m) => getComputedStyle(m).borderTopWidth);
+      expect(b, `у окна рамка, ${mode}`).toBe('1px');
     }
     await list.getByRole('button', { name: 'Сравнить' }).first().click();
     const hist = page.locator('.modal').last();

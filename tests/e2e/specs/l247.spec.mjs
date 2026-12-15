@@ -5,17 +5,16 @@ import { auditLayout } from 'pw-lib/layout.mjs';
 import { contrastReport } from 'pw-lib/contrast.mjs';
 import { Z_ACCEPTED } from '../z-palette.mjs';
 
-for (const [w, mode, variant] of [[1366, 'dark', 'z'], [390, 'light', 'z'], [1366, 'light', 'k'], [390, 'dark', 'k']]) {
+for (const [w, mode, variant] of [[1366, 'dark', 'z'], [390, 'light', 'z']]) {
   test(`L247: зачем страница «Устройства», ${variant}, ${w} px, ${mode}`, async ({ app, page }) => {
     await page.setViewportSize({ width: w, height: 900 });
     await app.open('#/devices', { variant, mode });
     // Z says it in the verdict under the title (mockup «Устройства» В): on Keenetic where the choice is made, elsewhere
-    // who goes through nfqws2 now; K in a lead line above the panel
-    const lead = page.locator(variant === 'z' ? 'main .dg-vd' : 'main p.dev-lead');
+    // who goes through nfqws2 now
+    const lead = page.locator('main .dg-vd');
     await expect(lead).toBeVisible({ timeout: 20_000 });
     const keenetic = await page.locator('main h2', { hasText: 'Как выбрать устройства на Keenetic' }).count() > 0;
-    await expect(lead).toContainText(variant !== 'z' ? /^Кто в домашней сети идёт через nfqws2/
-      : keenetic ? 'Кто идёт через nfqws2, а кто напрямую' : /через nfqws2|для всей сети|не видит устройств/);
+    await expect(lead).toContainText(keenetic ? 'Кто идёт через nfqws2, а кто напрямую' : /через nfqws2|для всей сети|не видит устройств/);
     await page.waitForTimeout(1000);   // blocks fade in: measured mid-way they look pale
     expect(await auditLayout(page), 'вёрстка').toEqual([]);
     expect(await contrastReport(page, { ignore: Z_ACCEPTED }), 'контраст').toEqual([]);

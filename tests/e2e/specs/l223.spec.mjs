@@ -11,14 +11,12 @@ test('во время перезапуска состояние — «Перез
   const held = new Promise((r) => { release = r; });
   // the restart never reaches the router: held, then refused
   await app.mock(async (b) => { if (b.cmd === 'safe_restart') { await held; return { __status: 500, body: { error: 'проверка' } }; } });
-  await app.open('#/', { variant: 'k' });
+  await app.open('#/');
   const pill = page.locator('#svc');
   await expect(pill).toHaveText('работает');
   await page.locator('#svc-ctl').getByRole('button', { name: 'Перезапустить' }).click();
   await expect(pill).toHaveText('перезапуск');
   await expect(pill).toHaveClass(/\bwarn\b/);
-  const side = page.locator('.svc-state').first();
-  if (await side.count()) await expect(side).toHaveText('Перезапуск');
   release();
   await expect(pill).toHaveText('работает');
   await expect(pill).toHaveClass(/\bok\b/);
@@ -33,7 +31,7 @@ for (const w of [390, 1366]) {
       if (b.cmd === 'dns_get') return { servers: [], sites: [], own_servers: [], own_only: false };
       if (b.cmd === 'dnsx_get') return {};
     });
-    await app.open('#/tests/dns', { variant: 'k' });
+    await app.open('#/tests/dns');
     const only = page.getByRole('checkbox', { name: /Только свои/ });
     await expect(only).not.toBeChecked();
     await only.check();
@@ -51,7 +49,7 @@ for (const w of [390, 1366]) {
       if (b.cmd === 'freeze_start') { sent.push(b); return { ok: true }; }
       if (b.cmd === 'freeze_get') return { state: 'idle', type: 'freeze' };
     });
-    await app.open('#/tests/freeze', { variant: 'k' });
+    await app.open('#/tests/freeze');
     await page.getByRole('textbox', { name: 'Свои сайты и адреса' }).fill('203.0.113.5:8443');
     await page.getByRole('checkbox', { name: /Только свои/ }).check();
     await page.getByRole('button', { name: 'Запустить пробу' }).click();
@@ -64,7 +62,7 @@ for (const w of [390, 1366]) {
     await page.setViewportSize({ width: w, height: 900 });
     const sent = [];
     await app.mock((b) => { if (b.cmd === 'auto_set') { sent.push(b.pause); return { ok: true }; } });
-    await app.open('#/tests/auto', { variant: 'k' });
+    await app.open('#/tests/auto');
     await page.locator('main .dd-btn[aria-label="Пауза между попытками"]').click();
     await page.locator('.dd-pop').getByRole('option', { name: 'свой…' }).click();
     const num = page.getByRole('spinbutton', { name: 'Своя пауза, часов' });

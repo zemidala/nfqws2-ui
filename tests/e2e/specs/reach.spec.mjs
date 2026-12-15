@@ -43,13 +43,13 @@ test('всё, что есть на компьютере, есть и на тел
     // a new hash is a route inside the same page: the old page stays on screen until the new one has its data (a slow
     // page kept «Устройства» under «#/asn»); the router marks the end with S.shownHash
     const drawn = () => S.shownHash === location.hash;
-    await app.open(hash, { variant: 'z', mode: 'dark' });
+    await app.open(hash, { mode: 'dark' });
     await page.waitForFunction(drawn, null, { timeout: 30_000 });
     await page.waitForTimeout(800);
     // a phone shows an open list alone, with «Списки» back to the column (the column itself is checked on #/sites)
     const listPage = hash.startsWith('#/sites/');
     const wide = await page.evaluate(collect, listPage ? ', .ls-nav' : '');
-    if (hash === PAGES[0]) await phone.addInitScript(() => localStorage.setItem('nfqws-ui-look', JSON.stringify({ variant: 'z', mode: 'dark', noanim: true })));
+    if (hash === PAGES[0]) await phone.addInitScript(() => localStorage.setItem('nfqws-ui-look', JSON.stringify({ mode: 'dark', noanim: true })));
     await phone.goto(page.url());
     await phone.waitForFunction(drawn, null, { timeout: 30_000 });
     await phone.waitForTimeout(800);

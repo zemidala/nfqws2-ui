@@ -16,13 +16,13 @@ for (const w of [390, 1366]) {
       if (b.cmd === 'share_get') return { relay: true, auto: false, name: '', stats: { live: 3, waiting: 1, confirmed: 37, providers: 5 }, last: { t: Math.floor(Date.now() / 1000) - 3600, learned: 2, works: 3 }, queued: 0 };
       if (b.cmd === 'share_set') { set.push(b); return { ok: true }; }
     });
-    await app.open('#/tests/community', { variant: 'k' });
-    const p = page.locator('section.panel').filter({ hasText: 'Ваш вклад' });
+    await app.open('#/tests/community');
+    const p = page.locator('main section.cm-box', { hasText: 'Ваш вклад' });
     await expect(p).toContainText('4');
     await expect(p).toContainText('37');
-    await expect(p).toContainText('роутеров подтвердили');
-    await expect(p).toContainText('1 стратегия ждёт второго подтверждения');
-    await p.getByText('Помогать базе').click();
+    await expect(p).toContainText('роутеров отметили «сработала»');
+    await expect(p).toContainText('ждёт второго подтверждения: 1');
+    await p.getByRole('switch', { name: 'Помогать базе' }).click();
     await expect.poll(() => set.length).toBe(1);
     expect(set[0]).toMatchObject({ auto: true });
     await p.getByRole('textbox', { name: 'Подпись в базе' }).fill('Vasya');
@@ -43,7 +43,7 @@ test('«Поделиться» через приёмник: что уходит,
     if (b.cmd === 'share_send') { sent.push(b); return { ok: true, queued: 1 }; }
     if (b.cmd === 'share_set') return { ok: true };
   });
-  await app.open('#/tests/community', { variant: 'k' });
+  await app.open('#/tests/community');
   await page.evaluate(([x, s]) => { const b = shareBtn(x, s, true); b.id = 'sb'; document.querySelector('main').append(b); }, [X, S]);
   await page.locator('#sb').click();
   const dlg = page.locator('.modal');
@@ -65,7 +65,7 @@ test('приёмник не ответил — в окне ошибка и за�
     if (b.cmd === 'share_info') return INFO;
     if (b.cmd === 'share_send') return { __status: 400, body: { error: 'Приёмник базы не ответил: код 502' } };
   });
-  await app.open('#/tests/community', { variant: 'k' });
+  await app.open('#/tests/community');
   await page.evaluate(([x, s]) => shareStrategy(x, s, null), [X, S]);
   const dlg = page.locator('.modal');
   await dlg.getByRole('button', { name: 'Отправить' }).click();
@@ -80,7 +80,7 @@ test('приёмника нет — как раньше, форма на GitHub'
     if (b.cmd === 'share_get') return { relay: false };
     if (b.cmd === 'share_info') return { ...INFO, relay: false };
   });
-  await app.open('#/tests/community', { variant: 'k' });
+  await app.open('#/tests/community');
   await expect(page.locator('main')).not.toContainText('Ваш вклад');
   await page.evaluate(([x, s]) => shareStrategy(x, s, null), [X, S]);
   const dlg = page.locator('.modal');

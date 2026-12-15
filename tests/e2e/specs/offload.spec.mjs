@@ -3,8 +3,8 @@ import { test, expect, ssh } from '../fixtures.mjs';
 const O = (x) => ({ fw: 'fw4', sw: false, hw: false, ours: false, since: null, n: 16, acct: true, hw_off_by_us: null, ...x });
 const TITLE = 'Ускорение потоков отключает обход для устройств';
 const STATES = {
-  off: [O({}), ['Разгрузка потоков', 'выключена', 'Разгрузка потоков выключена — делать ничего не нужно.'], null],
-  sw: [O({ sw: true }), ['программная, включена в межсетевом экране', 'не работает: соединения уходят в ускорение раньше', 'Самого роутера', 'первые 15 пакетов каждого соединения идут мимо ускорения'], 'Ускорять после первых пакетов'],
+  off: [O({}), ['Разгрузка потоков', 'выключена', 'Разгрузка выключена: все пакеты идут обычным путём, и обход для устройств работает.'], null],
+  sw: [O({ sw: true }), ['программная, включена в межсетевом экране', 'не работает: соединения уходят в ускорение раньше', 'Самого роутера', 'первые 15 пакетов каждого соединения идут мимо ускорения'], ['Ускорять после первых пакетов', 'Выключить разгрузку']],
   ours: [O({ sw: true, ours: true, since: 1795984131 }), ['Обход и ускорение работают вместе.', 'работает: первые 15 пакетов каждого соединения идут через nfqws2', 'Правило интерфейса', 'стоит с '], 'Вернуть как было'],
   noacct: [O({ sw: true, ours: true, acct: false }), ['Обход работает, ускорения нет.', 'nf_conntrack_acct = 0'], 'Вернуть как было'],
   hw: [O({ sw: true, hw: true }), ['программная и аппаратная, включены в межсетевом экране', 'предлагает только выключить разгрузку'], 'Выключить разгрузку'],
@@ -21,12 +21,12 @@ for (const [name, [offload, texts, button]] of Object.entries(STATES)) {
   test(`блок «Ускорение потоков»: ${name}`, async ({ app, page }) => {
     await app.mock(devices(offload));
     await app.open('#/devices');
-    const panel = page.locator('main .panel', { has: page.locator('h2', { hasText: 'Ускорение потоков' }) });
+    const panel = page.locator('main section#dv-off');
     await expect(panel).toBeVisible();
     for (const t of texts) await expect(panel).toContainText(t);
     if (['sw', 'hw', 'fw3', 'hwoffStale'].includes(name)) await expect(panel).toContainText(TITLE);
-    const acts = panel.locator('.vc-act .btn');
-    if (button) await expect(acts).toHaveText([button]);
+    const acts = panel.locator('.dv-off-act button.btn');
+    if (button) await expect(acts).toHaveText([button].flat());
     else await expect(acts).toHaveCount(0);
   });
 }
@@ -34,10 +34,10 @@ for (const [name, [offload, texts, button]] of Object.entries(STATES)) {
 test('блок на Keenetic: «пока не проверено»', async ({ app, page }) => {
   await app.mock((b) => b.cmd === 'devices_get' ? { keenetic: true, new_on: true, items: [], active: false, ok: null, running: true, offload: { fw: 'keenetic', sw: true, hw: true } } : undefined);
   await app.open('#/devices');
-  const panel = page.locator('main .panel', { has: page.locator('h2', { hasText: 'Ускорение потоков' }) });
+  const panel = page.locator('main section#dv-off');
   await expect(panel).toContainText('программное и аппаратное (PPE) включены');
   await expect(panel).toContainText('На Keenetic пока не проверено.');
-  await expect(panel.locator('.vc-act')).toHaveCount(0);
+  await expect(panel.locator('.dv-off-act button.btn')).toHaveCount(0);
 });
 
 test('без данных о разгрузке блока нет', async ({ app, page }) => {
@@ -54,7 +54,7 @@ test('кнопка спрашивает подтверждение и шлёт �
     return devices(O({ sw: true, ours: on }))(b);
   });
   await app.open('#/devices');
-  const panel = () => page.locator('main .panel', { has: page.locator('h2', { hasText: 'Ускорение потоков' }) });
+  const panel = () => page.locator('main section#dv-off');
   await panel().locator('.btn', { hasText: 'Ускорять после первых пакетов' }).click();
   const dlg = page.locator('.modal');
   await expect(dlg).toContainText('Добавить правило в межсетевой экран?');
@@ -80,7 +80,7 @@ const withState = (page, patch) => page.route('**/api.php*', async (route) => {
 for (const [hw, what] of [[false, 'Включена программная разгрузка'], [true, 'Включена программная и аппаратная разгрузка']]) {
   test(`пункт в «Проблемах»${hw ? ' (с аппаратной)' : ''}`, async ({ app, page }) => {
     await withState(page, { running: true, offload: O({ sw: true, hw }) });
-    await app.open('#/', { variant: 'k' });
+    await app.open('#/');
     const item = page.locator('.problem', { hasText: TITLE }).first();
     await expect(item).toContainText(what);
     await expect(item.locator('a.problem-link')).toHaveAttribute('href', '#/devices');
@@ -90,7 +90,7 @@ for (const [hw, what] of [[false, 'Включена программная ра�
 for (const [name, patch] of [['разгрузка выключена', { running: true, offload: O({}) }], ['правило стоит', { running: true, offload: O({ sw: true, ours: true }) }], ['nfqws2 остановлен', { running: false, offload: O({ sw: true }) }]]) {
   test(`в «Проблемах» пункта нет: ${name}`, async ({ app, page }) => {
     await withState(page, patch);
-    await app.open('#/', { variant: 'k' });
+    await app.open('#/');
     await expect(page.locator('.problem', { hasText: 'Ускорение потоков' })).toHaveCount(0);
   });
 }
@@ -102,14 +102,14 @@ const connsMock = (offload) => (b) => b.cmd === 'conns_get' ? CONNS(offload) : b
 test('плашка на «Соединениях устройства» при стоящем правиле — только про счётчики', async ({ app, page }) => {
   await app.mock(connsMock('ours'));
   await app.open('#/tests/conns');
-  await expect(page.locator('.notice.info', { hasText: 'Включено ускорение потоков' })).toContainText('Обход для устройства при этом работает');
-  await expect(page.locator('.notice', { hasText: TITLE })).toHaveCount(0);
+  await expect(page.locator('main .dg-vd .dg-note', { hasText: 'Включено ускорение потоков' })).toContainText('Обход для устройства при этом работает');
+  await expect(page.locator('main .dg-vd', { hasText: TITLE })).toHaveCount(0);
 });
 
 test('плашка на «Соединениях устройства»', async ({ app, page }) => {
   await app.mock(connsMock('hw'));
   await app.open('#/tests/conns');
-  const n = page.locator('.notice.bad', { hasText: TITLE });
+  const n = page.locator('main .dg-vd.bad', { hasText: TITLE });
   await expect(n).toContainText('Включена программная и аппаратная разгрузка потоков');
   await n.locator('.btn', { hasText: 'Открыть «Устройства»' }).click();
   await expect(page.locator('main h1')).toHaveText('Устройства');
@@ -123,7 +123,7 @@ test('на стенде: правило ставится и убирается, 
   test.skip(!o || o.fw !== 'fw4' || !o.sw || o.hw || o.ours, 'нужна программная разгрузка fw4 без нашего правила (стенд)');
   const before = ssh(target, 'cat /etc/config/firewall; nft list chain inet fw4 forward | grep -v "^\\s*$"');
   await app.open('#/devices');
-  const panel = () => page.locator('main .panel', { has: page.locator('h2', { hasText: 'Ускорение потоков' }) });
+  const panel = () => page.locator('main section#dv-off');
   await panel().locator('.btn', { hasText: 'Ускорять после первых пакетов' }).click();
   await page.locator('.modal .btn', { hasText: 'Ускорять после первых пакетов' }).click();
   await expect(panel()).toContainText('Обход и ускорение работают вместе.', { timeout: 90_000 });

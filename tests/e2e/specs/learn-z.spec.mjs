@@ -32,7 +32,7 @@ for (const [w, hh] of SIZES) {
   test(`таблица сайтов высотой с экран, ${w}×${hh}`, async ({ app, page }) => {
     await page.setViewportSize({ width: w, height: hh });
     await mock(page, { starved: false });
-    await app.open('#/tests/learn', { variant: 'z', mode: 'dark' });
+    await app.open('#/tests/learn', { mode: 'dark' });
     const box = page.locator('.ph-box.z-fit');
     await expect(box).toBeVisible();
     await expect(page.locator('.z-fit tbody tr:not(.lmore)')).toHaveCount(LEARN.items.length);
@@ -73,7 +73,7 @@ for (const [w, hh] of SIZES) {
 test('раскрытие строки не сбрасывает прокрутку и фокус', async ({ app, page }) => {
   await page.setViewportSize({ width: 1697, height: 922 });
   await mock(page, { starved: false });
-  await app.open('#/tests/learn', { variant: 'z', mode: 'dark' });
+  await app.open('#/tests/learn', { mode: 'dark' });
   const sc = page.locator('.z-fit > .scroll');
   await sc.evaluate((e) => { e.scrollIntoView({ block: 'end', behavior: 'instant' }); e.scrollTop = 1500; });
   const ex = page.locator('.z-fit .lex').nth(40);
@@ -98,7 +98,7 @@ test('раскрытие строки не сбрасывает прокрутк
 
 test('итог, «Подобрать» в строках, поиск', async ({ app, page }) => {
   await mock(page, { starved: false });
-  await app.open('#/tests/learn', { variant: 'z', mode: 'dark' });
+  await app.open('#/tests/learn', { mode: 'dark' });
   const vd = page.locator('.dg-vd').first();
   await expect(vd).toContainText('rutracker.org и globalsign.com не открывает ни одна из 3 стратегий');
   await expect(vd.locator('a.btn')).toHaveCount(0);
@@ -114,7 +114,7 @@ test('итог, «Подобрать» в строках, поиск', async ({ 
 
 test('часть соединений забирает профиль выше — предупреждение под итогом', async ({ app, page }) => {
   await mock(page, { partial: true });
-  await app.open('#/tests/learn', { variant: 'z', mode: 'dark' });
+  await app.open('#/tests/learn', { mode: 'dark' });
   await expect(page.locator('.dg-vd').first()).not.toContainText('не получает');
   const n = page.locator('main .notice.warn', { hasText: 'Часть соединений профиля #18 забирает профиль #7 выше' });
   await expect(n).toHaveCount(1);
@@ -123,7 +123,7 @@ test('часть соединений забирает профиль выше �
 
 test('итог: обучение не получает TLS — ведёт на профиль #7', async ({ app, page }) => {
   await mock(page, { starved: true });
-  await app.open('#/tests/learn', { variant: 'z', mode: 'dark' });
+  await app.open('#/tests/learn', { mode: 'dark' });
   const vd = page.locator('.dg-vd').first();
   await expect(vd).toContainText('Обучение не получает TLS');
   await expect(vd).toContainText('Профиль #18, 161 сайт');

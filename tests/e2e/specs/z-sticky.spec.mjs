@@ -8,7 +8,7 @@ const SIDES = ['#side', '.rail', '.lnav', '.two > .help'];
 test('колесо над таблицей двигает страницу', async ({ app, page }) => {
   test.setTimeout(90_000);
   await page.setViewportSize({ width: 1366, height: 700 });
-  await app.open('#/settings/backup', { variant: 'z', mode: 'dark' });
+  await app.open('#/settings/backup', { mode: 'dark' });
   await page.waitForTimeout(1000);
   const box = page.locator('main .scroll:has(> table.tbl)').first();
   await expect(box).toBeVisible();
@@ -25,7 +25,7 @@ test('колесо над таблицей двигает страницу', asy
   expect(r.y).toBeGreaterThan(y0);
 });
 
-for (const variant of ['z', 'k']) {
+for (const variant of ['z']) {
   for (const layout of ['menu', 'tabs', 'site']) {
     test(`колонки стоят на месте: стиль ${variant}, компоновка ${layout}`, async ({ app, page }) => {
       test.setTimeout(240_000);

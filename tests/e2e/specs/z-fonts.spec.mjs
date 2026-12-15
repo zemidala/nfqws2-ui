@@ -9,7 +9,7 @@ test('Z: только настоящие начертания шрифтов', a
   await page.setViewportSize({ width: 1366, height: 900 });
   const all = new Map();
   for (const hash of PAGES) {
-    await app.open(hash, { variant: 'z', mode: 'dark' });
+    await app.open(hash, { mode: 'dark' });
     await page.reload();
     await page.waitForLoadState('networkidle').catch(() => {});
     await page.waitForTimeout(1500);

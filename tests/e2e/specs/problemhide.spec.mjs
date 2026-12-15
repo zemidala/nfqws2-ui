@@ -27,7 +27,7 @@ function patchState(page, patch, hidden = {}) {
 
 test('конфиг не менялся с запуска, но не совпадает: не просим перезапуск, пишем «не узнаёт»', async ({ app, page }) => {
   await patchState(page, { running: true, in_sync: false, restart_needed: false, restart_why: ['профилей в конфиге 9, у работающего nfqws2 10'] });
-  await app.open('#/', { variant: 'k' });
+  await app.open('#/');
   const item = page.locator('.problem', { hasText: 'Интерфейс не узнаёт, как запущен nfqws2' }).first();
   await expect(item).toContainText('профилей в конфиге 9, у работающего nfqws2 10');
   await expect(item).toContainText('перезапуск не нужен');
@@ -38,14 +38,15 @@ test('конфиг не менялся с запуска, но не совпад
 
 test('конфиг изменён после запуска: перезапуск просим, как раньше', async ({ app, page }) => {
   await patchState(page, { running: true, in_sync: false, restart_needed: true, restart_why: ['профиль #1 не совпадает'] });
-  await app.open('#/', { variant: 'k' });
-  await expect(page.locator('.notice', { hasText: 'Нужен перезапуск' }).first()).toBeVisible();
+  await app.open('#/');
+  await expect(page.locator('#banner .banner')).toContainText('Конфиг изменён после запуска');
+  await expect(page.locator('#banner .banner')).toBeVisible();
   await expect(page.locator('.problem', { hasText: 'Интерфейс не узнаёт' })).toHaveCount(0);
 });
 
 test('«Скрыть» убирает пункт, «Скрыто: 1» показывает его с «Вернуть»', async ({ app, page }) => {
   const hidden = await patchState(page, { running: true, offload: OFF });
-  await app.open('#/', { variant: 'k' });
+  await app.open('#/');
   const item = () => page.locator('.problems .problem', { hasText: TITLE }).first();
   await item().locator('.btn', { hasText: 'Скрыть' }).click();
   await expect(page.locator('.row', { hasText: 'Скрыто: 1' }).first()).toBeVisible();
@@ -62,7 +63,7 @@ test('«Скрыть» убирает пункт, «Скрыто: 1» показ
 
 test('скрытый пункт возвращается, если изменился его текст', async ({ app, page }) => {
   const hidden = await patchState(page, { running: true, offload: OFF });
-  await app.open('#/', { variant: 'k' });
+  await app.open('#/');
   await page.locator('.problems .problem', { hasText: TITLE }).first().locator('.btn', { hasText: 'Скрыть' }).click();
   await expect(page.locator('.problems .problem', { hasText: TITLE })).toHaveCount(0);
   await page.reload();

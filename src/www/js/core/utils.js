@@ -132,8 +132,6 @@ function copyBtn(get, label = 'Копировать', cls = 'small ghost') {
 const preText = (pre) => (pre.classList.contains('logv') ? [...pre.children].filter((x) => !x.classList.contains('muted')).map((x) => x.textContent).join('\n') : pre.textContent);
 // <pre> with the copy icon in its top-right corner (code blocks, command output)
 const copyBox = (pre) => h('div', { class: 'copybox', 'data-whole': '1' }, pre, copyBtn(() => preText(pre), '', 'small'));   // the button reads its own pre
-// command with the copy icon right after it
-const copyCode = (text, cls = 'mono') => h('span', { class: 'codewrap' }, h('code', { class: cls, text }), copyBtn(() => text, ''));
 const chip = (text, cls = '') => h('span', { class: 'chip ' + cls, text });
 // Подбор идёт с роутера, а у него временные метки TCP есть; Windows по умолчанию их не шлёт
 const WIN_TS_CMD = 'netsh interface tcp set global timestamps=enabled';

@@ -32,7 +32,7 @@ export const test = base.extend({
     expect(list, 'ошибки JS на странице').toEqual([]);
   },
 
-  // открыть страницу интерфейса: app.open('#/diag', { layout: 'tabs', variant: 'a' })
+  // открыть страницу интерфейса: app.open('#/diag', { layout: 'tabs', mode: 'dark' })
   app: async ({ page, context, sid, baseURL, errors }, use) => {
     await context.addCookies([{ name: 'PHPSESSID', value: sid, url: baseURL }]);
     // шрифты Google: сценарии не зависят от интернета (2026-10-23 fonts.gstatic.com висел ~20 с, и каждый тест шёл 40 с)
@@ -44,7 +44,7 @@ export const test = base.extend({
       async open(hash = '#/', look = {}) {
         await page.addInitScript((lk) => {
           try {
-            localStorage.setItem('nfqws-ui-look', JSON.stringify({ variant: 'k', ...lk }));
+            localStorage.setItem('nfqws-ui-look', JSON.stringify(lk));
             localStorage.setItem('nfqws-ui-layout-note', '1');   // подсказка «вид изменился» не нужна
           } catch { /* нет хранилища */ }
         }, look);

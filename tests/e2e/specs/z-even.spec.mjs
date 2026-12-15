@@ -44,7 +44,7 @@ for (const w of [390, 1366]) {
     await page.setViewportSize({ width: w, height: 900 });
     const all = [];
     for (const hash of PAGES) {
-      await app.open(hash, { variant: 'z', mode: 'dark' });
+      await app.open(hash, { mode: 'dark' });
       await page.waitForTimeout(900);
       const r = await page.evaluate(even);
       if (r.length) all.push(`${hash}: ${r.join(' | ')}`);

@@ -72,7 +72,7 @@ for (const [w, hh] of SIZES) for (const mode of ['dark', 'light']) {
   test(`пусто и списки, ${mode}, ${w}`, async ({ app, page }) => {
     await page.setViewportSize({ width: w, height: hh });
     await mock(page, { items: [] });
-    await app.open('#/asn', { variant: 'z', mode });
+    await app.open('#/asn', { mode });
     await expect(page.locator('main .dg-vd.info .dg-title')).toHaveText('Списков по сетям пока нет');
     await expect(page.locator('main .dg-kpi')).toHaveCount(0);
     await expect(page.locator('main .as-find .chip')).toHaveCount(8);
@@ -84,7 +84,7 @@ for (const [w, hh] of SIZES) for (const mode of ['dark', 'light']) {
     await page.unrouteAll();
     await page.goto('about:blank');
     await mock(page, { items: ITEMS });
-    await app.open('#/asn', { variant: 'z', mode });
+    await app.open('#/asn', { mode });
     await expect(page.locator('main .dg-vd.warn .dg-title')).toContainText('ipset_as16509.list');
     await expect(page.locator('main .dg-kpi .dg-k')).toHaveCount(4);
     await expect(page.locator('main table.as-t tbody tr')).toHaveCount(3);
@@ -99,7 +99,7 @@ for (const [w, hh] of SIZES) for (const mode of ['dark', 'light']) {
   test(`поиск по сайту по шагам, ${mode}, ${w}`, async ({ app, page }) => {
     await page.setViewportSize({ width: w, height: hh });
     await mock(page, { delay: 1200 });
-    await app.open('#/asn', { variant: 'z', mode });
+    await app.open('#/asn', { mode });
     await page.locator('main .as-form .input').fill('rutracker.org');
     await page.locator('main .as-form .btn').click();
     await expect(page.locator('main .dg-vd.now .dg-eye')).toHaveText('Шаг 1 из 3');
@@ -128,7 +128,7 @@ for (const [w, hh] of SIZES) {
     await page.setViewportSize({ width: w, height: hh });
     const writes = [];
     await mock(page, { writes });
-    await app.open('#/asn', { variant: 'z', mode: 'dark' });
+    await app.open('#/asn', { mode: 'dark' });
     await page.locator('main .as-pre .chip', { hasText: 'Amazon AWS' }).click();
     await expect(page.locator('main .as-res .pk-step.warn b')).toHaveText('9857');
     await expect(page.locator('main .as-res .pk-step').first().locator('b')).toHaveText('не нужно');
@@ -144,7 +144,7 @@ for (const [w, hh] of SIZES) {
     await page.unrouteAll();
     await page.goto('about:blank');
     await mock(page, { failIp: true });
-    await app.open('#/asn', { variant: 'z', mode: 'dark' });
+    await app.open('#/asn', { mode: 'dark' });
     await page.locator('main .as-form .input').fill('kinozal.tv');
     await page.locator('main .as-form .btn').click();
     await expect(page.locator('main .as-res h2')).toHaveText('Сеть не найдена: kinozal.tv');
@@ -161,7 +161,7 @@ for (const [w, hh] of [[1697, 922], [390, 844]]) {
     await page.setViewportSize({ width: w, height: hh });
     const writes = [];
     await mock(page, { items: ITEMS.map((x) => ({ ...x })), writes });
-    await app.open('#/asn', { variant: 'z', mode: 'dark' });
+    await app.open('#/asn', { mode: 'dark' });
     const sw = page.locator('main table.as-t tbody tr').nth(1).locator('.as-upd .sw').filter({ visible: true });
     await expect(sw).toHaveAttribute('aria-checked', 'false');
     await sw.click();
@@ -171,11 +171,3 @@ for (const [w, hh] of [[1697, 922], [390, 844]]) {
     expect(await rows(page)).toEqual([]);
   });
 }
-
-test('стиль K не изменился', async ({ app, page }) => {
-  await mock(page, { items: ITEMS });
-  await app.open('#/asn', { variant: 'k', mode: 'dark' });
-  await expect(page.locator('main h1')).toHaveText('Список по ASN');
-  await expect(page.locator('main .pk-step, main .dg-vd')).toHaveCount(0);
-  await expect(page.locator('main .panel h2', { hasText: 'Собранные списки' })).toHaveCount(1);
-});

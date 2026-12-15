@@ -22,7 +22,7 @@ for (const [w, hgt] of [[390, 900], [1366, 900], [1920, 1000]]) {
       st.lint.issues = [ISSUE, ...(st.lint.issues || [])];
       return route.fulfill({ response: res, json: j });
     });
-    await app.open('#/', { variant: 'k' });
+    await app.open('#/');
     const btns = page.locator('.problem', { hasText: 'Добавить blob' });
     await expect(btns.first()).toBeVisible();
     for (const el of await btns.all()) {

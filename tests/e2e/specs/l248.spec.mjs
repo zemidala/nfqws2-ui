@@ -24,8 +24,7 @@ const MULTI = {
     per: { 'rutracker.org': { ok: 1, tries: 1, ms: 318, reason: null }, 'nnmclub.to': { ok: 1, tries: 1, ms: 280, reason: null } }, opened: 2, ms: 299 }],
 };
 
-const RUNS = [[1366, 'light', 'z'], [1366, 'dark', 'z'], [390, 'light', 'z'], [390, 'dark', 'z'],
-  ...['k', 'a', 'b', 'c'].flatMap((v) => [[1366, 'light', v], [1366, 'dark', v]])];
+const RUNS = [[1366, 'light', 'z'], [1366, 'dark', 'z'], [390, 'light', 'z'], [390, 'dark', 'z']];
 for (const [w, mode, variant] of RUNS) {
   test(`L248: подмена DNS в итоге подбора, ${variant}, ${w} px, ${mode}`, async ({ app, page }) => {
     await page.setViewportSize({ width: w, height: 900 });

@@ -19,8 +19,8 @@ test('пометка «не используется» берётся из blobs
     c.blobs_used = (c.blobs_used || []).filter((n) => n !== first).concat(names.slice(1));
     return route.fulfill({ response: res, json: j });
   });
-  await app.open('#/settings/base', { variant: 'k' });
-  const rows = page.locator('.blob-row');
+  await app.open('#/settings/base');
+  const rows = page.locator('main tr.has-btn');
   await expect(rows.first()).toBeVisible();
   test.skip(!first, 'в конфиге устройства нет блобов');
   await expect(rows.filter({ hasText: first }).first()).toContainText('не используется');

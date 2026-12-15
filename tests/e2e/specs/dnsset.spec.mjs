@@ -26,8 +26,8 @@ for (const [w, hgt] of [[390, 844], [1366, 900]]) {
   test(`Keenetic: кнопка на плитке и окно «Поставить в роутер», ${w}`, async ({ app, page }) => {
     await page.setViewportSize({ width: w, height: hgt });
     await mock(app, KEE);
-    await app.open('#/tests/dns', { variant: 'a' });
-    const tiles = page.locator('.dnsx-tile');
+    await app.open('#/tests/dns');
+    const tiles = page.locator('main .zd-bc');
     await expect(tiles).toHaveCount(3);
     await expect(tiles.getByRole('button', { name: 'Поставить в роутер' })).toHaveCount(3);
     await tiles.first().getByRole('button', { name: 'Поставить в роутер' }).click();
@@ -49,16 +49,16 @@ for (const [w, hgt] of [[390, 844], [1366, 900]]) {
 test('OpenWrt: окно говорит про пакет https-dns-proxy', async ({ app, page }) => {
   await mock(app, OWRT);
   await app.open('#/tests/dns');
-  await page.locator('.dnsx-tile', { hasText: 'Quad9' }).getByRole('button', { name: 'Поставить в роутер' }).click();
+  await page.locator('main .zd-bc', { hasText: 'Quad9' }).getByRole('button', { name: 'Поставить в роутер' }).click();
   await expect(page.getByRole('dialog', { name: 'Поставить Quad9 в роутер' })).toContainText('Будет установлен пакет https-dns-proxy (около 100 КБ), в нём сервер https://dns.quad9.net/dns-query. dnsmasq станет спрашивать его вместо DNS провайдера.');
 });
 
 test('podkop: кнопка видна и объясняет, почему поставить нельзя', async ({ app, page }) => {
   await mock(app, PODKOP);
   await app.open('#/tests/dns');
-  await expect(page.locator('.dnsx-tile')).toHaveCount(3);
-  await expect(page.locator('.dns-adv')).toContainText('Поставить сервер отсюда нельзя: DNS роутера ведёт podkop, и менять его в обход podkop нельзя. Сервер задаётся в настройках podkop.');
-  await page.locator('.dnsx-tile').first().getByRole('button', { name: 'Поставить в роутер' }).click();
+  await expect(page.locator('main .zd-bc')).toHaveCount(3);
+  await expect(page.locator('main .zd-foot')).toContainText('Поставить сервер отсюда нельзя: DNS роутера ведёт podkop, и менять его в обход podkop нельзя. Сервер задаётся в настройках podkop.');
+  await page.locator('main .zd-bc').first().getByRole('button', { name: 'Поставить в роутер' }).click();
   const m = page.getByRole('dialog');
   await expect(m).toContainText('Поставить сервер отсюда нельзя: DNS роутера ведёт podkop');
   await expect(m.getByRole('button', { name: 'Поставить' })).toHaveCount(0);
@@ -70,7 +70,7 @@ for (const w of [390, 1366]) {
     await page.setViewportSize({ width: w, height: 900 });
     await app.mock((b) => b.cmd === 'dns_get' ? q : b.cmd === 'dnsx_get' ? xPlain : b.cmd === 'dns_set_info' ? KEE : undefined);
     await app.open('#/tests/dns');
-    await page.locator('.dnsx-tile', { hasText: 'Cloudflare' }).getByRole('button', { name: 'Поставить в роутер' }).click();
+    await page.locator('main .zd-bc', { hasText: 'Cloudflare' }).getByRole('button', { name: 'Поставить в роутер' }).click();
     const m = page.getByRole('dialog', { name: 'Поставить Cloudflare в роутер' });
     await expect(m).toContainText('У этого сервера нет DoT и DoH, а на Keenetic ставится только DoT или DoH.');
     await expect(m).not.toContainText('можно на Keenetic и на OpenWrt');
@@ -81,7 +81,7 @@ for (const w of [390, 1366]) {
     await page.setViewportSize({ width: w, height: 900 });
     await mock(app, { __status: 500, body: { error: 'Ошибка PHP: проверка' } });
     await app.open('#/tests/dns');
-    await page.locator('.dnsx-tile').first().getByRole('button', { name: 'Поставить в роутер' }).click();
+    await page.locator('main .zd-bc').first().getByRole('button', { name: 'Поставить в роутер' }).click();
     const m = page.getByRole('dialog');
     await expect(m).toContainText('Не удалось узнать, как устроен DNS роутера: Ошибка PHP: проверка. Обновите страницу.');
     expect(await auditLayout(page)).toEqual([]);
@@ -90,7 +90,7 @@ for (const w of [390, 1366]) {
 
 test('подбор для DNS виден всегда: кнопка на странице и режим в подборе', async ({ app, page }) => {
   await app.mock((b) => b.cmd === 'dns_get' ? {} : b.cmd === 'dnsx_get' ? {} : b.cmd === 'test_status' ? { state: 'idle' } : undefined);
-  await app.open('#/tests/dns', { variant: 'a' });
+  await app.open('#/tests/dns');
   await page.locator('main').getByRole('button', { name: 'Подобрать стратегию для DNS' }).click();
   await expect(page.locator('main').getByRole('radio', { name: 'DNS-серверы' })).toHaveAttribute('aria-checked', 'true');
   await expect(page.getByRole('textbox', { name: 'DNS-серверы, по одному в строке' })).toHaveValue('dns.google\ncloudflare-dns.com\ndns.quad9.net');
@@ -124,7 +124,7 @@ test('плашка «DNS роутера изменён» и запуск с уб
     return route.fulfill({ response: r, json: st });
   });
   await app.open('#/tests/dns');
-  await page.locator('.dnsx-tile').first().getByRole('button', { name: 'Поставить в роутер' }).click();
+  await page.locator('main .zd-bc').first().getByRole('button', { name: 'Поставить в роутер' }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'Поставить' }).click();
   await expect.poll(() => sent?.remove).toEqual(['https upstream https://dns.google/dns-query dnsm']);
   expect(sent.name).toBe('Cloudflare');
@@ -151,19 +151,4 @@ test('плашка об откате считает время по часам �
   await page.clock.setFixedTime(Date.now() + 3600 * 1000);
   await app.open('#/tests/dns');
   await expect(page.locator('main .notice.bad', { hasText: 'DNS роутера возвращён как был' })).toBeVisible();
-});
-
-test('во всех стилях один и тот же текст окна', async ({ app, page }) => {
-  await mock(app, KEE);
-  const texts = {};
-  for (const variant of ['a', 'b', 'c', 'k', 'z']) {
-    await app.open('#/tests/dns', { variant });
-    await page.locator('.dnsx-tile').first().getByRole('button', { name: 'Поставить в роутер' }).click();
-    const m = page.getByRole('dialog');
-    await expect(m).toBeVisible();
-    texts[variant] = (await m.innerText()).replace(/\s+/g, ' ').trim();
-    await page.keyboard.press('Escape');
-    await expect(m).toHaveCount(0);
-  }
-  for (const v of ['b', 'c', 'k', 'z']) expect(texts[v], `стиль ${v} против a`).toBe(texts.a);
 });

@@ -135,23 +135,10 @@ for (const mode of ['dark', 'light']) for (const [w, hgt] of SIZES) {
   });
 }
 
-test('стиль K: строка подсказок под редактором, без списка у курсора', async ({ app, page }) => {
-  await page.setViewportSize({ width: 1697, height: 922 });
-  await openText(app, page, 'k', 'dark');
-  await typeAtEnd(page, '--lua-desync=multisplit:se');
-  expect(await popInfo(page)).toBeNull();
-  await expect(page.locator('main .suggest')).toContainText('Подсказки:');
-  await expect(page.locator('main .suggest button')).toHaveText(['--lua-desync=multisplit:seqovl=', '--lua-desync=multisplit:seqovl_pattern=']);
-  await page.keyboard.press('Tab');
-  await expect(page.locator('main .ed-ta')).toHaveValue(/multisplit:seqovl=$/);
-  const bg = await page.evaluate(() => getComputedStyle(document.querySelector('main .tk-key')).backgroundColor);
-  expect(bg, 'в K ключ без подложки').toBe('rgba(0, 0, 0, 0)');
-});
-
 for (const [hash, name] of [['#/settings/raw', 'Конфиг целиком'], ['#/settings/base', 'Параметры запуска']]) test(`${name}: список у курсора и раскраска`, async ({ app, page }) => {
   await page.setViewportSize({ width: 1697, height: 922 });
   await mock(page);
-  await app.open(hash, { variant: 'z', mode: 'dark' });
+  await app.open(hash, { mode: 'dark' });
   await page.locator('main .ed-ta').waitFor();
   await page.evaluate(() => document.fonts.ready);
   await typeAtEnd(page, '--lua-desync=fake:bl');
