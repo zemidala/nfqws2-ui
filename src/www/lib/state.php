@@ -346,8 +346,8 @@ function candidateFromVars(array $vars): array
       // NFQWS_ARGS_CUSTOM="$NFQWS_ARGS_CUSTOM --new …": интерфейс видит только последнее присваивание — сохранив, потерял бы остальные
       fail("$n в конфиге собирается по частям ($n=\"\$$n …\") — интерфейс видит только последнюю часть и при сохранении потерял бы остальные. "
         . 'Соберите профили в одну переменную через --new («Конфиг целиком»), тогда кнопки заработают.');
-    } elseif (preg_match('/["`$\\\\]/', $v, $bad)) {
-      $tok = preg_match('/\S*["`$\\\\]\S*/', $v, $tm) ? $tm[0] : $bad[0];
+    } elseif (preg_match('/["`$\\\\]/', $vr = preg_replace('/\$(?:\{(?:' . implode('|', CONF_VARS) . ')\}|(?:' . implode('|', CONF_VARS) . ')(?![A-Za-z0-9_]))/', '', $v), $bad)) {
+      $tok = preg_match('/\S*["`$\\\\]\S*/', $vr, $tm) ? $tm[0] : $bad[0];
       fail("$n: нельзя использовать символы \" ` \$ \\ — встретилось «{$bad[0]}» в «" . (strlen($tok) > 60 ? substr($tok, 0, 57) . '...' : $tok) . '»');
     }
     $text = confSetVar($text, $n, $v);
