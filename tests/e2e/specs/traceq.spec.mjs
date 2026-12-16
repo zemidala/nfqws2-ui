@@ -16,7 +16,7 @@ for (const w of [390, 1366]) {
       if (b.cmd === 'trace_start') { sent = b; return { ok: true }; }
       if (b.cmd === 'test_status') return sent ? DONE : { state: 'idle' };
     });
-    await app.open('#/tests/trace');
+    await app.open('#/tests/trace', { variant: 'k' });
     await page.locator('#t-host').fill('www.youtube.com');
     // own dropdown: the native select is hidden, its button opens the list
     await page.locator('main .dd-btn[aria-label="Протокол"]').click();

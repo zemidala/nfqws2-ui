@@ -1,6 +1,6 @@
 import { test, expect } from '../fixtures.mjs';
 import { auditLayout } from 'pw-lib/layout.mjs';
-import { contrastReport } from '../contrast.mjs';
+import { contrastReport } from 'pw-lib/contrast.mjs';
 
 test.afterEach(async ({ page }) => { await page.unrouteAll({ behavior: 'ignoreErrors' }); });
 
@@ -52,7 +52,7 @@ for (const [w, hgt] of [[390, 844], [1366, 900]]) {
   test(`Z, История подборов: итог, плитки, полоска подборов, подсказки, ${w}`, async ({ app, page }) => {
     await page.setViewportSize({ width: w, height: hgt });
     await app.mock((b) => b.cmd === 'tests_history' ? { items: b.host ? forHost(b.host) : ITEMS } : undefined);
-    await app.open('#/tests/history');
+    await app.open('#/tests/history', { variant: 'z' });
     const vd = page.locator('main .dg-vd');
     await expect(vd.locator('.dg-title')).toHaveText('Для 1 из 3 сайтов есть рабочая стратегия');
     await expect(vd).toHaveClass(/\bwarn\b/);
@@ -98,7 +98,7 @@ for (const [w, hgt] of [[390, 844], [1366, 900]]) {
   test(`Z, История подборов: сайт — стратегии с клетками, запуски, ${w}`, async ({ app, page }) => {
     await page.setViewportSize({ width: w, height: hgt });
     await app.mock((b) => b.cmd === 'tests_history' ? { items: b.host ? forHost(b.host) : ITEMS } : undefined);
-    await app.open('#/tests/history?host=rutracker.org');
+    await app.open('#/tests/history?host=rutracker.org', { variant: 'z' });
     const vd = page.locator('main .dg-vd');
     await expect(vd.locator('.dg-title')).toHaveText('Последний подбор нашёл: fake + multisplit');
     await expect(vd.locator('.dg-acts .btn')).toHaveText(['Проверить снова', 'Полный подбор', 'Диагноз', 'Удалить историю']);
@@ -121,10 +121,15 @@ for (const [w, hgt] of [[390, 844], [1366, 900]]) {
   });
 }
 
-test('Z, История подборов: пусто — итог с кнопкой подбора', async ({ app, page }) => {
+test('Z, История подборов: пусто — итог с кнопкой подбора; K прежняя', async ({ app, page }) => {
   await page.setViewportSize({ width: 1366, height: 900 });
   await app.mock((b) => b.cmd === 'tests_history' ? { items: [] } : undefined);
-  await app.open('#/tests/history');
+  await app.open('#/tests/history', { variant: 'z' });
   await expect(page.locator('main .dg-vd .dg-title')).toHaveText('Подбор стратегии ещё не запускался');
   await expect(page.locator('main .dg-vd .dg-acts a')).toHaveText('Подобрать стратегию');
+  await app.mock((b) => b.cmd === 'tests_history' ? { items: ITEMS } : undefined);
+  await page.goto('about:blank');
+  await app.open('#/tests/history', { variant: 'k' });
+  await expect(page.locator('main .ph-box')).toHaveCount(0);
+  await expect(page.locator('main .tbl tbody tr')).toHaveCount(3);
 });

@@ -51,9 +51,11 @@ const FEATURES = [
   ['frz:inconf', '1.22.0', '«Обрыв на 16 КБ»: видно, что найденная стратегия уже стоит в конфиге и работает для этой сети'],
   ['frz:join', '1.23.0', '«Обрыв на 16 КБ»: сеть добавляется в профиль с той же стратегией одной строкой, а не новым профилем'],
   ['dev', '1.26.0', '«Устройства»: обход только для выбранных устройств домашней сети'],
+  ['look:zd', '1.26.0', 'стиль «Z · zemidala» в «Оформлении»: сине-серый фон, заметные блоки, оранжевые акценты'],
   ['dns', '1.26.0', '«DNS-серверы»: какие DNS отвечают с роутера, не перехвачен ли обычный DNS и не подменяет ли DNS роутера адреса'],
   ['lists:order', '1.26.0', '«Списки»: поиск, группы по профилю и порядок по имени или по числу записей'],
   ['mon:view', '1.26.0', '«Мониторинг»: сводка, таблица с сортировкой и общая шкала времени — видно, когда падало всё сразу'],
+  ['look:scheme', '1.27.0', '«Оформление»: цветовые схемы для стилей A, B, C и K — Полночь, Океан, Сирень, Хвоя, Янтарь, Вишня, Графит'],
   ['mon:chart', '1.27.0', '«Мониторинг»: вид графика на выбор — полоски, часы, столбики или словами'],
   ['raw:full', '1.28.0', '«Конфиг целиком»: редактор во весь экран, выход по Esc'],
   ['raw:hide', '1.28.0', '«Конфиг целиком»: «Не показывать» у предупреждений и советов, список скрытых — «Скрыто»'],
@@ -75,7 +77,6 @@ const FEATURES = [
   ['auto:pause', '1.31.0', '«Автоподбор»: своя пауза между попытками — от 1 до 168 часов'],
   ['prof:text', '1.41.0', 'Профиль, «Текст»: подсказки у курсора с пояснением и раскраска параметров шагов'],
   ['lists:find', '1.41.0', '«Списки»: поиск сайта во всех списках и свой порядок списков'],
-  ['backup:rollback', '1.42.0', '«Откат и копии»: четыре способа вернуться, правки и снимки на одной странице'],
   ['lists:full', '1.31.0', '«Списки»: список во весь экран, выход по Esc'],
   ['dns:btn', '1.31.0', '«DNS-серверы»: «Проверить» — под полем своих серверов'],
   ['pick:speed', '1.33.0', '«Подбор стратегии»: под временем — первый байт ответа и скорость скачивания у трёх самых быстрых'],
@@ -84,7 +85,7 @@ const FEATURES = [
   ['pick:ports', '1.32.0', '«Подбор стратегии»: стратегии и из профилей для других портов — без правки filter-tcp'],
   ['diag:tls12', '1.32.0', '«Диагноз блокировки»: проверять как старые устройства (TLS 1.2) — для смарт-ТВ и приставок'],
   ['prof:off', '1.32.0', 'Профиль можно выключить, не удаляя: «Включён» / «Выключен» в шапке профиля'],
-  ['look:colors', '1.43.0', '«Оформление»: цвета «Как в Keenetic» (по умолчанию), «Графит» и «Z»'],
+  ['look:kinds', '1.31.0', 'Стиль C: действие, выбор и вкл/выкл различаются видом — кнопка плотная, выбор в утопленной дорожке'],
   ['look:pins', '1.31.0', 'Меню: звёздочка закрепляет пункт в группе «Закреплённые» под «Обзором»; порядок — в «Оформлении»'],
   ['mon:ivl', '1.30.0', '«Мониторинг»: свой интервал проверки — в минутах или часах'],
   ['cfg:mine', '1.30.0', '«Чужой конфиг»: проверку своего конфига для сравнения можно выключить'],
@@ -95,7 +96,6 @@ const FEATURES = [
   ['dns:own', '1.29.0', '«DNS-серверы»: свои серверы — адрес, DoT или DoH — проверяются вместе с публичными'],
   ['frz:ip', '1.29.0', '«Обрыв на 16 КБ»: свой IP-адрес (например, VPS) — соединяется ли он и замирает ли на объёме'],
   ['conns', '1.27.0', '«Соединения устройства»: куда ходит программа на устройстве сети, приходят ли ответы и видит ли эти порты nfqws2'],
-  ['mon:ev', '1.43.0', '«Мониторинг»: отметки правок над графиками — видно, после какой правки сайт перестал открываться'],
 ];
 const vcmp = (a, b) => { const x = a.split('.').map(Number), y = b.split('.').map(Number); for (let i = 0; i < 3; i++) if (x[i] !== y[i]) return x[i] - y[i]; return 0; };
 // на сколько минорных версий функция старше текущей (у сборки до выпуска — меньше нуля)
@@ -232,7 +232,7 @@ function menuNav() {
   // pins and unpins (the same list with its order is on the look page — for the keyboard too)
   const pins = menuPins();
   const menu = pins.length ? [MENU[0], [PIN_HEAD, pins], ...MENU.slice(1)] : MENU;
-  if (!mini) return zMenuNav(menu, cur, pins);
+  if (getLook().variant === 'z' && !mini) return zMenuNav(menu, cur, pins);
   const star = (id) => mini ? null : h('span', { class: 'mpin' + (pins.includes(id) ? ' on' : ''), 'aria-hidden': 'true', 'data-tip': pins.includes(id) ? 'Открепить' : 'Закрепить наверху меню',
     text: pins.includes(id) ? '★' : '☆', onclick: (e) => { e.preventDefault(); e.stopPropagation(); pinPage(id, !pins.includes(id)); } });
   return h('nav', { class: 'nav mnav', 'aria-label': 'Разделы' }, menu.map(([head, ids]) => h('div', { class: 'mgrp' + (ids.some((id) => id === cur || (id === 'pick' && cur === 'site')) ? ' here' : '') + (ids.some(pageNew) ? ' has-new' : '') },
@@ -263,17 +263,15 @@ const ZNAV_KEY = 'nfqws-ui-znav-open';
 function zMenuNav(menu, cur, pins) {
   let opened = [];
   try { opened = JSON.parse(localStorage.getItem(ZNAV_KEY)) || []; } catch { /* no storage */ }
-  menu = menu.map(([head, ids]) => [head, [...new Set(ids.map((id) => id === 'hist' ? 'backup' : id))]]);
-  pins = [...new Set(pins.map((id) => id === 'hist' ? 'backup' : id))];
-  const isOn = (id) => id === cur || (id === 'pick' && cur === 'site') || (id === 'backup' && cur === 'hist');
+  const isOn = (id) => id === cur || (id === 'pick' && cur === 'site');
   const marks = Object.fromEntries(menu.flatMap(([, ids]) => ids).map((id) => [id, zNavMark(id)]));
   const row = (id) => {
     if (!PAGES[id][0]) return h('span', { class: 'zn-row soon', title: SOON_HINT, 'aria-disabled': 'true' }, h('span', { class: 'nm', text: PAGES[id][1] }), h('span', { class: 'zn-tail', text: 'скоро' }));
     const pinned = pins.includes(id);
-    return h('a', { href: id === 'backup' ? PAGES.hist[0] : PAGES[id][0], 'data-pages': id === 'pick' ? 'pick site' : id === 'backup' ? 'backup hist' : id, class: 'zn-row' + (isOn(id) ? ' on' : '') + (pinned ? ' pinned' : '') },
+    return h('a', { href: PAGES[id][0], 'data-pages': id === 'pick' ? 'pick site' : id, class: 'zn-row' + (isOn(id) ? ' on' : '') + (pinned ? ' pinned' : '') },
       h('span', { class: 'zn-pin', 'aria-hidden': 'true', 'data-tip': pinned ? 'Открепить' : 'Закрепить наверху меню',
         onclick: (e) => { e.preventDefault(); e.stopPropagation(); pinPage(id, !pinned); } }, icon('pin')),
-      h('span', { class: 'nm', text: id === 'backup' ? 'Откат и копии' : PAGES[id][1] }), marks[id] ? zNavTail(marks[id]) : null);
+      h('span', { class: 'nm', text: PAGES[id][1] }), marks[id] ? zNavTail(marks[id]) : null);
   };
   const card = ([head, ids]) => {
     const open = head === PIN_HEAD || ids.some(isOn) || opened.includes(head);
@@ -468,7 +466,7 @@ function updateChrome() {
   const busy = pendingActive();
   document.getElementById('svc-ctl').replaceChildren(
     st.running
-      ? [svcBtn(h('span', { class: 'ctl-label', text: 'Перезапустить' }), 'restart', safeRestart, 'small', 'restart', { title: restartTip(), 'aria-label': 'Перезапустить', disabled: busy }),
+      ? [svcBtn(h('span', { class: 'ctl-label', text: 'Перезапустить' }), 'restart', safeRestart, 'small', 'power', { title: restartTip(), 'aria-label': 'Перезапустить', disabled: busy }),
         svcBtn(h('span', { class: 'ctl-label', text: 'Остановить' }), 'stop', () => service('stop'), 'small danger', 'stop', { title: 'Остановить nfqws2 — обход блокировок перестанет работать', 'aria-label': 'Остановить', disabled: busy })]
       : svcBtn(h('span', { class: 'ctl-label', text: 'Запустить' }), 'start', () => service('start'), 'small primary', 'play', { title: 'Запустить nfqws2', 'aria-label': 'Запустить' }));
   document.getElementById('ver').textContent = st.version ? 'v' + st.version : '';
@@ -489,7 +487,7 @@ function updateChrome() {
   document.getElementById('banner').replaceChildren(
     need ? h('div', { class: 'banner' }, h('div', { class: 'banner-in' },
       h('span', { text: 'Конфиг изменён после запуска — изменения вступят в силу после перезапуска.', title: (st.restart_why || []).join('; ') }),
-      btn(restartLabel(), safeRestart, 'warn small', 'restart'))) : []);
+      btn(restartLabel(), safeRestart, 'warn small', 'refresh'))) : []);
   // Плашка обновления — отдельно: #banner на широком экране скрыт (там «нужен перезапуск» показывает колонка слева)
   document.getElementById('upd-banner').replaceChildren(
     u?.available && !updateSkipped(u.latest) ? h('div', { class: 'banner info' }, h('div', { class: 'banner-in' },

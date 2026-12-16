@@ -24,13 +24,13 @@ for (const w of [390, 1366]) {
       if (b.cmd === 'freeze_start') { sent = b; return { ok: true }; }
       if (b.cmd === 'freeze_get') return RESULT;
     });
-    await app.open('#/tests/freeze');
+    await app.open('#/tests/freeze', { variant: 'k' });
     await page.getByRole('textbox', { name: 'Свои сайты и адреса' }).fill('203.0.113.7, 203.0.113.8:8443 king.hr');
     await page.getByRole('button', { name: 'Запустить пробу' }).click();
     await expect.poll(() => sent).not.toBeNull();
     expect(sent.hosts).toEqual(['203.0.113.7', '203.0.113.8:8443', 'king.hr']);
 
-    const rows = page.locator('main :is(.zf-r, .zf-cl)');
+    const rows = page.locator('.frz-row');
     await expect(rows.filter({ hasText: '198.51.100.9' })).toContainText('нет соединения с адресом');
     const p8443 = rows.filter({ hasText: '203.0.113.8:8443' });
     await expect(p8443).toContainText('Найдено для порта 8443');

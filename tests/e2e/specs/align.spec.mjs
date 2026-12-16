@@ -57,7 +57,7 @@ const measure = () => {
   return out;
 };
 
-for (const [variant, mode] of [['z', 'dark']]) {
+for (const [variant, mode] of [['z', 'dark'], ['k', 'light'], ['a', 'dark']]) {
   for (const width of [1366, 390]) {
     test(`выравнивание: стиль ${variant}, ширина ${width}`, async ({ app, page }) => {
       test.skip(!process.env.PW_ALIGN, 'обзор выравнивания — только с PW_ALIGN=1');

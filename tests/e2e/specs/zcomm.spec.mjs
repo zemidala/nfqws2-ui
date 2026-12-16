@@ -1,6 +1,6 @@
 import { test, expect } from '../fixtures.mjs';
 import { auditLayout } from 'pw-lib/layout.mjs';
-import { contrastReport } from '../contrast.mjs';
+import { contrastReport } from 'pw-lib/contrast.mjs';
 
 test.afterEach(async ({ page }) => { await page.unrouteAll({ behavior: 'ignoreErrors' }); });
 
@@ -54,7 +54,7 @@ const edges = (page) => page.evaluate(() => {
 const open = async (app, page, c) => {
   await app.mock((b) => b.cmd === 'community_get' ? CASES[c] : b.cmd === 'share_get' ? SHARE : undefined);
   await page.goto('about:blank');
-  await app.open('#/tests/community');
+  await app.open('#/tests/community', { variant: 'z' });
   await expect(page.locator('main .dg-vd')).toBeVisible();
 };
 
@@ -129,7 +129,7 @@ for (const [w, hgt] of [[390, 844], [1366, 900]]) {
   });
 }
 
-test('Z, Стратегии сообщества: «Изменить провайдера» открывает поле номера AS в итоге, «Отмена» возвращает итог', async ({ app, page }) => {
+test('Z, Стратегии сообщества: «Изменить провайдера» открывает поле номера AS в итоге, «Отмена» возвращает итог; K прежняя', async ({ app, page }) => {
   await page.setViewportSize({ width: 1366, height: 900 });
   await open(app, page, 'mine');
   await page.locator('main .dg-vd .btn', { hasText: 'Изменить провайдера' }).click();
@@ -139,4 +139,8 @@ test('Z, Стратегии сообщества: «Изменить прова�
   expect(await edges(page)).toEqual([]);
   await vd.locator('.btn', { hasText: 'Отмена' }).click();
   await expect(vd.locator('.dg-title')).toHaveText('Для вашего провайдера 3 стратегии');
+  await page.goto('about:blank');
+  await app.open('#/tests/community', { variant: 'k' });
+  await expect(page.locator('main .contrib')).toBeVisible();
+  await expect(page.locator('main .cm-box')).toHaveCount(0);
 });

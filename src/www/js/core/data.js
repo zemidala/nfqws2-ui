@@ -12,6 +12,14 @@ async function loadState() {
   if (my !== stateSeq) return S.state;
   S.state = st;
   S.stateAt = Date.now();
+  const since = S.state?.ui?.seen?.since;
+  if (since) {
+    const def = vcmp(since, ZD_SINCE) >= 0 ? 'z' : 'k';
+    if (def !== lookDefaultVariant()) {
+      try { localStorage.setItem('nfqws-ui-look-default', def); } catch { /* no storage */ }
+      if (!lookStored().variant) applyLook();
+    }
+  }
   updateChrome();
   return S.state;
 }

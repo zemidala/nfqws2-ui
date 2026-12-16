@@ -3,7 +3,7 @@
 // Shown on recorded answers: nothing runs on the router.
 import { test, expect } from '../fixtures.mjs';
 import { auditLayout } from 'pw-lib/layout.mjs';
-import { contrastReport } from '../contrast.mjs';
+import { contrastReport } from 'pw-lib/contrast.mjs';
 import { Z_ACCEPTED } from '../z-palette.mjs';
 
 const pick = (host, proto) => ({
@@ -21,7 +21,7 @@ const CASES = [
   ['rutracker.org', 'https', null, null],
 ];
 
-for (const [w, mode, variant] of [[1366, 'dark', 'z'], [390, 'light', 'z']]) {
+for (const [w, mode, variant] of [[1366, 'dark', 'z'], [390, 'light', 'z'], [1366, 'light', 'k'], [390, 'dark', 'k']]) {
   test(`L260: пояснение под подбором, ${variant}, ${w} px, ${mode}`, async ({ app, page }) => {
     await page.setViewportSize({ width: w, height: 900 });
     let cur = CASES[0];

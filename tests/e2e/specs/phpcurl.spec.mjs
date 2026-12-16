@@ -15,9 +15,7 @@ test('пункт «В PHP нет модуля curl» в «Проблемах»',
     return route.fulfill({ response: res, json: j });
   });
   await app.open('#/');
-  const all = app.page.getByRole('button', { name: /^Показать все/ });
-  if (await all.count()) await all.first().click();
-  const item = app.page.locator('main').getByText('В PHP нет модуля curl').filter({ visible: true }).first();
+  const item = app.page.locator('main').getByText('В PHP нет модуля curl').first();
   await expect(item).toBeVisible();
   await expect(app.page.getByRole('button', { name: 'Установить модуль curl' }).first()).toBeVisible();
 });
@@ -49,9 +47,7 @@ for (const w of [390, 1366]) {
       return route.fulfill({ response: res, json: j });
     });
     await app.open('#/');
-    const all = app.page.getByRole('button', { name: /^Показать все/ });
-    if (await all.count()) await all.first().click();
-    await expect(app.page.locator('main').getByText('PHP старее модуля curl').filter({ visible: true }).first()).toBeVisible();
+    await expect(app.page.locator('main').getByText('PHP старее модуля curl').first()).toBeVisible();
     await expect(app.page.locator('main').getByText('В PHP нет модуля curl')).toHaveCount(0);
     const b = app.page.getByRole('button', { name: 'Обновить PHP' }).first();
     await expect(b).toBeVisible();

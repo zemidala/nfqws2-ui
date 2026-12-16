@@ -3,7 +3,7 @@
 import { test, expect } from '../fixtures.mjs';
 
 test('«Справка» без плашек GitHub', async ({ app, page }) => {
-  await app.open('#/settings/readme');
+  await app.open('#/settings/readme', { variant: 'k' });
   const doc = page.locator('main .md');
   await expect(doc).toContainText('Веб-интерфейс для');
   await expect(doc).not.toContainText('[!');

@@ -4,7 +4,7 @@ import { test, expect } from '../fixtures.mjs';
 
 const HOSTS = ['rutracker.org', 'youtube.com', 'discord.com', 'x.com', 'nnmclub.to', 'www.coursera.org', 'www.linux.org.ru'];
 
-for (const variant of ['z']) {
+for (const variant of ['k', 'a']) {
   for (const [w, hgt] of [[390, 900], [1366, 900]]) {
     test(`плашка подтверждения — ${variant}, ${w}px`, async ({ app, page }) => {
       await page.setViewportSize({ width: w, height: hgt });

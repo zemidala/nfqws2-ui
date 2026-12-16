@@ -4,7 +4,7 @@ import { test, expect } from '../fixtures.mjs';
 
 test.afterEach(async ({ page }) => { await page.unrouteAll({ behavior: 'ignoreErrors' }); });
 
-for (const [w, variant] of [[1366, 'z'], [390, 'z']]) {
+for (const [w, variant] of [[1366, 'k'], [390, 'k'], [1366, 'z']]) {
   test(`«Перезапустить» крутится, пока идёт перезапуск, ${w}px, стиль ${variant}`, async ({ app, page }) => {
     await page.setViewportSize({ width: w, height: 900 });
     let release;

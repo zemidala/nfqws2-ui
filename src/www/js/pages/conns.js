@@ -23,13 +23,22 @@ async function viewConns(main) {
   const namesChk = h('input', { type: 'checkbox', checked: prefs.names !== false, onchange: () => keep('names', namesChk.checked) });
   const namesBox = h('div', {});
   let tab = 'all', rec = false, devices = [], tcpdump = false, tcpLog = '', more = false;
-  main.append(
+  const z = getLook().variant === 'z';
+  if (z) main.append(
     h('div', { class: 'vh' }, h('h1', { text: 'Соединения устройства' })),
     h('section', { class: 'zy-box' }, h('div', { class: 'zf-form' },
       h('p', { text: 'Куда ходит программа на устройстве вашей сети и приходят ли ответы. Нужно, когда сайт открывается, а приложение работает плохо: голос в Discord обрывается, игра не входит в мир. Запись только читает таблицу соединений роутера и ничего не меняет.' }),
       h('div', { class: 'conn-form' }, sortSel, devSel, secSel, startBtn),
       namesBox,
       h('div', { class: 'zf-hint' }, 'Пока идёт запись, пользуйтесь программой на этом устройстве: смотрите ролик YouTube, позвоните в Discord, зайдите в игру — и дождитесь обрыва, если он есть. Если нужное уже случилось, нажмите «Остановить запись» — записанное разберётся сразу.', newTag('conns:stop')))),
+    out);
+  else main.append(
+    h('div', { class: 'vh' }, h('h1', { text: 'Соединения устройства' })),
+    h('p', { class: 'muted dns-lead', text: 'Куда ходит программа на устройстве вашей сети и приходят ли ответы. Нужно, когда сайт открывается, а приложение работает плохо: голос в Discord обрывается, игра не входит в мир. Запись только читает таблицу соединений роутера и ничего не меняет.' }),
+    panel(null, null,
+      h('div', { class: 'conn-form' }, sortSel, devSel, secSel, startBtn),
+      namesBox,
+      h('p', { class: 'sm muted' }, 'Пока идёт запись, пользуйтесь программой на этом устройстве: смотрите ролик YouTube, позвоните в Discord, зайдите в игру — и дождитесь обрыва, если он есть. Если нужное уже случилось, нажмите «Остановить запись» — записанное разберётся сразу.', newTag('conns:stop'))),
     out);
 
   function drawNames() {
@@ -112,7 +121,7 @@ async function viewConns(main) {
     startBtn.querySelector('btn-l').textContent = rec ? 'Остановить запись' : 'Записать';
     [sortSel, devSel, secSel, namesChk].forEach((x) => { x.disabled = !!s.running; });
     if (!s.started) {
-      morphKids(out, [keyed(zCheckVerdict('skip', 'Итог', 'Запись ещё не запускалась', 'Выберите устройство и нажмите «Записать», потом пользуйтесь на нём программой, которая работает плохо. Здесь появится, куда она ходила, где не было ответа и какие порты nfqws2 не видит.', null), 'idle')]);
+      morphKids(out, z ? [keyed(zCheckVerdict('skip', 'Итог', 'Запись ещё не запускалась', 'Выберите устройство и нажмите «Записать», потом пользуйтесь на нём программой, которая работает плохо. Здесь появится, куда она ходила, где не было ответа и какие порты nfqws2 не видит.', null), 'idle')] : []);
       return;
     }
     const flows = s.flows || [];
@@ -136,7 +145,48 @@ async function viewConns(main) {
     const pcapBox = !s.running && s.pcap ? h('details', { class: 'conn-x' }, h('summary', {}, icon('chev'), 'Для опытных'),
       h('div', { class: 'conn-xb' }, `Все пакеты устройства за эту запись (${fmtBytes(s.pcap)}${s.pcap_cut ? ', запись пакетов остановлена на 4 МБ' : ''}). Файл открывается в Wireshark: видно рукопожатие, сбросы и что именно отвечал сервер. Пропадёт со следующей записью.`,
         h('div', {}, h('a', { class: 'c-btn', href: 'api.php?download=conns-pcap' }, icon('download'), 'Скачать .pcap')))) : null;
-    zDraw(s, { flows, nores, stalled, unseen, udpBad, tabs, name, pickable, voiceRow, ytRow, pickLink, pcapBox });
+    if (z) {
+      zDraw(s, { flows, nores, stalled, unseen, udpBad, tabs, name, pickable, voiceRow, ytRow, pickLink, pcapBox });
+      return;
+    }
+    const sum =h('div', { class: 'conn-tabs', role: 'group', 'aria-label': 'Показать' }, tabs.map(([k, t, l]) => k === 'all' || l.length
+      ? h('button', { type: 'button', class: 'conn-tab' + (k === tab ? ' on' : ''), 'aria-pressed': String(k === tab), text: `${t} ${l.length}`, onclick: () => { tab = k; draw(s); } }) : null));
+    // hints say what the table shows, without guessing the fix
+    const hints = s.running ? [] : [
+      udpBad.length ? notice('bad', 'UDP без ответа', `Устройство шлёт UDP на ${udpBad.slice(0, 3).map((f) => `${f.dst}:${f.dport}`).join(', ')}${udpBad.length > 3 ? ' и ещё ' + (udpBad.length - 3) : ''}, а ответов нет. Так выглядит закрытый голос или игровой сервер. Сайт программы при этом может открываться — у него другие адреса.`) : null,
+      unseen.some(bad) ? notice('warn', 'Порт мимо nfqws2', `Проблемные направления идут на порты, которых нет в TCP_PORTS/UDP_PORTS: ${[...new Set(unseen.filter(bad).map((f) => `${f.proto.toUpperCase()} ${f.dport}`))].join(', ')}. nfqws2 такой трафик не видит, и стратегии к нему не применяются. Порты задаются в «Основное».`,
+        h('a', { class: 'btn small', href: '#/settings/basic' }, 'Основное')) : null,
+      s.offload === 'ours' ? notice('info', 'Включено ускорение потоков', 'После первых пакетов соединения уходят в ускорение: у них перестают расти счётчики, и «нет ответа» может быть ложным. Обход для устройства при этом работает — первые пакеты идут через nfqws2.')
+      : s.offload ? notice('bad', OFFLOAD_TITLE, `Включена ${s.offload === 'hw' ? 'программная и аппаратная' : 'программная'} разгрузка потоков: nfqws2 получает от соединений устройства только служебные пакеты, поэтому обход для него не работает. Счётчики ускоренных соединений к тому же перестают расти, и «нет ответа» может быть ложным.`,
+        h('div', { class: 'vc-act' }, btn('Открыть «Устройства»', () => { location.hash = PAGES.dev[0]; }))) : null,
+      s.noacct ? notice('warn', 'Счётчики соединений выключены', 'В системе выключен учёт трафика соединений (nf_conntrack_acct = 0), поэтому записать нечего. Включить: sysctl -w net.netfilter.nf_conntrack_acct=1 — действует до перезагрузки роутера.')
+        : !flows.length ? notice('info', 'Соединений не было', 'За время записи устройство никуда не ходило. Запустите программу и запишите ещё раз.') : null,
+    ].map((x, i) => keyed(x, 'hint' + i)).filter(Boolean);
+    const rows = (tabs.find(([k]) => k === tab)[2]).slice().sort((a, b) => bad(b) - bad(a));
+    // the site's name over its address; without a name — the network, without that — the address alone
+    const tbl = h('div', { class: 'conn-box' }, h('table', { class: 'conn-b' },
+      h('thead', {}, h('tr', {}, ...['Куда / IP', 'Порт', 'Объём', 'Статус', 'Действие'].map((t) => h('th', { text: t })))),
+      h('tbody', {}, rows.map((f) => {
+        const [vt, vc] = verdict(f);
+        const top = name(f) || f.as_name;
+        return h('tr', { 'data-key': `${f.proto}:${f.dst}:${f.dport}` },
+          h('td', {}, h('div', { class: 'c-host', text: top || f.dst }), top ? h('div', { class: 'c-ip', text: f.dst }) : null),
+          h('td', { text: `${f.proto.toUpperCase()} ${f.dport}` }),
+          h('td', { title: `отправлено ${plural(f.op, 'пакет', 'пакета', 'пакетов')} / получено ${plural(f.rp, 'пакет', 'пакета', 'пакетов')}`, text: `${kb(f.ob)} / ${kb(f.rb)}` }),
+          // what nfqws2 does with it had a column of its own; now it is the status's hint
+          h('td', { title: s.running ? null : 'nfqws2: ' + nfqText(f)[0] }, h('span', { class: 'c-st ' + vc, text: vt })),
+          h('td', {}, ytRow(f) ? h('a', { class: 'c-btn', href: PAGES.yt[0], title: 'Проверить адреса YouTube, в том числе этот', text: 'Проверить YouTube' })
+            : pickable(f) ? h('a', { class: 'c-btn', href: pickLink(f), title: `Подбор стратегии для ${name(f)}`, text: 'Подобрать' })
+            : voiceRow(f) ? h('a', { class: 'c-btn', href: `${PAGES.voice[0]}?server=${f.dst}:${f.dport}`, title: 'Проверить голос Discord через этот сервер', text: 'Проверить голос' }) : '—'));
+      }))));
+    // brought up to date in place (morph): the table grows while recording, rows keep their place, nothing blinks
+    morphKids(out, [
+      keyed(s.running ? (s.step === 'annotate' ? notice('info', 'Запись закончена, определяю сети и профили…', null, h('span', { class: 'spin' }))
+        : notice('info', `Записываю… ${s.elapsed || 0} из ${s.secs} с`, 'Пользуйтесь программой на устройстве.', h('span', { class: 'spin' })))
+        : s.died ? notice('warn', 'Запись прервалась', 'Запустите ещё раз.') : null, 'run'),
+      ...hints,
+      keyed(Object.assign(panel(s.running ? 'Соединения' : `Соединения ${s.ip}`, s.finished ? h('span', { class: 'sm muted', text: fmtDate(s.finished) + (s.stopped ? ` · остановлена на ${s.elapsed || 0} с` : '') }) : null,
+        sum, keyed(flows.length ? tbl : null, 'tbl'), keyed(pcapBox, 'pcap')), { className: 'panel conn-res' }), 'flows')]);
   }
 
   function zDraw(s, c) {

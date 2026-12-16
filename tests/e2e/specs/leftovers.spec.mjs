@@ -1,6 +1,6 @@
 import { test, expect } from '../fixtures.mjs';
 import { auditLayout } from 'pw-lib/layout.mjs';
-import { contrastReport } from '../contrast.mjs';
+import { contrastReport } from 'pw-lib/contrast.mjs';
 
 test.afterEach(async ({ page }) => { await page.unrouteAll({ behavior: 'ignoreErrors' }); });
 
@@ -19,8 +19,6 @@ const open = async (app, page, variant) => {
   await app.mock((b) => b.cmd === 'state' ? st : b.cmd === 'leftovers' ? LEFT : b.cmd === 'history' ? HIST
     : b.cmd === 'history_get' ? { content: b.id === 'tpl' ? 'A=1\nB=2\n' : 'A=1\nB=3\n' } : b.cmd === 'conf_get' ? { content: 'A=1\nB=3\n' } : undefined);
   await app.open('#/', { variant, overview: 'tiles' });
-  const all = page.getByRole('button', { name: /^Показать все/ });
-  if (await all.count()) await all.first().click();
   await page.getByRole('button', { name: 'Посмотреть' }).first().click();
   const list = page.locator('.modal').last();
   await expect(list.locator('.modal-h h2')).toHaveText('Файлы от обновления nfqws2');
@@ -37,14 +35,16 @@ const versionsFit = (page) => page.locator('.modal').last().evaluate((m) => {
   return [...new Set(out)].slice(0, 6);
 });
 
-for (const variant of ['z']) for (const [w, hgt] of [[1697, 922], [390, 844]]) {
+for (const variant of ['z', 'k']) for (const [w, hgt] of [[1697, 922], [390, 844]]) {
   test(`файлы от обновления → «Сравнить»: шаблон выбран, список версий без прокрутки вбок, ${variant}, ${w}`, async ({ app, page }) => {
     await page.setViewportSize({ width: w, height: hgt });
     const list = await open(app, page, variant);
-    for (const mode of ['dark', 'light']) {
-      await page.evaluate((m) => { document.documentElement.dataset.mode = m; }, mode);
-      const b = await list.evaluate((m) => getComputedStyle(m).borderTopWidth);
-      expect(b, `у окна рамка, ${mode}`).toBe('1px');
+    if (variant === 'z') {
+      for (const mode of ['dark', 'light']) {
+        await page.evaluate((m) => { document.documentElement.dataset.mode = m; }, mode);
+        const b = await list.evaluate((m) => getComputedStyle(m).borderTopWidth);
+        expect(b, `у окна рамка, ${mode}`).toBe('1px');
+      }
     }
     await list.getByRole('button', { name: 'Сравнить' }).first().click();
     const hist = page.locator('.modal').last();

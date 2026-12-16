@@ -28,8 +28,6 @@ async function viewMonitor(main) {
   const enabled = h('button', { class: 'sw', type: 'button', id: 'mon-on', role: 'switch', 'aria-checked': String(on), 'aria-label': 'Проверять по расписанию',
     onclick: () => { on = !on; enabled.setAttribute('aria-checked', String(on)); save(); draw(); } });
   const listBox = h('div', { class: 'mon-box' });
-  let evLoaded = false, evItems = [], ev ={ runs: [], groups: [] }, evCard = h('section', { hidden: true });
-  const evSt = { sel: null, guides: null, redraw: () => draw() };
   const checking = new Set();
   const save = async (extra = {}) => guarded(() => api('monitor_set', { sites, interval: ivl(), enabled: on, ...extra }));
   // Проверка отдельных сайтов сразу — результат попадает в историю мониторинга
@@ -78,8 +76,8 @@ async function viewMonitor(main) {
   const histBar = (hist) => {
     const items = [...Array(Math.max(0, 96 - hist.length)).fill(null), ...hist.slice(-96).map(item)];
     const k = monChart();
-    if (k === 'ticks') return h('div', { class: 'ch-wrap' }, zSpark([...Array(Math.max(0, 96 - hist.length)).fill({ k: 'none', t: 'не проверялся' }),
-      ...hist.slice(-96).map((x) => ({ k: !x[1] ? 'bar' : x[2] > SLOW_MS ? 'warn' : 'ok', v: 1, t: cellTitle(x), ts: x[0] }))], 'zv-ticks'), axisRow());
+    if (z && k === 'ticks') return h('div', { class: 'ch-wrap' }, zSpark([...Array(Math.max(0, 96 - hist.length)).fill({ k: 'none', t: 'не проверялся' }),
+      ...hist.slice(-96).map((x) => ({ k: !x[1] ? 'bar' : x[2] > SLOW_MS ? 'warn' : 'ok', v: 1, t: cellTitle(x) }))], 'zv-ticks'), axisRow());
     if (k === 'hours') return chHours(hist.map(item));
     if (k === 'words') return chWords(hist.slice(-96).map(item));
     // ticks and columns carry their time axis under them, as in the mockup
@@ -90,14 +88,15 @@ async function viewMonitor(main) {
     return h('div', { class: 'ch-axis' }, h('span', { text: t(hrs) + ' назад' }), h('span', { text: t(half) }), h('span', { text: 'сейчас' })); };
   const colHead = () => { const hourly = ivl() === 30;
     return { ticks: hourly ? 'По часам' : spanText(), hours: 'По часам, 00 → 23', cols: hourly ? 'Время ответа по часам' : 'Время ответа', words: 'За ' + spanText() }[monChart()]; };
-  const tblLegend = () => [monChart() === 'cols' ? ['ln', 'время ответа'] : monChart() === 'ticks' ? ['ok', 'открывался'] : ['cell', 'всё хорошо'],
-    ['slow', 'медленно, больше 5 с'], ['bad', 'не открывался'], ['none', 'не проверялся']];
+  const tblLegend = () => monChart() === 'hours' ? [['cell', 'всё хорошо'], ['slow', 'медленно'], ['bad', 'не открывался']]
+    : monChart() === 'cols' ? [['ln', 'время ответа'], ['slow', 'медленно'], ['bad', 'не открывался']] : null;
   // the chart look — a switch of buttons like «Таблица / Шкала времени», right after it
   const chartSeg = h('div', { class: 'seg mon-chartseg', role: 'group', 'aria-label': 'Вид графика' });
   const drawChartSeg = () => chartSeg.replaceChildren(...MON_CHARTS.map(([k, t]) => h('button', { type: 'button', class: monChart() === k ? 'on' : '', 'aria-pressed': String(monChart() === k), text: t,
     onclick: () => { setLook({ monChart: k }); drawChartSeg(); draw(); updateSide(); } })));
   drawChartSeg();
-  const sumBox = h('div', { class: 'zm-top' });
+  const z = getLook().variant === 'z';
+  const sumBox = h('div', { class: z ? 'zm-top' : 'mon-tiles' });
   const sitesH = h('h2');
   const tile = (big, lbl, cls = '') => h('div', { class: 'mon-tile' }, h('b', { class: cls, text: big }), h('span', { text: lbl }));
   const checkAll = async () => { toast('Проверяю…'); const r = await guarded(() => api('monitor_run')); if (r) { m.data = r.data; draw(); await loadState(); } };
@@ -162,7 +161,22 @@ async function viewMonitor(main) {
     kpi.children[2].append(zSpark(hours.map((x) => x.bad ? { k: 'bar', v: x.bad / maxBad, t: `${fmtDate(x.t0)}: ${plural(x.bad, 'сбой', 'сбоя', 'сбоев')}` } : { k: 'z', t: `${fmtDate(x.t0)}: сбоев нет` })), cap());
     return [vd, kpi];
   };
-  const drawSum = () => sumBox.replaceChildren(...zSum());
+  const drawSum = () => {
+    if (z) { sumBox.replaceChildren(...zSum()); return; }
+    const lasts = sites.map((s) => histOf(s).at(-1));
+    const n = { ok: 0, slow: 0, bad: 0, none: 0 };
+    lasts.forEach((x) => n[kindOf(x)]++);
+    const pcts = sites.map((s) => pctOf(histOf(s))).filter((x) => x !== null);
+    const avg = pcts.length ? Math.round(pcts.reduce((a, b) => a + b, 0) / pcts.length) : null;
+    const now = nowS(), mins = Math.max(0, Math.round(((m.data.last || 0) + ivl() * 60 - now) / 60));
+    const t3 = !on ? tile('выкл.', 'автоматические проверки выключены — сайты проверяются только кнопками')
+      : tile(mins <= 1 ? '≈ 10 мин' : mins + ' мин', 'до следующей проверки' + (m.data.last ? ' · последняя ' + fmtAgo(now - m.data.last) : ''));
+    t3.dataset.tip = on ? 'Плюс-минус 10 минут: расписание проверяется раз в 10 минут.' : '';
+    sumBox.replaceChildren(
+      tile(`${n.ok + n.slow} из ${sites.length}`, 'открываются сейчас' + (n.slow ? `, ${n.slow} медленно` : ''), n.bad ? 'badc' : 'okc'),
+      tile(avg === null ? '—' : avg + ' %', 'доступность за ' + spanText()),
+      t3);
+  };
   const viewSeg = h('div', { class: 'seg', role: 'group', 'aria-label': 'Вид' });
   const drawSeg = () => viewSeg.replaceChildren(...[['tbl', 'Таблица'], ['tl', 'Шкала времени']].map(([v, t]) =>
     h('button', { type: 'button', class: view === v ? 'on' : '', 'aria-pressed': String(view === v), text: t, onclick: () => { view = v; setLook({ monView: v }); drawSeg(); draw(); } })));
@@ -174,29 +188,20 @@ async function viewMonitor(main) {
         try { localStorage.setItem('nfqws-ui-mon-sort', JSON.stringify(sort)); } catch { /* no storage */ }
         draw();
       } }, k === 'pct' ? [h('span', { class: 'mon-wide', text: t }), h('span', { class: 'mon-narrow', text: '%' })] : t, sort.key === k ? icon(sort.dir > 0 ? 'up' : 'down') : null));
-    const evRow = () => {
-      const strip = tbody.querySelector('.mon-hcell')?.querySelector('.zv-spark, .ch-cols, .ch-hours, .ch-blocks');
-      if (!strip) return;
-      const hrs = strip.classList.contains('ch-hours');
-      tbody.prepend(h('tr', { class: 'ev-tr mon-wide' }, h('td', { class: 'mon-host ev-host', text: 'Правки' }), h('td'),
-        h('td', { class: 'mon-wide mon-hcell' }, monEvLane(strip, ev, evSt, hrs ? ['вчера', 'сегодня'] : [])),
-        h('td'), h('td', { class: 'mon-wide mon-when' }), h('td', { class: 'mon-actcol' })));
-    };
-    const tbody = h('tbody', {}, sorted().map((host) => {
+    return h('div', { class: 'scroll' }, h('table', { class: 'tbl mon-tbl ch-fixed' + (z ? ' zmon' : '') }, h('thead', {}, h('tr', {}, heads.map(th))),
+      h('tbody', {}, sorted().map((host) => {
         const hist = histOf(host), x = hist.at(-1), p = pctOf(hist);
         const down = x && !x[1] && !checking.has(host);
         return h('tr', { class: dupHosts.has(host) ? 'mon-dup' : down ? 'mon-down' : '' },
           // a long name may wrap only after a dot, never in the middle of a word; why it does not open — under the name
-          h('td', { class: 'mono mon-host' }, h('button', { class: 'linkish mon-name', type: 'button', title: host + ' — подробно: какой профиль обрабатывает сайт', onclick: () => checkHost(host), text: host }), down ? h('div', { class: 'mon-why', text: x[3], title: x[3] }) : null, acts(host, ' mon-under')),
+          h('td', { class: 'mono mon-host' }, h('button', { class: 'linkish', type: 'button', title: 'Подробно: какой профиль обрабатывает сайт', onclick: () => checkHost(host) },
+            host.split('.').flatMap((p, j) => j ? [h('wbr'), '.' + p] : [p])), down ? h('div', { class: 'mon-why', text: x[3], title: x[3] }) : null, acts(host, ' mon-under')),
           h('td', {}, statusChip(host, x)),
           h('td', { class: 'mon-wide mon-hcell' }, histBar(hist)),
           h('td', { class: 'num', text: p === null ? '—' : p + '%' }),
           h('td', { class: 'num sm muted mon-wide mon-when', text: x ? fmtAgo(nowS() - x[0]) : '—' }),
           h('td', { class: 'mon-actcol' }, acts(host)));
-      }));
-    if (evLoaded) evRow();
-    return [h('div', { class: 'scroll' }, h('table', { class: 'tbl mon-tbl ch-fixed' + ' zmon' }, h('thead', {}, h('tr', {}, heads.map(th))), tbody)),
-      h('div', { class: 'mon-legs' }, h('div', { class: 'mtl-legend sm muted' }, tblLegend().map(([k, t]) => h('span', { class: k, text: t }))), evLoaded ? monEvLegend() : null)];
+      }))), tblLegend() ? h('div', { class: 'mtl-legend sm muted mon-wide' }, tblLegend().map(([k, t]) => h('span', { class: k, text: t }))) : null);
   };
   // Timeline: every site on one time axis — the window from the oldest check to now in 96 slots, each slot shows the
   // worst result in it. A slot where every checked site failed points at the provider or the router, not a block.
@@ -227,65 +232,25 @@ async function viewMonitor(main) {
     // one point of the line per slot: failed if any check in it failed, otherwise the slowest answer when slow, else the mean
     const slotItem = (c) => {
       const okMs = c.xs.filter((x) => x[1]).map((x) => x[2]);
-      return { ok: c.k !== 'bad', ms: c.k === 'slow' ? Math.max(...okMs) : Math.round(okMs.reduce((a, b) => a + b, 0) / (okMs.length || 1)), tip: c.xs.map(cellTitle).join('\n'), t: c.xs[0]?.[0] };
+      return { ok: c.k !== 'bad', ms: c.k === 'slow' ? Math.max(...okMs) : Math.round(okMs.reduce((a, b) => a + b, 0) / (okMs.length || 1)), tip: c.xs.map(cellTitle).join('\n') };
     };
     const line = (cells) => { let prev = null; return cells.map((c) => (prev = c.xs.length ? slotItem(c) : c.k !== 'none' ? prev : null)); };   // a drifted slot repeats the one before
-    const box = h('div', { class: 'mtl ch-fixed' },
+    return h('div', { class: 'mtl ch-fixed' },
       grid.map(([host, cells]) => [
-        h('div', { class: 'mono mtl-host', title: host }, h('span', { class: 'mtl-dot ' + kindOf(histOf(host).at(-1)) }),
-          h('span', { class: 'mtl-name', text: host })),
+        h('div', { class: 'mono mtl-host' }, h('span', { class: 'mtl-dot ' + kindOf(histOf(host).at(-1)) }), host),
         (() => { const its = line(cells), k = monChart(), b = its.length > 48 ? chBuckets(its, 2) : its;
           // each look keeps its own face on the shared time axis: hours — grey squares, words — 12 big blocks
-          return k === 'cols' ? chCols(b) : k === 'hours' ? chTicks(b, 'hsq') : k === 'words' ? h('div', { class: 'ch-blocks tl' }, chBuckets(its, Math.ceil(its.length / 12)).map((x) => h('i', { class: chKind(x), title: x?.tip || null, 'data-t': x?.t ?? null }))) : chTicks(b); })(),
+          return k === 'cols' ? chCols(b) : k === 'hours' ? chTicks(b, 'hsq') : k === 'words' ? h('div', { class: 'ch-blocks tl' }, chBuckets(its, Math.ceil(its.length / 12)).map((x) => h('i', { class: chKind(x), title: x?.tip || null }))) : chTicks(b); })(),
         h('div', { class: 'num sm', text: pctOf(histOf(host)) === null ? '—' : pctOf(histOf(host)) + '%' })]).flat(),
       h('div', { class: 'mtl-axis' }, [1, 0.75, 0.5, 0.25, 0].map((f) => h('span', { text: f ? ago(span * f) + ' назад' : 'сейчас' }))),
       run ? h('div', { class: 'mtl-note', text: `${fmtDate(Math.round(slotT(run[0])))} — ${fmtDate(Math.round(slotT(run[1] + 1)))}: не открывался ни один сайт. Похоже на сбой провайдера или роутера, а не на блокировку.` }) : null,
-      h('div', { class: 'mtl-legend sm muted' }, tblLegend().map(([k, t]) => h('span', { class: k, text: t }))));
-    if (evLoaded) {
-      const strip = box.children[1];
-      box.prepend(h('div', { class: 'mono mtl-host ev-host', text: 'Правки' }), monEvLane(strip, ev, evSt), h('div', { class: 'num sm' }));
-      monEvGuides(box, evSt);
-      box.querySelector('.mtl-legend').after(monEvLegend());
-    }
-    const spread = (strip) => {
-      const sr = strip.getBoundingClientRect(), off = Math.ceil(sr.left) - sr.left;
-      const items = [...strip.children], n = items.length, room = Math.floor(sr.right) - Math.ceil(sr.left);
-      if (!n || !room) return;
-      const s = room / n, blocks = strip.classList.contains('ch-blocks'), sq = strip.classList.contains('hsq');
-      const w = blocks ? Math.max(4, Math.floor((room - (n - 1) * 4) / n))
-        : sq ? Math.max(4, Math.min(16, Math.round(s * 0.65))) : Math.max(2, Math.round(s * 0.65));
-      const gaps = Math.max(0, room - n * w);
-      strip.style.gap = '0px';
-      strip.style.justifyContent = 'flex-start';
-      items.forEach((el, i) => {
-        el.style.width = w + 'px';
-        if (sq) el.style.height = w + 'px';
-        el.style.marginLeft = i ? (Math.floor(i * gaps / (n - 1)) - Math.floor((i - 1) * gaps / (n - 1))) + 'px' : off.toFixed(3) + 'px';
-      });
-    };
-    const fit = () => {
-      if (!box.isConnected) { fitRo.disconnect(); return; }
-      box.querySelectorAll(':scope > .mtl-host:not(.ev-host) + *').forEach(spread);
-    };
-    const fitRo = new ResizeObserver(() => requestAnimationFrame(fit));
-    fitRo.observe(box);
-    box.querySelectorAll(':scope > .mtl-host:not(.ev-host) + *').forEach((s) => fitRo.observe(s));
-    document.fonts?.ready.then(() => requestAnimationFrame(fit));
-    return box;
-  };
-  const drawEv = () => {
-    ev = evItems.length ? monEvGroups(evItems, m.data.sites) : { runs: [], groups: [] };
-    evSt.guides = null;
-    evSt.sel = ev.groups.find((g) => g.key === evSt.sel?.key) || (evSt.sel?.parts ? evSt.sel : null) || monEvPick(ev.groups);
-    const next = evSt.sel && sites.length ? monEvCard(evSt.sel) : h('section', { hidden: true });
-    evCard.replaceWith(next);
-    evCard = next;
+      h('div', { class: 'mtl-legend sm muted' }, [monChart() === 'cols' ? ['ln', 'время ответа'] : monChart() === 'ticks' ? ['ok', 'открывался'] : ['cell', 'всё хорошо'],
+        ['slow', 'медленно, больше 5 с'], ['bad', 'не открывался'], ['none', 'не проверялся']].map(([k, t]) => h('span', { class: k, text: t }))));
   };
   const draw = () => {
-    drawEv();
     drawSum();
     sitesH.textContent = 'Сайты, ' + sites.length;
-    listBox.replaceChildren(...[!sites.length ? h('p', { class: 'muted', text: 'Сайтов нет — добавьте хотя бы один.' }) : view === 'tl' ? drawTimeline() : drawTable()].flat());
+    listBox.replaceChildren(!sites.length ? h('p', { class: 'muted', text: 'Сайтов нет — добавьте хотя бы один.' }) : view === 'tl' ? drawTimeline() : drawTable());
   };
   const addNote = h('div', { class: 'mon-note' });
   let dupHosts = new Set();
@@ -318,16 +283,23 @@ async function viewMonitor(main) {
   draw();
   const hint = 'Сайты открываются с самого роутера через основной nfqws2. История — последние 96 проверок: красное — сайт не открылся, жёлтое — ответ дольше 5 секунд. При смене «открывается ↔ нет» может прийти сообщение в Telegram — см. «Уведомления».';
   const sw = h('label', { class: 'mon-sw', for: 'mon-on' }, enabled, h('span', { text: 'Проверять' }));
-  main.append(
+  if (z) main.append(
     policyNote(), policyProbeHint(), sumBox,
     h('section', { class: 'zy-box zm-box' },
       h('div', { class: 'zy-h zm-h' }, sitesH, h('div', { class: 'row zm-sched' }, sw, interval, ownBox)),
       h('div', { class: 'zm-addbar' }, h('div', { class: 'zm-add' }, add, btn('Добавить', addSite, 'primary', 'plus')), addNote),
       h('div', { class: 'row zm-bar mon-viewrow' }, viewSeg, newTag('mon:view'), chartSeg, newTag('mon:chart')),
       listBox,
-      h('div', { class: 'zm-foot' }, h('p', { text: hint }))), evCard);
+      h('div', { class: 'zm-foot' }, h('p', { text: hint }))));
+  else main.append(
+    policyNote(), policyProbeHint(),
+    panel('Сайты', h('div', { class: 'row mon-ctrls' }, sw, interval, ownBox,
+      btn('Проверить все', checkAll, 'small', 'refresh')),
+      h('p', { class: 'sm muted', text: hint }),
+      sumBox,
+      h('div', { class: 'row' }, add, btn('Добавить', addSite, 'primary', 'plus')), addNote,
+      h('div', { class: 'row mon-viewrow' }, viewSeg, newTag('mon:view'), chartSeg, newTag('mon:chart')), listBox));
   drawSeg();
-  api('history_log', { limit: 500 }).then((r) => { evItems = r?.items || []; evLoaded = true; if (main.isConnected) draw(); }).catch(() => {});
   interval.addEventListener('change', () => { ownBox.hidden = interval.value !== 'own'; save(); draw(); });
   // own interval: saved once the number settles; the field shows what was actually set (rounded to 10 minutes)
   let ownSync = false;   // the page itself switches hours → minutes (1.5 h → 90 min): that change is not the reader's
@@ -384,9 +356,67 @@ async function viewNotify(main) {
       h('div', { class: 'chips' }, r.chats.map((c) => h('button', { type: 'button', class: 'chip add', title: 'Подставить этот ID', onclick: () => { tgChat.value = c.id; found.hidden = true; toast(`ID чата: ${c.id}. Нажмите «Отправить проверочное».`); } },
         `${c.name || (c.username ? '@' + c.username : 'без имени')} · ${TG_TYPE[c.type] || c.type} · `, h('b', { class: 'mono', text: c.id })))));
   };
-  zViewNotify(main, m, { tgToken, tgChat, via, viaIface, viaProxy, iface, proxy, found, findChats, save });
+  // Какой бот подключён и куда он пишет: по точкам вместо токена и числу ID этого не понять
+  const who = h('div', { class: 'frow', hidden: true });
+  const drawWho = async () => {
+    const r = await api('tg_info').catch((e) => ({ error: e.message }));
+    if (!main.contains(who)) return;
+    who.hidden = !r.bot && !r.error;
+    if (who.hidden) return;
+    const chatName = (c) => c.name || (c.username ? '@' + c.username : 'без имени');
+    who.replaceChildren(h('span', { class: 'lbl', text: 'Подключён' }), r.error
+      ? h('span', { class: 'sm', style: 'color:var(--bad)', text: r.error })
+      : h('span', { class: 'sm' }, 'бот ', h('b', { text: r.bot.username ? '@' + r.bot.username : r.bot.name }), r.bot.username && r.bot.name ? ` «${r.bot.name}»` : '',
+        r.chat ? [' → пишет в ', h('b', { text: chatName(r.chat) }), ` (${TG_TYPE[r.chat.type] || r.chat.type})`]
+          : r.chat_error ? [' → ', h('span', { style: 'color:var(--bad)', text: r.chat_error })] : ' → ID чата не указан'));
+  };
+  if (getLook().variant === 'z') {
+    zViewNotify(main, m, { tgToken, tgChat, via, viaIface, viaProxy, iface, proxy, found, findChats, save });
+    return;
+  }
+  main.append(h('div', { class: 'vh' }, h('h1', { text: 'Уведомления' })),
+    panel('Уведомления в Telegram', null,
+      h('p', { class: 'sm muted', text: 'Сообщение приходит, когда сайт из мониторинга перестаёт или снова начинает открываться. Создайте бота у @BotFather, укажите его токен, напишите боту любое сообщение и нажмите «Найти» у поля «ID чата» — роутер сам покажет ваш чат. Токен хранится только на роутере.' }),
+      h('div', { class: 'frow' }, h('label', { class: 'lbl', for: 'tg-token', text: 'Токен бота' }), tgToken),
+      h('div', { class: 'frow' }, h('label', { class: 'lbl', for: 'tg-via', text: 'Отправлять' }), via,
+        h('p', { class: 'hint', text: 'Если Telegram у провайдера закрыт и проверочное сообщение не уходит, отправляйте через туннель или прокси.' })),
+      viaIface, viaProxy,
+      h('div', { class: 'frow' }, h('label', { class: 'lbl', for: 'tg-chat', text: 'ID чата' }),
+        h('div', { class: 'stack items' },
+          h('div', { class: 'row' }, tgChat, btn('Найти', findChats, '', 'search', { title: 'Показать чаты, из которых боту недавно писали' })),
+          found)),
+      who,
+      h('div', { class: 'row' }, btn('Сохранить', async () => { if (await save()) { toast('Сохранено'); drawWho(); } }, 'primary'),
+        btn('Отправить проверочное', async () => {
+          if (!await save()) return;
+          drawWho();
+          const r = await guarded(() => api('notify_test'));
+          if (r) toast('Сообщение отправлено ' + r.via);
+          route();
+        }))),
+    sentPanel(m.sent));
+  // не ждём Telegram, чтобы страница открылась сразу
+  if (m.tg.token_set) drawWho();
 }
 
+// Что ушло в Telegram и что ждёт: сообщение, которое не удалось отправить, повторяется в каждом проходе cron (до суток)
+function sentPanel(sent) {
+  if (!sent || (!sent.queue.length && !sent.log.length)) return null;
+  // первая строка у всех одна («nfqws2 на роутере:») — показываем суть
+  const body = (t) => t.replace(/^nfqws2 на роутере:\n/, '');
+  const rows = [
+    ...sent.queue.map((m) => h('tr', {}, h('td', { class: 'nowrap', text: fmtDate(m.ts) }),
+      h('td', {}, h('span', { class: 'chip warn', text: 'ждёт' })),
+      h('td', { style: 'white-space:pre-line' }, body(m.text), h('div', { class: 'sm muted', text: `не ушло${m.tries ? ` (попыток: ${m.tries})` : ''}: ${m.error || 'ещё не пробовали'} — повтор в следующем проходе, не дольше суток` })))),
+    ...sent.log.slice(0, 20).map((m) => h('tr', {}, h('td', { class: 'nowrap', text: fmtDate(m.at) }),
+      h('td', {}, h('span', { class: 'chip ' + (m.ok ? 'ok' : 'bad'), text: m.ok ? 'ушло' : 'не ушло' })),
+      h('td', { style: 'white-space:pre-line' }, body(m.text),
+        m.ok && m.ts - m.at > 120 ? h('div', { class: 'sm muted', text: `отправлено в ${fmtDate(m.ts)}, с опозданием` }) : null,
+        m.ok ? null : h('div', { class: 'sm', style: 'color:var(--bad)', text: m.error }))))];
+  return panel('Последние сообщения', newTag('tg:log'),
+    h('div', { class: 'scroll' }, h('table', { class: 'tbl' }, h('thead', {}, h('tr', {}, h('th', { text: 'Когда' }), h('th'), h('th', { class: 'wide', text: 'Сообщение' }))), h('tbody', {}, rows))),
+    h('p', { class: 'sm muted', text: 'Если Telegram недоступен, сообщение не теряется: оно ждёт и уходит, как только связь появится, с пометкой о времени события.' }));
+}
 
 const TG_EV = { bad: 'сайт перестал открываться', ok: 'сайт снова открывается', info: 'автоподбор', warn: 'ждёт отправки' };
 function tgEvents(text) {
@@ -577,8 +607,8 @@ async function viewTests(main, r, bare = false) {
     return viewMonitor(main);
   }
   if (tab === 'notify') return viewNotify(main);
-  const z = tab === 'pick';
-  const zt = tab === 'trace';
+  const z = tab === 'pick' && getLook().variant === 'z';
+  const zt = tab === 'trace' && getLook().variant === 'z';
   let zUser = false;
   let zStarted = false;
   let zTlsRow = null;
@@ -606,6 +636,7 @@ async function viewTests(main, r, bare = false) {
   // пункты длинные («полный — 3111 стратегий, 15–30 минут»): без min-width:0 список не сужается и на телефоне вылезает за край
   const catSel = h('select', { class: 'select', style: 'min-width:0;max-width:100%', 'aria-label': 'Каталог zapret2' },
     h('option', { value: '', text: 'не брать' }), h('option', { value: 'ext', text: 'расширенный' }), h('option', { value: 'full', text: 'полный — долго' }));
+  const catNote = h('span', { class: 'sm muted' });
   const catCounts = () => api('test_candidates', { proto: proto.value }).then((r) => {
     catSel.options[1].text = `расширенный — ${r.catalog.ext} стратегий, 2–5 минут`;
     catSel.options[2].text = `полный — ${r.catalog.full} стратегий, 15–30 минут`;
@@ -839,9 +870,10 @@ async function viewTests(main, r, bare = false) {
       put(...(s.state === 'done' ? zTrace(s) : [keyed(zCheckVerdict('skip', 'Итог', s.state === 'stopped' ? 'Трассировка остановлена' : 'Трассировка не закончилась', 'Запустите её ещё раз.', null), 'idle')]));
       return;
     }
-    if (s.type === 'trace') { put(head); return; }
+    if (s.type === 'trace') { put(head, keyed(s.state === 'done' ? traceResult(s) : null, 'trace')); return; }
     if (s.type === 'multi') { put(head, keyed(podkopNote(s), 'podkop'), keyed(multiResult(s, running), 'multi')); return; }
-    put(keyed(podkopNote(s), 'podkop'), ...zPick(s, running));
+    if (z) { put(keyed(podkopNote(s), 'podkop'), ...zPick(s, running)); return; }
+    put(head, keyed(podkopNote(s), 'podkop'), keyed(s.results?.length || s.baseline ? pickResult(s, running) : null, 'result'));
   }
 
   function pickResult(s, running) {
@@ -1005,6 +1037,27 @@ async function viewTests(main, r, bare = false) {
       h('div', { class: 'zt-log' }, h('input', { class: 'input', placeholder: 'Фильтр', 'aria-label': 'Фильтр журнала', oninput: (e) => { q = e.target.value.toLowerCase(); draw(); } }), pre,
         h('details', {}, h('summary', { text: `запуск nfqws2 (${setup.length} строк)` }), (() => { const p2 = h('pre', { class: 'box', style: 'max-height:40vh' }); drawLog(p2, setup); return copyBox(p2); })())));
     return [keyed(vd, 'vd'), keyed(tiles, 'tiles'), keyed(zRuler(work), 'ruler'), keyed(acts, 'acts'), keyed(log, 'log')];
+  }
+
+  function traceResult(s) {
+    const { setup, work, hostname, profile, actions, warnings } = traceParse(s);
+    const p = profile ? prof(profile) : null;
+    let q = '';
+    const pre = h('pre', { class: 'box', style: 'max-height:60vh' });
+    const draw = () => drawLog(pre, work.filter((l) => !q || l.toLowerCase().includes(q)));
+    draw();
+    return h('div', { class: 'stack' },
+      s.proto === 'quic'
+        ? (s.result.ok ? notice('ok', `Ответил по QUIC через текущую конфигурацию: ${s.result.ms} мс`) : notice('bad', 'Не ответил по QUIC через текущую конфигурацию: ' + s.result.reason, 'Сам сайт при этом может открываться: браузер ждёт ответа по QUIC и потом переходит на обычное соединение.'))
+        : s.result.ok ? notice('ok', `Открылся через текущую конфигурацию: HTTP ${s.result.code}, ${s.result.ms} мс`) : notice('bad', 'Не открылся через текущую конфигурацию: ' + s.result.reason),
+      panel('Что произошло', null,
+        h('div', { class: 'frow' }, h('span', { class: 'lbl', text: 'Имя сайта' }), h('span', { class: 'mono', text: hostname || 'не определено (нет SNI/Host)' })),
+        h('div', { class: 'frow' }, h('span', { class: 'lbl', text: 'Профиль' }), profile ? h('a', { href: `#/settings/p${profile}`, text: `#${profile} ${p ? profName(p) : ''}` }) : h('span', { text: 'ни один — соединение прошло без обработки' })),
+        actions.length ? h('div', { class: 'frow' }, h('span', { class: 'lbl', text: 'Действия' }), h('ol', { class: 'sm mono trace-acts', style: `--n:${String(actions.length).length + 1}ch` }, actions.map((a) => h('li', { text: a })))) : null,
+        warnings.length ? h('div', { class: 'frow' }, h('span', { class: 'lbl', text: 'Предупреждения' }), h('div', { class: 'stack items' }, warnings.map((w) => h('div', { class: 'help-iss warning' }, levelIcon('warning'), h('span', { class: 'mono sm', text: w }))))) : null),
+      panel('Журнал обработки', h('span', { class: 'row', style: 'gap:8px' }, h('span', { class: 'sm muted num', text: plural(work.length, 'строка', 'строки', 'строк') }), copyBtn(() => preText(pre))),
+        h('input', { class: 'input', placeholder: 'Фильтр', 'aria-label': 'Фильтр журнала', oninput: (e) => { q = e.target.value.toLowerCase(); draw(); } }), pre,
+        h('details', {}, h('summary', { text: `запуск nfqws2 (${setup.length} строк)` }), (() => { const p = h('pre', { class: 'box', style: 'max-height:40vh' }); drawLog(p, setup); return copyBox(p); })())));
   }
 
   // Куда можно применить стратегию и что это затронет. Для неопытного главный вариант — «только для этого сайта».
@@ -1563,10 +1616,29 @@ async function viewTests(main, r, bare = false) {
   const hist = await api('tests_history').catch(() => ({ items: [] }));
   main.append(
     bare ? null : h('div', { class: 'vh' }, h('h1', { text: tab === 'trace' ? 'Трассировка' : 'Подбор стратегии' })),
-    z ? [zForm, zMini] : h('section', { class: 'zy-box' }, h('div', { class: 'zf-form' },
+    z ? [zForm, zMini] : zt ? h('section', { class: 'zy-box' }, h('div', { class: 'zf-form' },
       h('p', { text: 'Трассировка открывает сайт через копию текущей конфигурации с подробным журналом nfqws2 — видно, какой профиль сработал и что сделали стратегии.' }),
       h('div', { class: 'zf-row' }, h('div', { class: 'row zf-in' }, host), proto, newTag('trace:quic')),
-      h('div', { class: 'zf-foot' }, startBtn, h('span', { text: PICK_HINT.safe })))),
+      h('div', { class: 'zf-foot' }, startBtn, h('span', { text: PICK_HINT.safe })))) : panel(null, null,
+      tab === 'pick' ? h('div', { class: 'frow' }, h('span', { class: 'lbl', text: 'Подбирать' }), h('div', { class: 'row' }, modeSeg, newTag('pick:multi'), newTag('pick:dns'))) : null,
+      protoRow,
+      tab === 'pick' ? [multiRow, dnsSrvRow, dnsRow, dnsNote, quicNote,
+        h('div', { class: 'frow' }, h('span', { class: 'lbl', text: 'Что пробовать' }), h('div', { class: 'pick-sets' },
+          h('label', { class: 'chk' }, setCfg, 'стратегии из вашего конфига'), h('label', { class: 'chk' }, setStd, 'стандартный набор'),
+          h('label', { class: 'chk', title: PICK_HINT.comm }, setComm, 'стратегии сообщества', newTag('pick:community')),
+          portsLbl,
+          h('label', { class: 'chk', title: PICK_HINT.hist }, setHist, 'что работало раньше'))),
+        ownRow,
+        oneRow(h('div', { class: 'frow' }, h('span', { class: 'lbl', text: 'Каталог zapret2' }), h('div', { class: 'stack lines' },
+          h('div', { class: 'row', style: 'min-width:0' }, catSel, newTag('pick:catalog')),
+          h('span', { class: 'sm muted', text: PICK_HINT.cat })))),
+        h('div', { class: 'frow' }, h('span', { class: 'lbl', text: 'Повторов' }), h('div', { class: 'row' }, repeats, h('span', { class: 'sm muted', text: PICK_HINT.repeats }))),
+        tlsRow,
+        oneRow(h('div', { class: 'frow' }, h('span', { class: 'lbl', text: 'Уточнение' }), h('div', { class: 'stack lines' },
+          h('label', { class: 'chk' }, refine, 'искать вариант полегче, даже если рабочая стратегия найдена'),
+          h('span', { class: 'sm muted', text: PICK_HINT.refine }))))] :
+        h('p', { class: 'sm muted', text: 'Трассировка открывает сайт через копию текущей конфигурации с подробным журналом nfqws2 — видно, какой профиль сработал и что сделали стратегии.' }),
+      h('div', { class: 'row' }, startBtn, h('span', { class: 'sm muted grow note-wide', text: PICK_HINT.safe }))),
     out,
     tab === 'pick' && !bare && hist.items.length ? panel('Последние подборы', linkBtn(PAGES.phist[0], 'Вся история'), h('div', { class: 'scroll' }, h('table', { class: 'tbl' },
       h('thead', {}, h('tr', {}, h('th', { text: 'Когда' }), h('th', { text: 'Сайт' }), h('th', { text: 'Без обхода' }), h('th', { class: 'num', text: 'Сработало' }), h('th', { text: 'Лучшая' }))),

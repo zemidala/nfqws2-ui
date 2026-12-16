@@ -1,9 +1,11 @@
 /* Interface styles: the menu folded into icons. Loaded by index.html in a fixed order (see the list there) — the order matters. */
+
 /* ---------- меню, свёрнутое в полоску значков (как «Скрыть меню» у Keenetic) ---------- */
 .nav-mini, .mfly-h { display: none; }
 @media (min-width: 1100px) {
   :root[data-layout="menu"]:not([data-simple]) .nav-mini { display: flex; align-items: center; gap: 8px; width: 100%; margin-top: var(--sp-3); padding: 12px 16px; border: 0; border-top: 1px solid var(--line); background: none; color: var(--accent-ink); font: inherit; font-size: var(--fs-md); cursor: pointer; text-align: left; }
   :root[data-layout="menu"]:not([data-simple]) .nav-mini:hover { background: var(--soft); }
+  :root[data-navmini][data-layout="menu"]:not([data-simple]) { --side-w: 64px !important; }
   :root[data-navmini][data-layout="menu"]:not([data-simple]) #side { overflow: visible; z-index: 25; }
   :root[data-navmini]:not([data-simple]) .mnav { padding: 8px 0; }
   :root[data-navmini]:not([data-simple]) .mnav .nh-t, :root[data-navmini]:not([data-simple]) .mtop .nm, :root[data-navmini]:not([data-simple]) .mtop .tail, :root[data-navmini]:not([data-simple]) .mtop .tag { display: none; }
@@ -21,4 +23,7 @@
   :root[data-navmini]:not([data-simple]) .mlinks > a { padding: 8px 16px !important; min-height: 34px; }
   :root[data-navmini]:not([data-simple]) .mfly-h { display: block; padding: 8px 16px 4px; font-size: var(--fs-xs); font-weight: 700; color: var(--accent-ink); }
 }
+/* «Структура» в редакторе спрятана — код на всю ширину */
+:root[data-nooutline] .cfg { grid-template-columns: minmax(0, 1fr); }
+:root[data-nooutline] .cfg > .outline { display: none; }
 .cfg-tools .btn.on { background: var(--accent-soft); border-color: var(--accent); color: var(--accent-ink); }

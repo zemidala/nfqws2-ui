@@ -110,36 +110,6 @@ for (const width of [390, 1366]) {
   });
 }
 
-for (const width of [390, 1366, 1697]) {
-  test(`«Проверить снова», «Вернуть» и «Обновить до» помещаются и не налезают друг на друга, ${width}px`, async ({ app }) => {
-    await setup(app, () => ({}), { width });
-    await app.page.route('**/api.php*', async (route) => {
-      let b = {};
-      try { b = JSON.parse(route.request().postData() || '{}'); } catch { /* не JSON */ }
-      if (b.cmd !== 'nfq_update_status') return route.fallback();
-      return route.fulfill({ json: { ...info({ current: '1.5.3', latest: '1.5.4', rollback: '1.5.2', result: { ...RESULT_OK, from: '1.5.2', to: '1.5.3' } }), log: '', exit: null, job: null } });
-    });
-    await app.page.locator('#nfq-up').click();
-    const f = dlg(app);
-    await expect(f.getByRole('button', { name: 'Вернуть 1.5.2' })).toBeVisible();
-    await expect(f.getByRole('button', { name: 'Обновить до 1.5.4' })).toBeVisible();
-    const boxes = await f.locator('.btn:visible').evaluateAll((els) => els.filter((e) => !e.closest('.modal-b') && e.textContent.trim()).map((e) => {
-      const r = e.getBoundingClientRect();
-      return { t: e.textContent.trim(), l: r.left, r: r.right, top: r.top, b: r.bottom, over: e.scrollWidth - e.clientWidth, label: !!e.querySelector('btn-l') };
-    }));
-    expect(boxes.map((x) => x.t)).toEqual(expect.arrayContaining(['Проверить снова', 'Вернуть 1.5.2', 'Обновить до 1.5.4']));
-    for (const x of boxes) {
-      expect(x.over, `${x.t}: текст шире кнопки`).toBeLessThanOrEqual(0);
-      expect(x.label, `${x.t}: подпись без btn-l`).toBe(true);
-    }
-    for (let i = 0; i < boxes.length; i++) for (let j = i + 1; j < boxes.length; j++) {
-      const a = boxes[i], c = boxes[j];
-      const cross = a.l < c.r - 0.5 && c.l < a.r - 0.5 && a.top < c.b - 0.5 && c.top < a.b - 0.5;
-      expect(cross, `${a.t} налезает на ${c.t}`).toBe(false);
-    }
-  });
-}
-
 test('сообщение о неудаче не пропадает после обновления окна', async ({ app }) => {
   await setup(app, () => ({ ...info(), running: false, exit: 1, job: { error: 'проверочная причина' }, log: 'строка\n' }));
   await app.page.locator('#nfq-up').click();

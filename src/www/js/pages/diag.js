@@ -55,6 +55,13 @@ function diagVerdictText(R) {
   }[v.code] || ['warn', 'Причину определить не удалось', ''];
 }
 
+// The site opens from the router, but not on a device — what is worth checking next. The diagnosis checks one name over
+// TLS 1.3 from the router itself: a service's video and pictures come from other names, a browser may go over QUIC,
+// a TV may speak only TLS 1.2, a device may use its own DNS
+function deviceNext(host, R) {
+  return h('div', { class: 'notice info diag-next' }, icon('info'), h('div', { class: 'grow' },
+    h('b', { text: 'Если на устройстве всё равно не открывается' }), deviceNextList(host, R)));
+}
 
 function deviceNextList(host, R) {
   const q = encodeURIComponent(host);
@@ -120,17 +127,22 @@ async function viewDiag(main, r, bare = false) {
   // «as old devices»: every request of the diagnosis over TLS 1.2, and «Подобрать стратегию» opens the pick the same way
   const tls12 = h('input', { type: 'checkbox', id: 'd-tls12', checked: r.q.get('tls12') === '1' });
   const tlsHref = (href, on) => on ? href + (href.includes('?') ? '&' : '?') + 'tls12=1' : href;
+  const z = getLook().variant === 'z';
   const verdictBox = h('div', { class: 'stack dg-vbox' });
   const rows = {};
   const zToggle = (row) => { const open = row.classList.toggle('open'); row.firstChild.setAttribute('aria-expanded', open); row.lastChild.hidden = !open; };
-  const stepsEl = h('div', { class: 'dsteps' }, DIAG_STEPS.map(([id, title]) => (rows[id] =
-    h('div', { class: 'dg-row' }, h('button', { type: 'button', class: 'dg-st', 'aria-expanded': 'false', onclick: () => zToggle(rows[id]) },
-      h('i', { class: 'zlamp skip' }), h('span', { class: 'nm', text: title }), h('span', { class: 'vl' }), h('span', { class: 'car', 'aria-hidden': 'true' })), h('p', { class: 'dg-more', hidden: true })))));
-  const panelEl = h('section', { class: 'panel dg-steps' }, h('div', { class: 'panel-h' }, h('h2', { text: 'Что проверено' }), h('span', { class: 'dg-tap', text: 'нажмите на шаг' })), stepsEl);
+  const stepsEl = h('div', { class: 'dsteps' }, DIAG_STEPS.map(([id, title]) => (rows[id] = z
+    ? h('div', { class: 'dg-row' }, h('button', { type: 'button', class: 'dg-st', 'aria-expanded': 'false', onclick: () => zToggle(rows[id]) },
+      h('i', { class: 'zlamp skip' }), h('span', { class: 'nm', text: title }), h('span', { class: 'vl' }), h('span', { class: 'car', 'aria-hidden': 'true' })), h('p', { class: 'dg-more', hidden: true }))
+    : h('div', { class: 'dstep' }, h('span', { class: 'lvl' }), h('b', { text: title }), h('span', { class: 'sm muted' })))));
+  const panelEl = z ? h('section', { class: 'panel dg-steps' }, h('div', { class: 'panel-h' }, h('h2', { text: 'Что проверено' }), h('span', { class: 'dg-tap', text: 'нажмите на шаг' })), stepsEl)
+    : panel('Что проверено', null, stepsEl);
   panelEl.hidden = true;
   const tilesEl = h('div', { class: 'dg-kpi', hidden: true });
   const sideEl = h('div', { class: 'dg-side' });
-  const intro = h('p', { class: 'sm muted', text: 'Семь шагов, 10–30 секунд. Ваш трафик и основной nfqws2 не затрагиваются.' });
+  const intro = h('p', { class: 'sm muted', text: z ? 'Семь шагов, 10–30 секунд. Ваш трафик и основной nfqws2 не затрагиваются.'
+    : 'Роутер по шагам выясняет, почему сайт не открывается: DNS, блокировка по имени или по адресу, заморозка — и поможет ли подбор стратегии. Занимает 10–30 секунд. Ваш трафик и основной nfqws2 не затрагиваются.' });
+  const ICON = { ok: () => levelIcon('ok'), bad: () => levelIcon('error'), warn: () => levelIcon('warning'), info: () => levelIcon('info'), run: () => h('span', { class: 'spin' }), skip: () => h('span', { class: 'lvl faint', text: '–' }) };
   let R = {}, stepNo = 0, done = false, prev = null, snap = {};
   const zTileEls = (list) => tilesEl.replaceChildren(...list.map(([lvl, label, value, sub], i) => {
     const was = prev?.tiles[i]?.[2];
@@ -140,13 +152,17 @@ async function viewDiag(main, r, bare = false) {
   const zTiles = () => zTileEls(diagTiles(R, done));
   const set = (id, state, text, short) => {
     snap[id] = [state, text, short || ''];
-    const [btnEl, more] = rows[id].children;
-    btnEl.firstChild.replaceWith(state === 'run' ? h('span', { class: 'spin' }) : h('i', { class: 'zlamp ' + state }));
-    btnEl.children[2].textContent = short || text;
-    btnEl.children[2].className = 'vl ' + state;
-    more.textContent = text;
-    rows[id].classList.toggle('skip', state === 'skip');
-    zTiles();
+    if (z) {
+      const [btnEl, more] = rows[id].children;
+      btnEl.firstChild.replaceWith(state === 'run' ? h('span', { class: 'spin' }) : h('i', { class: 'zlamp ' + state }));
+      btnEl.children[2].textContent = short || text;
+      btnEl.children[2].className = 'vl ' + state;
+      more.textContent = text;
+      rows[id].classList.toggle('skip', state === 'skip');
+      zTiles();
+      return;
+    }
+    rows[id].firstChild.replaceWith(ICON[state]()); rows[id].lastChild.textContent = text; rows[id].classList.toggle('skip', state === 'skip');
   };
   const zRun = (host, old) => verdictBox.replaceChildren(h('section', { class: 'dg-vd now' },
     h('div', { class: 'dg-vd-main' }, h('div', { class: 'dg-eye' }, h('span', { class: 'spin' }), h('span', { text: `Шаг ${Math.max(stepNo, 1)} из ${DIAG_STEPS.length}` + (old ? ', по TLS 1.2' : '') })),
@@ -158,7 +174,7 @@ async function viewDiag(main, r, bare = false) {
       h('div', { class: 'dg-title', text: title }), text ? h('p', { class: 'dg-desc', text }) : null), acts);
   const makeActs = (host, v, quicBlocked, old) => {
     const prof = v.profile;
-    return h('div', { class: 'dg-acts' },
+    return h('div', { class: z ? 'dg-acts' : 'notice-actions' },
       prof && v.code === 'broken_by_nfqws' ? btn(`Исключить из профиля #${prof}`, () => excludeDialog(host, prof), 'small primary') : null,
       prof && v.code === 'broken_by_nfqws' ? newTag('diag:exclude') : null,
       v.pick ? btn('Подобрать стратегию', () => go(tlsHref(pickHref(host), old)), 'small primary', 'tests', old ? { title: 'Подбор тоже по TLS 1.2 — как для старых устройств' } : {}) : null,
@@ -173,8 +189,8 @@ async function viewDiag(main, r, bare = false) {
     DIAG_STEPS.map(([, title], i) => h('div', { class: 'dg-row' }, h('div', { class: 'dg-st' }, h('i', { class: 'zlamp skip' }), h('span', { class: 'nm', text: title }), h('span', { class: 'vl', text: DIAG_LEARN[i] })))));
   const histEl = h('div', { class: 'dg-histbox' });
   const savedHref = (e) => { const u = diagHref(e.host); return tlsHref(u + (u.includes('?') ? '&' : '?') + 'saved=1', e.tls12); };
-  const zUrl = (hash) => { if (bare || !main.isConnected || location.hash === hash) return; history.replaceState(null, '', hash); S.shownHash = location.hash; };
-  if (!bare) input.addEventListener('input', () => { if (!input.value.trim()) zUrl('#/diag'); });
+  const zUrl = (hash) => { if (!z || bare || !main.isConnected || location.hash === hash) return; history.replaceState(null, '', hash); S.shownHash = location.hash; };
+  if (z && !bare) input.addEventListener('input', () => { if (!input.value.trim()) zUrl('#/diag'); });
   const zHist = (cur) => {
     const list = diagHistGet();
     firstEl.hidden = !!list.length || !panelEl.hidden;
@@ -209,12 +225,12 @@ async function viewDiag(main, r, bare = false) {
     R = { host };   // the name — for the verdict text («Страница … открывается»)
     stepNo = 0; done = false; snap = {};
     const old = tls12.checked;
-    prev = diagHistGet().find((e) => e.host === host && !!e.tls12 === old) || null;
-    zReset(); zHist(host);
+    prev = z ? diagHistGet().find((e) => e.host === host && !!e.tls12 === old) || null : null;
+    if (z) { zReset(); zHist(host); }
     DIAG_STEPS.forEach(([id]) => set(id, 'skip', 'ожидает'));
     panelEl.querySelector('.panel-h h2').textContent = old ? 'Что проверено — по TLS 1.2' : 'Что проверено';
     const step = async (id, data) => {
-      stepNo = DIAG_STEPS.findIndex(([s]) => s === id) + 1; zRun(host, old);
+      if (z) { stepNo = DIAG_STEPS.findIndex(([s]) => s === id) + 1; zRun(host, old); }
       set(id, 'run', 'проверяю…');
       const res = await api('diag', { step: id, host, tls12: old, ...data });
       if (my !== seq || !stepsEl.isConnected) throw new Error('cancelled');
@@ -315,18 +331,20 @@ async function viewDiag(main, r, bare = false) {
       const tiles = diagTiles(R, true);
       diagHistPut({ host, t: routerNow(), tls12: old, lvl, title, text, code: R.verdict.code, pick: !!R.verdict.pick, profile: R.verdict.profile || null,
         quicBlocked: !!R.quic?.blocked, tiles, steps: DIAG_STEPS.map(([id]) => snap[id]) });
-      if (stepsEl.isConnected) zUrl(savedHref({ host, tls12: old }));
-      zTileEls(tiles);
-      verdictBox.replaceChildren(zVerdict(lvl, title, text, acts, old));
-      if (next) zAdvice(host, R);
-      zOpenFirstBad();
-      zHist(host);
+      if (z && stepsEl.isConnected) zUrl(savedHref({ host, tls12: old }));
+      if (z) {
+        zTileEls(tiles);
+        verdictBox.replaceChildren(zVerdict(lvl, title, text, acts, old));
+        if (next) zAdvice(host, R);
+        zOpenFirstBad();
+        zHist(host);
+      } else verdictBox.replaceChildren(notice(lvl, title, text, acts), next ? deviceNext(host, R) : null);
       try { localStorage.setItem(KEY, JSON.stringify([host, ...recentGet().filter((x) => x !== host)].slice(0, 8))); } catch { /* нет хранилища */ }
     } catch (e) {
       if (e.message === 'cancelled' || my !== seq) return;
       done = true;
       DIAG_STEPS.forEach(([id]) => { if (rows[id].querySelector('.spin')) set(id, 'bad', 'не удалось проверить'); });
-      verdictBox.replaceChildren(zVerdict('bad', 'Диагноз не завершён', e.message, null, tls12.checked));
+      verdictBox.replaceChildren(z ? zVerdict('bad', 'Диагноз не завершён', e.message, null, tls12.checked) : notice('bad', 'Диагноз не завершён', e.message));
     }
   }
 
@@ -336,18 +354,22 @@ async function viewDiag(main, r, bare = false) {
     if (bare || (r.q.get('host') === v && (r.q.get('tls12') === '1') === tls12.checked)) run(v);
     else go(tlsHref(diagHref(v.replace(/^[a-z]+:\/\//i, '').replace(/[/?#].*$/, '')), tls12.checked));
   };
+  const recent = recentGet();
   main.append(
     bare ? null : h('div', { class: 'vh' }, h('h1', { text: 'Диагноз блокировки' })),
     panel(null, null,
-      h('form', { class: 'row', onsubmit: (e) => { e.preventDefault(); start(); } }, input, h('button', { class: 'btn primary', type: 'submit' }, 'Проверить')),
-      h('label', { class: 'chk' }, tls12, 'проверять как старые устройства (TLS 1.2), для смарт-ТВ и приставок', newTag('diag:tls12')),
+      h('form', { class: 'row', onsubmit: (e) => { e.preventDefault(); start(); } }, input, h('button', { class: 'btn primary', type: 'submit' }, 'Проверить', z ? null : icon('arrow'))),
+      z ? h('label', { class: 'chk' }, tls12, 'проверять как старые устройства (TLS 1.2), для смарт-ТВ и приставок', newTag('diag:tls12'))
+        : h('label', { class: 'chk' }, tls12, 'проверять как старые устройства (TLS 1.2)', newTag('diag:tls12'),
+          h('span', { class: 'sm muted', text: ' — для смарт-ТВ и приставок' })),
+      z || bare ? null : h('div', { class: 'recent' }, recent.map((x) => h('button', { class: 'chip', type: 'button', text: x, onclick: () => go(tlsHref(diagHref(x), tls12.checked)) }))),
       intro),
-    verdictBox, tilesEl, h('div', { class: 'dg-two' }, panelEl, sideEl), firstEl, bare ? null : histEl);
+    verdictBox, z ? tilesEl : null, z ? h('div', { class: 'dg-two' }, panelEl, sideEl) : panelEl, z ? firstEl : null, z && !bare ? histEl : null);
   const qh = r.q.get('host');
-  const saved = qh && r.q.get('saved') === '1' ? diagHistGet().find((e) => e.host === qh && !!e.tls12 === (r.q.get('tls12') === '1')) : null;
+  const saved = z && qh && r.q.get('saved') === '1' ? diagHistGet().find((e) => e.host === qh && !!e.tls12 === (r.q.get('tls12') === '1')) : null;
   if (saved) zSaved(saved);
   else if (qh) run(qh);
-  else zHist('');
+  else if (z) zHist('');
 }
 
 // ============ Карточка сайта: проверка, подбор и трассировка одного сайта (компоновка «Вокруг сайта») ============
@@ -358,7 +380,7 @@ async function viewSite(main, r) {
   const sub = ['diag', 'pick', 'trace', 'hist'].includes(r.sub) ? r.sub : 'check';
   const href = (s) => '#/site/' + encodeURIComponent(host) + (s === 'check' ? '' : '/' + s);
   main.append(
-    h('div', { class: 'vh' }, h('a', { class: 'btn ghost small', href: PAGES.mon[0] }, icon('back'), h('btn-l', {}, 'Сайты')), h('h1', { class: 'site-name', text: host })),
+    h('div', { class: 'vh' }, h('a', { class: 'btn ghost small', href: PAGES.mon[0] }, icon('back'), 'Сайты'), h('h1', { class: 'site-name', text: host })),
     h('nav', { class: 'subtabs', 'aria-label': 'Сайт' },
       [['check', 'Проверка'], ['diag', 'Диагноз'], ['pick', 'Подбор стратегии'], ['trace', 'Трассировка'], ['hist', 'История подборов']].map(([s, t]) => h('a', { href: href(s), class: s === sub ? 'on' : null, text: t }))));
   if (sub === 'hist') return viewPickHist(main, { q: new URLSearchParams({ host }) }, true);

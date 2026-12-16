@@ -10,7 +10,8 @@ async function viewFreeze(main) {
   const only = h('input', { type: 'checkbox' });
   const out = h('div', { class: 'stack' }, skel(1, 4));
   const startBtn = btn('Запустить пробу', start, 'primary', 'play');
-  main.append(
+  const z = getLook().variant === 'z';
+  if (z) main.append(
     h('div', { class: 'vh' }, h('h1', { text: 'Обрыв на 16 КБ' })),
     h('section', { class: 'zy-box' }, h('div', { class: 'zf-form' },
       h('p', { text: 'Многие провайдеры пропускают начало соединения с зарубежными хостингами (Hetzner, OVH, Linode и др.) и замораживают его после 16–20 КБ: сайт начинает открываться и зависает. Обычные стратегии тут не помогают. Помогает фейк с именем сайта, который провайдер не трогает, — и подходящее имя обычно одно для всей сети хостинга, а не для отдельного сайта.' }),
@@ -18,6 +19,17 @@ async function viewFreeze(main) {
       h('div', { class: 'zf-row' }, h('div', { class: 'row zf-in' }, sites, newTag('frz:ip')), h('label', { class: 'chk' }, only, 'Только свои — без опорных адресов', newTag('frz:only'))),
       h('div', { class: 'zf-hint', text: 'Адрес — IPv4, можно с портом (по умолчанию 443): например, свой VPS. Проба покажет, соединяется ли он вообще и замирает ли на объёме.' }),
       h('div', { class: 'zf-foot' }, startBtn, h('span', { text: 'Занимает 2–10 минут. Работает отдельный nfqws2 на проверочных соединениях роутера — ваш трафик не затрагивается.' })))),
+    out);
+  else main.append(
+    h('div', { class: 'vh' }, h('h1', { text: 'Обрыв на 16 КБ' })),
+    panel(null, null,
+      h('p', { text: 'Многие провайдеры пропускают начало соединения с зарубежными хостингами (Hetzner, OVH, Linode и др.) и замораживают его после 16–20 КБ: сайт начинает открываться и зависает. Обычные стратегии тут не помогают. Помогает фейк с именем сайта, который провайдер не трогает, — и подходящее имя обычно одно для всей сети хостинга, а не для отдельного сайта.' }),
+      h('p', { class: 'sm muted', text: 'Проба по очереди открывает опорные адреса в крупных сетях без обхода, а где есть обрыв — подбирает имя для фейка. Найденное ставится одним профилем на все адреса сети (список по ASN обновляется сам раз в сутки).' }),
+      h('div', { class: 'frow' }, h('span', { class: 'lbl', text: 'Свои сайты и адреса' }),
+        h('div', { class: 'stack items' }, h('div', { class: 'row' }, sites, newTag('frz:ip')),
+          h('span', { class: 'sm muted', text: 'Адрес — IPv4, можно с портом (по умолчанию 443): например, свой VPS. Проба покажет, соединяется ли он вообще и замирает ли на объёме.' }),
+          h('label', { class: 'chk' }, only, 'Только свои — без опорных адресов', newTag('frz:only')))),
+      h('div', { class: 'row' }, startBtn, h('span', { class: 'sm muted grow note-wide', text: 'Занимает 2–10 минут. Работает отдельный nfqws2 на проверочных соединениях роутера — ваш трафик не затрагивается.' }))),
     out);
 
   async function start() {
@@ -33,6 +45,17 @@ async function viewFreeze(main) {
       draw(s);
       return ['running', 'starting'].includes(s.state);
     }, 2000);
+  }
+
+  function verdict(n) {
+    if (n.baseline?.ok) return [levelIcon('ok'), h('span', { text: 'обрыва нет' })];
+    if (n.no_tcp) return [levelIcon('error'), h('span', {}, 'нет соединения с адресом', h('div', { class: 'sm muted', text: 'Закрыт по IP или не отвечает на этом порту — стратегия nfqws2 тут не поможет, нужен туннель.' }))];
+    if (!n.freeze) return [levelIcon('info'), h('span', { class: 'muted', text: 'не проверить: ' + (n.baseline?.reason || 'нет ответа') })];
+    const what = n.stall ? 'замирает ещё до ответа' : 'обрыв есть';
+    // the probe goes WITHOUT bypass; «Диагноз» checks through nfqws2 — both can be true at once, say it
+    const stallNote = n.stall ? h('div', { class: 'sm muted', text: 'Без обхода соединение с этим адресом открывается, но сервер не отвечает вовсе — провайдер глушит ещё раньше 16 КБ. Проба идёт мимо nfqws2, а «Диагноз» проверяет через ваш конфиг: если там сайт открывается, ваш профиль с этим уже справляется.' }) : null;
+    if (n.found) return [levelIcon(inConfWorks(n) ? 'ok' : 'warning'), h('span', {}, what + ' · снимает имя ', h('b', { class: 'mono', text: n.found.name }), h('div', { class: 'sm muted', text: n.found.via ? `найдено на ${n.found.via} — та же сеть` : n.found.strategy + (n.found.ms ? `, ${n.found.ms} мс` : '') }), inConfNote(n), stallNote)];
+    return [levelIcon('error'), h('span', {}, n.tried?.length ? `${what} · не снялся (проверено ${plural(n.tried.length, 'вариант', 'варианта', 'вариантов')})` : what, stallNote)];
   }
 
   // Найденная стратегия уже в конфиге: сервер сверяет при каждом чтении итога (конфиг мог поменяться после пробы)
@@ -51,7 +74,38 @@ async function viewFreeze(main) {
   function draw(s) {
     const running = ['running', 'starting'].includes(s.state);
     startBtn.disabled = running;
-    zDraw(s, running);
+    if (z) { zDraw(s, running); return; }
+    // brought up to date in place (morph): rows fill in while the probe runs, nothing blinks
+    if (s.state === 'idle') { morphKids(out, [keyed(panel(null, null, h('p', { class: 'muted', text: 'Проба ещё не запускалась.' })), 'idle')]); return; }
+    if (s.state === 'error') { morphKids(out, [keyed(notice('bad', 'Проба не удалась', s.error || ''), 'error')]); return; }
+    const nets = s.nets || [];
+    // итог — по сетям (AS), а не по адресам: у одной сети бывает несколько опорных адресов
+    const byAs = (list) => [...new Map(list.map((n) => [n.asn || n.host, n])).values()];
+    const frozen = byAs(nets.filter((n) => n.freeze));
+    const found = frozen.filter((n) => byAs(nets).length && nets.some((x) => (x.asn || x.host) === (n.asn || n.host) && x.found));
+    const total = byAs(nets).length;
+    const working = found.filter((n) => nets.some((x) => (x.asn || x.host) === (n.asn || n.host) && inConfWorks(x))).length;
+    const foundText = !found.length ? 'Ни одно имя обрыв не сняло.'
+      : `Для ${found.length} из них имя нашлось` + (working === found.length ? ', и эта стратегия уже работает в вашем конфиге — применять ничего не нужно.'
+        : ' — его можно применить для всей сети.' + (working ? ` В ${plural(working, 'сети', 'сетях', 'сетях')} эта стратегия уже работает в вашем конфиге.` : ''));
+    morphKids(out, [
+      keyed(running ? h('section', { class: 'panel' }, h('div', { class: 'row' }, h('span', { class: 'spin' }), h('b', { text: s.phase === 'names' ? 'Подбираю имена для сетей с обрывом' : 'Проверяю сети без обхода' }), h('span', { class: 'grow' }),
+        h('span', { class: 'sm muted num', text: s.total ? `${s.done} из ${s.total}` : 'запуск…' }), btn('Остановить', () => api('test_stop'), 'small danger', 'stop')),
+        s.current ? h('p', { class: 'sm muted', text: 'Сейчас: ' + s.current }) : null) : null, 'run'),
+      keyed(!running && nets.length ? (frozen.length
+        ? notice(found.length === frozen.length ? 'ok' : 'warn', `Обрыв есть в ${plural(frozen.length, 'сети', 'сетях', 'сетях')} из ${total}`,
+          foundText
+          + (found.length < frozen.length ? ' Где не снялось: опорные адреса самой компании-хостинга провайдер иногда режет строже, чем сайты её клиентов, — впишите в «Свои сайты» сайт, который живёт в этой сети и не открывается у вас, или запустите на нём подбор с уточнением.' : ''))
+        : notice('ok', 'Обрыва на 16 КБ не видно', 'Ни одна из проверенных сетей не замораживает соединение — значит, у вашего провайдера сейчас этого ограничения нет (или оно касается других сетей).')) : null, 'verdict'),
+      keyed(!running && s.state === 'time' ? notice('warn', 'Проба остановлена по времени', 'На подбор имён отведено 10 минут; ниже — что успели проверить.') : null, 'time'),
+      keyed(nets.length ? panel('Сети', h('span', { class: 'sm muted', text: s.finished ? fmtDate(s.finished) : '' }), h('div', { class: 'frz' },
+        nets.map((n) => h('div', { class: 'frz-row', 'data-key': n.host + ':' + (n.pad?.port ?? 443) },
+          h('div', {}, h('div', { text: n.label }), h('div', { class: 'sm muted mono', text: n.host })),
+          h('div', { class: 'mono sm', text: n.asn ? 'AS' + n.asn : '—' }),
+          h('div', { class: 'row', style: 'gap:6px;flex-wrap:nowrap;align-items:flex-start' }, ...verdict(n)),
+          // кнопки — один раз на сеть: у адреса, где имя нашлось
+          // own address on another port: «apply for the network» makes a TLS-on-443 profile — it would not cover it
+          h('div', { class: 'row frz-act' }, netActs(n)))))) : null, 'nets')]);
   }
 
   function netActs(n) {

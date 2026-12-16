@@ -18,7 +18,6 @@ const ZP_ROLES = [['cut', 'где резать', 'pos, seqovl, midhost'], ['fake
 function argPieces(tok) {
   if (isNewArg(tok)) return [[tok, 'tk-new']];
   if (tok[0] === '#') return [[tok, 'tk-comment']];
-  if (tok[0] === '$') return [[tok, 'tk-var']];
   if (!tok.startsWith('--')) return [[tok, 'tk-bad']];
   const eq = tok.indexOf('=');
   if (eq < 0) return [[tok, 'tk-opt']];
@@ -98,15 +97,7 @@ function paintConf(frag, text, issues, find) {
       const cm = line.match(/^(\s*)(#.*)$/);
       const vm = line.match(/^([A-Z_][A-Z0-9_]*)(=)(.*)$/);
       if (cm) { frag.append(cm[1]); pushFind(frag, cm[2], 'tk-comment', find); }
-      else if (vm) {
-        pushFind(frag, vm[1], 'tk-var', find); pushFind(frag, '=', 'tk-p', find);
-        const v = vm[3]; const lq = v[0] === '"' ? '"' : ''; const rq = v.length > lq.length && v.endsWith('"') ? '"' : '';
-        const core = v.slice(lq.length, v.length - rq.length);
-        if (lq) pushFind(frag, lq, 'tk-str', find);
-        if (core && /^\s*(--|\$)/.test(core)) appendArgs(frag, core, null, find);
-        else if (core) pushFind(frag, core, 'tk-val', find);
-        if (rq) pushFind(frag, rq, 'tk-str', find);
-      }
+      else if (vm) { pushFind(frag, vm[1], 'tk-var', find); pushFind(frag, '=', 'tk-p', find); appendArgs(frag, vm[3], null, find); }
       else appendArgs(frag, line, null, find);
     });
   };
@@ -312,7 +303,7 @@ function createSuggest() {
     if (m) return { typed: m[2], items: blobs.filter((b) => b.startsWith(m[2])).map((b) => ({ ins: m[1] + b, name: b, doc: b, desc: 'блоб' })) };
     return null;
   }
-  const inPop = () => matchMedia('(min-width: 640px)').matches;
+  const inPop = () => getLook().variant === 'z' && matchMedia('(min-width: 640px)').matches;
   function insert(ta, ctx, text) {
     act = 0;
     ta.setRangeText(text, ctx.s, ctx.pos, 'end');
@@ -346,7 +337,7 @@ function createSuggest() {
       if (!current || current.ctx.s !== ctx.s || current.ctx.word !== ctx.word) act = 0;
       if (act >= items.length) act = 0;
       current = items.length ? { ctx, items: pop ? items : items.slice(0, 12), typed: c.typed, pop } : null;
-      box.replaceChildren(current && !pop ? [h('span', { class: 'muted', text: 'Подсказки:' }), current.items.map((it) => h('button', { type: 'button', text: it.name, title: it.ins, onmousedown: (e) => { e.preventDefault(); insert(ta, ctx, it.ins); } })), h('kbd', { text: 'Tab' })] : []);
+      box.replaceChildren(current && !pop ? [h('span', { class: 'muted', text: 'Подсказки:' }), current.items.map((it) => h('button', { type: 'button', text: getLook().variant === 'z' ? it.name : it.ins.replace(/^.*[=:,](?=[^=:,]*=?$)/, '') || it.ins, title: it.ins, onmousedown: (e) => { e.preventDefault(); insert(ta, ctx, it.ins); } })), h('kbd', { text: 'Tab' })] : []);
       if (current?.pop && document.activeElement === ta) drawPop();
       else self.hide();
     },
@@ -490,10 +481,9 @@ function hiddenNotesDialog() {
   const list = h('div', { class: 'stack', style: 'gap:0' });
   const draw = () => {
     const hid = Object.entries(S.state.lint?.hidden || {});
-    const part = (msg) => { const m = /^([^:]{1,40}):\s+(.+)$/s.exec(msg); return m ? [h('b', { text: m[1] }), h('span', { text: m[2] })] : [h('span', { text: msg })]; };
-    list.replaceChildren(hid.length ? hid.map(([key, msg]) => h('div', { class: 'row hid-row' }, h('div', { class: 'grow hid-t' }, ...part(msg)),
+    list.replaceChildren(hid.length ? hid.map(([key, msg]) => h('div', { class: 'row hid-row' }, h('span', { class: 'grow', text: msg }),
       btn('Показать снова', async () => { if (await lintHide({ key, msg }, false)) draw(); }, 'small'))): h('p', { class: 'muted', text: 'Скрытых замечаний нет.' }));
   };
   draw();
-  modal('Скрытые замечания', h('div', { class: 'modal-b' }, h('p', { class: 'sm muted', style: 'margin-top:0', text: 'Ошибки не скрываются. Если в конфиге изменится то, о чём говорит замечание, и его текст станет другим, оно снова появится.' }), list));
+  modal('Скрытые замечания', h('div', {}, h('p', { class: 'sm muted', style: 'margin-top:0', text: 'Ошибки не скрываются. Если в конфиге изменится то, о чём говорит замечание, и его текст станет другим, оно снова появится.' }), list));
 }

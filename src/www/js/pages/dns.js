@@ -12,14 +12,13 @@ const DNS_SITE_TEXT = { ok: ['верно', 'ok'], fake: ['заглушка', 'ba
 // all servers with the router's and the provider's own DNS first; sites — only those with a problem, the rest folded
 async function viewDns(main) {
   const startBtn = btn('Проверить', start, 'primary');
+  const when = h('span');
   const out = h('div', { class: 'stack' }, skel(1, 4));
   // own servers: checked with the public ones and kept on the router for the next checks
   const ownIn = h('input', { class: 'input mono grow', placeholder: '1.2.3.4, dns.example.com, https://dns.example.com/dns-query', autocapitalize: 'off', spellcheck: 'false', 'aria-label': 'Свои DNS-серверы' });
   const onlyIn = h('input', { type: 'checkbox' });
-  let touched = false;
-  ownIn.addEventListener('input', () => { touched = true; });
-  onlyIn.addEventListener('change', () => { touched = true; });
-  main.append(
+  const z = getLook().variant === 'z';
+  if (z) main.append(
     h('div', { class: 'vh' }, h('h1', { text: 'DNS-серверы' })),
     h('section', { class: 'zy-box' }, h('div', { class: 'zf-form' },
       h('p', { text: 'Какие DNS-серверы отвечают с этого роутера, не перехватывает ли провайдер обычный DNS и не подменяет ли адреса закрытых сайтов.' }),
@@ -27,6 +26,17 @@ async function viewDns(main) {
       h('div', { class: 'zf-hint', text: 'Свои серверы необязательны, через запятую, до пяти. Адрес — проверяется обычный DNS (порт 53), имя — DoT, ссылка https://… — DoH. Проверяются вместе с публичными и стоят в таблице первыми; список запоминается.' }),
       h('div', { class: 'zf-foot' }, startBtn, btn('Подобрать стратегию для DNS', () => go(dnsPickHref(pickDefault())), '', 'play'), newTag('dns:pick'),
         h('span', { text: 'Настройки DNS роутера страница меняет только кнопкой «Поставить в роутер» — с проверкой и откатом.' })))),
+    out);
+  else main.append(
+    h('div', { class: 'vh' }, h('h1', { text: 'DNS-серверы' })),
+    h('p', { class: 'muted dns-lead' }, 'Какие DNS-серверы отвечают с этого роутера, не перехватывает ли провайдер обычный DNS и не подменяет ли адреса закрытых сайтов. ', when),
+    // the fields and the start button in one block, top to bottom — as on «Обрыв на 16 КБ»
+    panel(null, null,
+      h('div', { class: 'frow dns-own' }, h('span', { class: 'lbl', text: 'Свои серверы' }),
+        h('div', { class: 'stack items' }, h('div', { class: 'row' }, ownIn, newTag('dns:own')),
+          h('span', { class: 'sm muted', text: 'Необязательно, через запятую, до пяти. Адрес — проверяется обычный DNS (порт 53), имя — DoT, ссылка https://… — DoH. Проверяются вместе с публичными и стоят в таблице первыми; список запоминается.' }),
+          h('label', { class: 'chk' }, onlyIn, 'Только свои — без публичных серверов', newTag('dns:only')))),
+      h('div', { class: 'row' }, startBtn, btn('Подобрать стратегию для DNS', () => go(dnsPickHref(pickDefault())), '', 'play'), newTag('dns:pick'), h('span', { class: 'sm muted grow note-wide', text: 'Настройки DNS роутера страница меняет только кнопкой «Поставить в роутер» — с проверкой и откатом.' }))),
     out);
   let q = {}, x = {}, sort = { key: 'best', dir: 1 }, all = false, info = null;
   const busy = () => !!(q.running || x.running);
@@ -176,6 +186,13 @@ async function viewDns(main) {
   const byHost = (rows) => { const seen = new Set(); return rows.filter((r) => !seen.has(r.host) && seen.add(r.host)); };
   const dnsPickHref = (rows) => PAGES.pick[0] + '?dns=' + encodeURIComponent(rows.map((r) => r.host + (r.ip ? '@' + r.ip : '')).join(','));
   const andList = (rows) => rows.flatMap((r, i) => [i ? (i === rows.length - 1 ? ' и ' : ', ') : '', h('b', { text: r.name })]);
+  function closedPanel(rows) {
+    return h('section', { class: 'panel dns-adv bad' }, h('div', { class: 'panel-h' }, h('h2', { text: 'Защищённый DNS закрыт провайдером' })),
+      h('p', {}, 'DoT и DoH не проходят ни к одному из проверенных серверов. Провайдер режет их так же, как сайты, и nfqws2 может это обойти: подбор проверит стратегии на самых быстрых серверах, ', ...andList(rows), ', по DoH и по DoT.'),
+      h('div', { class: 'row' }, btn('Подобрать стратегию для DNS', () => go(dnsPickHref(rows)), 'primary', 'play'), newTag('dns:pick')),
+      h('p', { class: 'sm muted', text: info?.kind ? 'Найденную стратегию можно будет применить отдельным профилем только для этих серверов. Потом проверьте DNS снова и поставьте сервер в роутер кнопкой у него.'
+        : 'Найденную стратегию можно будет применить отдельным профилем только для этих серверов. Потом поставьте один из них в роутере: OpenWrt — Сеть → DHCP и DNS; Keenetic — Интернет → DNS.' }));
+  }
   const WHY = {
     podkop: 'Поставить сервер отсюда нельзя: DNS роутера ведёт podkop, и менять его в обход podkop нельзя. Сервер задаётся в настройках podkop.',
     adguard: 'Поставить сервер отсюда нельзя: DNS роутера ведёт AdGuard Home. Сервер задаётся в его настройках.',
@@ -193,6 +210,9 @@ async function viewDns(main) {
       : 'Поставить сервер отсюда можно на Keenetic и на OpenWrt; на этом роутере — вручную, в его настройках DNS.');
     modal(`Поставить ${r.name} в роутер`, h('div', { class: 'stack modal-b' }, h('p', { text })), null);
   }
+  const tilesOf = (best) => h('div', { class: 'dnsx-best' }, best.map((r, i) => h('div', { class: 'dnsx-tile' + (i ? '' : ' first') },
+    h('b', { text: r.name }), h('span', { class: 'big num', text: bestMs(r) + ' мс' }), h('span', { class: 'sm muted', text: `${bestHow(r)} · ${r.ip || 'по имени'}` }),
+    r.ip ? btn('Поставить в роутер', () => (canSet(r) ? setDialog(r) : whyDialog(r)), 'small' + (i ? '' : ' primary')) : null, r.ip && !i ? newTag('dns:set') : null)));
   const canSet = (r) => !!r.ip && !r.mine && (info?.kind === 'keenetic' ? !!(r.dot_name || r.doh_url) : info?.kind === 'openwrt' ? !!r.doh_url : false);
   const rowOf = (c) => (x.servers || []).find((s) => (c.ip && s.ip === c.ip) || (c.host && (s.dot_name === c.host || s.host === c.host || (s.doh_url || '').startsWith('https://' + c.host + '/'))));
   function closedEntries(r) {
@@ -258,6 +278,72 @@ async function viewDns(main) {
       h('a', { href: dnsPickHref(rows), text: 'подберите стратегию для DNS' }), '.');
   }
 
+  function advice() {
+    const sites = q.sites || [];
+    const fake = sites.filter((v) => v.router.st === 'fake');
+    const silent = sites.filter((v) => v.router.st === 'none');
+    const best = (x.servers || []).filter(clean).sort((a, b) => bestMs(a) - bestMs(b)).slice(0, 3);
+    const quick = bestOf({ servers: q.servers || [] });
+    const sec = secRows();
+    const allClosed = sec.length > 0 && sec.every(secClosed);
+    const pickRows = byHost([...sec].sort((a, b) => (udpMs(a) ?? 1e9) - (udpMs(b) ?? 1e9))).slice(0, 3);
+    const secLine = () => allClosed ? h('p', { class: 'sm' }, 'DoT и DoH провайдер закрыл. Если понадобятся, ', h('a', { href: dnsPickHref(pickRows), text: 'подберите стратегию для DNS' }), '.') : routerClosedLine();
+    if (!sites.length) return null;
+    if (!fake.length && silent.length) {
+      return notice('warn', 'DNS роутера отвечает не на все сайты', `На ${silent.map((v) => v.host).join(', ')} он не вернул адреса. Если эти сайты нужны — проверьте их в «Диагнозе блокировки»: бывает, что DNS провайдера молчит вместо заглушки.`);
+    }
+    if (!fake.length) {
+      return h('section', { class: 'panel dns-adv ok' }, h('div', { class: 'panel-h' }, h('h2', { text: 'Менять ничего не нужно' })),
+        h('p', {}, 'Роутер получает настоящие адреса.',
+          (q.servers || []).some((v) => v.udp?.st === 'intercepted') ? ' Обычный DNS к чужим серверам перехвачен, но роутер уже спрашивает по защищённому каналу.' : '',
+          best.length ? ' Если когда-нибудь понадобится сменить DNS, быстрее всех у вас эти:' : ''),
+        best.length ? tilesOf(best) : null,
+        secLine());
+    }
+    const how = WHY[info?.why] ? h('p', { class: 'sm muted', text: WHY[info.why] })
+      : info?.kind ? h('p', { class: 'sm muted' }, 'Как поставить вручную: OpenWrt — Сеть → DHCP и DNS; Keenetic — Интернет → DNS. Подробно — ',
+        h('a', { href: wikiDns(), target: '_blank', rel: 'noopener', text: 'в справке, раздел «DNS»' }), '.')
+      : h('p', { class: 'sm muted' }, 'Как поставить: OpenWrt — Сеть → DHCP и DNS; Keenetic — Интернет → DNS. Подробно — ',
+        h('a', { href: wikiDns(), target: '_blank', rel: 'noopener', text: 'в справке, раздел «DNS»' }), '. Интерфейс DNS роутера не меняет.');
+    if (!best.length && !quick) {
+      return allClosed && pickRows.length ? closedPanel(pickRows) : notice('warn', 'Защищённый DNS не проходит', 'Провайдер закрыл и DoT, и DoH к проверенным серверам — сменить DNS на роутере не получится.');
+    }
+    return h('section', { class: 'panel dns-adv bad' }, h('div', { class: 'panel-h' }, h('h2', { text: 'Что делать' })),
+      h('p', { text: 'DNS роутера на часть сайтов отдаёт заглушку — никакая стратегия nfqws2 это не исправит. Поставьте в роутере защищённый DNS: быстрее всех у вас отвечают эти, без перехвата и подмены.' }),
+      best.length ? tilesOf(best)
+        : h('p', {}, 'Быстрее всех ответил ', h('b', { text: `${quick.x.name} по ${quick.p}` }), ` (${quick.ms} мс).`),
+      secLine(),
+      how);
+  }
+
+  // Sites: only those with a problem in view; the rest folded
+  function sitesBlock() {
+    const sites = q.sites || [];
+    if (!sites.length) return null;
+    const hasIsp = sites.some((v) => v.isp);
+    const word = (r) => r ? (DNS_SITE_TEXT[r.st] || ['?'])[0] : null;
+    // a problem is a stub or no answer; «другой адрес» is normal for big sites and podkop (each DNS gets its own address)
+    const bad = sites.filter((v) => ['fake', 'none'].includes(v.router.st));
+    const line = (v) => {
+      const st = v.router.st;
+      const [t, cls] = st === 'fake' ? ['подменён', 'bad'] : DNS_SITE_TEXT[st] || ['?', ''];
+      const ips = (v.router.ips || []).join(', ');
+      return h('div', { class: 'dns-site' }, h('span', { class: 'mono', text: v.host }), chip(t, cls),
+        ['fake', 'none'].includes(st) ? h('div', { class: 'sm muted', text: [`DNS роутера: ${ips || word(v.router)}`, hasIsp && v.isp ? `провайдер: ${word(v.isp)}` : null,
+          v.ref.length ? `настоящий: ${v.ref.join(', ')}` : 'защищённый DNS не ответил'].filter(Boolean).join(' · ') }) : null);
+    };
+    const ok = sites.filter((v) => !bad.includes(v));
+    const podkopNote = sites.some((v) => v.router.st === 'podkop') ? h('p', { class: 'sm muted', text: 'podkop — адреса 198.18.x выдаёт podkop: такие сайты идут через него, так и задумано.' }) : null;
+    if (!bad.length) {
+      return h('details', { class: 'panel dns-more-panel' }, h('summary', { text: `Сайты через DNS роутера — ${sites.length} проверено, подмены нет` }),
+        h('div', { class: 'dns-sites' }, sites.map(line)), podkopNote);
+    }
+    return panel(bad.some((v) => v.router.st === 'fake') ? 'Подменённые сайты' : 'Сайты с проблемами', h('span', { class: 'sm muted', text: `${bad.length} из ${sites.length} проверенных` }),
+      h('div', { class: 'dns-sites' }, bad.map(line)),
+      ok.length ? h('details', { class: 'dns-more' }, h('summary', { text: `Остальные ${plural(ok.length, 'сайт', 'сайта', 'сайтов')} — без подмены` }), h('div', { class: 'dns-sites' }, ok.map(line))) : null,
+      podkopNote);
+  }
+
   // while the check runs: where it is, in the head of the «Серверы» block, with its own «Остановить»
   function progText() {
     const text = q.running ? (q.step === 'sites' ? 'Свои DNS проверены, сверяю адреса сайтов…' : 'Спрашиваю свои DNS…')
@@ -266,6 +352,11 @@ async function viewDns(main) {
       : `Обычный DNS: ${x.done || 0} из ${x.total || 55}`;
     const pct = q.running ? 10 + 15 * ((q.servers || []).length / 7) : x.step === 'tls' ? 85 : 25 + 55 * ((x.done || 0) / (x.total || 55));
     return [text, pct];
+  }
+  function progress() {
+    const [text, pct] = progText();
+    return { head: [h('span', { class: 'sm muted dnsx-step' }, h('span', { class: 'spin xs' }), text), h('span', { class: 'grow' }), btn('Остановить', () => guarded(() => api('dnsx_stop')), 'small')],
+      bar: h('div', { class: 'dnsx-prog', 'data-key': 'bar' }, h('i', { style: `width:${Math.round(pct)}%` })) };
   }
   // Plain DNS to other servers intercepted: the red in the table is about port 53, not about the servers — said once
   // above the table, so «Cloudflare — 2 из 5» does not read as Cloudflare faking addresses
@@ -278,10 +369,34 @@ async function viewDns(main) {
       secure ? `: по DoH и DoT ${secure === ic.length ? 'они' : secure + ' из них'} отвечают сами, без перехвата. Если ставить такой сервер в роутер — то по DoH или DoT, не обычным DNS.` : '.');
   }
 
+  // the advice needs the whole result: until then its place is held
+  const adviceWait = () => h('section', { class: 'panel dns-adv wait' }, h('div', { class: 'panel-h' }, h('h2', { class: 'muted', text: 'Совет' })),
+    h('p', { class: 'muted', text: 'Появится, когда проверка закончится: что делать, если DNS роутера подменяет адреса, и какие серверы у вас самые быстрые.' }));
+
   function draw() {
     startBtn.disabled = busy();
     startBtn.querySelector('btn-l').textContent = busy() ? 'Проверяю…' : q.started ? 'Проверить снова' : 'Проверить';
-    zDraw();
+    const fin = Math.max(q.finished || 0, x.finished || 0);
+    when.textContent = !busy() && fin ? `Проверено ${fmtDate(fin)}, заняло ${Math.max(1, fin - (q.started || fin))} с. ` : '';
+    if (z) { zDraw(); return; }
+    // blocks are brought up to date in place (morph): numbers land in their cells, nothing blinks or jumps
+    if (!q.started) {
+      morphKids(out, [panel(null, null, h('p', { text: 'Проверка спрашивает DNS роутера, DNS провайдера и около 50 публичных серверов (Cloudflare, Google, Quad9, AdGuard, Яндекс, Comss.one, XboxDNS и другие) тремя способами: обычный DNS на порт 53, DoT и DoH. Смотрит, кто на самом деле отвечает на порт 53, и сверяет, не подменяет ли DNS роутера адреса закрытых сайтов.' }),
+        h('p', { class: 'sm muted' }, 'Занимает 1–2 минуты, идёт в фоне. Нажмите «Проверить». ', newTag('dns:full')))]);
+      return;
+    }
+    const died = q.died || x.died;
+    const run = busy() ? progress() : null;
+    const count = (x.servers || []).filter((r) => !r.mine).length;
+    // every block has a key: one that comes or goes (a notice, the sites) does not shift the others onto each other
+    const key = keyed;
+    morphKids(out, [
+      key(died ? notice('warn', 'Проверка прервалась', 'Запустите ещё раз.') : null, 'died'),
+      key(!run && x.stopped ? notice('info', 'Проверка остановлена', 'Публичные серверы проверены не все.') : null, 'stopped'),
+      key(setNotice(), 'set'), tiles(q), key(run ? adviceWait() : advice(), 'advice'),
+      key(panel('Серверы', run ? run.head : h('span', { class: 'sm muted', text: count ? `свои и ${count} публичных` : 'свои' }), run?.bar,
+        interceptNote(), ...table(), legend()), 'servers'),
+      key(q.running ? null : sitesBlock(), 'sites')]);
   }
   const legend = () => h('div', { class: 'dnsx-legend sm muted', 'data-key': 'legend' }, h('span', {}, h('b', { class: 'bad-t', text: 'TLS DROP' }), ' — соединился, TLS оборван (режут по имени)'),
     h('span', {}, h('b', { class: 'bad-t', text: 'SYN DROP' }), ' — адрес закрыт'), h('span', {}, h('b', { class: 'bad-t', text: 'TIMEOUT' }), ' — нет ответа'),
@@ -427,10 +542,8 @@ async function viewDns(main) {
   q = a0; x = b0;
   info = await api('dns_set_info').catch((e) => ({ error: e.message }));
   if (info?.job?.state === 'working') watchSet();
-  if (!touched) {
-    ownIn.value = (a0.own_servers || []).join(', ');
-    onlyIn.checked = !!a0.own_only;
-  }
+  ownIn.value = (a0.own_servers || []).join(', ');
+  onlyIn.checked = !!a0.own_only;
   draw();
   if (busy()) poll();
 }

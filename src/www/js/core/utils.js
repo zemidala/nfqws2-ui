@@ -132,6 +132,8 @@ function copyBtn(get, label = 'Копировать', cls = 'small ghost') {
 const preText = (pre) => (pre.classList.contains('logv') ? [...pre.children].filter((x) => !x.classList.contains('muted')).map((x) => x.textContent).join('\n') : pre.textContent);
 // <pre> with the copy icon in its top-right corner (code blocks, command output)
 const copyBox = (pre) => h('div', { class: 'copybox', 'data-whole': '1' }, pre, copyBtn(() => preText(pre), '', 'small'));   // the button reads its own pre
+// command with the copy icon right after it
+const copyCode = (text, cls = 'mono') => h('span', { class: 'codewrap' }, h('code', { class: cls, text }), copyBtn(() => text, ''));
 const chip = (text, cls = '') => h('span', { class: 'chip ' + cls, text });
 // Подбор идёт с роутера, а у него временные метки TCP есть; Windows по умолчанию их не шлёт
 const WIN_TS_CMD = 'netsh interface tcp set global timestamps=enabled';
@@ -159,11 +161,6 @@ const zCheckVerdict = (lvl, eye, title, desc, acts, ...extra) => h('section', { 
   h('div', { class: 'dg-vd-main' }, h('div', { class: 'dg-eye' }, lvl === 'now' ? h('span', { class: 'spin' }) : h('i', { class: 'zlamp ' + lvl }), h('span', { text: eye })),
     h('div', { class: 'dg-title', text: title }), desc ? h('p', { class: 'dg-desc', text: desc }) : null, ...extra),
   acts && acts.length ? h('div', { class: 'dg-acts' }, acts.map((b) => { b.classList.add('small'); return b; })) : null);
-const zsCard = (title, sub, ...body) => h('section', { class: 'zy-box' }, h('div', { class: 'zy-h' }, h('h2', { text: title }), sub ? (typeof sub === 'string' ? h('span', { text: sub }) : sub) : null), ...body);
-const zsLine = (top, label, ...body) => h('div', { class: 'cf-line' + (top ? ' cf-top' : '') }, h('span', { class: 'cf-lbl au', text: label }), h('div', { class: 'au-set grow' }, ...body));
-const zsSw = (on, label, onclick) => h('button', { class: 'sw', type: 'button', role: 'switch', 'aria-checked': String(!!on), 'aria-label': label, onclick });
-const zsPage = (title, ...body) => h('div', { class: 'st-page' }, h('div', { class: 'vh' }, h('h1', { text: title })), ...body);
-const phLamp = (k, tip) =>h('span', { class: 'ph-lamp', title: tip }, h('i', { class: 'zlamp ' + k }));
 const zCheckTiles = (list) => h('div', { class: 'dg-kpi' }, list.map(([lvl, label, value, sub, mono]) => h('div', { class: 'dg-k ' + (lvl === 'run' ? 'skip' : lvl) },
   h('small', { text: label }), h('b', { class: mono ? 'mono' : null }, lvl === 'run' ? h('span', { class: 'spin' }) : null, value), sub ? h('span', { text: sub }) : null)));
 const panel = (title, extra, ...body) => h('section', { class: 'panel' },

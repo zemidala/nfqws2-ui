@@ -22,20 +22,22 @@ for (const w of [390, 900, 1366]) {
       if (b.cmd === 'learn_get') return DATA;
       if (b.cmd === 'learn_forget') { sent.push(b); return { ...DATA, items: DATA.items.filter((x) => x.host !== b.host) }; }
     });
-    await app.open('#/tests/learn');
-    const rows = page.locator('main .ph-tbl tbody tr:not(.lmore)');
+    await app.open('#/tests/learn', { variant: 'k' });
+    const rows = page.locator('.learn-tbl tbody tr:not(.lmore)');
     await expect(rows).toHaveCount(3);
     const rt = rows.filter({ hasText: 'rutracker.org' });
     await expect(rt).toContainText('hostfakesplit');
+    await expect(rt).toContainText('94 %');
+    await expect(rt).toContainText('14 / 0');
     await rt.locator('.lex').click();
-    const more = page.locator('main .ph-tbl tr.lmore');
+    const more = page.locator('.learn-tbl tr.lmore');
     await expect(more).toContainText('не пробовалась');
     await expect(more).toContainText('сейчас');
     await page.waitForTimeout(300);
     await page.screenshot({ path: test.info().outputPath(`learn-${w}.png`), fullPage: true });
     expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
     // nor inside the table's block: no sideways scrolling anywhere
-    expect(await page.locator('main .ph-tbl').evaluate((t) => { const s = t.closest('.scroll'); return s.scrollWidth - s.clientWidth; })).toBeLessThanOrEqual(0);
+    expect(await page.locator('.learn-tbl').evaluate((t) => { const s = t.closest('.scroll'); return s.scrollWidth - s.clientWidth; })).toBeLessThanOrEqual(0);
     await more.getByRole('button', { name: 'Забыть' }).click();
     await app.yes();
     await expect.poll(() => sent.length).toBe(1);
@@ -46,7 +48,7 @@ for (const w of [390, 900, 1366]) {
 
 test('пусто — объяснение, как включить обучение', async ({ app, page }) => {
   await app.mock((b) => { if (b.cmd === 'learn_get') return { module: false, updated: null, items: [] }; });
-  await app.open('#/tests/learn');
+  await app.open('#/tests/learn', { variant: 'k' });
   await expect(page.locator('main')).toContainText('Пока ничего не выучено');
   await expect(page.locator('main')).toContainText('Модуля обучения на роутере нет');
 });

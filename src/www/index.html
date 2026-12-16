@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="ru" data-mode="auto" data-layout="menu" data-colors="keenetic">
+<html lang="ru" data-variant="k" data-mode="auto" data-layout="menu">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -9,46 +9,31 @@
 <link rel="manifest" href="manifest.json">
 <script>
   // Оформление и компоновка применяются до отрисовки, чтобы не мелькал другой вид
-  try { var l = JSON.parse(localStorage.getItem('nfqws-ui-look') || '{}'); if (l.mode) document.documentElement.dataset.mode = l.mode; if (l.layout) document.documentElement.dataset.layout = l.layout; if (l.colors === 'z') document.documentElement.removeAttribute('data-colors'); else if (l.colors === 'graphite') document.documentElement.dataset.colors = l.colors; } catch (e) {}
+  // Z is the K layout with the brand palette (data-variant="k" + data-palette="zd"); a new install's default is cached
+  try { var l = JSON.parse(localStorage.getItem('nfqws-ui-look') || '{}'), d = document.documentElement.dataset, v = l.variant || (localStorage.getItem('nfqws-ui-look-default') === 'z' ? 'z' : ''); if (v === 'z') { d.variant = 'k'; d.palette = 'zd'; } else if (v) d.variant = v; if (l.mode) document.documentElement.dataset.mode = l.mode; if (l.layout) document.documentElement.dataset.layout = l.layout; var t = localStorage.getItem('nfqws-ui-scheme-css'); if (t) { var s = document.createElement('style'); s.id = 'scheme-style'; s.textContent = t; document.head.appendChild(s); } } catch (e) {}
 </script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <!-- Fonts load in the background: a slow or blocked Google must not hold the interface on «Загрузка…»
      (a render-blocking stylesheet also holds every script after it). Until they come, the system font is used. -->
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Golos+Text:wght@400;500;600;700&family=Geologica:wght@600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" media="print" onload="this.media='all'">
-<link rel="stylesheet" href="css/theme.css?v=1.43.1">
-<link rel="stylesheet" href="css/palettes.css?v=1.43.1">
-<link rel="stylesheet" href="css/base.css?v=1.43.1">
-<link rel="stylesheet" href="css/frame.css?v=1.43.1">
-<link rel="stylesheet" href="css/components.css?v=1.43.1">
-<link rel="stylesheet" href="css/side.css?v=1.43.1">
-<link rel="stylesheet" href="css/editor.css?v=1.43.1">
-<link rel="stylesheet" href="css/dialogs.css?v=1.43.1">
-<link rel="stylesheet" href="css/icons.css?v=1.43.1">
-<link rel="stylesheet" href="css/layouts.css?v=1.43.1">
-<link rel="stylesheet" href="css/phone.css?v=1.43.1">
-<link rel="stylesheet" href="css/simple.css?v=1.43.1">
-<link rel="stylesheet" href="css/navmini.css?v=1.43.1">
-<link rel="stylesheet" href="css/wide.css?v=1.43.1">
-<link rel="stylesheet" href="css/verdict.css?v=1.43.1">
-<link rel="stylesheet" href="css/cards.css?v=1.43.1">
-<link rel="stylesheet" href="css/visual.css?v=1.43.1">
-<link rel="stylesheet" href="css/pages/asn.css?v=1.43.1">
-<link rel="stylesheet" href="css/pages/auto.css?v=1.43.1">
-<link rel="stylesheet" href="css/pages/community.css?v=1.43.1">
-<link rel="stylesheet" href="css/pages/configs.css?v=1.43.1">
-<link rel="stylesheet" href="css/pages/conns.css?v=1.43.1">
-<link rel="stylesheet" href="css/pages/devices.css?v=1.43.1">
-<link rel="stylesheet" href="css/pages/dns.css?v=1.43.1">
-<link rel="stylesheet" href="css/pages/lists.css?v=1.43.1">
-<link rel="stylesheet" href="css/pages/monitor.css?v=1.43.1">
-<link rel="stylesheet" href="css/pages/pick.css?v=1.43.1">
-<link rel="stylesheet" href="css/pages/picks.css?v=1.43.1">
-<link rel="stylesheet" href="css/pages/profiles.css?v=1.43.1">
-<link rel="stylesheet" href="css/pages/settings.css?v=1.43.1">
-<link rel="stylesheet" href="css/pages/voice.css?v=1.43.1">
-<link rel="stylesheet" href="css/pages/youtube.css?v=1.43.1">
-<link rel="stylesheet" href="css/rhythm.css?v=1.43.1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Golos+Text:wght@400;500;600;700&family=Geologica:wght@600;700&family=IBM+Plex+Mono:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&family=Fira+Code:wght@400;500;600;700&family=Roboto+Mono:wght@400;500;600;700&display=swap" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="css/base.css?v=1.41.0">
+<link rel="stylesheet" href="css/frame.css?v=1.41.0">
+<link rel="stylesheet" href="css/components.css?v=1.41.0">
+<link rel="stylesheet" href="css/side.css?v=1.41.0">
+<link rel="stylesheet" href="css/editor.css?v=1.41.0">
+<link rel="stylesheet" href="css/pages.css?v=1.41.0">
+<link rel="stylesheet" href="css/dialogs.css?v=1.41.0">
+<link rel="stylesheet" href="css/icons.css?v=1.41.0">
+<link rel="stylesheet" href="css/layouts.css?v=1.41.0">
+<link rel="stylesheet" href="css/phone.css?v=1.41.0">
+<link rel="stylesheet" href="css/simple.css?v=1.41.0">
+<link rel="stylesheet" href="css/looks/keenetic.css?v=1.41.0">
+<link rel="stylesheet" href="css/navmini.css?v=1.41.0">
+<link rel="stylesheet" href="css/wide.css?v=1.41.0">
+<link rel="stylesheet" href="css/looks/zemidala.css?v=1.41.0">
+<link rel="stylesheet" href="css/looks/abc.css?v=1.41.0">
+<link rel="stylesheet" href="css/rhythm.css?v=1.41.0">
 </head>
 <body>
 <div id="app"><div class="boot">Загрузка…</div></div>
@@ -69,22 +54,22 @@
     }, 10000);
   })();
 </script>
-<script src="js/core/base.js?v=1.43.1"></script>
-<script src="js/core/dropdowns.js?v=1.43.1"></script>
-<script src="js/core/utils.js?v=1.43.1"></script>
-<script src="js/core/zviz.js?v=1.43.1"></script>
-<script src="js/core/look.js?v=1.43.1"></script>
-<script src="js/core/data.js?v=1.43.1"></script>
-<script src="js/core/shell.js?v=1.43.1"></script>
-<script src="js/core/router.js?v=1.43.1"></script>
-<script src="js/core/side.js?v=1.43.1"></script>
-<script src="js/core/editor.js?v=1.43.1"></script>
-<script src="js/core/dialogs.js?v=1.43.1"></script>
-<script src="js/core/markdown.js?v=1.43.1"></script>
-<script src="js/core/loghl.js?v=1.43.1"></script>
-<script src="js/core/update.js?v=1.43.1"></script>
+<script src="js/core/base.js?v=1.41.0"></script>
+<script src="js/core/dropdowns.js?v=1.41.0"></script>
+<script src="js/core/utils.js?v=1.41.0"></script>
+<script src="js/core/zviz.js?v=1.41.0"></script>
+<script src="js/core/look.js?v=1.41.0"></script>
+<script src="js/core/data.js?v=1.41.0"></script>
+<script src="js/core/shell.js?v=1.41.0"></script>
+<script src="js/core/router.js?v=1.41.0"></script>
+<script src="js/core/side.js?v=1.41.0"></script>
+<script src="js/core/editor.js?v=1.41.0"></script>
+<script src="js/core/dialogs.js?v=1.41.0"></script>
+<script src="js/core/markdown.js?v=1.41.0"></script>
+<script src="js/core/loghl.js?v=1.41.0"></script>
+<script src="js/core/update.js?v=1.41.0"></script>
 <!-- page files (js/pages) come when their page is opened: see js/core/pages.js -->
-<script src="js/core/pages.js?v=1.43.1"></script>
-<script src="app.js?v=1.43.1"></script>
+<script src="js/core/pages.js?v=1.41.0"></script>
+<script src="app.js?v=1.41.0"></script>
 </body>
 </html>

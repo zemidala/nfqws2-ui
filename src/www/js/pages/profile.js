@@ -53,11 +53,20 @@ function serializeModel(m) {
 
 async function viewProfile(content, index, r) {
   const p = confProf(index);
-  if (p?.builtin === 'exclude') {
+  const z = getLook().variant === 'z';
+  if (p?.builtin === 'exclude' && z) {
     content.replaceChildren(zpCrumb(index), h('div', { class: 'pf-head' }, h('h1', { text: `#${index} ${profName(p)}` })),
       zCheckVerdict('info', `Профиль #${index}`, 'Этот профиль добавляет скрипт запуска nfqws2', 'Его нет в конфиге: nfqws2-keenetic 1.4 и новее ставит его сам, если заданы IP-списки. Сайты из exclude.list идут мимо всех профилей ниже, даже по IP. Свои профили и UDP стоят выше и его не касаются. Изменить его можно только через сам список.',
         [btn('Открыть exclude.list', () => go('#/sites/exclude.list'), '', 'chev')]),
       h('section', { class: 'zy-box' }, h('div', { class: 'zy-h' }, h('h2', { text: 'Аргументы' }), h('span', { text: 'как их передаёт скрипт запуска' })), h('pre', { class: 'pf-pre', text: p.args.join('\n') })));
+    return;
+  }
+  if (p?.builtin === 'exclude') {
+    content.replaceChildren(
+      h('div', { class: 'vh' }, h('h1', { text: `#${index} ${profName(p)}` })),
+      notice('info', 'Этот профиль добавляет скрипт запуска nfqws2', 'Его нет в конфиге: nfqws2-keenetic 1.4 и новее ставит его сам, если заданы IP-списки. Сайты из exclude.list идут мимо всех профилей ниже, даже по IP. Свои профили и UDP стоят выше и его не касаются. Изменить его можно только через сам список.',
+        h('div', { class: 'vc-act' }, btn('Открыть exclude.list', () => go('#/sites/exclude.list')))),
+      h('pre', { class: 'box sm', text: p.args.join('\n') }));
     return;
   }
   if (!p || !p.source) { content.replaceChildren(notice('bad', 'Нет такого профиля', 'Профиль #' + index)); return; }
@@ -131,13 +140,15 @@ async function viewProfile(content, index, r) {
   const head = h('div', {});
   const body = h('div', {});
   const bar = h('div', { class: 'savebar', hidden: true });
-  const helpBox = h('div', { class: 'pf-hb' });
+  const helpBox = z ? h('div', { class: 'pf-hb' }) : h('aside', { class: 'help', 'aria-label': 'Справка' });
   content.replaceChildren(head, body, bar);
-  const row = (label, ...kids) => h('div', { class: 'cf-line' }, h('span', { class: 'cf-lbl au' }, label), ...kids);
-  const card = (title, sub, ...kids) => h('section', { class: 'zy-box' }, h('div', { class: 'zy-h' }, h('h2', { text: title }), sub ? h('span', {}, sub) : null), h('div', { class: 'zf-form' }, ...kids));
+  // a field row and a block: the K form (frow, group) or the Z cards (cf-line, zy-box)
+  const row = (label, ...kids) => z ? h('div', { class: 'cf-line' }, h('span', { class: 'cf-lbl au' }, label), ...kids) : h('div', { class: 'frow' }, h('span', { class: 'lbl' }, label), ...kids);
+  const card = (title, sub, ...kids) => z ? h('section', { class: 'zy-box' }, h('div', { class: 'zy-h' }, h('h2', { text: title }), sub ? h('span', {}, sub) : null), h('div', { class: 'zf-form' }, ...kids))
+    : h('div', { class: 'group' }, h('div', { class: 'group-h' }, h('h3', { text: title }), sub ? h('span', { class: 'sm muted' }, sub) : null), ...kids);
   const shared = s.source === 'NFQWS_ARGS' || s.source === 'NFQWS_ARGS_QUIC';
 
-  function drawHead() {
+  function zDrawHead() {
     head.replaceChildren(h('div', { class: 'pf-page' },
       zpCrumb(index),
       h('div', { class: 'pf-head' }, h('h1', { text: `#${index} ${profName(p)}` }),
@@ -152,6 +163,35 @@ async function viewProfile(content, index, r) {
             h('button', { type: 'button', class: view === 'text' ? 'on' : '', text: 'Текст', onclick: () => setView('text') })))),
       zpProfVerdict(p),
       zpProfTiles(p, model, issues),
+      applied ? notice('info', 'Стратегия подставлена из теста', 'Шаги профиля заменены стратегией, которая сработала в тесте. Проверьте и сохраните — или нажмите «Отменить».') : null,
+      issues.filter((x) => x.tok == null || x.msg.startsWith('Профиль #')).map((x) => notice(x.level === 'error' ? 'bad' : x.level === 'warning' ? 'warn' : 'info', x.msg.replace(/^Профиль #\d+: /, ''), null, fixButton(x, changed() ? 'Сначала сохраните или отмените свои правки' : null)))));
+  }
+
+  function drawHead() {
+    if (z) { zDrawHead(); return; }
+    const lvl = worst(issues);
+    const nErr = issues.filter((x) => x.level === 'error').length;
+    const nWarn = issues.filter((x) => x.level === 'warning').length;
+    const shared = s.source === 'NFQWS_ARGS' || s.source === 'NFQWS_ARGS_QUIC';
+    head.replaceChildren(h('div', { class: 'stack' },
+      h('div', { class: 'vh' }, h('h1', { text: `#${index} ${profName(p)}` }),
+        nErr ? chip(plural(nErr, 'ошибка', 'ошибки', 'ошибок'), 'bad') : null, nWarn ? chip(plural(nWarn, 'предупреждение', 'предупреждения', 'предупреждений'), 'warn') : null,
+        !lvl ? chip('ошибок нет', 'ok') : null,
+        h('span', { class: 'grow' }),
+        isCustom ? [btn('', () => moveCustom(s.part, s.part - 1), 'small icon', 'up', { title: 'Выше', 'aria-label': 'Переместить выше', disabled: s.part === 1 }),
+          btn('', () => moveCustom(s.part, s.part + 1), 'small icon', 'down', { title: 'Ниже', 'aria-label': 'Переместить ниже', disabled: s.part === customParts.length }),
+          btn('Копия', dupCustom, 'small', 'copy'), btn('Удалить', delCustom, 'small danger', 'trash')] : null,
+        btn(model.skip ? 'Выключен' : 'Включён', toggleSkip, 'small tog' + (model.skip ? '' : ' on'), null,
+          { 'aria-pressed': String(!model.skip), title: model.skip ? 'Включить профиль: строка --skip уберётся' : 'Выключить профиль, не удаляя: строка --skip, nfqws2 пропустит профиль' }),
+        newTag('prof:off'),
+        btn('Для чата', () => shareProfile(index, p.args), 'small', 'copy', { title: 'Текст профиля с подписью: версия nfqws2, провайдер, система — чтобы поделиться в чате' }),
+        h('div', { class: 'seg', role: 'group', 'aria-label': 'Способ правки' },
+          h('button', { type: 'button', class: view === 'build' ? 'on' : '', text: 'Конструктор', onclick: () => setView('build') }),
+          h('button', { type: 'button', class: view === 'text' ? 'on' : '', text: 'Текст', onclick: () => setView('text') }))),
+      h('p', { class: 'sm muted' }, `${VAR_INFO[s.source][0]} · переменная ${s.source}${isCustom ? `, часть ${s.part}` : ''}` + (shared ? ' — общая с соседним профилем, правка стратегии затронет оба' : '') + ' · ',
+        h('span', { text: portsText(p.remaining) ? 'реально доходит: ' + portsText(p.remaining) : 'до профиля ничего не доходит' })),
+      p.starved?.length ? notice('warn', 'Часть соединений профиля забирает профиль выше', starvedText(p, S.state.conf_profiles)) : null,
+      model.skip && !changed() ? notice('info', 'Профиль выключен', 'nfqws2 его пропускает: соединения идут к следующим профилям. Профиль остаётся в конфиге как есть; после «Включён» и перезапуска он снова работает.') : null,
       applied ? notice('info', 'Стратегия подставлена из теста', 'Шаги профиля заменены стратегией, которая сработала в тесте. Проверьте и сохраните — или нажмите «Отменить».') : null,
       issues.filter((x) => x.tok == null || x.msg.startsWith('Профиль #')).map((x) => notice(x.level === 'error' ? 'bad' : x.level === 'warning' ? 'warn' : 'info', x.msg.replace(/^Профиль #\d+: /, ''), null, fixButton(x, changed() ? 'Сначала сохраните или отмените свои правки' : null)))));
   }
@@ -231,7 +271,12 @@ async function viewProfile(content, index, r) {
   function draw() {
     if (view === 'text') { drawText(); return; }
     const oi = ownerIssues();
-    body.replaceChildren(h('div', { class: 'pf-wide' }, h('div', { class: 'pf-cards' }, zCardMain(oi), groupWhen(oi), zCardWho(oi), zCardWhat(oi)), zHelpCard()));
+    if (z) {
+      body.replaceChildren(h('div', { class: 'pf-wide' }, h('div', { class: 'pf-cards' }, zCardMain(oi), groupWhen(oi), zCardWho(oi), zCardWhat(oi)), zHelpCard()));
+    } else {
+      body.replaceChildren(h('div', { class: 'two' }, h('div', { class: 'panel' },
+        groupName(oi), groupWhen(oi), groupWho(oi), groupWhat(oi)), helpBox));
+    }
     renderHelp(helpBox, helpInfo, helpIss);
   }
   const zHelpCard = () => h('section', { class: 'zy-box pf-help' }, h('div', { class: 'zy-h' }, h('h2', { text: 'Справка' }), h('span', { text: 'по выбранному полю' })), h('div', { class: 'zf-form' }, helpBox));
@@ -265,9 +310,16 @@ async function viewProfile(content, index, r) {
     issBox.replaceChildren(issuesListEl(local.filter((x) => x.tok != null), (x) => { const t = tokenize(textEd.ta.value)[x.tok]; if (t) textEd.select(t.start, t.end); },
       (x) => { const t = tokenize(textEd.ta.value)[x.tok]; return t ? 'строка ' + textEd.ta.value.slice(0, t.start).split('\n').length : ''; }));
     renderHelp(help, null);
-    body.replaceChildren(h('div', { class: 'pf-cards' }, zCardMain(new Map()),
-      h('section', { class: 'zy-box' }, h('div', { class: 'zy-h' }, h('h2', { text: 'Текст профиля' }), newTag('prof:text'), h('span', { text: 'по одному аргументу на строку, Tab — принять подсказку' }), h('span', { class: 'grow' }), copyBtn(() => textEd.ta.value, 'Копировать', 'small')),
-        h('div', { class: 'zf-form' }, textEd.el, sug.el, zpTxLegend(), issBox, help))));
+    if (z) {
+      body.replaceChildren(h('div', { class: 'pf-cards' }, zCardMain(new Map()),
+        h('section', { class: 'zy-box' }, h('div', { class: 'zy-h' }, h('h2', { text: 'Текст профиля' }), newTag('prof:text'), h('span', { text: 'по одному аргументу на строку, Tab — принять подсказку' }), h('span', { class: 'grow' }), copyBtn(() => textEd.ta.value, 'Копировать', 'small')),
+          h('div', { class: 'zf-form' }, textEd.el, sug.el, zpTxLegend(), issBox, help))));
+      return;
+    }
+    body.replaceChildren(h('div', { class: 'panel' }, groupName(new Map()),
+      h('div', { class: 'row' }, h('span', { class: 'sm muted grow', text: 'По одному аргументу на строку. Tab — принять подсказку. Правки здесь и в конструкторе — одно и то же.' }),
+        copyBtn(() => textEd.ta.value, 'Копировать', 'small')),
+      textEd.el, sug.el, issBox, help));
   }
 
   // --- Имя: --name=… (nfqws2 пишет его в журнал; интерфейс показывает вместо «Свой профиль N»).
@@ -280,6 +332,10 @@ async function viewProfile(content, index, r) {
     if (re.test(text)) return text.replace(re, line);
     return line + text;
   };
+  function groupName(oi) {
+    if (s.with) return null;
+    return h('div', { class: 'group' }, nameRow(oi));
+  }
   function nameRow(oi) {
     const NAME_RE = /^[\p{L}\p{N}_.-]{0,32}$/u;
     const hint = h('div', { class: 'hint' });   // inside the field row: its CSS puts the hint beside the field or under it
@@ -327,7 +383,7 @@ async function viewProfile(content, index, r) {
     const l7 = model.l7 || [];
     const l7add = h('select', { class: 'mini-sel dd-fit', 'aria-label': 'Добавить протокол', onchange: (e) => { if (e.target.value) { model.l7 = [...l7, e.target.value]; touch(); draw(); } } },
       h('option', { value: '', text: '+ протокол' }), S.catalog.help.l7.filter((x) => !l7.includes(x)).map((x) => h('option', { value: x, text: x })));
-    return card('Когда срабатывает', 'фильтры можно ставить в любом месте профиля',
+    return card('Когда срабатывает', z ? 'фильтры можно ставить в любом месте профиля' : null,
       portRow('tcp', 'TCP-порты'), portRow('udp', 'UDP-порты'),
       row('Протоколы', h('div', { class: 'chips' },
         l7.length ? l7.map((x, i) => h('span', { class: 'chip accent' }, x, h('button', { class: 'x', type: 'button', text: '×', 'aria-label': 'Убрать ' + x, onclick: () => { l7.splice(i, 1); model.l7 = l7.length ? l7 : null; touch(); draw(); } }))) : h('span', { class: 'sm muted', text: 'любые' }), l7add)),
@@ -335,6 +391,17 @@ async function viewProfile(content, index, r) {
   }
 
   // --- «Для кого» ---
+  function listChips(m, oi, opts) {
+    return [m.lists.map((l, i) => {
+      const lvl = worst(oi?.get(l));
+      const isFile = !/-domains$|-ip$/.test(l.opt);
+      // a list of names breaks after a comma, not in the middle of a name (zero-width space after each comma)
+      const label = `${LIST_ROLE[l.opt]}: ${isFile ? listName(base(l.val)) : l.val.replace(/,/g, ',​')}`;
+      return h('span', { class: 'chip ' + (lvl === 'error' ? 'bad' : /exclude/.test(l.opt) ? 'warn' : 'ok'), title: (oi?.get(l) || []).map((x) => x.msg).join('\n') || l.val },
+        isFile ? h('a', { href: '#/sites/' + encodeURIComponent(base(l.val)), text: label, style: 'color:inherit' }) : label,
+        h('button', { class: 'x', type: 'button', text: '×', 'aria-label': 'Убрать ' + label, onclick: () => { m.lists.splice(i, 1); touch(); draw(); } }));
+    }), addListSelect(m, opts)];
+  }
   function addListSelect(m, opts) {
     const sel = h('select', { class: 'mini-sel dd-fit', 'aria-label': 'Добавить список', onchange: (e) => {
       const [opt, path] = e.target.value.split('|');
@@ -348,6 +415,24 @@ async function viewProfile(content, index, r) {
       sel.append(g);
     }
     return sel;
+  }
+  function groupWho(oi) {
+    const rows = [];
+    if (s.with === 'NFQWS_ARGS_IPSET') {
+      rows.push(h('div', { class: 'frow' }, h('span', { class: 'lbl', text: 'IP-списки' }), h('div', { class: 'chips' }, listChips(ipsetModel, null, ['ipset', 'ipset-exclude']))),
+        h('p', { class: 'hint sm muted', text: 'Общие для «QUIC по IP» и «HTTP/HTTPS по IP» (переменная NFQWS_ARGS_IPSET).' }));
+    } else if (s.with === 'NFQWS_EXTRA_ARGS') {
+      rows.push(h('div', { class: 'frow' }, h('span', { class: 'lbl', text: 'Режим' }),
+        h('select', { class: 'select', 'aria-label': 'Режим', onchange: (e) => { mode = e.target.value; touch(); draw(); } }, MODES.map(([val, t]) => h('option', { value: val, text: t, selected: mode === val })))));
+      if (mode !== '$MODE_ALL') rows.push(h('div', { class: 'frow' }, h('span', { class: 'lbl', text: 'Списки сайтов' }), h('div', { class: 'chips' }, listChips(modeListModel, null, ['hostlist']))));
+      if (mode !== '$MODE_LIST') rows.push(h('div', { class: 'frow' }, h('span', { class: 'lbl', text: 'Исключения' }), h('div', { class: 'chips' }, listChips(modeAllModel, null, ['hostlist-exclude']))));
+      rows.push(h('p', { class: 'hint sm muted', text: 'Общие для «QUIC по сайтам» и «HTTP/HTTPS по сайтам» (MODE_LIST / MODE_ALL).' }));
+    }
+    const own = model.lists.length || !s.with;
+    return h('div', { class: 'group' }, h('div', { class: 'group-h' }, h('h3', { text: 'Для кого' }), h('span', { class: 'sm muted', text: profScope(p) })),
+      rows,
+      own ? h('div', { class: 'frow' }, h('span', { class: 'lbl', text: s.with ? 'Списки профиля' : 'Списки' }),
+        h('div', { class: 'chips' }, model.lists.length ? null : h('span', { class: 'sm muted', text: 'весь трафик на этих портах' }), listChips(model, oi, ['hostlist', 'hostlist-exclude', 'ipset', 'ipset-exclude']))) : null);
   }
 
   // Z: the lists as a table — role, name and file, how many entries, remove; shared lists of a standard profile too
@@ -455,6 +540,80 @@ async function viewProfile(content, index, r) {
   }
 
   // --- «Что делает» ---
+  function groupWhat(oi) {
+    const seq = model.seq;
+    // learn (nfqws-ui.lua) is an orchestrator over strategy=N steps, like circular
+    const isOrch = (f) => f === 'circular' || f === 'learn';
+    const orchFn = seq.find((x) => x.type === 'desync' && isOrch(x.fn))?.fn;
+    const hasCircular = !!orchFn;
+    let dragFrom = null;
+    const move = (from, to) => { if (to < 0 || to >= seq.length || from === to) return; const [it] = seq.splice(from, 1); seq.splice(to, 0, it); touch(); draw(); };
+    const ctl = (i) => h('div', { class: 'step-ctl' },
+      btn('', () => move(i, i - 1), 'small icon ghost', 'up', { 'aria-label': 'Выше', disabled: i === 0 }),
+      btn('', () => move(i, i + 1), 'small icon ghost', 'down', { 'aria-label': 'Ниже', disabled: i === seq.length - 1 }),
+      btn('', () => { seq.splice(i, 1); touch(); draw(); }, 'small icon ghost', 'x', { 'aria-label': 'Удалить шаг' }));
+    const wrapStep = (i, it, cls, badge, mainEl) => {
+      const iss = oi.get(it) || [];
+      const lvl = worst(iss);
+      const el = h('div', { class: 'step ' + (cls || '') + (lvl === 'error' || lvl === 'warning' ? ' ' + lvl : ''), draggable: 'true' },
+        h('span', { class: 'grip', title: 'Перетащите, чтобы изменить порядок', text: '⋮⋮' }), badge, mainEl, ctl(i));
+      el.addEventListener('dragstart', (e) => { if (e.target.closest('input,select,button')) { e.preventDefault(); return; } dragFrom = i; el.classList.add('dragging'); });
+      el.addEventListener('dragend', () => el.classList.remove('dragging'));
+      el.addEventListener('dragover', (e) => { e.preventDefault(); el.classList.add('drop'); });
+      el.addEventListener('dragleave', () => el.classList.remove('drop'));
+      el.addEventListener('drop', (e) => { e.preventDefault(); el.classList.remove('drop'); move(dragFrom, i); });
+      return el;
+    };
+    const issueLines = (it) => issueLinesOf(oi, it);
+    let stratN = 0;
+    const items = seq.map((it, i) => {
+      if (it.type === 'payload') {
+        const add = h('select', { class: 'mini-sel dd-fit', 'aria-label': 'Добавить тип пакетов', onchange: (e) => { if (e.target.value) { it.vals.push(e.target.value); touch(); draw(); } } },
+          h('option', { value: '', text: '+ тип' }), S.catalog.help.payloads.filter((x) => !it.vals.includes(x)).map((x) => h('option', { value: x, text: x })));
+        return wrapStep(i, it, 'orch', h('span', { class: 'sn o', text: 'P' }), h('div', { class: 'step-main' },
+          h('div', { class: 'step-t' }, h('b', { text: 'Типы пакетов' }), h('span', { class: 'sm muted', text: 'к ним применяются шаги ниже' })),
+          h('div', { class: 'chips' }, it.vals.map((x, j) => h('span', { class: 'chip mono' }, x, h('button', { class: 'x', type: 'button', text: '×', onclick: () => { it.vals.splice(j, 1); touch(); draw(); } }))), add), issueLines(it)));
+      }
+      if (it.type === 'range') {
+        return wrapStep(i, it, 'orch', h('span', { class: 'sn o', text: 'R' }), h('div', { class: 'step-main' },
+          h('div', { class: 'step-t' }, h('b', { text: it.opt === 'out-range' ? 'Исходящие пакеты' : 'Входящие пакеты' }),
+            h('input', { class: 'input mono', style: 'width:120px;min-height:26px;padding-inline:8px', value: it.val, 'data-fk': 'range-' + i, 'aria-label': 'Диапазон', oninput: (e) => { it.val = e.target.value; touch(); } }),
+            h('span', { class: 'sm muted', text: 'например <n2 — первые 2 пакета' })), issueLines(it)));
+      }
+      if (it.type === 'raw') {
+        return wrapStep(i, it, 'orch', h('span', { class: 'sn o', text: '·' }), h('div', { class: 'step-main' },
+          h('input', { class: 'input mono', value: it.tok, 'data-fk': 'raw-' + i, 'aria-label': 'Аргумент', oninput: (e) => { it.tok = e.target.value; touch(); } }), issueLines(it)));
+      }
+      // шаг стратегии (lua-desync)
+      const fn = S.catalog.lua.functions[it.fn];
+      const strat = it.params.find((x) => x.k === 'strategy');
+      const badge = isOrch(it.fn) ? h('span', { class: 'sn o', text: '⟳', title: it.fn === 'learn' ? 'Обучение: выбор стратегии по успеху' : 'Перебор стратегий' }) : h('span', { class: 'sn', text: strat ? strat.v : ++stratN });
+      const fnSel = h('select', { class: 'fn-sel', 'data-fk': 'fn-' + i, 'aria-label': 'Функция', onfocus: () => { helpInfo = fnHelp(it.fn); helpIss = oi.get(it); renderHelp(helpBox, helpInfo, helpIss); },
+        onchange: (e) => { it.fn = e.target.value; touch(); draw(); } },
+        Object.keys(S.catalog.lua.functions).sort().map((f) => h('option', { value: f, text: f, selected: f === it.fn })));
+      const params = h('div', { class: 'params' }, it.params.map((pr, j) => {
+        const missingVal = pr.v === '';
+        const el = h('span', { class: 'param' + (pr.v === null ? ' flag' : '') + (missingVal ? ' missing' : '') },
+          h('button', { class: 'k', type: 'button', text: pr.k, title: keyHelp(it.fn, pr.k).lines[0], onclick: () => { helpInfo = keyHelp(it.fn, pr.k); renderHelp(helpBox, helpInfo, oi.get(it)); } }),
+          pr.v !== null ? h('input', { class: 'v', value: pr.v, size: Math.max(3, pr.v.length + 1), 'data-fk': `v-${i}-${j}`, 'aria-label': pr.k,
+            onfocus: () => { helpInfo = keyHelp(it.fn, pr.k); renderHelp(helpBox, helpInfo, oi.get(it)); },
+            oninput: (e) => { pr.v = e.target.value; e.target.size = Math.max(3, pr.v.length + 1); touch(); } }) : null,
+          h('button', { class: 'x', type: 'button', text: '×', 'aria-label': 'Убрать ' + pr.k, onclick: () => { it.params.splice(j, 1); touch(); draw(); } }));
+        return el;
+      }), addParamSelect(it));
+      const doc = fn?.doc?.[0] || (fn ? '' : 'нет такой функции в lua-скриптах');
+      return wrapStep(i, it, isOrch(it.fn) ? 'orch' : '', badge, h('div', { class: 'step-main' },
+        h('div', { class: 'step-t' }, fnSel, strat && hasCircular ? h('span', { class: 'sm muted', text: `стратегия ${strat.v}` }) : null, h('span', { class: 'sm muted ellipsis', text: doc })),
+        params, issueLines(it)));
+    });
+    const addStep = addStepSelect();
+    return h('div', { class: 'group' }, h('div', { class: 'group-h' }, h('h3', { text: 'Что делает' }),
+      orchFn === 'learn' ? h('span', { class: 'sm muted', text: 'learn запоминает для каждого сайта стратегию, которая его открывает' })
+        : hasCircular ? h('span', { class: 'row', style: 'gap:8px' }, h('span', { class: 'sm muted', text: 'circular перебирает стратегии 1, 2, … при сбоях' }),
+          btn('Перевести на обучение', () => toLearn(), 'small', null, changed() ? { disabled: true, title: 'Сначала сохраните или отмените свои правки' } : {}), newTag('learn:convert')) : h('span', { class: 'sm muted', text: 'шаги выполняются сверху вниз' })),
+    h('div', { class: 'seq' }, items, addStep));
+  }
+
   function addStepSelect() {
     const seq = model.seq;
     return h('select', { class: 'select', 'aria-label': 'Добавить', onchange: (e) => {

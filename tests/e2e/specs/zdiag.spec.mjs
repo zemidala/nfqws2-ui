@@ -1,6 +1,6 @@
 import { test, expect } from '../fixtures.mjs';
 import { auditLayout } from 'pw-lib/layout.mjs';
-import { contrastReport } from '../contrast.mjs';
+import { contrastReport } from 'pw-lib/contrast.mjs';
 
 test.afterEach(async ({ page }) => { await page.unrouteAll({ behavior: 'ignoreErrors' }); });
 
@@ -55,7 +55,7 @@ for (const [w, hgt] of [[390, 844], [1366, 900]]) {
   test(`Z, диагноз: заблокирован, nfqws2 справляется, ${w}`, async ({ app, page }) => {
     await page.setViewportSize({ width: w, height: hgt });
     await mockCase(app, 'rutracker.org');
-    await app.open('#/diag?host=rutracker.org');
+    await app.open('#/diag?host=rutracker.org', { variant: 'z' });
     const vd = page.locator('main .dg-vd');
     await expect(vd).toHaveClass(/\bok\b/, { timeout: 30_000 });
     await expect(vd.locator('.dg-title')).toHaveText('Заблокирован, но nfqws2 справляется');
@@ -80,7 +80,7 @@ for (const [w, hgt] of [[390, 844], [1366, 900]]) {
   test(`Z, диагноз: первый раз, история, сохранённый итог и «было», ${w}`, async ({ app, page }) => {
     await page.setViewportSize({ width: w, height: hgt });
     await mockCase(app, 'rutracker.org');
-    await app.open('#/diag');
+    await app.open('#/diag', { variant: 'z' });
     const first = page.locator('main .dg-first');
     await expect(first).toBeVisible();
     await expect(first.locator('.dg-row')).toHaveCount(7);
@@ -140,7 +140,7 @@ for (const [w, hgt] of [[390, 844], [1366, 900]]) {
   test(`Z, диагноз: QUIC не отвечает и podkop, ${w}`, async ({ app, page }) => {
     await page.setViewportSize({ width: w, height: hgt });
     await mockCase(app, 'linkedin.com');
-    await app.open('#/diag?host=linkedin.com');
+    await app.open('#/diag?host=linkedin.com', { variant: 'z' });
     const vd = page.locator('main .dg-vd');
     await expect(vd.getByRole('button', { name: 'Подобрать для QUIC' })).toBeVisible({ timeout: 30_000 });
     await expect(tiles(page).nth(0)).toContainText('не показательно');
@@ -152,7 +152,7 @@ for (const [w, hgt] of [[390, 844], [1366, 900]]) {
 
     await page.unrouteAll({ behavior: 'ignoreErrors' });
     await mockCase(app, 'youtube.com');
-    await app.open('#/diag?host=youtube.com');
+    await app.open('#/diag?host=youtube.com', { variant: 'z' });
     await expect(vd.locator('.dg-title')).toHaveText('Сайт идёт через podkop и открывается', { timeout: 30_000 });
     await expect(vd).toHaveClass(/\binfo\b/);
     await expect(tiles(page).nth(2)).toContainText('через podkop');
@@ -164,7 +164,7 @@ for (const [w, hgt] of [[390, 844], [1366, 900]]) {
   test(`Z, диагноз: идёт проверка, ${w}`, async ({ app, page }) => {
     await page.setViewportSize({ width: w, height: hgt });
     await mockCase(app, 'rutracker.org', 'sni');
-    await app.open('#/diag?host=rutracker.org');
+    await app.open('#/diag?host=rutracker.org', { variant: 'z' });
     const vd = page.locator('main .dg-vd.now');
     await expect(vd).toContainText('Шаг 4 из 7', { timeout: 30_000 });
     await expect(vd.locator('.dg-title')).toHaveText('Проверяю rutracker.org');
@@ -174,3 +174,12 @@ for (const [w, hgt] of [[390, 844], [1366, 900]]) {
     await clean(page, 'идёт');
   });
 }
+
+test('K: диагноз остаётся прежним — плашка итога и строки шагов', async ({ app, page }) => {
+  await mockCase(app, 'rutracker.org');
+  await app.open('#/diag?host=rutracker.org', { variant: 'k' });
+  await expect(page.locator('main .notice.ok')).toContainText('Заблокирован, но nfqws2 справляется', { timeout: 30_000 });
+  await expect(page.locator('main .dstep')).toHaveCount(7);
+  await expect(page.locator('main .dg-k, main .dg-vd')).toHaveCount(0);
+  await expect(page.locator('main .diag-next')).toBeVisible();
+});

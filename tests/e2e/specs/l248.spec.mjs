@@ -2,7 +2,7 @@
 // result (statuses as the stand returned them with a stubbed rutracker.org), so nothing runs on the router.
 import { test, expect } from '../fixtures.mjs';
 import { auditLayout } from 'pw-lib/layout.mjs';
-import { contrastReport } from '../contrast.mjs';
+import { contrastReport } from 'pw-lib/contrast.mjs';
 
 const steps = ['--lua-desync=fake:blob=tls_clienthello:tcp_md5', '--lua-desync=multisplit:pos=1,midsld'];
 const filter = ['--filter-tcp=443', '--filter-l7=tls', '--payload=tls_client_hello'];
@@ -24,7 +24,8 @@ const MULTI = {
     per: { 'rutracker.org': { ok: 1, tries: 1, ms: 318, reason: null }, 'nnmclub.to': { ok: 1, tries: 1, ms: 280, reason: null } }, opened: 2, ms: 299 }],
 };
 
-const RUNS = [[1366, 'light', 'z'], [1366, 'dark', 'z'], [390, 'light', 'z'], [390, 'dark', 'z']];
+const RUNS = [[1366, 'light', 'z'], [1366, 'dark', 'z'], [390, 'light', 'z'], [390, 'dark', 'z'],
+  ...['k', 'a', 'b', 'c'].flatMap((v) => [[1366, 'light', v], [1366, 'dark', v]])];
 for (const [w, mode, variant] of RUNS) {
   test(`L248: подмена DNS в итоге подбора, ${variant}, ${w} px, ${mode}`, async ({ app, page }) => {
     await page.setViewportSize({ width: w, height: 900 });

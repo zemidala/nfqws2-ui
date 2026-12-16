@@ -4,6 +4,30 @@
 
 // ============ Сайты: менеджер списков ============
 
+async function viewSites(main, r) {
+  if (getLook().variant === 'z') return zViewSites(main, r);
+  if (r.arg === '~dups') {
+    const nav = h('nav', { class: 'nav lnav', 'aria-label': 'Списки' });
+    const content = h('div', { class: 'stack' });
+    main.append(h('div', { class: 'vh' }, h('h1', { text: 'Списки' })), h('div', { class: 'split lists' }, nav, content));
+    if (S.zlQHash !== location.hash) S.zlQ = '';
+    const back = () => { content.replaceChildren(); return viewDups(content, r); };
+    const find = async () => zlFind(content, await zlDups(), false, '~dups', { refresh: () => drawListNav(nav, '~dups', find) }, back, true);
+    drawListNav(nav, '~dups', find);
+    return S.zlQ ? find() : viewDups(content, r);
+  }
+  const lists = S.state.lists;
+  const name = r.arg || (lists.find((l) => l.name === 'user.list') ? 'user.list' : lists[0]?.name);
+  const nav = h('nav', { class: 'nav lnav', 'aria-label': 'Списки' });
+  const content = h('div', { class: 'stack' });
+  main.append(h('div', { class: 'vh' }, h('h1', { text: 'Списки' })), h('div', { class: 'split lists' }, nav, content));
+  if (S.zlQHash !== location.hash) S.zlQ = '';
+  const back = () => (name ? drawList(content, name, { hl: r.q.get('hl') || '' }) : null);
+  const find = async () => zlFind(content, await zlDups(), false, name, { refresh: () => drawListNav(nav, name, find) }, back, true);
+  drawListNav(nav, name, find);
+  if (S.zlQ) return find();
+  await back();
+}
 
 const LIST_GROUPS = [['kind', 'Сайты и IP'], ['profile', 'По профилям'], ['none', 'Без групп']];
 const LIST_SORTS = [['name', 'По имени'], ['n', 'По записям'], ['own', 'Свой']];
@@ -58,6 +82,132 @@ function listOrderCtl(phone, onEdit) {
     : h('div', { class: 'lo-ed' }, btn('Изменить порядок', () => { S.lnavEd = true; onEdit(); }, 'small'));
 }
 
+// Колонка списков: два раздела — сайты и IP; в каждом сначала подключённые, неподключённые свёрнуты.
+// Что свёрнуто — запоминается в браузере (nfqws-ui-lnav)
+function drawListNav(nav, current, onSearch = nav.lnavSearch) {
+  nav.lnavSearch = onSearch;
+  const KEY = 'nfqws-ui-lnav';
+  let fold = {};
+  try { fold = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch { /* нет хранилища */ }
+  const setFold = (k, v) => { fold[k] = v; try { localStorage.setItem(KEY, JSON.stringify(fold)); } catch { /* нет хранилища */ } };
+  const grouping = listGroupOf();
+  const order = listSortOf();
+  const sorted = (arr) => listSorted(arr, order);
+  const phone = matchMedia('(max-width: 759px)').matches;
+  const drag = grouping !== 'profile';
+  const ed = phone && drag && !!S.lnavEd;
+  // extra replaces the profile chips on the right (in profile groups the profile is already in the header)
+  const row = (l, extra) => {
+    const pr = l.problems || {};
+    const nice = LIST_NAMES[l.name];
+    const file = l.name.replace(/\.list$/, '');
+    const role = !l.used.length ? '' : l.used.every((u) => u.role === 'exclude') ? ' exc' : ' inc';
+    const tip = l.name + (l.used.length ? '\n' + l.used.map((u) => `${u.role === 'exclude' ? 'исключает из' : 'читает'} профиль #${u.profile}`).join('\n') : '\nне подключён ни к одному профилю');
+    const grip = drag && !phone && extra === undefined;
+    return h('a', { href: '#/sites/' + encodeURIComponent(l.name), class: 'lrow' + (l.used.length ? '' : ' off') + (l.name === current && !query ? ' on' : '') + (grip ? ' own' : '') + (ed ? ' ed' : ''), title: tip,
+      'data-lo': l.name, 'data-seg': grouping === 'none' ? 'all' : l.kind + (l.used.length ? '1' : '0'), draggable: grip ? 'true' : null },
+      grip ? h('span', { class: 'grip', title: 'Перетащите, чтобы изменить порядок', text: '⋮⋮' }) : null,
+      h('span', { class: 'bar' + role }),
+      h('span', { class: 'nm' }, nice ? [h('span', { class: 't', text: nice }), h('i', { class: 'mono', text: file })] : h('span', { class: 't mono', text: file })),
+      ed ? h('span', { class: 'tail' }, listMoveBtns()) : h('span', { class: 'tail num' },
+        extra !== undefined ? extra : l.used.map((u) => h('span', { class: 'pchip' + (u.role === 'exclude' ? ' exc' : ''), text: '#' + u.profile })),
+        pr.error ? h('span', { class: 'errdot' }) : pr.warning ? h('span', { class: 'warndot' }) : null,
+        // стандартный список nfqws2-keenetic: не удаляется и не переименовывается — замок у числа записей
+        l.stock ? h('span', { class: 'lk', title: 'Стандартный список nfqws2-keenetic: удалить и переименовать нельзя, очистить можно', 'aria-label': 'стандартный список' }, icon('lock')) : null,
+        fmtNum(l.entries)));
+  };
+  let query = (S.zlQ || '').toLowerCase();
+  const shown = () => listShown(query);
+  // a foldable group (profile groups, "not connected"); while searching everything stays open
+  const group = (key, head, items, count) => {
+    const closed = fold[key] === true && !query && !items.some((l) => l.name === current);
+    const box = h('div', { class: 'lsec' + (closed ? ' closed' : '') });
+    box.append(
+      h('button', { type: 'button', class: 'lsec-h', 'aria-expanded': String(!closed), onclick: (e) => {
+        const c = box.classList.toggle('closed');
+        e.currentTarget.setAttribute('aria-expanded', String(!c));
+        setFold(key, c);
+      } }, h('span', { class: 'ar', text: '▾' }), head, h('span', { class: 'cnt num', text: count })),
+      h('div', { class: 'lsec-b' }, items.map((x) => x.el)));
+    return box;
+  };
+  // profiles that read the same lists in the same roles become one group (#12 and #14 in the stock config)
+  const byProfile = () => {
+    const lists = shown();
+    const sets = new Map();
+    for (const p of S.state.profiles || []) {
+      const items = lists.filter((l) => l.used.some((u) => u.profile === p.index));
+      if (!items.length) continue;
+      const roleOf = (l) => l.used.find((u) => u.profile === p.index).role;
+      const key = items.map((l) => l.name + ':' + roleOf(l)).sort().join(',');
+      if (sets.has(key)) sets.get(key).ps.push(p); else sets.set(key, { ps: [p], items, roleOf });
+    }
+    const out = [...sets.values()].map(({ ps, items, roleOf }) => {
+      const inc = sorted(items.filter((l) => roleOf(l) !== 'exclude')).map((l) => ({ name: l.name, el: row(l, null) }));
+      const exc = sorted(items.filter((l) => roleOf(l) === 'exclude')).map((l) => ({ name: l.name, el: row(l, h('span', { class: 'lrole', text: 'исключает' })) }));
+      const names = [...new Set(ps.map(profName))].join(' · ');
+      return group('p' + ps.map((p) => p.index).join('-'), [h('span', { class: 'pnum', text: ps.map((p) => '#' + p.index).join(', ') }), h('b', { text: names, title: names })], [...inc, ...exc], String(items.length));
+    });
+    const off = sorted(lists.filter((l) => !l.used.length)).map((l) => ({ name: l.name, el: row(l, null) }));
+    if (off.length) out.push(group('p-off', h('b', { class: 'muted', text: 'Не подключены' }), off, String(off.length)));
+    return out;
+  };
+  const section = (kind, title) => {
+    const all = sorted(shown().filter((l) => l.kind === kind));
+    if (!all.length) return null;
+    const used = all.filter((l) => l.used.length);
+    const off = all.filter((l) => !l.used.length);
+    const total = all.reduce((a, l) => a + (l.entries || 0), 0);
+    // not connected lists are open when one of them is current, the section has no connected ones, or a search is on
+    const offOpen = !used.length || !!query || off.some((l) => l.name === current) || fold['off-' + kind] === true;
+    const closed = fold[kind] === true && !query && !all.some((l) => l.name === current);
+    const box = h('div', { class: 'lsec' + (closed ? ' closed' : '') });
+    const offBox = h('div', { class: 'lsec-off', hidden: !offOpen }, off.map((l) => row(l)));
+    const offBtn = off.length && used.length ? h('button', { type: 'button', class: 'lsub', 'aria-expanded': String(offOpen), onclick: () => {
+      offBox.hidden = !offBox.hidden;
+      offBtn.setAttribute('aria-expanded', String(!offBox.hidden));
+      setFold('off-' + kind, !offBox.hidden);
+    } }, h('span', { class: 'ar', text: '▾' }), `не подключены — ${off.length}`) : null;
+    box.append(
+      h('button', { type: 'button', class: 'lsec-h', 'aria-expanded': String(!closed), onclick: (e) => {
+        const c = box.classList.toggle('closed');
+        e.currentTarget.setAttribute('aria-expanded', String(!c));
+        setFold(kind, c);
+      } }, h('span', { class: 'ar', text: '▾' }), h('b', { text: title }), h('span', { class: 'cnt num', text: `${plural(all.length, 'список', 'списка', 'списков')} · ${fmtNum(total)}` })),
+      h('div', { class: 'lsec-b' }, used.map((l) => row(l)), offBtn, offBox));
+    return box;
+  };
+  const act = (ic, label, onclick) => h('button', { class: 'ni', type: 'button', onclick }, h('span', { class: 'sq', text: ic }), h('span', { class: 'nm muted', text: label }));
+  const file = h('input', { type: 'file', accept: '.list,.txt,text/plain', hidden: true, onchange: (e) => importListFile(e.target.files[0]) });
+  const body = h('div', { class: 'lnav-body' });
+  const drawBody = () => {
+    const parts = grouping === 'profile' ? byProfile()
+      : grouping === 'none' ? sorted(shown()).map((l) => row(l))
+        : [section('host', 'Списки сайтов'), section('ip', 'IP-списки')].filter(Boolean);
+    body.replaceChildren(...(parts.length ? parts : [h('div', { class: 'lnav-empty sm muted', text: query ? 'Ничего не найдено' : 'Списков нет' })]));
+  };
+  const redraw = () => drawListNav(nav, current, onSearch);
+  const selOf = (label, key, cur, opts) => h('select', { class: 'select', 'aria-label': label, title: label, onchange: (e) => { setLook({ [key]: e.target.value }); S.lnavEd = false; redraw(); } },
+    opts.map(([v, t]) => h('option', { value: v, text: t, selected: v === cur })));
+  const run = debounce(() => onSearch?.(), 250);
+  const find = h('input', { class: 'input', type: 'search', placeholder: 'Найти список или сайт', 'aria-label': 'Найти список по имени или сайт во всех списках', value: S.zlQ || '', autocomplete: 'off', autocapitalize: 'off', spellcheck: 'false',
+    oninput: (e) => { S.zlQ = e.target.value.trim(); S.zlQHash = location.hash; query = S.zlQ.toLowerCase(); drawBody(); run(); } });
+  drawBody();
+  listOrderBind(body, () => (listSortOf() === order ? drawBody() : redraw()));
+  nav.replaceChildren(
+    h('div', { class: 'lnav-ctl' }, newTag('lists:find'), find,
+      h('div', { class: 'lnav-opt' },
+        selOf('Группы', 'listGroup', grouping, LIST_GROUPS),
+        selOf('Порядок', 'listSort', order, LIST_SORTS)),
+      listOrderCtl(phone, redraw)),
+    body,
+    ed ? null : h('div', { class: 'lnav-acts' },
+      act('+', 'Новый список', () => createList()),
+      act('⇩', 'Загрузить по ссылке', importListUrl),
+      act('⇧', 'Импорт из файла', () => file.click()), file,
+      h('a', { href: '#/sites/~dups', class: current === '~dups' ? 'on' : null }, h('span', { class: 'sq', text: '≡' }), h('span', { class: 'nm', text: 'Дубликаты и конфликты' })),
+      h('a', { href: PAGES.asn[0] }, h('span', { class: 'sq', text: '#' }), h('span', { class: 'nm', text: 'Собрать по ASN' }))));
+}
 
 async function createList(initial = '') {
   const name = await askText('Новый список', { value: initial, ok: 'Создать', hint: 'Имя: латиница, цифры, _ и -.' });
@@ -152,6 +302,7 @@ async function importListUrl() {
 }
 
 async function drawList(content, name, opts = {}) {
+  const z = !!opts.dups;
   let dups = opts.dups;
   let meta = S.state.lists.find((l) => l.name === name);
   if (!meta || !meta.exists) { content.replaceChildren(notice('bad', 'Списка нет', name)); return; }
@@ -161,6 +312,10 @@ async function drawList(content, name, opts = {}) {
   let filter = opts.hl || '';
   let sortMode = 'file';
   const selected = new Set();
+  const readers = meta.used.map((u) => {
+    const p = S.state.conf_profiles.find((x) => x.index === u.profile) || prof(u.profile);
+    return h('a', { class: 'chip ' + (u.role === 'exclude' ? 'bad' : 'accent'), href: `#/settings/p${u.profile}`, text: `${u.role === 'exclude' ? 'исключает из ' : ''}#${u.profile} ${p ? profName(p) : ''}` });
+  });
 
   // переключатель «Списком / Текстом» и число записей рисует draw()
   const viewSlot = h('span', { class: 'row' });
@@ -181,7 +336,34 @@ async function drawList(content, name, opts = {}) {
   // (a size container) a fixed box may be held by main's frame. Survives a redraw; leaving the page ends it (router).
   const fsBtn = h('button', { type: 'button', class: 'btn small icon lst-fs', onclick: () => setFull(!panelEl.classList.contains('full')) });
   const topSave = h('span', { class: 'lfs-only' });   // «Сохранить» in the bar while full, in the text view
+  const head = h('div', { class: 'lhead' },
+    h('div', { class: 'row' }, h('h2', { class: 'mono ltitle', text: name }), LIST_NAMES[name] ? h('span', { class: 'muted lfs-hide', text: LIST_NAMES[name] }) : null, h('span', { class: 'row lfs-hide' }, readers),
+      h('span', { class: 'grow' }), viewSlot, topSave, fsBtn, newTag('lists:full'), h('span', { class: 'row lfs-hide' }, btn('История', () => openHistory(name, reload), 'small', 'history'), more)),
+    h('div', { class: 'row sm lfs-hide' }, meta.used.length ? null : h('span', { class: 'muted', text: 'Ни один профиль не читает этот список — правки в нём ничего не меняют. Записи проверяются, когда список подключён к профилю.' }), attachMenu(meta)),
+    subRow());
 
+  function subRow() {
+    const sub = (S.state.subs || []).find((x) => x.list === name);
+    const setUrl = async (url) => {
+      if (!await guarded(() => api('sub_set', { list: name, url }))) return false;
+      await loadState();
+      return true;
+    };
+    if (!sub) {
+      return h('div', { class: 'row sm lfs-hide' }, h('button', { class: 'chip add', type: 'button', text: '+ обновлять по ссылке', onclick: async () => {
+        const url = await askText('Обновлять по ссылке', { value: 'https://', ok: 'Подключить', hint: 'Ссылка на список. Он будет обновляться по ней раз в сутки, в 04:05.' });
+        if (!url || url === 'https://') return;
+        if (await setUrl(url)) { toast('Скачиваю…'); await runSub(); }
+      } }));
+    }
+    return h('div', { class: 'row sm lfs-hide' },
+      levelIcon(sub.status === 'ok' ? 'ok' : sub.status === 'error' ? 'error' : 'info'),
+      h('span', { class: 'muted', text: 'Обновляется по ссылке:' }), h('a', { class: 'mono ellipsis', style: 'max-width:40ch', href: sub.url, target: '_blank', rel: 'noopener', text: sub.url }),
+      h('span', { class: sub.status === 'error' ? 'status-bad' : 'muted', text: sub.last ? `${fmtDate(sub.last)} · ` + (sub.status === 'ok' ? `${plural(sub.count || 0, 'запись', 'записи', 'записей')}` + (sub.changed ? ` (+${sub.changed.added} −${sub.changed.removed})` : ', без изменений') : sub.error || '') : 'ещё не обновлялся' }),
+      btn('Обновить сейчас', runSub, 'small', 'refresh'),
+      btn('Изменить', async () => { const url = await askText('Ссылка на список', { value: sub.url, ok: 'Сохранить', hint: 'Список обновляется по ней раз в сутки, в 04:05.' }); if (url && url !== sub.url && await setUrl(url)) route(); }, 'small ghost'),
+      btn('Отключить', async () => { if (await ask('Больше не обновлять список по ссылке? Сами записи останутся.', 'Отключить') && await setUrl('')) route(); }, 'small ghost'));
+  }
   async function runSub() {
     const r = await guarded(() => api('sub_run', { list: name }));
     if (!r) return;
@@ -191,16 +373,23 @@ async function drawList(content, name, opts = {}) {
     await loadState();
     route();
   }
+  let body = h('div', { class: 'stack' });
+  let panelEl;
   const zTop = h('div', { class: 'ls-cards' });
   const zCount = h('h2');
   const zHint = h('span', { text: isIp ? 'адрес или подсеть на строку' : 'домен на строку, поддомены входят сами' });
   const zSide = h('div', { class: 'ls-cards' });
-  const zyH = h('div', { class: 'zy-h' }, zCount, zHint, h('span', { class: 'grow' }), topSave, fsBtn);
-  const panelEl = h('section', { class: 'zy-box ph-box ls-box z-fit lpanel' }, zyH);
-  const body = { replaceChildren: (...kids) => panelEl.replaceChildren(zyH, ...kids.flat().filter(Boolean)) };
-  const zHead = h('div', { class: 'pf-head' }, h(opts.h1 ? 'h1' : 'h2', {}, listName(name), h('span', { class: 'ls-file', text: name })), h('span', { class: 'grow' }),
-    h('div', { class: 'acts' }, btn('История', () => openHistory(name, reload), 'small', 'history'), more, viewSlot));
-  content.replaceChildren(zHead, zTop, h('div', { class: 'ls-cards' }, panelEl, zSide));
+  if (z) {
+    const zyH = h('div', { class: 'zy-h' }, zCount, zHint, h('span', { class: 'grow' }), topSave, fsBtn);
+    panelEl = h('section', { class: 'zy-box ph-box ls-box z-fit lpanel' }, zyH);
+    body = { replaceChildren: (...kids) => panelEl.replaceChildren(zyH, ...kids.flat().filter(Boolean)) };
+    const zHead = h('div', { class: 'pf-head' }, h(opts.h1 ? 'h1' : 'h2', {}, listName(name), h('span', { class: 'ls-file', text: name })), h('span', { class: 'grow' }),
+      h('div', { class: 'acts' }, btn('История', () => openHistory(name, reload), 'small', 'history'), more, viewSlot));
+    content.replaceChildren(zHead, zTop, h('div', { class: 'ls-cards' }, panelEl, zSide));
+  } else {
+    panelEl = h('section', { class: 'panel lpanel' }, head, body);
+    content.replaceChildren(panelEl);
+  }
   function drawZSide() {
     const sub = (S.state.subs || []).find((x) => x.list === name);
     const setUrl = async (url) => { if (!await guarded(() => api('sub_set', { list: name, url }))) return false; await loadState(); return true; };
@@ -220,7 +409,7 @@ async function drawList(content, name, opts = {}) {
         }, 'small', 'download')));
     zSide.replaceChildren(zlWhoCard(meta), subCard, zlHelpCard(isIp));
   }
-  drawZSide();
+  if (z) drawZSide();
   const spot = document.createComment('list');
   function setFull(on) {
     S.listFull = on ? name : null;
@@ -249,10 +438,12 @@ async function drawList(content, name, opts = {}) {
   async function reload() {
     data = await api('list_get', { name });
     await loadState().catch(() => {});
-    meta = S.state.lists.find((l) => l.name === name) || meta;
-    dups = await zlDups();
-    opts.refreshNav?.();
-    drawZSide();
+    if (z) {
+      meta = S.state.lists.find((l) => l.name === name) || meta;
+      dups = await zlDups();
+      opts.refreshNav?.();
+      drawZSide();
+    } else drawListNav(document.querySelector('.lnav'), name);
     draw();
   }
   async function renameList() {
@@ -291,6 +482,7 @@ async function drawList(content, name, opts = {}) {
     const nEnt = all.filter((l) => l.trim() && !/^\s*#/.test(l)).length;
     zCount.textContent = `Записи, ${fmtNum(nEnt)}`;
     viewSlot.replaceChildren(
+      z ? null : h('span', { class: 'sm muted num', text: plural(nEnt, 'запись', 'записи', 'записей') }),
       h('div', { class: 'seg', role: 'group', 'aria-label': 'Вид' },
         h('button', { type: 'button', class: raw ? '' : 'on', text: 'Списком', onclick: () => { raw = false; setLook({ listText: false }); draw(); } }),
         h('button', { type: 'button', class: raw ? 'on' : '', text: 'Текстом', onclick: () => { raw = true; setLook({ listText: true }); draw(); } })), newTag('lists:text'));
@@ -301,7 +493,9 @@ async function drawList(content, name, opts = {}) {
       const r = await guarded(() => api('list_fix', { name }));
       if (r) { toast(`Исправлено: ${r.fixed}`, { undo: () => undoLast(false) }); await reload(); }
     };
-    zTop.replaceChildren(zlListVerdict(meta, prNow, prText, fixable ? btn(`Исправить (${fixable})`, fixIt, '', 'wand') : null, dups), zlListTiles(meta, all, byLine, dups));
+    const tools = z ? null : prText ? notice(prNow.error ? 'bad' : 'warn', prText[0].toUpperCase() + prText.slice(1), fixable ? '«*.домен» → «домен», повторы и лишние записи удаляются, строки, которые nfqws2 не понимает, становятся комментарием. Текущая версия сохранится в историю.' : 'Исправьте отмеченные записи вручную.',
+      fixable ? btn(`Исправить (${fixable})`, fixIt, 'small', 'wand') : null) : null;
+    if (z) zTop.replaceChildren(zlListVerdict(meta, prNow, prText, fixable ? btn(`Исправить (${fixable})`, fixIt, '', 'wand') : null, dups), zlListTiles(meta, all, byLine, dups));
 
     if (raw) {
       const issBox = h('div', {});
@@ -323,9 +517,16 @@ async function drawList(content, name, opts = {}) {
       };
       ed.ta.addEventListener('keydown', (e) => { if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') { e.preventDefault(); saveText(); } });
       topSave.replaceChildren(btn('Сохранить', saveText, 'primary small', null, { title: 'Ctrl+S' }));
-      body.replaceChildren(h('div', { class: 'ls-ed' }, ed.el, issBox), h('div', { class: 'zy-foot lfs-hide' },
-        h('p', { class: 'sm', text: 'Одна запись на строку, # в начале — комментарий (Ctrl+/ ставит и снимает). Поддомены учитываются автоматически, ^домен — без поддоменов, «*» не поддерживается.' }), h('span', { class: 'grow' }),
-        copyBtn(() => ed.ta.value, 'Копировать', 'small'), btn('Сохранить', saveText, 'primary small', null, { title: 'Ctrl+S' })));
+      if (z) {
+        body.replaceChildren(h('div', { class: 'ls-ed' }, ed.el, issBox), h('div', { class: 'zy-foot lfs-hide' },
+          h('p', { class: 'sm', text: 'Одна запись на строку, # в начале — комментарий (Ctrl+/ ставит и снимает). Поддомены учитываются автоматически, ^домен — без поддоменов, «*» не поддерживается.' }), h('span', { class: 'grow' }),
+          copyBtn(() => ed.ta.value, 'Копировать', 'small'), btn('Сохранить', saveText, 'primary small', null, { title: 'Ctrl+S' })));
+        return;
+      }
+      body.replaceChildren(tools, ed.el, issBox, h('div', { class: 'row lfs-hide' },
+        h('span', { class: 'sm muted grow', text: 'Одна запись на строку, # в начале — комментарий (Ctrl+/ ставит и снимает). Поддомены учитываются автоматически, ^домен — без поддоменов, «*» не поддерживается.' }),
+        copyBtn(() => ed.ta.value, 'Копировать', 'small'),
+        btn('Сохранить', saveText, 'primary', null, { title: 'Ctrl+S' })));
       return;
     }
 
@@ -344,8 +545,8 @@ async function drawList(content, name, opts = {}) {
     const search = h('input', { class: 'input list-search', id: 'list-filter', placeholder: 'Поиск в списке', value: filter, autocapitalize: 'off', spellcheck: 'false', 'aria-label': 'Поиск в списке' });
     const sortSel = h('select', { class: 'select', 'aria-label': 'Порядок', onchange: (e) => { sortMode = e.target.value; drawEntries(); } },
       [['file', 'Как в файле'], ['az', 'По алфавиту'], ['issues', 'Сначала с замечаниями']].map(([v, t]) => h('option', { value: v, text: t, selected: v === sortMode })));
-    const bulk = h('div', { class: 'ls-bulk', hidden: true });
-    const listBox = h('tbody');
+    const bulk = h('div', { class: z ? 'ls-bulk' : 'bulk', hidden: true });
+    const listBox = z ? h('tbody') : h('div', { class: 'entries' });
 
     const drawBulk = () => {
       bulk.hidden = selected.size === 0;
@@ -389,7 +590,8 @@ async function drawList(content, name, opts = {}) {
           const isComment = t.startsWith('#');
           const iss = byLine[i];
           const lvl = worst(iss);
-          const row = h('tr', { class: (isComment ? 'cm' : '') + (selected.has(i) ? ' sel-on' : '') + (opts.hl && t.replace(/^\^/, '') === opts.hl ? ' new' : ''), draggable: canDrag ? 'true' : null });
+          const row = z ? h('tr', { class: (isComment ? 'cm' : '') + (selected.has(i) ? ' sel-on' : '') + (opts.hl && t.replace(/^\^/, '') === opts.hl ? ' new' : ''), draggable: canDrag ? 'true' : null })
+            : h('div', { class: 'ent' + (isComment ? ' cm' : '') + (selected.has(i) ? ' sel-on' : ''), draggable: canDrag ? 'true' : null });
           if (canDrag) {
             row.addEventListener('dragstart', (e) => { dragFrom = i; row.classList.add('dragging'); e.dataTransfer.effectAllowed = 'move'; });
             row.addEventListener('dragend', () => row.classList.remove('dragging'));
@@ -397,20 +599,33 @@ async function drawList(content, name, opts = {}) {
             row.addEventListener('dragleave', () => row.classList.remove('drop'));
             row.addEventListener('drop', (e) => { e.preventDefault(); row.classList.remove('drop'); reorder(dragFrom, i); });
           }
-          const ck = isComment ? null : h('input', { type: 'checkbox', checked: selected.has(i), 'aria-label': 'Выбрать ' + t, onchange: (e) => { e.target.checked ? selected.add(i) : selected.delete(i); row.classList.toggle('sel-on', e.target.checked); drawBulk(); } });
-          const host = t.replace(/^\^/, '').replace(/^\*\./, '');
-          const cn = isComment || iss ? null : zlCross(dups, name, t);
-          const note = isComment ? 'комментарий' : iss ? h('span', { class: lvl === 'error' ? 'bad-t' : 'warn-t', text: iss[0].msg, title: iss.map((x) => x.msg).join('\n') })
-            : cn ? h('span', { class: cn[0] === 'warn' ? 'warn-t' : null }, cn[1]) : isIp ? '' : t.startsWith('^') ? 'без поддоменов' : 'и поддомены';
-          row.append(h('td', { class: 'c-ck' }, ck), h('td', { class: 'c-g' }, canDrag ? h('span', { class: 'grip', title: 'Перетащите, чтобы изменить порядок' }, icon('grip')) : null),
-            h('td', { class: 'c-e', text: t }), h('td', { class: 'c-n' }, note),
-            h('td', { class: 'c-act' }, isComment ? null : h('div', { class: 'ph-acts' },
-              isIp ? null : btn('Проверить', () => checkHost(host), 'small ghost', null, { title: 'Открывается ли сайт и каким профилем он пойдёт' }),
-              btn('', () => removeLines([i]), 'small icon ghost', 'x', { title: 'Удалить', 'aria-label': 'Удалить ' + t }))));
+          if (z) {
+            const ck = isComment ? null : h('input', { type: 'checkbox', checked: selected.has(i), 'aria-label': 'Выбрать ' + t, onchange: (e) => { e.target.checked ? selected.add(i) : selected.delete(i); row.classList.toggle('sel-on', e.target.checked); drawBulk(); } });
+            const host = t.replace(/^\^/, '').replace(/^\*\./, '');
+            const cn = isComment || iss ? null : zlCross(dups, name, t);
+            const note = isComment ? 'комментарий' : iss ? h('span', { class: lvl === 'error' ? 'bad-t' : 'warn-t', text: iss[0].msg, title: iss.map((x) => x.msg).join('\n') })
+              : cn ? h('span', { class: cn[0] === 'warn' ? 'warn-t' : null }, cn[1]) : isIp ? '' : t.startsWith('^') ? 'без поддоменов' : 'и поддомены';
+            row.append(h('td', { class: 'c-ck' }, ck), h('td', { class: 'c-g' }, canDrag ? h('span', { class: 'grip', title: 'Перетащите, чтобы изменить порядок' }, icon('grip')) : null),
+              h('td', { class: 'c-e', text: t }), h('td', { class: 'c-n' }, note),
+              h('td', { class: 'c-act' }, isComment ? null : h('div', { class: 'ph-acts' },
+                isIp ? null : btn('Проверить', () => checkHost(host), 'small ghost', null, { title: 'Открывается ли сайт и каким профилем он пойдёт' }),
+                btn('', () => removeLines([i]), 'small icon ghost', 'x', { title: 'Удалить', 'aria-label': 'Удалить ' + t }))));
+            return row;
+          }
+          row.append(
+            isComment ? h('span') : h('input', { type: 'checkbox', checked: selected.has(i), 'aria-label': 'Выбрать ' + t, onchange: (e) => { e.target.checked ? selected.add(i) : selected.delete(i); row.classList.toggle('sel-on', e.target.checked); drawBulk(); } }),
+            canDrag ? h('span', { class: 'grip', title: 'Перетащите, чтобы изменить порядок', text: '⋮⋮' }) : h('span'),
+            isComment || isIp ? h('span', { class: 't', text: t }) : h('button', { type: 'button', class: 't' + (lvl === 'error' ? ' error' : ''), text: t, title: 'Проверить сайт', onclick: () => checkHost(t.replace(/^\^/, '').replace(/^\*\./, '')) }));
+          if (!isComment) {
+            const host = t.replace(/^\^/, '').replace(/^\*\./, '');
+            row.append(h('span', { class: 'note ' + (lvl || 'faint'), text: iss ? iss[0].msg : isIp ? '' : t.startsWith('^') ? 'без поддоменов' : 'и поддомены', title: iss ? iss.map((x) => x.msg).join('\n') : null }),
+              isIp ? h('span') : btn('Проверить', () => checkHost(host), 'small ghost chk', null, { title: 'Открывается ли сайт и каким профилем он пойдёт' }),
+              h('button', { class: 'btn ghost small icon', type: 'button', title: 'Удалить', 'aria-label': 'Удалить ' + t, onclick: () => removeLines([i]) }, icon('x')));
+          }
           return row;
         }),
-        shown.length > LIMIT ? zMsg(`Показаны первые ${LIMIT} из ${shown.length} — уточните поиск.`) : null,
-        !shown.length ? zMsg(q ? 'Ничего не найдено' : 'Список пуст') : null);
+        shown.length > LIMIT ? (z ? zMsg : (text) => h('p', { class: 'sm muted', style: 'padding:10px', text }))(`Показаны первые ${LIMIT} из ${shown.length} — уточните поиск.`) : null,
+        !shown.length ? (z ? zMsg : (text) => h('p', { class: 'sm muted', style: 'padding:10px', text }))(q ? 'Ничего не найдено' : 'Список пуст') : null);
     };
     const reorder = async (from, to) => {
       if (from == null || from === to) return;
@@ -422,11 +637,19 @@ async function drawList(content, name, opts = {}) {
     search.addEventListener('input', () => { filter = search.value; drawEntries(); });
     drawEntries();
     drawBulk();
-    body.replaceChildren(h('div', { class: 'ls-add' }, addInput, btn('Добавить', add, 'primary', 'plus')),
-      h('div', { class: 'ph-tools' }, search, h('span', { class: 'grow' }), sortSel), bulk,
-      h('div', { class: 'scroll' }, h('table', { class: 'tbl ls-ent' }, h('thead', {}, h('tr', {}, h('th'), h('th'), h('th', { text: 'Запись' }), h('th', { text: 'Что ловит и где ещё' }), h('th'))), listBox)),
-      h('div', { class: 'zy-foot' }, h('p', { class: 'sm', text: 'Порядок меняется перетаскиванием за ⋮⋮. nfqws2 перечитывает списки сам — перезапуск не нужен.' })));
-    if (opts.hl) requestAnimationFrame(() => listBox.querySelector('tr.new')?.scrollIntoView({ block: 'center' }));
+    if (z) {
+      body.replaceChildren(h('div', { class: 'ls-add' }, addInput, btn('Добавить', add, 'primary', 'plus')),
+        h('div', { class: 'ph-tools' }, search, h('span', { class: 'grow' }), sortSel), bulk,
+        h('div', { class: 'scroll' }, h('table', { class: 'tbl ls-ent' }, h('thead', {}, h('tr', {}, h('th'), h('th'), h('th', { text: 'Запись' }), h('th', { text: 'Что ловит и где ещё' }), h('th'))), listBox)),
+        h('div', { class: 'zy-foot' }, h('p', { class: 'sm', text: 'Порядок меняется перетаскиванием за ⋮⋮. nfqws2 перечитывает списки сам — перезапуск не нужен.' })));
+      if (opts.hl) requestAnimationFrame(() => listBox.querySelector('tr.new')?.scrollIntoView({ block: 'center' }));
+      return;
+    }
+    body.replaceChildren(tools,
+      h('div', { class: 'row' }, addInput, btn('Добавить', add, 'primary', 'plus')),
+      h('div', { class: 'row' }, search, sortSel),
+      bulk, listBox,
+      h('p', { class: 'sm muted', text: 'Порядок меняется перетаскиванием за ⋮⋮. nfqws2 перечитывает списки сам — перезапуск не нужен.' }));
   }
   draw();
 

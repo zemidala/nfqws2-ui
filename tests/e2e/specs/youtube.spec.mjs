@@ -18,7 +18,7 @@ async function open(app, page, yt, profiles = []) {
     }
     return route.continue();
   });
-  await app.open('#/tests/youtube', { mode: 'dark' });
+  await app.open('#/tests/youtube', { variant: 'k', mode: 'dark' });
   await page.waitForTimeout(800);
   return page.locator('main');
 }
@@ -26,7 +26,7 @@ async function open(app, page, yt, profiles = []) {
 test('YouTube: пропала связь — не советует туннель', async ({ app, page }) => {
   const main = await open(app, page, { ...DONE, verdict: 'offline', targets: YT_ALL_DOWN() });
   await expect(main).toContainText('Во время проверки пропала связь с интернетом');
-  await expect(main.locator('.dg-k', { hasText: 'Настройка для YouTube' })).toContainText(/не подбиралась\s*пропала связь/);
+  await expect(main).toContainText('не подбиралась: пропала связь');
   await expect(main).not.toContainText(/туннель|podkop|VPN/);
 });
 
@@ -34,7 +34,7 @@ test('YouTube: профиль задан вручную в NFQWS_ARGS — нич
   const main = await open(app, page, { ...DONE, verdict: 'blocked', manual: 'NFQWS_ARGS', targets: [T('www.youtube.com', '203.0.113.1', 'fixed', false, false)], blocked: ['203.0.113.1'] }, [OWN]);
   await expect(main).toContainText('Профиль «YouTube-узлы» настроен вручную');
   await expect(main).toContainText('Он задан в NFQWS_ARGS');
-  await expect(main.locator('.dg-k', { hasText: 'Настройка для YouTube' })).toContainText(/не подбирается\s*профиль настроен вручную/);
+  await expect(main).toContainText('не подбирается: профиль «YouTube-узлы» настроен вручную');
   for (const name of ['Включить для YouTube', 'Добавить адреса в список', 'Подобрать настройку', 'Убрать профиль']) {
     await expect(main.getByRole('button', { name })).toHaveCount(0);
   }
@@ -85,13 +85,13 @@ test('YouTube: настройка открыла часть адресов, но
     results: [{ ...WSS, ok: true, opened: ['203.0.113.2'], all: false, ms: 300, speed: { ok: true, kb: 942, ms: 14200 } }],
     unstable: { name: WSS.name, opened: 1, total: 2, why: 'redirector.googlevideo.com (203.0.113.2) не ответил' } });
   await expect(main).toContainText('Часть адресов YouTube не открывается, и надёжной настройки нет');
-  await expect(main.locator('.dg-k', { hasText: 'Настройка для YouTube' })).toContainText('wssize + multidisorder pos=midsld: 1 из 2, повторно — нет');
+  await expect(main).toContainText('wssize + multidisorder pos=midsld открыла 1 из 2, при повторной проверке — нет');
   await expect(main).toContainText('при подборе открыла 1 адрес из 2, а при повторной проверке redirector.googlevideo.com (203.0.113.2) не ответил');
-  await expect(main.locator('.dg-k', { hasText: 'Страница YouTube' })).toContainText(/то отвечает, то нет\s*через ваш конфиг/);
+  await expect(main).toContainText('через ваш конфиг: адрес то отвечает, то нет');
   await expect(main).not.toContainText('не помогла');
   await page.setViewportSize({ width: 390, height: 844 });
   await page.waitForTimeout(300);
-  const over = await page.evaluate(() => [...document.querySelectorAll('main .dg-k, main .dg-k > *')].filter((el) => el.scrollWidth > el.clientWidth + 1 || el.getBoundingClientRect().right > innerWidth).length);
+  const over = await page.evaluate(() => [...document.querySelectorAll('.vc-checks li, .vc-checks li > *')].filter((el) => el.scrollWidth > el.clientWidth + 1 || el.getBoundingClientRect().right > innerWidth).length);
   expect(over).toBe(0);
 });
 
@@ -101,8 +101,9 @@ test('YouTube: wssize не уложилась в 15 с — медленно, а 
   const main = await open(app, page, { ...DONE, verdict: 'found', best, targets: PARTIAL(), blocked: ['203.0.113.2', '203.0.113.4'], missed: [],
     results: [best], profile: { tokens: ['--name=YouTube-узлы'], list: 'youtube-nodes.list', ips: ['203.0.113.2', '203.0.113.4'] } });
   await expect(main).toContainText('YouTube откроется, но медленно');
-  await expect(main.locator('.dg-k', { hasText: 'Страница YouTube' })).toContainText(/медленно\s*с этой настройкой: за 15 с пришло только 870 КБ/);
-  await expect(main.locator('.zy-box', { hasText: 'Что пробовали' })).toContainText('wssize + multidisorder pos=midsld');
+  await expect(main).toContainText('с этой настройкой: за 15 с пришло только 870 КБ — медленно');
+  await main.getByText('Что пробовали').click();
+  await expect(main).toContainText('все адреса отвечают, но за 15 с пришло только 870 КБ');
   await expect(main.getByRole('button', { name: 'Всё равно включить' })).toBeVisible();
 });
 

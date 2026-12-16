@@ -1,8 +1,11 @@
 /* Interface styles: the overview column and section menus. Loaded by index.html in a fixed order (see the list there) — the order matters. */
+
 /* ---------- колонка обзора ---------- */
 .svc { display: flex; align-items: center; gap: 8px; }
-.search { display: flex; gap: 8px; min-width: 0; }
-.search .input { flex: 1; min-width: 0; width: 0; }
+.svc-state { font-size: var(--fs-lg); font-weight: 700; display: flex; align-items: center; gap: 8px; flex: 1; }
+.svc-state.ok { color: var(--ok); } .svc-state.bad { color: var(--bad); } .svc-state.warn { color: var(--warn); }
+.svc-state .dot { width: 10px; height: 10px; }
+.search { display: flex; gap: 8px; min-width: 0; } .search .input { flex: 1; min-width: 0; width: 0; }
 .routes { border: 1px solid var(--line); border-radius: calc(var(--radius) * .8 + 2px); }
 .route { display: grid; grid-template-columns: 48px minmax(0, 1fr); gap: 8px; padding: 8px 12px; border-top: 1px solid var(--line); align-items: baseline; }
 .route:first-child { border-top: 0; }
@@ -11,8 +14,7 @@
 .steps-why li.ok { color: var(--ok); font-weight: 600; }
 .act { display: flex; align-items: center; gap: 8px; padding: 8px 0; border-top: 1px solid var(--line); }
 .act:first-child { border-top: 0; }
-.mon-note { display: grid; gap: 8px; }
-.mon-note:empty { display: none; }
+.mon-note { display: grid; gap: 8px; } .mon-note:empty { display: none; }
 /* site that was typed again: shown where it already is */
 .act .item-main b { font-weight: 600; font-size: var(--fs-sm); }
 .problems { display: grid; gap: 2px; margin-inline: -8px; }
@@ -21,14 +23,11 @@
 .problem .item-main b { font-weight: 600; font-size: var(--fs-sm); }
 .problem code { color: var(--muted); font-size: var(--fs-xs); }
 .recent { display: flex; flex-wrap: wrap; gap: 8px; }
+
 /* ---------- боковые меню разделов ---------- */
 .split { display: grid; grid-template-columns: 250px minmax(0, 1fr); gap: 16px; align-items: start; }
-@media (max-width: 1279px) and (min-width: 1100px) {
-  .split { grid-template-columns: 220px minmax(0, 1fr); }
-}
-@media (max-width: 899px) {
-  .split { grid-template-columns: 1fr; }
-}
+@media (max-width: 1279px) and (min-width: 1100px) { .split { grid-template-columns: 220px minmax(0, 1fr); } }
+@media (max-width: 899px) { .split { grid-template-columns: 1fr; } }
 .nav { display: grid; gap: 1px; align-content: start; }
 .nav-h { font-size: var(--fs-xs); font-weight: 600; color: var(--muted); padding: 12px 12px 4px; display: flex; gap: 8px; align-items: center; }
 .nav a, .nav button.ni { display: flex; align-items: center; gap: 8px; width: 100%; text-align: left; font-size: var(--fs-sm); background: none; border: 0; color: var(--fg); padding: 8px 12px; border-radius: calc(var(--radius) * .7 + 2px); cursor: pointer; min-height: 34px; }
@@ -41,88 +40,27 @@
 .mnav a:hover .mpin, .mnav a:focus-visible .mpin, .mnav .mpin.on { visibility: visible; }
 .mnav .mpin:hover { color: #ff6a14; }
 .mnav .mpin.on { color: #ff6a14; }
-@media (hover: none) {
-  .mnav .mpin { visibility: visible; }
-  .mnav .mpin:not(.on) { opacity: .6; }
-}
+@media (hover: none) { .mnav .mpin { visibility: visible; } .mnav .mpin:not(.on) { opacity: .6; } }
+:root[data-variant="b"] .mnav .mlinks > a.on .mpin { color: var(--accent-fg); }
 .nav .nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; flex: 1; }
+.nav .drag-over { box-shadow: 0 -2px 0 var(--accent) inset; }
+@media (max-width: 899px) {
+  .nav.scrollable { display: flex; overflow-x: auto; gap: 4px; padding-bottom: 4px; }
+  .nav.scrollable .nav-h { display: none; }
+  .nav.scrollable a { width: auto; white-space: nowrap; flex: none; }
+}
 /* a box with soft corners, not a circle: two digits (10–15) ran into the round edge. One width for all, wide
-enough for two digits, so the names after it stay on one line */
+   enough for two digits, so the names after it stay on one line */
 /* the digits on a whole pixel: a 16 px line inside the 2 px frame. Centring by the capitals (text-box trim) put them
-on a fraction of a pixel, and they came out blurred */
+   on a fraction of a pixel, and they came out blurred */
 .pn { box-sizing: border-box; min-width: 24px; padding: 0 2px; height: 20px; line-height: 16px; border-radius: 4px; display: block; text-align: center; font-size: var(--fs-xs); font-weight: 700; border: 2px solid var(--ok); flex: none; font-variant-numeric: tabular-nums lining-nums; }
+.pn.pi { display: grid; place-items: center; text-box: none; color: var(--accent-ink); border-color: currentColor; }   /* «Свой профиль», «Вставить чужой»: an icon in the circle */
+.pn.pi svg { width: var(--ic-xs); height: var(--ic-xs); display: block; }
 .pn.off { border-style: dashed; color: var(--muted); }
-.pn.partial { border-color: var(--warn); }
-.pn.dead, .pn.excludes-only { border-color: var(--bad); }
-.pn.err { border-color: var(--bad); color: var(--bad); }
+.pn.partial { border-color: var(--warn); } .pn.dead, .pn.excludes-only { border-color: var(--bad); } .pn.err { border-color: var(--bad); color: var(--bad); }
 .errdot { width: 8px; height: 8px; border-radius: 50%; background: var(--bad); flex: none; }
 .warndot { width: 8px; height: 8px; border-radius: 50%; background: var(--warn); flex: none; }
 .grip { color: var(--faint); cursor: grab; letter-spacing: -2px; user-select: none; font-size: var(--fs-sm); }
-/* «Проблемы»: кнопка исправления не крупнее текста замечания, иначе список из кнопок, а не из замечаний */
-:root:root .problem .item-main b { font-size: var(--fs-md); }
-@media (min-width: 760px) {
-  :root:root .problem .btn.small:not(.ghost), :root:root :is(main, #side) .problem .btn.small.ghost:not(.icon) { min-height: 26px; font-size: var(--fs-sm); padding: 1px var(--pad-ctl); }
-}
-:root:root .ov .blk, :root:root .ov .panel { border: 1px solid var(--line); box-shadow: var(--shadow); border-radius: 4px; }
-:root:root .ov { background: var(--k-side); margin: -4px -8px 0; padding: 4px 8px 8px; }
-/* у Keenetic в тёмной теме у карточек рамка светлее линий внутри */
-:root:root[data-mode="dark"] .ov .blk { border-color: #4c545e; }
-@media (prefers-color-scheme: dark) {
-  :root:root:not([data-mode="light"]) .ov .blk { border-color: #4c545e; }
-}
-:root:root[data-mode="dark"] .ov { background: none; }
-@media (prefers-color-scheme: dark) {
-  :root:root:not([data-mode="light"]) .ov { background: none; }
-}
-.svc-cells { display: grid; grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); grid-auto-flow: column; gap: 8px; }
-.svc-cell { background: var(--soft); border-radius: var(--radius); padding: 8px 12px; display: grid; gap: 4px; min-width: 0; }
-.svc-cell span { color: var(--muted); font-size: var(--fs-sm); font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.svc-cell b { font: 700 var(--fs-lg, 18px) var(--head); --lh: 1.2; font-variant-numeric: tabular-nums; }
-.svc-m { height: 6px; border-radius: 3px; background: var(--surface); overflow: hidden; }
-.svc-m i { display: block; height: 100%; border-radius: 3px; background: var(--accent); }
-.svc-m i.hot { background: var(--bad-fill); }
-.tile-bars { display: flex; gap: var(--sp-1); height: 8px; margin-top: var(--sp-2); }
-.tile-bars i { flex: 1 1 0; min-width: 2px; border-radius: 2px; background: var(--ok); }
-.tile-bars i.x { background: var(--bad); }
-.zk { --surface: var(--ag-surface); --soft: var(--ag-soft); --line: var(--ag-line); --fg: var(--ag-fg); --muted: var(--ag-muted);
-  display: flex; flex-direction: column; gap: var(--sp-2); min-height: 100%; padding: 12px 12px 0; box-sizing: border-box; color: var(--fg); font-size: var(--fs-sm); line-height: 20px; }
-@container monbox (max-width: 1100px) {
-  table.zmon .mon-when { display: none; }
-}
-:root:root:root .tbl.zmon th { padding: var(--sp-2) var(--sp-3); }
-:root:root:root .tbl.zmon td { padding: 12px var(--sp-3); vertical-align: middle; }
-.tbl.zmon .mst { padding: 0; background: none; font-size: var(--fs-sm); line-height: 20px; border-radius: 0; }
-.tbl.zmon .mst::before { --c: currentColor; background: var(--c); box-shadow: 0 0 0 3px color-mix(in oklab, var(--c) 25%, transparent); }
-.tbl.zmon .mst.ok::before { --c: var(--ok-fill); }
-.tbl.zmon .mst.bad::before { --c: var(--bad-fill); }
-.tbl.zmon .mst.slow::before { --c: var(--warn-fill); }
-.tbl.zmon .mst.none::before { --c: transparent; box-shadow: inset 0 0 0 1.5px var(--line); }
-.tbl.zmon tr.mon-down :is(td.mon-when, .ch-axis) { color: var(--fg); }
-.zmon-sub { color: var(--muted); font-size: var(--fs-sm); line-height: 20px; }
-.zmon-rows { display: grid; gap: var(--sp-1); }
-.zmon-row { display: grid; grid-auto-flow: row dense; grid-template-columns: 16px 168px minmax(0, 1fr) 152px; align-items: center; column-gap: 12px;
-  padding: var(--sp-2) 12px; margin-inline: -12px; border: 0; border-radius: 4px; background: none; color: inherit; text-align: left; cursor: pointer; min-width: 0; }
-.zmon-row:hover { background: var(--soft); }
-.zmon-row.bad { background: color-mix(in oklab, var(--bad-fill) 14%, var(--surface)); }
-.zmon-row.bad:hover { background: color-mix(in oklab, var(--bad-fill) 20%, var(--surface)); }
-.zmon-row.slow { background: color-mix(in oklab, var(--warn-fill) 14%, var(--surface)); }
-.zmon-row.slow:hover { background: color-mix(in oklab, var(--warn-fill) 20%, var(--surface)); }
-.zmon-row.axis { padding-block: 0; cursor: default; }
-.zmon-row.axis:hover { background: none; }
-.zmon-row > .zlamp { justify-self: center; }
-.zmon-host { font-family: var(--mono); font-size: var(--fs-sm); line-height: 20px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.zmon-cells, .zmon-axis { grid-column: 3; }
-.zmon-res { grid-column: 4; font-size: var(--fs-sm); line-height: 20px; text-wrap: balance; color: var(--muted); }
-.zmon-row.bad .zmon-res { color: var(--bad); font-weight: 600; }
-.zmon-row.slow .zmon-res { color: var(--warn); font-weight: 600; }
-.zmon-cells { display: flex; gap: var(--sp-1); min-width: 0; }
-.zmon-cells i { flex: none; width: var(--zc, 4px); height: 24px; border-radius: 2px; background: var(--ok-fill); }
-.zmon-cells i.bad { background: var(--bad-fill); }
-.zmon-cells i.slow { background: var(--warn-fill); }
-.zmon-cells i.none { background: transparent; box-shadow: inset 0 0 0 1px var(--line); }
-.zmon-axis { display: flex; justify-content: space-between; width: var(--za, auto); color: var(--muted); font-size: var(--fs-xs); line-height: 16px; font-variant-numeric: tabular-nums; }
-@container (max-width: 785px) {
-  .zmon-row { grid-template-columns: 16px minmax(0, 1fr) auto; row-gap: var(--sp-2); }
-  .zmon-res { grid-column: 3; }
-  .zmon-cells, .zmon-axis { grid-column: 1 / -1; }
-}
+.lnav { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 8px; max-height: calc(100vh - var(--top-h) - 40px); overflow: auto; position: sticky; top: calc(var(--top-h) + 16px); box-shadow: var(--shadow); }
+:root[data-variant="b"] .lnav { border-color: transparent; }
+@media (max-width: 899px) { .lnav { position: static; max-height: 360px; } }

@@ -1,6 +1,6 @@
 import { test, expect } from '../fixtures.mjs';
 import { auditLayout } from 'pw-lib/layout.mjs';
-import { contrastReport } from '../contrast.mjs';
+import { contrastReport } from 'pw-lib/contrast.mjs';
 
 test.afterEach(async ({ page }) => { await page.unrouteAll({ behavior: 'ignoreErrors' }); });
 
@@ -60,11 +60,11 @@ for (const [w, hgt] of [[390, 844], [1366, 900]]) {
     await page.setViewportSize({ width: w, height: hgt });
     let st = ST.idle;
     await app.mock((b) => b.cmd === 'freeze_get' ? st : undefined);
-    await app.open('#/tests/freeze');
+    await app.open('#/tests/freeze', { variant: 'z' });
     const vd = page.locator('main .dg-vd');
     await expect(vd.locator('.dg-title')).toHaveText('Проба ещё не запускалась');
     await expect(page.locator('main .zf-form .btn', { hasText: 'Запустить пробу' })).toBeEnabled();
-    await expect(page.locator('main .notice').filter({ hasNotText: 'Нужен перезапуск' })).toHaveCount(0);
+    await expect(page.locator('main .frz-row, main .notice')).toHaveCount(0);
     await clean(page, 'не запускалась');
 
     st = ST.router;
@@ -119,3 +119,11 @@ for (const [w, hgt] of [[390, 844], [1366, 900]]) {
     await clean(page, 'без обрыва');
   });
 }
+
+test('K: обрыв на 16 КБ — прежний вид', async ({ app, page }) => {
+  await app.mock((b) => b.cmd === 'freeze_get' ? ST.router : undefined);
+  await app.open('#/tests/freeze', { variant: 'k' });
+  await expect(page.locator('main .frz-row')).toHaveCount(ROUTER.length);
+  await expect(page.locator('main .notice', { hasText: 'Обрыв есть' })).toBeVisible();
+  await expect(page.locator('main .dg-vd, main .dg-k, main .zf-form')).toHaveCount(0);
+});

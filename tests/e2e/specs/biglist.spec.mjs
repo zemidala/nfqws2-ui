@@ -9,7 +9,7 @@ for (const vp of [{ width: 1280, height: 900 }, { width: 390, height: 800 }]) {
     await page.setViewportSize(vp);
     await app.mock((b) => b.cmd === 'list_get' && b.name === 'user.list' ? { content: BIG, issues: [] } : b.cmd === 'list_lint' ? { issues: [] } : undefined);
     await app.open('#/sites/user.list');
-    await expect(page.locator('main .ls-ent tbody tr').first()).toBeVisible();
+    await expect(page.locator('.ent').first()).toBeVisible();
     await page.getByRole('button', { name: 'Текстом', exact: true }).click();
     await expect(page.locator('.ed.plain textarea.ed-ta')).toBeVisible();
     await expect(page.locator('.ed-gut div')).toHaveCount(0);

@@ -17,5 +17,5 @@ test('«Последняя проверка» обновлений — по ча
   });
   await page.clock.setFixedTime(Date.now() + 3600 * 1000);
   await app.open('#/settings/about');
-  await expect(page.locator('main .dg-vd')).toContainText('Последняя проверка — 2 мин назад');
+  await expect(page.locator('main .frow', { hasText: 'Последняя проверка' })).toContainText('2 мин назад');
 });

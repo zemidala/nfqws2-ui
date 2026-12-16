@@ -1,6 +1,6 @@
 import { test, expect } from '../fixtures.mjs';
 import { auditLayout } from 'pw-lib/layout.mjs';
-import { contrastReport } from '../contrast.mjs';
+import { contrastReport } from 'pw-lib/contrast.mjs';
 import { checkShares } from '../z-checks.mjs';
 
 test.afterEach(async ({ page }) => { await page.unrouteAll({ behavior: 'ignoreErrors' }); });
@@ -38,7 +38,7 @@ for (const [w, hgt] of [[390, 844], [1366, 900]]) {
   test(`Z, подбор: форма в одну строку, «Параметры» и «?», ${w}`, async ({ app, page }) => {
     await page.setViewportSize({ width: w, height: hgt });
     await mock(app, { state: 'idle' });
-    await app.open('#/tests/pick?host=rutracker.org');
+    await app.open('#/tests/pick?host=rutracker.org', { variant: 'z' });
     const bar = page.locator('.pk-bar3');
     await expect(bar.getByRole('button', { name: 'Подобрать' })).toBeVisible();
     await expect(page.locator('.pk-what')).toContainText(/стратеги/);
@@ -58,7 +58,7 @@ for (const [w, hgt] of [[390, 844], [1366, 900]]) {
   test(`Z, подбор: ход — этапы и клетка на стратегию, форма свёрнута, ${w}`, async ({ app, page }) => {
     await page.setViewportSize({ width: w, height: hgt });
     await mock(app, running);
-    await app.open('#/tests/pick');
+    await app.open('#/tests/pick', { variant: 'z' });
     await expect(page.locator('.pk-run h2')).toHaveText('Подбираю для rutracker.org');
     await expect(page.locator('.pk-mini')).toBeVisible();
     await expect(page.locator('.pk-bar3')).toBeHidden();
@@ -73,7 +73,7 @@ for (const [w, hgt] of [[390, 844], [1366, 900]]) {
   test(`Z, подбор: итог — вывод первым, цифры, три лучшие и итоговые строки, ${w}`, async ({ app, page }) => {
     await page.setViewportSize({ width: w, height: hgt });
     await mock(app, done);
-    await app.open('#/tests/pick');
+    await app.open('#/tests/pick', { variant: 'z' });
     const v = page.locator('.pk-verdict');
     await expect(v).toContainText('Примените лучшую для rutracker.org');
     await expect(v.getByRole('button', { name: 'Применить только для этого сайта' })).toBeVisible();
@@ -94,7 +94,7 @@ for (const [w, hgt] of [[390, 844], [1366, 900]]) {
   test(`Z, подбор: каталог — клетка на 10 стратегий, ${w}`, async ({ app, page }) => {
     await page.setViewportSize({ width: w, height: hgt });
     await mock(app, catalog);
-    await app.open('#/tests/pick');
+    await app.open('#/tests/pick', { variant: 'z' });
     await expect(page.locator('.pk-group small')).toHaveText('каталог zapret2, клетка — 10 стратегий');
     await expect(page.locator('.pk-cells i')).toHaveCount(28);
     await expect(page.locator('.pk-cells i.ok')).toHaveCount(13);
@@ -102,3 +102,14 @@ for (const [w, hgt] of [[390, 844], [1366, 900]]) {
     await clean(page, 'каталог');
   });
 }
+
+test('в стиле K форма подбора прежняя', async ({ app, page }) => {
+  await mock(app, { state: 'idle' });
+  await app.open('#/tests/pick', { variant: 'k' });
+  await expect(page.locator('main').getByRole('button', { name: 'Запустить тест' })).toBeVisible();
+  await expect(page.locator('.pk-bar3')).toHaveCount(0);
+  await mock(app, done);
+  await page.reload();
+  await expect(page.locator('main')).toContainText('fake ozon.ru + multisplit');
+  await expect(page.locator('main .zs-box')).toHaveCount(0);
+});

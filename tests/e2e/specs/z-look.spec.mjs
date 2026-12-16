@@ -9,7 +9,7 @@ const PAGES = ['#/', '#/settings/p1', '#/sites', '#/tests', '#/settings/look', '
 for (const mode of ['light', 'dark']) {
   test(`Z ${mode}: шрифты, поверхности, меню и плитки`, async ({ app, page }) => {
     await page.setViewportSize({ width: 1366, height: 900 });
-    await app.open('#/', { mode });
+    await app.open('#/', { variant: 'z', mode });
     await page.waitForTimeout(800);
     const r = await page.evaluate(() => {
       const c = (s) => getComputedStyle(document.querySelector(s));
@@ -61,7 +61,7 @@ for (const mode of ['light', 'dark']) {
     await page.setViewportSize({ width: 1366, height: 900 });
     const all = new Set();
     for (const hash of [...PAGES, '#/tests/dns', '#/tests/monitor', '#/settings/basic', '#/settings/backup', '#/devices', '#/settings/raw']) {
-      await app.open(hash, { mode });
+      await app.open(hash, { variant: 'z', mode });
       await page.waitForTimeout(500);
       for (const x of await page.evaluate(signs)) all.add(`${hash} ${x}`);
     }
@@ -72,7 +72,7 @@ for (const mode of ['light', 'dark']) {
 
 test('Z: подсказка без полосы', async ({ app, page }) => {
   await page.setViewportSize({ width: 1366, height: 900 });
-  await app.open('#/', { mode: 'dark' });
+  await app.open('#/', { variant: 'z', mode: 'dark' });
   await page.locator('main [data-tip], .top-in [data-tip]').first().hover();
   const tip = page.locator('.ui-tip');
   await expect(tip).toBeVisible();
@@ -86,7 +86,7 @@ for (const [w, ht] of [[390, 844], [1366, 900], [1697, 922]]) {
     const out = [];
     for (const mode of ['light', 'dark']) {
       for (const hash of PAGES) {
-        await app.open(hash, { mode });
+        await app.open(hash, { variant: 'z', mode });
         await page.reload();   // a change of the hash alone does not reload the page, so the theme would stay
         await page.waitForTimeout(700);
         expect(await page.evaluate(() => document.documentElement.dataset.mode)).toBe(mode);

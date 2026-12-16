@@ -2,7 +2,7 @@
 // Меняются только пробелы и переносы; Ctrl+Z возвращает как было; повторное нажатие — «уже оформлен».
 import { test, expect } from '../fixtures.mjs';
 
-const btnFormat = (app) => app.page.locator('main .st-tools button', { hasText: 'Оформить' });
+const btnFormat = (app) => app.page.locator('.cfg-tools button', { hasText: 'Оформить' });
 const ta = (app) => app.page.locator('textarea.ed-ta').first();
 const toks = (s) => s.replace(/\\[ \t]*\n/g, ' ').trim().split(/\s+/);
 

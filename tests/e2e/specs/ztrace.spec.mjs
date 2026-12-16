@@ -1,6 +1,6 @@
 import { test, expect } from '../fixtures.mjs';
 import { auditLayout } from 'pw-lib/layout.mjs';
-import { contrastReport } from '../contrast.mjs';
+import { contrastReport } from 'pw-lib/contrast.mjs';
 
 test.afterEach(async ({ page }) => { await page.unrouteAll({ behavior: 'ignoreErrors' }); });
 
@@ -34,7 +34,7 @@ for (const [w, hgt] of [[390, 844], [1366, 900]]) {
     let st = { state: 'idle' };
     let sent = null;
     await app.mock((b) => b.cmd === 'test_status' ? st : b.cmd === 'trace_start' ? (sent = b, { ok: true }) : undefined);
-    await app.open('#/tests/trace');
+    await app.open('#/tests/trace', { variant: 'z' });
     const vd = page.locator('main .dg-vd');
     await expect(page.locator('main .zy-box .zf-form #t-host')).toBeVisible();
     await expect(vd.locator('.dg-title')).toHaveText('Трассировка ещё не запускалась');
@@ -134,7 +134,7 @@ for (const [w, hgt] of [[390, 844], [1366, 900]]) {
     await page.setViewportSize({ width: w, height: hgt });
     let st = RULER[0][1];
     await app.mock((b) => b.cmd === 'test_status' ? st : undefined);
-    await app.open('#/tests/trace');
+    await app.open('#/tests/trace', { variant: 'z' });
     for (const [tag, state, head, rows, sum, host] of RULER) {
       st = state;
       await page.reload();
@@ -167,3 +167,12 @@ for (const [w, hgt] of [[390, 844], [1366, 900]]) {
     }
   });
 }
+
+test('K: трассировка — прежний вид', async ({ app, page }) => {
+  await app.mock((b) => b.cmd === 'test_status' ? OK : undefined);
+  await app.open('#/tests/trace', { variant: 'k' });
+  await expect(page.locator('main .notice.ok', { hasText: 'Открылся через текущую конфигурацию: HTTP 302, 342 мс' })).toBeVisible({ timeout: 10_000 });
+  await expect(page.locator('main ol.trace-acts li')).toHaveCount(14);
+  await expect(page.locator('main section.panel', { hasText: 'Что произошло' })).toBeVisible();
+  await expect(page.locator('main .dg-vd, main .zt-a, main .zr-box')).toHaveCount(0);
+});

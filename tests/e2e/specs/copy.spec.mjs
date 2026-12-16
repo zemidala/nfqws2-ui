@@ -13,7 +13,7 @@ const copied = (page) => page.evaluate(() => window.__copied);
 test('Конфиг целиком: копирует текст редактора, галочка на 1,5 с', async ({ app, page }) => {
   await spy(page);
   await app.open('#/settings/raw');
-  const b = page.locator('main .st-tools .btn', { hasText: 'Копировать' });
+  const b = page.locator('.cfg-tools .btn', { hasText: 'Копировать' });
   const w = (await b.boundingBox()).width;
   await page.locator('.cfg-body textarea').evaluate((t) => { t.value += '\n# test-copy'; t.dispatchEvent(new Event('input', { bubbles: true })); });
   await b.click();
@@ -44,15 +44,15 @@ test('профиль «Текст», список «Текстом», парам
 test('журнал и команды в «О программе»', async ({ app, page }) => {
   await spy(page);
   await app.open('#/log');
-  const lb = page.locator('main .btn', { hasText: 'Копировать' }).first();
+  const lb = page.locator('main .panel-h .btn', { hasText: 'Копировать' }).first();
   await expect(lb).toBeVisible();
   await lb.click();
   await app.open('#/settings/about');
-  const cmd = page.locator('main tr.has-btn', { has: page.locator('td.mono') }).first();
+  const cmd = page.locator('.cmd-row').first();
   await cmd.getByRole('button', { name: 'Скопировать' }).click();
   const [log, c] = await copied(page);
   expect(typeof log).toBe('string');
-  expect(c).toBe(await cmd.locator('td.mono').textContent());
+  expect(c).toBe(await cmd.locator('code').textContent());
 });
 
 test('блок кода в «Справке»: значок в углу', async ({ app, page }) => {
@@ -78,9 +78,9 @@ test('без navigator.clipboard (http) — копирование через с
     window.prompt = () => { window.__prompted = true; return null; };
   });
   await app.open('#/settings/about');
-  const cmd = page.locator('main tr.has-btn', { has: page.locator('td.mono') }).first();
+  const cmd = page.locator('.cmd-row').first();
   await cmd.getByRole('button', { name: 'Скопировать' }).click();
-  expect(await page.evaluate(() => window.__exec)).toEqual([await cmd.locator('td.mono').textContent()]);
+  expect(await page.evaluate(() => window.__exec)).toEqual([await cmd.locator('code').textContent()]);
   expect(await page.evaluate(() => !!window.__prompted)).toBe(false);
   await expect(page.locator('textarea[readonly]')).toHaveCount(0);   // the hidden field is removed
 });

@@ -1,6 +1,6 @@
 import { test, expect } from '../fixtures.mjs';
 import { auditLayout } from 'pw-lib/layout.mjs';
-import { contrastReport } from '../contrast.mjs';
+import { contrastReport } from 'pw-lib/contrast.mjs';
 
 test.afterEach(async ({ page }) => { await page.unrouteAll({ behavior: 'ignoreErrors' }); });
 
@@ -16,7 +16,7 @@ const busy = (st) => {
 const openZ = async (app, page, hash = '#/tests/monitor', look = {}) => {
   const st = busy(await app.api('state'));
   await app.mock((b) => b.cmd === 'state' ? st : undefined);
-  await app.open(hash, { layout: 'menu', ...look });
+  await app.open(hash, { variant: 'z', layout: 'menu', ...look });
   await expect(page.locator('#side nav.zk')).toBeVisible();
 };
 const nav = (page) => page.locator('#side nav.zk');
@@ -53,7 +53,7 @@ test('Z, меню: модули, отметки, текущий раздел о�
     await expect(cards.nth(i).locator('.zn-row').first()).toBeHidden();
   }
   await expect(cards.nth(0).locator('.zk-strip i')).toHaveCount(11);
-  await expect(cards.nth(3).locator('.zk-strip i')).toHaveCount(8);
+  await expect(cards.nth(3).locator('.zk-strip i')).toHaveCount(9);
   const mon = nav(page).locator('a.zn-row', { hasText: 'Мониторинг' });
   await expect(mon).toHaveClass(/\bon\b/);
   await expect(mon.locator('.zn-tail')).toHaveText('1');
@@ -63,7 +63,7 @@ test('Z, меню: модули, отметки, текущий раздел о�
   const sys = cards.nth(3);
   await sys.locator('.zk-head').click();
   await expect(sys).toHaveClass(/\bopen\b/);
-  await expect(sys.locator('a.zn-row', { hasText: 'Откат и копии' }).locator('.zn-tail')).toHaveText('71');
+  await expect(sys.locator('a.zn-row', { hasText: 'Резервные копии' }).locator('.zn-tail')).toHaveText('71');
   await expect(sys.locator('a.zn-row', { hasText: 'О программе' }).locator('.zn-tail')).toHaveText('обновление');
   await sys.locator('.zk-head').click();
   const side = await page.locator('#side').evaluate((s) => s.scrollHeight - s.clientHeight);
@@ -105,7 +105,7 @@ test('Z, меню: наведение ни на одной строке не д�
   while (await heads.count()) await heads.first().click();
   const rows = nav(page).locator('a.zn-row:not(.zn-top)');
   const n = await rows.count();
-  expect(n).toBe(27);
+  expect(n).toBe(28);
   for (let i = 0; i < n; i++) {
     const r = rows.nth(i);
     await r.scrollIntoViewIfNeeded();
@@ -172,4 +172,11 @@ test('Z, меню: окно сужают и расширяют, на телеф�
   await expect(d.locator('.drawer-x a', { hasText: 'nfqws2-ui на GitHub' })).toBeVisible();
   await settled(page);
   expect(await auditLayout(page), 'выезжающее меню').toEqual([]);
+});
+
+test('K: меню прежнее', async ({ app, page }) => {
+  await page.setViewportSize({ width: 1366, height: 900 });
+  await app.open('#/tests/monitor', { variant: 'k', layout: 'menu' });
+  await expect(page.locator('#side nav.mnav .mgrp').first()).toBeVisible();
+  await expect(page.locator('#side nav.zk')).toHaveCount(0);
 });

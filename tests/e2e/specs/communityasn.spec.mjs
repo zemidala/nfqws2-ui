@@ -21,9 +21,9 @@ function mockAll(app, start) {
 test('сеть хостинга: предупреждение, правка номера, ошибка в цифре, сохранение', async ({ app, page }) => {
   const sent = mockAll(app, { asn: 215730, provider: NAMES[215730], hosting: true });
   await app.open('#/tests/community');
-  const warn = page.locator('main .dg-vd.warn', { hasText: 'Похоже, это не провайдер, а VPN или туннель' });
+  const warn = page.locator('main .notice.warn', { hasText: 'Похоже, это не провайдер, а VPN или туннель' });
   await expect(warn).toBeVisible();
-  await expect(warn).toContainText('AS215730');
+  await expect(page.locator('main .row', { hasText: 'AS215730' }).locator('.btn', { hasText: 'Изменить' })).toBeVisible();
   await warn.locator('.btn', { hasText: 'Указать провайдера' }).click();
   const input = page.locator('main input[aria-label="Номер AS провайдера"]');
   await expect(input).toBeFocused();
@@ -35,18 +35,18 @@ test('сеть хостинга: предупреждение, правка но
   await expect(page.locator('main .row', { hasText: 'AS12389 — ROSTELECOM-AS PJSC Rostelecom' })).toBeVisible();
   await expect(save).toBeEnabled();
   await save.click();
-  await expect(page.locator('main .dg-vd')).toContainText('AS12389, ROSTELECOM');
-  await expect(page.locator('main .dg-vd', { hasText: 'VPN или туннель' })).toHaveCount(0);
+  await expect(page.locator('main .row b', { hasText: 'AS12389' })).toBeVisible();
+  await expect(page.locator('main .notice.warn', { hasText: 'VPN или туннель' })).toHaveCount(0);
   expect(sent).toEqual([expect.objectContaining({ asn: '12389', lookup: true })]);
 });
 
 for (const [w, hgt] of [[390, 844], [1366, 900]]) {
-  for (const variant of ['z']) {
+  for (const variant of ['z', 'k', 'a']) {
     test(`вёрстка: предупреждение и правка — ${variant}, ${w}px`, async ({ app, page }) => {
       await page.setViewportSize({ width: w, height: hgt });
       mockAll(app, { asn: 215730, provider: NAMES[215730], hosting: true });
       await app.open('#/tests/community', { variant });
-      await expect(page.locator('main .dg-vd.warn', { hasText: 'VPN или туннель' })).toBeVisible();
+      await expect(page.locator('main .notice.warn, main .dg-vd.warn', { hasText: 'VPN или туннель' })).toBeVisible();
       expect(await auditLayout(page), 'предупреждение').toEqual([]);
       await page.locator('main .btn', { hasText: /^(Изменить|Указать провайдера)/ }).first().click();
       await page.locator('main input[aria-label="Номер AS провайдера"]').fill('12389');
@@ -62,7 +62,7 @@ for (const [w, hgt] of [[390, 844], [1366, 900]]) {
 test('обычный провайдер: без предупреждения, «Отмена» возвращает строку', async ({ app, page }) => {
   const sent = mockAll(app, { asn: 12389, provider: NAMES[12389], hosting: false });
   await app.open('#/tests/community');
-  await expect(page.locator('main .dg-vd', { hasText: 'VPN или туннель' })).toHaveCount(0);
+  await expect(page.locator('main .notice.warn', { hasText: 'VPN или туннель' })).toHaveCount(0);
   await page.locator('main .btn', { hasText: 'Изменить' }).click();
   const input = page.locator('main input[aria-label="Номер AS провайдера"]');
   await expect(input).toHaveValue('12389');
@@ -71,7 +71,7 @@ test('обычный провайдер: без предупреждения, «
   await input.pressSequentially('0');
   await expect(page.locator('main .btn', { hasText: 'Сохранить' })).toBeDisabled();
   await page.locator('main .btn', { hasText: 'Отмена' }).click();
-  await expect(page.locator('main .dg-vd')).toContainText('AS12389, ROSTELECOM');
+  await expect(page.locator('main .row b', { hasText: 'AS12389' })).toBeVisible();
   await page.locator('main .btn', { hasText: 'Изменить' }).click();
   await page.locator('main .btn', { hasText: 'Определить заново' }).click();
   await expect.poll(() => sent.some((x) => x.redetect)).toBe(true);
@@ -80,7 +80,7 @@ test('обычный провайдер: без предупреждения, «
 test('провайдер не определён: «Указать вручную»', async ({ app, page }) => {
   mockAll(app, { asn: 0, provider: '', hosting: false });
   await app.open('#/tests/community');
-  const n = page.locator('main .dg-vd', { hasText: 'Провайдер не определён' });
+  const n = page.locator('main .notice.warn', { hasText: 'Провайдер не определён' });
   await n.locator('.btn', { hasText: 'Указать вручную' }).click();
   await expect(page.locator('main input[aria-label="Номер AS провайдера"]')).toBeVisible();
 });

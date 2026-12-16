@@ -1,6 +1,6 @@
 import { test, expect } from '../fixtures.mjs';
 import { auditLayout } from 'pw-lib/layout.mjs';
-import { contrastReport } from '../contrast.mjs';
+import { contrastReport } from 'pw-lib/contrast.mjs';
 
 test.afterEach(async ({ page }) => { await page.unrouteAll({ behavior: 'ignoreErrors' }); });
 
@@ -50,7 +50,7 @@ for (const [w, hgt] of [[390, 844], [1366, 900]]) {
     await page.setViewportSize({ width: w, height: hgt });
     let st = YT.blocked;
     await app.mock((b) => b.cmd === 'yt_get' ? st : undefined);
-    await app.open('#/tests/youtube');
+    await app.open('#/tests/youtube', { variant: 'z' });
     const vd = page.locator('main .dg-vd');
     await expect(vd.locator('.dg-title')).toHaveText('YouTube сейчас не открывается');
     await expect(vd).toHaveClass(/\bbad\b/);
@@ -104,7 +104,7 @@ for (const [w, hgt] of [[390, 844], [1366, 900]]) {
     await page.setViewportSize({ width: w, height: hgt });
     let st = VC.tcp;
     await app.mock((b) => b.cmd === 'voice_get' ? st : undefined);
-    await app.open('#/tests/voice');
+    await app.open('#/tests/voice', { variant: 'z' });
     const vd = page.locator('main .dg-vd');
     await expect(vd.locator('.dg-title')).toHaveText('Закрыто подключение к голосовому серверу');
     await expect(vd).toHaveClass(/\bbad\b/);
@@ -153,7 +153,7 @@ test('Z, YouTube: настройка открыла часть адресов, �
     speed: { conf: { ok: false, kb: 0, ms: null, reason: TLS, nohs: true } },
     results: [{ ...results[0], opened: [targets[1].ip], all: false }],
     unstable: { name: results[0].name, opened: 1, total: 2, why: 'redirector.googlevideo.com (64.233.162.102) не ответил' } } : undefined);
-  await app.open('#/tests/youtube');
+  await app.open('#/tests/youtube', { variant: 'z' });
   const vd = page.locator('main .dg-vd');
   await expect(vd.locator('.dg-title')).toHaveText('Часть адресов YouTube не открывается, и надёжной настройки нет');
   await expect(vd).toHaveClass(/\bbad\b/);
@@ -161,4 +161,14 @@ test('Z, YouTube: настройка открыла часть адресов, �
   await expect(tiles(page).nth(3)).toHaveText(/Страница YouTubeто отвечает, то нетчерез ваш конфиг/);
   await expect(page.locator('main')).not.toContainText('не помогла');
   await clean(page, 'ненадёжна');
+});
+
+test('K: YouTube и голос — прежний вид', async ({ app, page }) => {
+  await app.mock((b) => b.cmd === 'yt_get' ? YT.found : b.cmd === 'voice_get' ? VC.tcp : undefined);
+  await app.open('#/tests/youtube', { variant: 'k' });
+  await expect(page.locator('main ul.vc-checks').first()).toBeVisible();
+  await expect(page.locator('main .dg-vd, main .dg-k')).toHaveCount(0);
+  await app.open('#/tests/voice', { variant: 'k' });
+  await expect(page.locator('main ul.vc-checks').first()).toBeVisible();
+  await expect(page.locator('main .dg-vd, main .zv-row')).toHaveCount(0);
 });

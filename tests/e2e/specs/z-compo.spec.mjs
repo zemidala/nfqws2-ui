@@ -15,7 +15,7 @@ for (const [w, ht] of [[390, 844], [1100, 800], [1280, 800], [1366, 900], [1697,
     for (const mode of ['dark', 'light']) {
       for (const layout of LAYOUTS) {
         for (const overview of OVERVIEWS) {
-          const look = { mode, layout, overview, showLoad: true };
+          const look = { variant: 'z', mode, layout, overview, showLoad: true };
           await page.evaluate((lk) => { try { localStorage.setItem('nfqws-ui-look', JSON.stringify(lk)); } catch { /* the first round */ } }, look).catch(() => {});
           if (first) { await app.open('#/', look); first = false; }
           await page.reload();

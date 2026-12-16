@@ -8,25 +8,34 @@
 const CFG_DRAFT = [];   // добавленные, но ещё не проверенные конфиги: живут, пока открыта вкладка
 
 async function viewCfg(main) {
+  const z = getLook().variant === 'z';
   const mon = (S.state.monitor?.sites || []).map((x) => x.host);
   const sites = h('input', { class: 'input mono grow', value: mon.join(', '), placeholder: 'сайты через запятую, например rutracker.org, youtube.com', autocapitalize: 'off', spellcheck: 'false', 'aria-label': 'Сайты для проверки' });
-  const chips = h('div', { class: 'cf-list grow' });
+  const chips = h('div', { class: z ? 'cf-list grow' : 'row' });
   const out = h('div', { class: 'stack' }, skel(1, 4));
   const startBtn = btn('Проверить', start, 'primary', 'play');
+  const withMine = h('input', { type: 'checkbox', id: 'cfg-mine', checked: true });
   const mineSw = h('button', { class: 'sw', type: 'button', role: 'switch', 'aria-checked': 'true', 'aria-label': 'Проверить и текущий конфиг', onclick: () => {
     mineSw.setAttribute('aria-checked', String(mineSw.getAttribute('aria-checked') !== 'true'));
-    if (!last || last.state === 'idle') draw(last);
+    if (!last || last.state === 'idle') zDraw(last);
   } });
-  const mineOn = () => mineSw.getAttribute('aria-checked') === 'true';
+  const mineOn = () => z ? mineSw.getAttribute('aria-checked') === 'true' : withMine.checked;
   const hostsOf = () => sites.value.split(/[\s,;]+/).map((x) => x.trim().replace(/^[a-z]+:\/\//i, '').replace(/[/?#].*$/, '')).filter(Boolean);
   const vdBox = h('div', { class: 'stack' });
   let last = null;
+  let detail = false;
 
   const drawChips = () => {
-    chips.replaceChildren(...CFG_DRAFT.map((c, i) => h('span', { class: 'cf-item' }, c.name,
-      h('button', { type: 'button', title: 'Убрать', 'aria-label': 'Убрать ' + c.name, onclick: () => { CFG_DRAFT.splice(i, 1); drawChips(); } }, '×'))),
+    if (z) {
+      chips.replaceChildren(...CFG_DRAFT.map((c, i) => h('span', { class: 'cf-item' }, c.name,
+        h('button', { type: 'button', title: 'Убрать', 'aria-label': 'Убрать ' + c.name, onclick: () => { CFG_DRAFT.splice(i, 1); drawChips(); } }, '×'))),
+      CFG_DRAFT.length ? null : h('span', { class: 'sm muted', text: 'Пока ничего не добавлено.' }));
+      if (!last || ['idle', 'error'].includes(last.state) || (last.busy && !['running', 'starting'].includes(last.state))) zDraw(last);
+      return;
+    }
+    chips.replaceChildren(...CFG_DRAFT.map((c, i) => h('span', { class: 'chip accent' }, c.name,
+      h('button', { class: 'x', type: 'button', 'aria-label': 'Убрать ' + c.name, onclick: () => { CFG_DRAFT.splice(i, 1); drawChips(); } }, '×'))),
     CFG_DRAFT.length ? null : h('span', { class: 'sm muted', text: 'Пока ничего не добавлено.' }));
-    if (!last || ['idle', 'error'].includes(last.state) || (last.busy && !['running', 'starting'].includes(last.state))) draw(last);
   };
   const add = (name, text) => {
     if (CFG_DRAFT.length >= 10) { toast('Не больше 10 конфигов за раз', { err: true }); return false; }
@@ -65,19 +74,37 @@ async function viewCfg(main) {
     fileInput.value = '';
   } });
 
-  sites.addEventListener('input', () => { if (!last || last.state === 'idle') draw(last); });
-  main.append(h('div', { class: 'vh' }, h('h1', { text: 'Чужой конфиг' })), vdBox,
-    h('section', { class: 'zy-box cf-box' }, h('div', { class: 'zy-h' }, h('h2', { text: 'Что проверить' })), h('div', { class: 'zf-form' },
-      h('p', { class: 'muted', text: 'Роутер запустит каждый конфиг отдельным nfqws2 на проверочных соединениях, откроет одни и те же сайты и сравнит с вашим текущим. Ваш конфиг и трафик при этом не меняются.' }),
-      h('div', { class: 'cf-line' }, h('span', { class: 'cf-lbl', text: 'Конфиги' }), chips, newTag('cfg:file'),
-        btn('Текстом', addText, 'small', 'plus'), btn('По ссылке', addUrl, 'small', 'plus'),
-        btn('Из файла', () => fileInput.click(), 'small', 'upload', { title: 'Файл .conf или .txt с компьютера или телефона, можно несколько' }), fileInput),
-      h('div', { class: 'cf-line' }, h('span', { class: 'cf-lbl', text: 'Сайты' }), sites),
-      h('div', { class: 'cf-line' }, h('span', { class: 'cf-lbl', text: 'Сравнение' }), h('span', { class: 'cf-sw grow' }, mineSw, 'проверить и текущий конфиг', newTag('cfg:mine'))),
-      h('div', { class: 'zf-foot' }, startBtn, h('span', { text: 'Каждый сайт — до трёх раз. Обычно 1–3 минуты на конфиг. Без текущего проверка короче на один конфиг, но сравнения не будет.' })))),
+  if (z) {
+    sites.addEventListener('input', () => { if (!last || last.state === 'idle') zDraw(last); });
+    main.append(h('div', { class: 'vh' }, h('h1', { text: 'Чужой конфиг' })), vdBox,
+      h('section', { class: 'zy-box cf-box' }, h('div', { class: 'zy-h' }, h('h2', { text: 'Что проверить' })), h('div', { class: 'zf-form' },
+        h('p', { class: 'muted', text: 'Роутер запустит каждый конфиг отдельным nfqws2 на проверочных соединениях, откроет одни и те же сайты и сравнит с вашим текущим. Ваш конфиг и трафик при этом не меняются.' }),
+        h('div', { class: 'cf-line' }, h('span', { class: 'cf-lbl', text: 'Конфиги' }), chips, newTag('cfg:file'),
+          btn('Текстом', addText, 'small', 'plus'), btn('По ссылке', addUrl, 'small', 'plus'),
+          btn('Из файла', () => fileInput.click(), 'small', 'upload', { title: 'Файл .conf или .txt с компьютера или телефона, можно несколько' }), fileInput),
+        h('div', { class: 'cf-line' }, h('span', { class: 'cf-lbl', text: 'Сайты' }), sites),
+        h('div', { class: 'cf-line' }, h('span', { class: 'cf-lbl', text: 'Сравнение' }), h('span', { class: 'cf-sw grow' }, mineSw, 'проверить и текущий конфиг', newTag('cfg:mine'))),
+        h('div', { class: 'zf-foot' }, startBtn, h('span', { text: 'Каждый сайт — до трёх раз. Обычно 1–3 минуты на конфиг. Без текущего проверка короче на один конфиг, но сравнения не будет.' })))),
+      out);
+    drawChips();
+    poll();
+    return;
+  }
+  main.append(
+    h('div', { class: 'vh' }, h('h1', { text: 'Чужой конфиг' })),
+    panel(null, null,
+      h('p', { text: 'Проверьте конфиг из чата раньше, чем ставить его вместо своего. Роутер запустит каждый отдельным nfqws2 на проверочных соединениях, откроет одни и те же сайты и сравнит с вашим текущим конфигом (если галочка «Сравнение» стоит). Ваш конфиг и трафик при этом не меняются.' }),
+      h('div', { class: 'row cfg-add' }, h('b', { class: 'grow', text: 'Конфиги для проверки' }), newTag('cfg:file'),
+        h('span', { class: 'cfg-btns' }, btn('Текстом', addText, 'small', 'plus'), btn('По ссылке', addUrl, 'small', 'plus'),
+          btn('Из файла', () => fileInput.click(), 'small', 'upload', { title: 'Файл .conf или .txt с компьютера или телефона, можно несколько' })), fileInput),
+      chips,
+      h('div', { class: 'frow' }, h('span', { class: 'lbl', text: 'Сайты' }), sites),
+      h('div', { class: 'frow' }, h('span', { class: 'lbl', text: 'Сравнение' }), h('div', { class: 'stack lines' },
+        h('label', { class: 'chk' }, withMine, 'проверить и текущий конфиг', newTag('cfg:mine')),
+        h('span', { class: 'sm muted', text: 'Чтобы видеть, лучше или хуже ваш. Без него проверка короче на один конфиг, но сравнения не будет.' }))),
+      h('div', { class: 'row' }, startBtn, h('span', { class: 'sm muted grow note-wide', text: 'Каждый сайт — до трёх раз. Обычно 1–3 минуты на конфиг.' }))),
     out);
   drawChips();
-  poll();
 
   async function start() {
     if (!CFG_DRAFT.length) { toast('Добавьте хотя бы один конфиг', { err: true }); return; }
@@ -96,7 +123,70 @@ async function viewCfg(main) {
     }, 2000);
   }
 
+  const score = (c) => c.skip ? -1 : c.opened;
   function draw(s) {
+    if (z) { zDraw(s); return; }
+    last = s;
+    const running = ['running', 'starting'].includes(s.state);
+    startBtn.disabled = running || !!s.busy;
+    // brought up to date in place (morph): cards and the table fill in while the check runs, nothing blinks
+    if (s.busy && !running) { morphKids(out, [keyed(notice('info', 'Сейчас идёт подбор или другая проверка', 'Проверку конфигов можно запустить, когда она закончится.'), 'busy')]); return; }
+    if (s.state === 'idle') { morphKids(out, []); return; }
+    if (s.state === 'error') { morphKids(out, [keyed(notice('bad', 'Проверка не удалась', s.error || ''), 'error')]); return; }
+    const all = s.configs || [];
+    const mine = all.find((c) => c.mine);
+    const theirs = all.filter((c) => !c.mine).sort((a, b) => score(b) - score(a) || (a.ms ?? 1e9) - (b.ms ?? 1e9));
+    const hosts = (s.sites || []).map((x) => x.host);
+    const total = hosts.length;
+    const failed = (c) => hosts.filter((x) => c.per?.[x] && !(c.per[x].ok > 0 && c.per[x].ok === c.per[x].tries));
+    const card = (c) => {
+      const bad = failed(c);
+      const why = (x) => `${x} (${c.per[x].reason || c.per[x].ok + ' из ' + c.per[x].tries})`;
+      const better = mine && !c.mine && !c.skip && !mine.skip ? hosts.filter((x) => failed(mine).includes(x) && !bad.includes(x)) : [];
+      const worse = mine && !c.mine && !c.skip && !mine.skip ? bad.filter((x) => !failed(mine).includes(x)) : [];
+      const tag = c.mine || c.skip || !mine || mine.skip ? null
+        : c.opened > mine.opened ? h('span', { class: 'chip ok', text: 'лучше вашего' }) : c.opened === mine.opened ? h('span', { class: 'chip', text: 'как ваш' }) : h('span', { class: 'chip bad', text: 'хуже вашего' });
+      return h('div', { class: 'cfg-card' + (tag && c.opened > mine.opened ? ' best' : ''), 'data-key': (c.mine ? 'mine:' : 'cfg:') + c.name },
+        h('div', { class: 'stack lines' },
+          h('div', { class: 'row', style: 'gap:8px' }, h('b', { text: c.name }), tag),
+          c.skip ? h('div', { class: 'sm', style: 'color:var(--warn)', text: c.skip }) : [
+            // что не открылось: то, что хуже вашего, — отдельной красной строкой; общее с вашим — серым
+            !bad.length ? h('div', { class: 'sm muted', text: 'Открылись все сайты' }) : null,
+            worse.length ? h('div', { class: 'sm', style: 'color:var(--bad)', text: 'У вас открываются, а с ним нет: ' + worse.map(why).join(', ') }) : null,
+            bad.length > worse.length ? h('div', { class: 'sm muted', text: (c.mine || !mine || mine.skip ? 'Не открылись: ' : 'Не открылись, как и у вас: ') + bad.filter((x) => !worse.includes(x)).map(why).join(', ') }) : null,
+            better.length ? h('div', { class: 'sm', style: 'color:var(--ok)', text: 'Открылись, а у вас нет: ' + better.join(', ') }) : null],
+          c.changes?.length ? h('div', { class: 'sm faint', text: 'Поправлено под этот роутер: ' + plural(c.changes.length, 'изменение', 'изменения', 'изменений'), title: c.changes.join('\n') }) : null,
+          !c.mine && !c.skip && c.warnings ? h('div', { class: 'sm faint', text: `Проверка конфига: ${plural(c.warnings, 'замечание', 'замечания', 'замечаний')} — видны после применения на странице «Конфиг целиком»` }) : null),
+        h('div', { class: 'row cfg-act' },
+          c.skip ? null : h('div', { class: 'cfg-score' }, h('b', { text: `${c.opened}/${total}` }), h('span', { class: 'cfg-bar' }, h('i', { style: `width:${total ? Math.round(c.opened / total * 100) : 0}%` })),
+            c.ms ? h('span', { class: 'sm faint', text: c.ms + ' мс' }) : null),
+          !c.mine && !c.skip && c.text ? btn('Применить', () => apply(c), 'small' + (tag && c.opened > mine.opened ? ' primary' : ''), 'ok') : null,
+          !c.mine && c.profiles?.length ? btn('Профили…', () => profiles(c), 'small') : null));
+    };
+    const table = () => h('div', { class: 'scroll', 'data-key': 'tbl' }, h('table', { class: 'tbl cfg-tbl' },
+      h('thead', {}, h('tr', {}, h('th', { text: 'Сайт' }), h('th', { text: 'без обхода' }), [mine, ...theirs].filter(Boolean).map((c) => h('th', { text: c.name })))),
+      h('tbody', {}, (s.sites || []).map((x) => h('tr', {}, h('td', { class: 'mono' }, x.host, x.dns_pin ? [' ', chip('DNS подменяет адрес', 'warn')] : null),
+        h('td', { class: 'sm ' + (x.baseline?.ok ? 'ok' : 'muted'), text: x.baseline?.ok ? (x.dns_pin ? 'открывается по настоящему адресу' : 'открывается') : (x.baseline?.reason || '—') }),
+        [mine, ...theirs].filter(Boolean).map((c) => {
+          const p = c.per?.[x.host];
+          if (!p) return h('td', { class: 'sm faint', text: c.skip ? 'не проверен' : '—' });
+          const ok = p.ok > 0 && p.ok === p.tries;
+          return h('td', { class: 'sm ' + (ok ? 'ok' : 'bad'), text: ok ? `${p.ok}/${p.tries}` + (p.ms ? ` · ${p.ms} мс` : '') : (p.reason || `${p.ok}/${p.tries}`) });
+        }))))));
+    morphKids(out, [
+      keyed(podkopNote(s), 'podkop'),
+      keyed(running ? h('section', { class: 'panel' }, h('div', { class: 'row' }, h('span', { class: 'spin' }), h('b', { text: 'Проверяю конфиги' }), h('span', { class: 'grow' }),
+        h('span', { class: 'sm muted num', text: s.total ? `${s.done} из ${s.total}` : 'запуск…' }), btn('Остановить', () => api('test_stop'), 'small danger', 'stop')),
+        s.current ? h('p', { class: 'sm muted', text: 'Сейчас: ' + s.current }) : null) : null, 'run'),
+      keyed(all.length ? panel('Итог', h('span', { class: 'row' }, h('span', { class: 'sm muted', text: (s.finished ? fmtDate(s.finished) + ' · ' : '') + plural(total, 'сайт', 'сайта', 'сайтов') }),
+        btn(detail ? 'Скрыть таблицу' : 'Подробно по сайтам', () => { detail = !detail; draw(last); }, 'small ghost')),
+      h('div', { class: 'stack' }, ...theirs.map(card), mine ? card(mine) : null),
+      detail ? table() : null,
+      h('p', { class: 'sm faint', text: 'Сайт считается открытым, если открылся каждый раз. «Применить» ставит конфиг целиком: снимок, перезапуск с проверкой мониторинга и откат, если сайты перестанут открываться или вы не подтвердите за 3 минуты. «Профили…» — взять из конфига отдельный профиль, остальное у вас не меняется.', 'data-key': 'note' })) : null, 'result')]);
+  }
+
+  // Z: verdict, tiles and the site × config table; before a check the tiles show what will run
+  function zDraw(s) {
     last = s;
     const running = ['running', 'starting'].includes(s?.state);
     startBtn.disabled = running || !!s?.busy;

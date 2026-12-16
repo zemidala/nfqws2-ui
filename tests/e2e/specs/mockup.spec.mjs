@@ -4,7 +4,7 @@ import { test, expect } from '@playwright/test';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { auditLayout } from 'pw-lib/layout.mjs';
-import { contrastReport } from '../contrast.mjs';
+import { contrastReport } from 'pw-lib/contrast.mjs';
 
 const file = process.env.PW_MOCKUP;
 const extra = process.env.PW_MOCKUP_HASH || '';   // e.g. "v=c" — the mockup reads its variant from the hash

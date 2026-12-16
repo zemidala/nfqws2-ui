@@ -56,9 +56,7 @@ async function route(refresh = false) {
   // the same page again (a save, a refresh): long tables scroll inside their own box — keep where each one was
   const boxTops = other ? [] : [...main.querySelectorAll('.scroll')].map((b) => b.scrollTop);
   // only a new address starts from the top: a redraw of this one (a saved form, another theme) stays where it was
-  const same = S.shownHash === location.hash;
-  const pageTop = !same ? 0 : S.keepTop?.hash === location.hash ? S.keepTop.top : window.scrollY;
-  S.keepTop = same ? { hash: location.hash, top: pageTop } : null;
+  const pageTop = S.shownHash === location.hash ? window.scrollY : 0;
   // While the next page loads, the browser keeps a still picture of what was on screen (View Transitions) and the
   // new page is built under it — no empty frame, no skeleton, nothing jumps, and no second copy in the page (a cloned
   // copy made every search of the page find things twice for a moment). Then: another page fades in over the old one
@@ -107,7 +105,6 @@ async function route(refresh = false) {
   if (seq === routeSeq) { seenPage(page); S.shownPageId = page; S.shownHash = location.hash; }
   if (seq === routeSeq && boxTops.some(Boolean)) main.querySelectorAll('.scroll').forEach((b, i) => { if (boxTops[i]) b.scrollTop = boxTops[i]; });
   if (!r.q.get('var') && !r.q.get('hl')) window.scrollTo(0, pageTop);
-  if (seq === routeSeq) S.keepTop = null;
 }
 
 // unsaved edits: the address goes back at once, and on «Уйти» the page moves on (hashchange again, now clean)

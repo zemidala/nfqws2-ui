@@ -1,6 +1,6 @@
 import { test, expect } from '../fixtures.mjs';
 import { auditLayout } from 'pw-lib/layout.mjs';
-import { contrastReport } from '../contrast.mjs';
+import { contrastReport } from 'pw-lib/contrast.mjs';
 
 test.afterEach(async ({ page }) => { await page.unrouteAll({ behavior: 'ignoreErrors' }); });
 
@@ -70,7 +70,7 @@ const open = async (app, page, st) => {
     return undefined;
   });
   await page.goto('about:blank');
-  await app.open('#/tests/auto');
+  await app.open('#/tests/auto', { variant: 'z' });
   await expect(page.locator('main .dg-vd')).toBeVisible();
 };
 const tile = (page, i) => page.locator('main .dg-k').nth(i);
@@ -143,7 +143,7 @@ for (const [w, hgt] of [[390, 844], [1366, 900]]) {
   });
 }
 
-test('Z, Автоподбор: идёт подбор, мониторинг выключен', async ({ app, page }) => {
+test('Z, Автоподбор: идёт подбор, мониторинг выключен; K прежняя', async ({ app, page }) => {
   await page.setViewportSize({ width: 1366, height: 900 });
   await open(app, page, RUN);
   await expect(page.locator('main .dg-vd .dg-title')).toHaveText('rutracker.org перестал открываться — подбираю стратегию');
@@ -153,4 +153,10 @@ test('Z, Автоподбор: идёт подбор, мониторинг вы�
   await open(app, page, { ...ON, monitor: { enabled: false, sites: 10, interval: 10 } });
   await expect(page.locator('main .dg-vd')).toHaveClass(/\bwarn\b/);
   await expect(page.locator('main .dg-vd .dg-title')).toHaveText('Мониторинг выключен или пуст');
+  await app.mock((b) => b.cmd === 'auto_get' ? WATCH : undefined);
+  await page.goto('about:blank');
+  await app.open('#/tests/auto', { variant: 'k' });
+  await expect(page.locator('main .panel').first()).toBeVisible();
+  await expect(page.locator('main #au-on')).toHaveCount(1);
+  await expect(page.locator('main .dg-vd, main .au-tbl')).toHaveCount(0);
 });

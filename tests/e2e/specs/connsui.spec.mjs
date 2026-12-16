@@ -21,7 +21,7 @@ for (const w of [390, 900, 1366]) {
     });
     // clean only on the first load of the test: the reload below must see what the page saved
     await page.addInitScript(() => { if (!sessionStorage.getItem('e2e-conns')) { localStorage.removeItem('nfqws-ui-conns'); sessionStorage.setItem('e2e-conns', '1'); } });
-    await app.open('#/tests/conns');
+    await app.open('#/tests/conns', { variant: 'k' });
     const form = page.locator('.conn-form');
     const devBtn = form.locator('.dd-btn[aria-label="Устройство"]');
     // default order: most connections first

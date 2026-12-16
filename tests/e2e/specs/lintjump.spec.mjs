@@ -12,10 +12,10 @@ test('замечание «Комментарий внутри кавычек» 
   const text = conf.replace(/\nNFQWS_ARGS_CUSTOM="[^"]*"/g, '')
     + '\nNFQWS_ARGS_CUSTOM="--filter-tcp=443 # comment-here\n--lua-desync=fake:blob=tls_clienthello"\n';
   await ta(app).fill(text);
-  const note = app.page.locator('main .st-iss', { hasText: 'внутри кавычек' });
+  const note = app.page.locator('.iss-item', { hasText: 'внутри кавычек' });
   await expect(note).toBeVisible({ timeout: 15_000 });
   await expect(note).toContainText(/строка \d+/);
-  await note.getByRole('button', { name: 'К строке' }).click();
+  await note.click();
   const sel = await selected(app);
   expect(sel.startsWith('#'), `выделено «${sel}»`).toBe(true);
   // the selected line is inside the visible part of the editor

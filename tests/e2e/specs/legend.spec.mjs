@@ -3,7 +3,7 @@
 // («…(режут по имени)SYN DROP — адрес закрытTIMEOUT…») — twice reported by the owner.
 import { test, expect } from '../fixtures.mjs';
 
-for (const variant of ['z']) for (const w of [390, 1366]) {
+for (const variant of ['z', 'k', 'a', 'b', 'c']) for (const w of [390, 1366]) {
   test(`легенды в ряд с промежутками, ${variant}, ${w}`, async ({ app, page }) => {
     await page.setViewportSize({ width: w, height: 900 });
     for (const [hash, sel] of [['#/tests/dns', '.dnsx-legend'], ['#/tests/monitor', '.mtl-legend']]) {

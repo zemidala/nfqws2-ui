@@ -4,9 +4,9 @@
 import { test, expect } from '../fixtures.mjs';
 
 const WIDTHS = [360, 390, 430, 480, 760, 900, 1100, 1280, 1366, 1440, 1760, 1920];
-const VIEWS = ['tiles'];
+const VIEWS = ['brief', 'groups', 'tiles', 'masonry', 'panel'];
 
-for (const variant of ['z']) for (const layout of ['menu', 'tabs', 'site']) {
+for (const variant of ['k', 'a']) for (const layout of ['menu', 'tabs', 'site']) {
   test(`«Обзор» не шире окна: стиль ${variant}, компоновка ${layout}`, async ({ app }) => {
     test.setTimeout(180_000);
     const bad = [];

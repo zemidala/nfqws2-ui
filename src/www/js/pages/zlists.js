@@ -37,7 +37,7 @@ function zlCross(d, n, entry) {
 }
 
 
-async function viewSites(main, r) {
+async function zViewSites(main, r) {
   const phone = matchMedia('(max-width: 759px)').matches;
   const arg = r.arg || (phone ? '' : '~all');
   if (S.zlQHash !== location.hash) S.zlQ = '';
@@ -284,21 +284,22 @@ function zlHelpCard(isIp) {
 }
 
 
-async function zlFind(out, d, phone, arg, nav, back) {
+async function zlFind(out, d, phone, arg, nav, back, k = false) {
   const q = S.zlQ || '';
   if (!q) { out.replaceChildren(); if (!(phone && !arg)) await back(); return; }
   const res = await api('list_find', { q }).catch((e) => ({ error: e.message }));
   if ((S.zlQ || '') !== q || !out.isConnected) return;
   if (res.error) { out.replaceChildren(notice('bad', 'Поиск не удался', res.error)); return; }
-  const redo = async () => { await loadState().catch(() => {}); S.zlDups = null; const d2 = await zlDups(); nav.refresh(); return zlFind(out, d2, phone, arg, nav, back); };
-  out.replaceChildren(zlFindVerdict(res), zlFindCard(res, d, redo));
+  const redo = async () => { await loadState().catch(() => {}); S.zlDups = null; const d2 = await zlDups(); nav.refresh(); return zlFind(out, d2, phone, arg, nav, back, k); };
+  out.replaceChildren(...(k ? [zlFindCard(res, d, redo, zlFindVerdict(res, true))] : [zlFindVerdict(res), zlFindCard(res, d, redo)]));
 }
 
-function zlFindVerdict(res) {
+function zlFindVerdict(res, k = false) {
   const h0 = res.q, L = S.state.lists;
   const meta = (n) => L.find((l) => l.name === n) || { used: [], name: n };
   const n = res.lists.reduce((a, g) => a + g.total, 0);
-  const out = (lvl, eye, title, desc, acts) => zCheckVerdict(lvl, eye, title, typeof desc === 'string' ? desc : null, acts, typeof desc === 'string' ? null : h('p', { class: 'dg-desc' }, ...desc));
+  const out = (lvl, eye, title, desc, acts) => (k ? notice(lvl === 'skip' ? 'info' : lvl, title, desc, ...(acts || []))
+    : zCheckVerdict(lvl, eye, title, typeof desc === 'string' ? desc : null, acts, typeof desc === 'string' ? null : h('p', { class: 'dg-desc' }, ...desc)));
   if (!res.domain) return n ? out('ok', `«${h0}»`, `${plural(n, 'запись', 'записи', 'записей')} в ${plural(res.lists.length, 'списке', 'списках', 'списках')}`, 'Ниже записи по спискам. «Открыть» покажет запись в её списке.')
     : out('skip', `«${h0}»`, 'Ни в одном списке такого нет', 'Наберите сайт целиком, например example.com, — его можно будет сразу добавить в список.');
   const full = res.lists.filter((g) => g.full);
@@ -312,7 +313,8 @@ function zlFindVerdict(res) {
   return out('ok', 'читают ' + [...new Set(by.map((g) => zlWho(meta(g.name))))].join(', '), `${h0} обходится по списку`, ['Стоит в ', ...zlJoin(by.map(how)), '.']);
 }
 
-function zlFindCard(res, d, redo) {
+function zlFindCard(res, d, redo, kNote = null) {
+  const k = !!kNote;
   const h0 = res.q, L = S.state.lists;
   const n = res.lists.reduce((a, g) => a + g.total, 0);
   const full = res.lists.some((g) => g.full);
@@ -322,12 +324,39 @@ function zlFindCard(res, d, redo) {
     const targets = zlSort(L.filter((l) => l.kind === 'host' && l.editable && !zlExc(l)));
     const def = targets.find((l) => l.name === 'user.list') || targets[0];
     const sel = h('select', { class: 'select', 'aria-label': 'Куда добавить' }, targets.map((l) => h('option', { value: l.name, text: listName(l.name), selected: l === def })));
-    add = h('div', { class: 'ls-add ls-addq' }, h('span', { class: 'ls-addt' }, h('b', { text: h0 }), ' нет ни в одном списке. Добавить в'), sel,
+    add = h('div', { class: k ? 'row k-add' : 'ls-add ls-addq' }, h('span', { class: k ? null : 'ls-addt' }, h('b', { class: k ? 'mono' : null, text: h0 }), ' нет ни в одном списке. Добавить в'), sel,
       btn('Добавить', async () => {
         if (!sel.value || !await guarded(() => api('list_add', { name: sel.value, items: [h0] }))) return;
         toast(`${h0} добавлен в ${listName(sel.value)}`, { undo: () => undoLast(false) });
         redo();
-      }, 'primary', 'plus'));
+      }, k ? 'primary small' : 'primary', 'plus'));
+  }
+  if (k) {
+    const groups = res.lists.map((g) => {
+      const l = L.find((x) => x.name === g.name) || { used: [], kind: 'host', name: g.name };
+      return h('div', { class: 'k-rg' },
+        h('div', { class: 'row k-rgh' }, zlLink(g.name), h('span', { class: 'muted', text: listName(g.name) }), h('span', { class: 'muted', text: l.used.length ? 'читают ' + zlWho(l) : 'не подключён' }),
+          h('span', { class: 'grow' }), h('span', { class: 'muted num', text: plural(g.total, 'совпадение', 'совпадения', 'совпадений') })),
+        g.hits.map((x) => {
+          const cn = zlCross(d, g.name, x.entry);
+          const note = x.k === 1 ? `входит как поддомен ${x.parent}` : cn ? h('span', { class: cn[0] === 'warn' ? 'warn-t' : null }, cn[1]) : l.kind === 'ip' ? '' : x.entry.startsWith('^') ? 'без поддоменов' : 'и поддомены';
+          const host = x.entry.replace(/^\^/, '');
+          return h('div', { class: 'ent k-ent' }, h('span', { class: 't' }, mark(x.entry)), h('span', { class: 'note' }, note),
+            h('span', { class: 'row' },
+              btn('Открыть', () => go(zlHref(g.name) + '?hl=' + encodeURIComponent(host)), 'small', null, { title: 'Открыть запись в её списке' }),
+              l.kind === 'ip' ? null : btn('Проверить', () => checkHost(host), 'small', null, { title: 'Открывается ли сайт и каким профилем он пойдёт' }),
+              btn('', async () => {
+                if (!await guarded(() => api('list_remove', { name: g.name, items: [x.entry] }))) return;
+                toast(`Убрано из ${listName(g.name)}: ${x.entry}`, { undo: () => undoLast(false) });
+                redo();
+              }, 'small icon', 'x', { title: `Удалить ${x.entry} из ${g.name}`, 'aria-label': `Удалить ${x.entry} из ${g.name}` })));
+        }),
+        g.total > g.hits.length ? h('div', { class: 'k-more' }, `ещё ${g.total - g.hits.length} в этом списке — `, h('a', { href: zlHref(g.name) + '?hl=' + encodeURIComponent(h0), text: `показать все в ${g.name}` })) : null);
+    });
+    return h('section', { class: 'panel lpanel k-find' },
+      h('div', { class: 'lhead' }, h('div', { class: 'row wrapped' }, h('h2', { class: 'ltitle', text: n ? `Найдено: ${n}` : 'Не найдено' }), h('span', { class: 'muted', text: n ? `в ${plural(res.lists.length, 'списке', 'списках', 'списках')}` : `поиск по всем ${L.length} спискам` })),
+        h('div', { class: 'k-foot', text: 'Ищет по всем спискам сразу: точное совпадение, домен, в который сайт входит как поддомен, и записи, где встречается набранное.' })),
+      kNote, add, groups);
   }
   const rows = res.lists.flatMap((g) => {
     const l = L.find((x) => x.name === g.name) || { used: [], kind: 'host', name: g.name };

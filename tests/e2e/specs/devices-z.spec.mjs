@@ -90,7 +90,7 @@ for (const mode of ['dark', 'light']) for (const [w, hgt] of SIZES) {
   test(`как у вас, ${mode}, ${w}`, async ({ app, page }) => {
     await page.setViewportSize({ width: w, height: hgt });
     await mock(page, null);
-    await app.open('#/devices', { mode });
+    await app.open('#/devices', { variant: 'z', mode });
     await expect(page.locator('main .dg-vd')).toHaveCount(1);
     const keen = await page.evaluate(() => !!document.querySelector('main .dv-wide') && !document.querySelector('main .dv-t') && !document.querySelector('main .dv-empty'));
     if (!keen) {
@@ -110,7 +110,7 @@ for (const [name, off] of Object.entries(OFF)) for (const [w, hgt] of SIZES) {
   test(`ускорение: ${name}, ${w}`, async ({ app, page }) => {
     await page.setViewportSize({ width: w, height: hgt });
     await mock(page, (j) => ({ ...withItems(j), offload: off }));
-    await app.open('#/devices', { mode: w === 1100 ? 'light' : 'dark' });
+    await app.open('#/devices', { variant: 'z', mode: w === 1100 ? 'light' : 'dark' });
     const card = page.locator('#dv-off');
     await expect(card.locator('.dv-x p').first()).toContainText('Разгрузка потоков');
     const luci = card.locator('a.btn', { hasText: 'Открыть в LuCI' });
@@ -150,7 +150,7 @@ for (const [w, hgt] of SIZES) {
       await page.unrouteAll({ behavior: 'ignoreErrors' });
       await page.goto('about:blank');
       await mock(page, patch);
-      await app.open('#/devices', { mode: 'dark' });
+      await app.open('#/devices', { variant: 'z', mode: 'dark' });
       await expect(page.locator(sel), label).toHaveCount(1);
       if (label === 'keenetic') await expect(page.locator('#dv-off a.btn')).toHaveCount(0);
       expect(await wide(page), label + ': не шире экрана').toBeLessThanOrEqual(0);
@@ -166,7 +166,7 @@ for (const [w, hgt] of SIZES) {
     await page.setViewportSize({ width: w, height: hgt });
     const writes = [];
     await mock(page, withItems, writes);
-    await app.open('#/devices', { mode: 'dark' });
+    await app.open('#/devices', { variant: 'z', mode: 'dark' });
     const first = page.locator('main table.dv-t tbody tr:not(.dv-grp)').first();
     const mac = await first.getAttribute('data-mac');
     await first.locator('.sw').click();
@@ -187,3 +187,11 @@ for (const [w, hgt] of SIZES) {
     expect(Object.keys(writes[0].list)).toContain(mac);
   });
 }
+
+test('стиль K не изменился', async ({ app, page }) => {
+  await page.setViewportSize({ width: 1697, height: 922 });
+  await mock(page, withItems);
+  await app.open('#/devices', { variant: 'k', mode: 'dark' });
+  await expect(page.locator('main table.devs')).toHaveCount(1);
+  await expect(page.locator('main .dv-t, main .dv-wide')).toHaveCount(0);
+});

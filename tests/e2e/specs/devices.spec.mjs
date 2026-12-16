@@ -16,7 +16,7 @@ async function open(app, page, sent) {
     return undefined;
   });
   await app.open('#/devices');
-  await expect(page.locator('main table.dv-t')).toBeVisible();
+  await expect(page.locator('table.devs')).toBeVisible();
 }
 
 for (const vp of [{ width: 1366, height: 600 }, { width: 390, height: 640 }]) {
@@ -24,7 +24,7 @@ for (const vp of [{ width: 1366, height: 600 }, { width: 390, height: 640 }]) {
     await page.setViewportSize(vp);
     const sent = [];
     await open(app, page, sent);
-    const sw = page.locator('main table.dv-t .sw');
+    const sw = page.locator('table.devs .sw');
     await expect(sw).toHaveCount(ITEMS.length);
     // every switch is inside the viewport width (no column pushed out to the right)
     for (const box of await sw.evaluateAll((els) => els.map((e) => e.getBoundingClientRect().right))) expect(box).toBeLessThanOrEqual(vp.width);
@@ -39,7 +39,7 @@ for (const vp of [{ width: 1366, height: 600 }, { width: 390, height: 640 }]) {
     await page.waitForTimeout(300);
     // the page and the table's own scroll box (a long table scrolls inside it): neither may jump back to the top
     const scrolled = () => page.evaluate(() => {
-      const box = document.querySelector('main table.dv-t').closest('.scroll');
+      const box = document.querySelector('table.devs').closest('.scroll');
       const de = document.documentElement;
       return { win: window.scrollY, winMax: de.scrollHeight - innerHeight, box: box ? box.scrollTop : 0 };
     });
@@ -58,20 +58,21 @@ for (const vp of [{ width: 1366, height: 600 }, { width: 390, height: 640 }]) {
   });
 }
 
-test('группы «Напрямую» и «Через nfqws2», внутри — по имени; повторный щелчок по «Устройство» — обратно', async ({ app, page }) => {
+test('сортировка по заголовку: «Обход», повторный щелчок — обратно, «Устройство» — по имени', async ({ app, page }) => {
   await page.evaluate(() => { try { localStorage.removeItem('nfqws-ui-dev-sort'); } catch { /* */ } });
   await open(app, page, []);
-  const names = async () => (await page.locator('main table.dv-t tbody tr[data-mac] .dv-nm b').allTextContents()).map((t) => t.replace('вписан вручную', ''));
-  const cmp = (a, b) => a.toLowerCase().localeCompare(b.toLowerCase(), 'ru');
-  const label = (x) => x.name || x.mac;
-  const off = ITEMS.filter((x) => !x.on).map(label).sort(cmp), on = ITEMS.filter((x) => x.on).map(label).sort(cmp);
-  await expect(page.locator('main table.dv-t tbody tr.dv-grp b')).toHaveText(['Напрямую, мимо nfqws2', 'Через nfqws2']);
-  expect(await names()).toEqual([...off, ...on]);
-  const head = page.locator('main table.dv-t th').filter({ hasText: 'Устройство' });
-  await expect(head).toHaveAttribute('aria-sort', 'ascending');
-  await head.getByRole('button').click();
-  await expect(head).toHaveAttribute('aria-sort', 'descending');
-  expect(await names()).toEqual([...off.reverse(), ...on.reverse()]);
+  const states = () => page.locator('table.devs tbody .sw').evaluateAll((els) => els.map((e) => e.getAttribute('aria-checked')));
+  const names = () => page.locator('table.devs tbody tr td:first-child').allTextContents();
+  const byName = [...ITEMS].map((x) => (x.name || x.mac)).sort((a, b) => a.toLowerCase().localeCompare(b.toLowerCase(), 'ru'));
+  expect((await names()).map((t) => t.replace('вписан вручную', ''))).toEqual(byName);
+  await page.locator('table.devs th').filter({ hasText: 'Обход' }).getByRole('button').click();
+  const on = await states();
+  expect(on.indexOf('false')).toBeGreaterThan(on.lastIndexOf('true'));   // all switched on first
+  await expect(page.locator('table.devs th[aria-sort="ascending"]')).toContainText('Обход');
+  await page.locator('table.devs th').filter({ hasText: 'Обход' }).getByRole('button').click();
+  const off = await states();
+  expect(off.indexOf('true')).toBeGreaterThan(off.lastIndexOf('false'));
+  await expect(page.locator('table.devs th[aria-sort="descending"]')).toContainText('Обход');
 });
 
 test('MAC вписывается вручную, неверный отклоняется', async ({ app, page }) => {
@@ -82,7 +83,7 @@ test('MAC вписывается вручную, неверный отклоня
   await expect(page.locator('.toast').last()).toContainText('Не похоже на MAC-адрес');
   await input.fill('A4-83-E7-00-52-0B');
   await page.getByRole('button', { name: 'Добавить вручную' }).click();
-  await expect(page.locator('main table.dv-t tbody tr').filter({ hasText: 'a4:83:e7:00:52:0b' })).toContainText('вписан вручную');
+  await expect(page.locator('table.devs tbody tr').filter({ hasText: 'a4:83:e7:00:52:0b' })).toContainText('вписан вручную');
   await expect(page.locator('.savebar')).toBeVisible();
 });
 
@@ -90,5 +91,5 @@ test('Keenetic: объяснение про политику доступа, б�
   await app.mock((b) => (b.cmd === 'devices_get' ? { keenetic: true, new_on: true, items: [], active: false, ok: null, running: true } : undefined));
   await app.open('#/devices');
   await expect(page.locator('main')).toContainText('политикой доступа');
-  await expect(page.locator('main table.dv-t')).toHaveCount(0);
+  await expect(page.locator('table.devs')).toHaveCount(0);
 });
