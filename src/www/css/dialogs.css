@@ -169,6 +169,11 @@ select, .select, .mini-sel, .fn-sel { max-width: 100%; min-width: 0; }
 @container monbox (min-width: 1600px) { .mtl.ch-fixed { --st: 28px; --bw: 12px; --hs: 16px; } }
 @container monbox (min-width: 1790px) { .mtl.ch-fixed { --st: 32px; --bw: 16px; --hs: 16px; } }
 .mtl-host { display: flex; align-items: center; gap: 8px; font-weight: 600; white-space: nowrap; }
+@media (min-width: 600px) {
+  .mtl.ch-fixed { grid-template-columns: max-content minmax(0, 1fr) max-content; justify-content: stretch; }
+}
+.mtl > .mtl-host { max-width: 280px; min-width: 0; white-space: nowrap; }
+.mtl-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .mtl-dot { width: 8px; height: 8px; border-radius: 50%; flex: none; background: var(--line); }
 .mtl-dot.ok { background: var(--ok); } .mtl-dot.slow { background: var(--warn); } .mtl-dot.bad { background: var(--bad); }
 .mtl-axis { grid-column: 2; display: flex; justify-content: space-between; font-size: var(--fs-xs); color: var(--muted); }
@@ -182,7 +187,7 @@ select, .select, .mini-sel, .fn-sel { max-width: 100%; min-width: 0; }
   .mon-tbl .mon-host { font-size: var(--fs-sm); min-width: 120px; }   /* room for the reason under the name */
   .mon-tbl .mon-why { font-size: var(--fs-xs); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; }   /* two lines; the whole reason is in the tooltip */
   .scroll > table.tbl.mon-tbl:has(th) { min-width: 0; }
-  .mtl, .mtl.ch-fixed { grid-template-columns: minmax(0, 1fr) max-content; }
+  .mtl, .mtl.ch-fixed { grid-template-columns: minmax(0, 1fr) max-content; grid-auto-flow: row dense; }
   .mtl > :is(.ch-ticks, .ch-cols), .mtl-axis { grid-column: 1 / -1; min-width: 0; }
   .mtl-host { white-space: normal; overflow-wrap: anywhere; }
 }

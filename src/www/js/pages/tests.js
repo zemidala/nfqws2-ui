@@ -235,9 +235,10 @@ async function viewMonitor(main) {
       return { ok: c.k !== 'bad', ms: c.k === 'slow' ? Math.max(...okMs) : Math.round(okMs.reduce((a, b) => a + b, 0) / (okMs.length || 1)), tip: c.xs.map(cellTitle).join('\n') };
     };
     const line = (cells) => { let prev = null; return cells.map((c) => (prev = c.xs.length ? slotItem(c) : c.k !== 'none' ? prev : null)); };   // a drifted slot repeats the one before
-    return h('div', { class: 'mtl ch-fixed' },
+    const box = h('div', { class: 'mtl ch-fixed' },
       grid.map(([host, cells]) => [
-        h('div', { class: 'mono mtl-host' }, h('span', { class: 'mtl-dot ' + kindOf(histOf(host).at(-1)) }), host),
+        h('div', { class: 'mono mtl-host', title: host }, h('span', { class: 'mtl-dot ' + kindOf(histOf(host).at(-1)) }),
+          h('span', { class: 'mtl-name', text: host })),
         (() => { const its = line(cells), k = monChart(), b = its.length > 48 ? chBuckets(its, 2) : its;
           // each look keeps its own face on the shared time axis: hours — grey squares, words — 12 big blocks
           return k === 'cols' ? chCols(b) : k === 'hours' ? chTicks(b, 'hsq') : k === 'words' ? h('div', { class: 'ch-blocks tl' }, chBuckets(its, Math.ceil(its.length / 12)).map((x) => h('i', { class: chKind(x), title: x?.tip || null }))) : chTicks(b); })(),
@@ -246,6 +247,31 @@ async function viewMonitor(main) {
       run ? h('div', { class: 'mtl-note', text: `${fmtDate(Math.round(slotT(run[0])))} — ${fmtDate(Math.round(slotT(run[1] + 1)))}: не открывался ни один сайт. Похоже на сбой провайдера или роутера, а не на блокировку.` }) : null,
       h('div', { class: 'mtl-legend sm muted' }, [monChart() === 'cols' ? ['ln', 'время ответа'] : monChart() === 'ticks' ? ['ok', 'открывался'] : ['cell', 'всё хорошо'],
         ['slow', 'медленно, больше 5 с'], ['bad', 'не открывался'], ['none', 'не проверялся']].map(([k, t]) => h('span', { class: k, text: t }))));
+    const spread = (strip) => {
+      const sr = strip.getBoundingClientRect(), off = Math.ceil(sr.left) - sr.left;
+      const items = [...strip.children], n = items.length, room = Math.floor(sr.right) - Math.ceil(sr.left);
+      if (!n || !room) return;
+      const s = room / n, blocks = strip.classList.contains('ch-blocks'), sq = strip.classList.contains('hsq');
+      const w = blocks ? Math.max(4, Math.floor((room - (n - 1) * 4) / n))
+        : sq ? Math.max(4, Math.min(16, Math.round(s * 0.65))) : Math.max(2, Math.round(s * 0.65));
+      const gaps = Math.max(0, room - n * w);
+      strip.style.gap = '0px';
+      strip.style.justifyContent = 'flex-start';
+      items.forEach((el, i) => {
+        el.style.width = w + 'px';
+        if (sq) el.style.height = w + 'px';
+        el.style.marginLeft = i ? (Math.floor(i * gaps / (n - 1)) - Math.floor((i - 1) * gaps / (n - 1))) + 'px' : off.toFixed(3) + 'px';
+      });
+    };
+    const fit = () => {
+      if (!box.isConnected) { fitRo.disconnect(); return; }
+      box.querySelectorAll(':scope > .mtl-host + *').forEach(spread);
+    };
+    const fitRo = new ResizeObserver(() => requestAnimationFrame(fit));
+    fitRo.observe(box);
+    box.querySelectorAll(':scope > .mtl-host + *').forEach((s) => fitRo.observe(s));
+    document.fonts?.ready.then(() => requestAnimationFrame(fit));
+    return box;
   };
   const draw = () => {
     drawSum();
