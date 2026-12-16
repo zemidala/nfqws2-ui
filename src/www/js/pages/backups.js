@@ -22,8 +22,8 @@ async function paneBackup(content) {
   const maxCount = h('input', { class: 'input num', type: 'number', min: 5, max: 500, value: data.settings.max_count, style: 'width:90px', id: 'snap-count', 'aria-label': 'Не больше снимков' });
   const maxDays = h('input', { class: 'input num', type: 'number', min: 1, max: 3650, value: data.settings.max_days, style: 'width:90px', id: 'snap-days', 'aria-label': 'Хранить дней' });
   const R = data.remote;
-  // где лежит снимок; у снимка только на NAS неизвестно, чем он отличается от текущего, — сравнение и восстановление доступны
-  const where = (e) => e.local && e.remote ? 'роутер и NAS' : e.local ? (R.on ? 'роутер, ждёт отправки' : 'роутер') : 'NAS';
+  // Legacy copies still have a location, but their contents have not been verified.
+  const where = (e) => e.local && e.remote ? 'роутер и NAS' : e.local ? (R.on ? 'роутер, ждёт отправки' : 'роутер') : e.remote_elsewhere ? 'другой NAS' : e.remote_unknown ? 'NAS не проверен' : 'NAS';
   // Selection for deleting: only snapshots that are on the router. The bar sits in the panel header line,
   // so selecting does not shift the table.
   const sel = new Set();
@@ -62,14 +62,14 @@ async function paneBackup(content) {
     // кнопки — во вложенном блоке: ячейка с display:flex перестаёт быть ячейкой таблицы (строки разъезжаются)
     // the buttons wrap to a second line when the table is narrow, instead of pushing it wider than the window
     h('td', {}, h('div', { class: 'row acts-row' },
-      btn('Сравнить', () => compareSnapshot(e), 'small ghost', null, { disabled: e.partial || !e.differs?.length }),
+      btn('Сравнить', () => compareSnapshot(e), 'small ghost', null, { disabled: e.available === false || e.partial || !e.differs?.length }),
       btn('Восстановить', async () => {
         const gone = e.extra?.length ? `\n\nУдалятся (их не было в снимке): ${e.extra.map(base).join(', ')}.` : e.extra ? '' : '\n\nСписки и блобы, которых не было в снимке, удалятся.';
         if (!await ask(`Вернуть конфиг и списки к снимку от ${fmtDate(e.ts)}? Текущее состояние сохранится отдельным снимком.${gone}`, 'Восстановить')) return;
         const r = await guarded(() => api('snapshot_restore', { id: e.id }));
         if (r) { toast(restoredText(r, 'Снимок совпадает с текущим состоянием')); route(true); }
-      }, 'small ghost', null, { disabled: e.partial || e.differs !== null && !e.differs.length }),
-      h('a', { class: 'btn small ghost icon', href: 'api.php?download=' + e.id, title: 'Скачать', 'aria-label': 'Скачать снимок' }, icon('download')),
+      }, 'small ghost', null, { disabled: e.available === false || e.partial || e.differs !== null && !e.differs.length }),
+      e.available === false ? null : h('a', { class: 'btn small ghost icon', href: 'api.php?download=' + e.id, title: 'Скачать', 'aria-label': 'Скачать снимок' }, icon('download')),
       btn('', async () => { await guarded(() => api('snapshot_pin', { id: e.id, pinned: !e.pinned })); route(); }, 'small ghost icon' + (e.pinned ? ' primary' : ''), 'pin', { title: e.pinned ? 'Закреплён — не удаляется с роутера' : 'Закрепить: оставить на роутере', 'aria-label': 'Закрепить', disabled: !e.local }))));
     boxes.set(e.id, [box, tr]);
     return tr; });
@@ -148,7 +148,7 @@ function remotePanel(data) {
   };
   const status = !R.tool ? notice('bad', 'На роутере нет ssh-клиента', 'Нужен dbclient (dropbear) или ssh (OpenSSH).')
     : !c.enabled ? h('p', { class: 'sm muted', text: 'Отправка выключена — снимки хранятся только на роутере.' })
-    : st.error ? notice('warn', 'Последняя отправка не удалась' + (st.error_ts ? ' · ' + fmtAgo(now - st.error_ts) : ''), st.error + (R.pending ? ` Ждут отправки: ${R.pending}.` : ''))
+    : st.error ? notice('warn', 'Ошибка при последней отправке' + (st.error_ts ? ' · ' + fmtAgo(now - st.error_ts) : ''), st.error + (R.pending ? ` Ждут отправки: ${R.pending}.` : ''))
     : h('p', { class: 'sm' }, h('span', { class: 'status-ok', text: '✓ Отправка включена' }), h('span', { class: 'muted', text: ` · на NAS ${plural(R.stored, 'снимок', 'снимка', 'снимков')}` + (st.ok ? ' · последняя отправка ' + fmtAgo(now - st.ok) : '') + (R.pending ? ` · ждут отправки: ${R.pending}` : '') }));
   return panel('Копии на NAS', c.enabled && !st.error && R.on ? chip('включено', 'ok') : null,
     h('p', { class: 'sm muted', text: 'Роутер сам отправляет каждый новый снимок по ssh на NAS (или другое устройство с ssh). Там хранятся все снимки, на роутере — только последние. Ключ роутера на NAS ограничен одной папкой: им можно положить новый снимок и прочитать старые, но нельзя ни удалить, ни перезаписать их, ни войти в систему.' }),
@@ -168,7 +168,7 @@ function remotePanel(data) {
       }, '', null, { disabled: !R.pub }),
       btn('Отправить сейчас', async () => {
         const r = await guarded(() => api('remote_push'));
-        if (r) { r.error ? toast('Не отправлено: ' + r.error, { err: true }) : toast(r.busy ? 'Отправка уже идёт' : `Отправлено снимков: ${r.sent}`); route(); }
+        if (r) { r.error ? toast((r.sent ? `Отправлено снимков: ${r.sent}. ` : 'Не отправлено: ') + r.error, { err: true }) : toast(r.busy ? 'Отправка уже идёт' : `Отправлено снимков: ${r.sent}`); route(); }
       }, '', null, { disabled: !R.on })),
     h('div', { class: 'frow' }, h('span', { class: 'lbl', text: 'Ключ роутера' }),
       R.pub ? h('div', { class: 'stack items' },

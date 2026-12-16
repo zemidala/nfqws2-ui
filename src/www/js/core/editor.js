@@ -18,6 +18,7 @@ const ZP_ROLES = [['cut', 'где резать', 'pos, seqovl, midhost'], ['fake
 function argPieces(tok) {
   if (isNewArg(tok)) return [[tok, 'tk-new']];
   if (tok[0] === '#') return [[tok, 'tk-comment']];
+  if (tok[0] === '$') return [[tok, 'tk-var']];
   if (!tok.startsWith('--')) return [[tok, 'tk-bad']];
   const eq = tok.indexOf('=');
   if (eq < 0) return [[tok, 'tk-opt']];
@@ -97,7 +98,15 @@ function paintConf(frag, text, issues, find) {
       const cm = line.match(/^(\s*)(#.*)$/);
       const vm = line.match(/^([A-Z_][A-Z0-9_]*)(=)(.*)$/);
       if (cm) { frag.append(cm[1]); pushFind(frag, cm[2], 'tk-comment', find); }
-      else if (vm) { pushFind(frag, vm[1], 'tk-var', find); pushFind(frag, '=', 'tk-p', find); appendArgs(frag, vm[3], null, find); }
+      else if (vm) {
+        pushFind(frag, vm[1], 'tk-var', find); pushFind(frag, '=', 'tk-p', find);
+        const v = vm[3]; const lq = v[0] === '"' ? '"' : ''; const rq = v.length > lq.length && v.endsWith('"') ? '"' : '';
+        const core = v.slice(lq.length, v.length - rq.length);
+        if (lq) pushFind(frag, lq, 'tk-str', find);
+        if (core && /^\s*(--|\$)/.test(core)) appendArgs(frag, core, null, find);
+        else if (core) pushFind(frag, core, 'tk-val', find);
+        if (rq) pushFind(frag, rq, 'tk-str', find);
+      }
       else appendArgs(frag, line, null, find);
     });
   };
