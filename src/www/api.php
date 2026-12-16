@@ -1848,11 +1848,14 @@ switch ($cmd) {
   case 'history_log':
     historyScan('auto');
     $log = array_reverse(histLog());
+    $files = array_values(array_unique(array_filter(array_column($log, 'file'), fn($f) => $f !== '*')));
+    sort($files);
+    $firstTs = $log ? min(array_column($log, 'ts')) : null;
     $file = $in['file'] ?? null;
     if (is_string($file) && $file !== '') {
       $log = array_values(array_filter($log, fn($e) => $e['file'] === $file));
     }
-    respond(['items' => array_slice($log, 0, max(1, min(1000, (int)($in['limit'] ?? 200))))]);
+    respond(['items' => array_slice($log, 0, max(1, min(1000, (int)($in['limit'] ?? 200)))), 'total' => count($log), 'files' => $files, 'first_ts' => $firstTs]);
 
   case 'history_diff':
     foreach (histLog() as $e) {

@@ -173,9 +173,10 @@ async function paneRaw(content) {
   const relint = debounce(async (val) => {
     const r = await api('lint_raw', { content: val }).catch(() => null);
     if (!r || val !== ed.ta.value) return;
-    pending = !!r.dry_run_pending;
+    const same = val === conf.content;
+    pending = !same && !!r.dry_run_pending;
     issues = shown(r.issues);
-    dry = r.dry_run;
+    dry = same && r.dry_run_pending ? S.state.lint?.dry_run ?? null : r.dry_run;
     ed.setIssues(issues);
     drawOutline(); drawCounts(); drawStatus(); drawExtra();
   }, 800);

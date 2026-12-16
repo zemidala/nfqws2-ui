@@ -299,11 +299,21 @@ async function zPaneRollback(content, r, tab0) {
   const [snaps, hist] = await Promise.all([api('snapshots'), api('history_log', { limit: 300 })]);
   const R = snaps.remote, c = snaps.settings.remote, st = R.state || {};
   const now = routerNow();
-  const edits = [...hist.items].sort((a, b) => b.ts - a.ts);
-  const first = edits.at(-1);
+  const total = hist.total ?? hist.items.length;
+  const allFiles = hist.files || [...new Set(hist.items.map((e) => e.file).filter((f) => f !== '*'))].sort();
+  const firstTs = hist.first_ts ?? hist.items.at(-1)?.ts;
+  const sortEdits = (items) => [...items].sort((a, b) => b.ts - a.ts);
+  const edits = sortEdits(hist.items);
+  let shown = { items: edits, total };
+  const loadFile = async (file) => {
+    if (!file) { shown = { items: edits, total }; return; }
+    const x = await api('history_log', { file, limit: 300 });
+    shown = { items: sortEdits(x.items), total: x.total ?? x.items.length };
+  };
   const nasBad = R.on && st.error;
   let tab = r.q.get('tab') || tab0;
   let fileF = r.q.get('file') || '', srcF = 'all', kindF = 'all';
+  if (fileF) await loadFile(fileF);
   const open = new Set();
   const page = h('div', { class: 'st-page' });
   const left = h('div', { class: 'st-col' });
@@ -338,7 +348,7 @@ async function zPaneRollback(content, r, tab0) {
       btn('Вернуть', rollbackToWorking, 'ghost', null, { disabled: !rb?.files.length })),
     way(3, 'На любой день', 'Восстановить снимок', `Конфиг, списки и блобы целиком — на момент снимка. ${snaps.local} на роутере${R.stored ? `, ${R.stored} на NAS` : ''}${snaps.items.length ? ', с ' + fmtDay(snaps.items.at(-1).ts).toLowerCase() : ''}.`,
       btn('Выбрать снимок', () => { tab = 'snaps'; drawLeft(); left.scrollIntoView({ block: 'start', behavior: 'smooth' }); }, 'ghost', null, { disabled: !snaps.items.length })),
-    way(4, 'С нуля', 'Вернуть как при установке', `Конфиг и списки — как ${first ? fmtDay(first.ts).toLowerCase() : 'в начале истории'}, когда интерфейс начал вести историю. Свои новые списки останутся.`,
+    way(4, 'С нуля', 'Вернуть как при установке', `Конфиг и списки — как ${firstTs ? fmtDay(firstTs).toLowerCase() : 'в начале истории'}, когда интерфейс начал вести историю. Свои новые списки останутся.`,
       btn('Вернуть…', resetInitial, 'danger ghost'))));
 
   const tools = (...kids) => h('div', { class: 'st-tools' }, ...kids);
@@ -346,8 +356,8 @@ async function zPaneRollback(content, r, tab0) {
   const tblOf = (head, rows) => h('div', { class: 'scroll' }, h('table', { class: 'tbl st-t' }, h('thead', {}, h('tr', {}, head.map(([t, cls]) => h('th', { class: cls || null, text: t })))), h('tbody', {}, rows)));
 
   function editsCard() {
-    const files = [...new Set(edits.map((e) => e.file).filter((f) => f !== '*'))].sort();
-    const list = edits.filter((e) => (!fileF || e.file === fileF) && (srcF === 'all' || (srcF === 'ui') === (e.source === 'интерфейс')));
+    const files = allFiles;
+    const list = shown.items.filter((e) =>(srcF === 'all' || (srcF === 'ui') === (e.source === 'интерфейс')));
     const rows = [];
     let day = '';
     for (const e of list) {
@@ -366,13 +376,14 @@ async function zPaneRollback(content, r, tab0) {
             if (await guarded(() => api('history_revert', { id: e.id }), 'Изменение откачено')) route(true);
           }, 'small ghost') : null))));
     }
-    const fileSel = h('select', { class: 'select', 'aria-label': 'Файл', onchange: (ev) => { fileF = ev.target.value; drawLeft(); } },
+    const fileSel = h('select', { class: 'select', 'aria-label': 'Файл', onchange: async (ev) => { fileF = ev.target.value; await guarded(() => loadFile(fileF)); drawLeft(); } },
       h('option', { value: '', text: 'Все файлы' }), files.map((f) => h('option', { value: f, text: f, selected: f === fileF })));
-    return h('section', { class: 'zy-box z-fit' }, h('div', { class: 'zy-h' }, h('h2', { text: edits.length ? 'Правки, ' + edits.length : 'Правки' }), h('span', { text: 'конфиг и списки' + (first ? ' · с ' + fmtDay(first.ts).toLowerCase() : '') })),
+    return h('section', { class: 'zy-box z-fit' }, h('div', { class: 'zy-h' }, h('h2', { text: total ? 'Правки, ' + total : 'Правки' }), h('span', { text: 'конфиг и списки' + (firstTs ? ' · с ' + fmtDay(firstTs).toLowerCase() : '') })),
       tools(fileSel, segOf('Откуда', [['all', 'Все'], ['ui', 'Через интерфейс'], ['out', 'Вне интерфейса']], srcF, (v) => { srcF = v; }), h('span', { class: 'grow' }),
         h('span', { class: 'st-sub', text: 'Правки по SSH и при обновлении пакета тоже видны.' })),
       rows.length ? tblOf([['Время'], ['Что'], ['Откуда', 'c-hide'], ['Строк', 'c-hide'], ['']], rows)
-        : h('div', { class: 'zf-form' }, h('p', { class: 'zf-hint', text: edits.length ? 'Под этот выбор правок нет.' : 'Изменений пока нет. Здесь появятся все правки конфига и списков: через интерфейс, по SSH и при обновлении пакета.' })));
+        : h('div', { class: 'zf-form' }, h('p', { class: 'zf-hint', text: edits.length ? 'Под этот выбор правок нет.' : 'Изменений пока нет. Здесь появятся все правки конфига и списков: через интерфейс, по SSH и при обновлении пакета.' })),
+      shown.total > shown.items.length ? h('div', { class: 'zf-form' }, h('p', { class: 'zf-hint', text: `Показаны последние ${shown.items.length} из ${shown.total}.` })) : null);
   }
 
   function snapsCard() {
@@ -422,7 +433,7 @@ async function zPaneRollback(content, r, tab0) {
     const hash = tab === 'snaps' ? '#/settings/backup' : '#/settings/hist';
     if (location.hash.split('?')[0] !== hash) { history.replaceState(null, '', hash); S.shownHash = location.hash; }
     left.replaceChildren(h('nav', { class: 'subtabs st-tabs', role: 'tablist', 'aria-label': 'Что показать' },
-      [['edits', 'Правки', edits.length, '#/settings/hist'], ['snaps', 'Снимки', snaps.items.length, '#/settings/backup']].map(([v, t, n, href]) =>
+      [['edits', 'Правки', total, '#/settings/hist'], ['snaps', 'Снимки', snaps.items.length, '#/settings/backup']].map(([v, t, n, href]) =>
         h('a', { href, role: 'tab', 'aria-selected': String(v === tab), class: v === tab ? 'on' : null, onclick: (e) => { e.preventDefault(); tab = v; drawLeft(); } },
           t, n ? h('span', { class: 'st-tab-n', text: n }) : null))),
     tab === 'snaps' ? snapsCard() : editsCard());

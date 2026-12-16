@@ -33,11 +33,13 @@ async function zPaneReport(content) {
     const iss = repSection(text, 'Замечания к конфигу') || [];
     const issN = iss.filter((l) => !/^\s*(нет|замечаний нет)/i.test(l)).length;
     const chk = repSection(text, 'Проверка сайтов');
-    const step = (k, n, title, val, sub) => h('div', { class: 'pk-step ' + k }, h('small', {}, h('i', { class: 'zlamp ' + (k === 'warn' ? 'warn' : 'ok') }), `${n} · ${title}`), h('b', { text: val }), h('span', { text: sub }));
+    const sitesAll = chk ? chk.filter((l) => /через текущий конфиг — /.test(l)).length : 0;
+    const sitesOk = chk ? chk.filter((l) => /через текущий конфиг — открывается/.test(l)).length : 0;
+    const step = (k, n, title, val, sub) => h('div', { class: 'pk-step ' + k }, h('small', {}, h('i', { class: 'zlamp ' + (k === 'warn' ? 'warn' : k === 'bad' ? 'bad' : 'ok') }), `${n} · ${title}`), h('b', { text: val }), h('span', { text: sub }));
     const steps = h('div', { class: 'pk-steps st-rep-steps' },
       step('ok', 1, 'Состояние', 'собрано', prof ? plural(prof.filter((l) => /^#\d/.test(l)).length, 'профиль', 'профиля', 'профилей') : 'версии, сервис'),
       step(issN ? 'warn' : 'ok', 2, 'Конфиг', issN ? plural(issN, 'замечание', 'замечания', 'замечаний') : 'замечаний нет', 'nfqws2 --dry-run'),
-      step('ok', 3, 'Сайты', chk ? `${sitesN} из ${sitesN}` : 'пропущены', chk ? 'проверены' : 'сайты не указаны'));
+      step(chk && sitesOk < sitesAll ? 'bad' : 'ok', 3, 'Сайты', chk ? `${sitesOk} из ${sitesAll}` : 'пропущены', !chk ? 'сайты не указаны' : sitesOk < sitesAll ? 'открываются, остальные нет' : 'открываются'));
     resBox.replaceChildren(form, zsCard(`Отчёт, ${plural(lines, 'строка', 'строки', 'строк')}`, 'текст', steps, h('pre', { class: 'st-rep', text }),
       h('div', { class: 'zy-foot' }, copyRep(), btn('Скачать .txt', () => repDownload(text), 'small ghost', 'download'), h('span', { class: 'st-sub', text: 'Перечитайте перед отправкой.' }))));
   };
