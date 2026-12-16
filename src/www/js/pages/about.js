@@ -97,7 +97,7 @@ async function paneLook(content) {
         })));
   };
   drawTint();
-  const card = (v, title, text, thumb) => h('label', { class: 'look' }, h('input', { type: 'radio', name: 'look', value: v, checked: look.variant === v, onchange: () => { setLook({ variant: v }); drawTint(); } }), thumb, h('b', { text: title }), h('span', { class: 'sm muted', text }));
+  const card = (v, title, text, thumb) => h('label', { class: 'look' }, h('input', { type: 'radio', name: 'look', value: v, checked: look.variant === v, onchange: () => { setLook({ variant: v }); route(); } }), thumb, h('b', { text: title }), h('span', { class: 'sm muted', text }));
   const i = (cls, style) => h('i', { class: cls, style });
   // Компоновка: где показаны переходы между страницами. Страницы и их адреса одни и те же.
   const setLayout = (v) => { setLook({ layout: v }); renderShell(); route(); };
