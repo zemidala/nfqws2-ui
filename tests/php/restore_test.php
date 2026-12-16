@@ -104,6 +104,19 @@ try {
     || file_get_contents(UI_CONF_DIR . '/pending-restart.json') !== '{"id":"current"}') {
     throw new RuntimeException('Restore must leave the current DNS and restart jobs intact');
   }
+  historyScan('auto');
+  $history = HIST_DIR . '/state.json';
+  $mtime = time() - 300;
+  touch($history, $mtime);
+  historyScan('auto');
+  clearstatcache(true, $history);
+  if (filemtime($history) !== $mtime) {
+    throw new RuntimeException('An unchanged history scan wrote to disk');
+  }
+  file_put_contents(CONF_FILE, "TCP_PORTS=9443\n");
+  if (historyScan('auto') !== 1 || histState()[CONF_FILE] !== md5_file(CONF_FILE)) {
+    throw new RuntimeException('A changed file was not recorded in history');
+  }
 } finally {
   exec('rm -rf ' . escapeshellarg(ROOT));
 }

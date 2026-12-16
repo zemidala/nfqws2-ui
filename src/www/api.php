@@ -46,7 +46,7 @@ function ldate(string $fmt, ?int $ts = null): string
   return gmdate($fmt, ($ts ?? time()) + TZ_OFFSET);
 }
 
-const UI_VERSION = '1.44.2';
+const UI_VERSION = '1.44.3';
 
 // Пути пакета nfqws2-keenetic. На OpenWrt — корень «/», в Entware (Keenetic) — «/opt».
 // Not OpenWrt with Entware's nfqws2 — «/opt», as install.sh and nfqws-ui-setup decide: a firmware with its own
@@ -1847,15 +1847,27 @@ switch ($cmd) {
 
   case 'history_log':
     historyScan('auto');
-    $log = array_reverse(histLog());
-    $files = array_values(array_unique(array_filter(array_column($log, 'file'), fn($f) => $f !== '*')));
-    sort($files);
-    $firstTs = $log ? min(array_column($log, 'ts')) : null;
-    $file = $in['file'] ?? null;
-    if (is_string($file) && $file !== '') {
-      $log = array_values(array_filter($log, fn($e) => $e['file'] === $file));
+    $file = $in['file'] ?? '';
+    $limit = max(1, min(1000, (int)($in['limit'] ?? 200)));
+    $items = [];
+    $files = [];
+    $firstTs = null;
+    $total = 0;
+    foreach (histLog(true) as $e) {
+      if ($e['file'] !== '*') {
+        $files[$e['file']] = true;
+      }
+      $firstTs = $firstTs === null ? $e['ts'] : min($firstTs, $e['ts']);
+      if (!is_string($file) || $file === '' || $e['file'] === $file) {
+        $total++;
+        if (count($items) < $limit) {
+          $items[] = $e;
+        }
+      }
     }
-    respond(['items' => array_slice($log, 0, max(1, min(1000, (int)($in['limit'] ?? 200)))), 'total' => count($log), 'files' => $files, 'first_ts' => $firstTs]);
+    $files = array_keys($files);
+    sort($files);
+    respond(['items' => $items, 'total' => $total, 'files' => $files, 'first_ts' => $firstTs]);
 
   case 'history_diff':
     foreach (histLog() as $e) {
