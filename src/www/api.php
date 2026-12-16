@@ -683,11 +683,11 @@ switch ($cmd) {
 
   case 'lint':
     [$text, $raw] = candidateFromVars(is_array($in['vars'] ?? null) ? $in['vars'] : []);
-    respond(lintMark(lintConf($raw, $text)));
+    respond(lintMark(lintDraft($raw, $text)));
 
   case 'lint_raw':
     $text = normalizeText($str('content'));
-    respond(lintMark(lintConf(confRawVars($text), $text)));
+    respond(lintMark(lintDraft(confRawVars($text), $text)));
 
   case 'lint_hide':
     // «don't show» on a config note, or show it again (on = false); key comes from lintMark()
