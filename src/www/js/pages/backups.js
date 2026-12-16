@@ -220,7 +220,7 @@ async function paneHistory(content, r) {
   const srcIcon = { 'интерфейс': ['edit', 'info'], 'вне интерфейса': ['alert', 'warning'], 'обновление пакета': ['download', 'info'], 'восстановление': ['history', 'info'] };
   const box = h('div', {});
   let day = '';
-  for (const e of data.items) {
+  for (const e of [...data.items].sort((a, b) => b.ts - a.ts)) {
     const d = fmtDay(e.ts);
     if (d !== day) { box.append(h('div', { class: 'tday', text: d })); day = d; }
     const [ic, lvl] = srcIcon[e.source] || ['info', 'info'];

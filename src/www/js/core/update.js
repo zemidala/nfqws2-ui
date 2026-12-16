@@ -162,10 +162,10 @@ async function openNfqUpdate() {
     if (u.running) { log.hidden = false; go.disabled = back.disabled = recheck.disabled = true; }
     drawHead();
     go.hidden = !(u.available && u.installed);
-    go.replaceChildren(icon('download'), 'Обновить до ' + u.latest);
+    go.replaceChildren(icon('download'), h('btn-l', {}, 'Обновить до ' + u.latest));
     go.onclick = () => run(u.latest, false);
     back.hidden = !u.rollback;
-    back.replaceChildren(icon('undo'), 'Вернуть ' + u.rollback);
+    back.replaceChildren(icon('undo'), h('btn-l', {}, 'Вернуть ' + u.rollback));
     back.onclick = () => run(u.rollback, true);
     if (u.running) poll();
     // итог прошлого обновления — пока можно вернуть прежнюю версию (после возврата он уже не нужен)

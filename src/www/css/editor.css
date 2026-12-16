@@ -85,6 +85,9 @@
 @container main (max-width: 560px) { .iss-row { flex-wrap: wrap; } .iss-acts { max-width: none; justify-content: flex-start; padding-left: 30px; } }
 .hid-row { flex-wrap: nowrap; align-items: center; padding: 12px 0; border-top: 1px solid var(--line); }
 .hid-row:first-child { border-top: 0; }
+.hid-t { display: grid; gap: 2px; min-width: 0; }
+.hid-t > b { font-size: var(--fs-sm); line-height: 20px; }
+.hid-t > span { color: var(--muted); font-size: var(--fs-sm); line-height: 20px; }
 @media (max-width: 479px) { .hid-row { flex-wrap: wrap; } }
 .suggest { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; min-height: 26px; font-size: var(--fs-xs); }
 .suggest:empty { display: none; }   /* no suggestions — no 26 px hole under the editor */

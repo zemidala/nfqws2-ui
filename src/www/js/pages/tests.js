@@ -28,6 +28,8 @@ async function viewMonitor(main) {
   const enabled = h('button', { class: 'sw', type: 'button', id: 'mon-on', role: 'switch', 'aria-checked': String(on), 'aria-label': 'Проверять по расписанию',
     onclick: () => { on = !on; enabled.setAttribute('aria-checked', String(on)); save(); draw(); } });
   const listBox = h('div', { class: 'mon-box' });
+  let evLoaded = false, evItems = [], ev = { runs: [], groups: [] }, evCard = h('section', { hidden: true });
+  const evSt = { sel: null, guides: null, redraw: () => draw() };
   const checking = new Set();
   const save = async (extra = {}) => guarded(() => api('monitor_set', { sites, interval: ivl(), enabled: on, ...extra }));
   // Проверка отдельных сайтов сразу — результат попадает в историю мониторинга
@@ -77,7 +79,7 @@ async function viewMonitor(main) {
     const items = [...Array(Math.max(0, 96 - hist.length)).fill(null), ...hist.slice(-96).map(item)];
     const k = monChart();
     if (z && k === 'ticks') return h('div', { class: 'ch-wrap' }, zSpark([...Array(Math.max(0, 96 - hist.length)).fill({ k: 'none', t: 'не проверялся' }),
-      ...hist.slice(-96).map((x) => ({ k: !x[1] ? 'bar' : x[2] > SLOW_MS ? 'warn' : 'ok', v: 1, t: cellTitle(x) }))], 'zv-ticks'), axisRow());
+      ...hist.slice(-96).map((x) => ({ k: !x[1] ? 'bar' : x[2] > SLOW_MS ? 'warn' : 'ok', v: 1, t: cellTitle(x), ts: x[0] }))], 'zv-ticks'), axisRow());
     if (k === 'hours') return chHours(hist.map(item));
     if (k === 'words') return chWords(hist.slice(-96).map(item));
     // ticks and columns carry their time axis under them, as in the mockup
@@ -88,7 +90,9 @@ async function viewMonitor(main) {
     return h('div', { class: 'ch-axis' }, h('span', { text: t(hrs) + ' назад' }), h('span', { text: t(half) }), h('span', { text: 'сейчас' })); };
   const colHead = () => { const hourly = ivl() === 30;
     return { ticks: hourly ? 'По часам' : spanText(), hours: 'По часам, 00 → 23', cols: hourly ? 'Время ответа по часам' : 'Время ответа', words: 'За ' + spanText() }[monChart()]; };
-  const tblLegend = () => monChart() === 'hours' ? [['cell', 'всё хорошо'], ['slow', 'медленно'], ['bad', 'не открывался']]
+  const tblLegend = () => getLook().variant === 'z' ? [monChart() === 'cols' ? ['ln', 'время ответа'] : monChart() === 'ticks' ? ['ok', 'открывался'] : ['cell', 'всё хорошо'],
+    ['slow', 'медленно, больше 5 с'], ['bad', 'не открывался'], ['none', 'не проверялся']]
+    : monChart() === 'hours' ? [['cell', 'всё хорошо'], ['slow', 'медленно'], ['bad', 'не открывался']]
     : monChart() === 'cols' ? [['ln', 'время ответа'], ['slow', 'медленно'], ['bad', 'не открывался']] : null;
   // the chart look — a switch of buttons like «Таблица / Шкала времени», right after it
   const chartSeg = h('div', { class: 'seg mon-chartseg', role: 'group', 'aria-label': 'Вид графика' });
@@ -180,6 +184,34 @@ async function viewMonitor(main) {
   const viewSeg = h('div', { class: 'seg', role: 'group', 'aria-label': 'Вид' });
   const drawSeg = () => viewSeg.replaceChildren(...[['tbl', 'Таблица'], ['tl', 'Шкала времени']].map(([v, t]) =>
     h('button', { type: 'button', class: view === v ? 'on' : '', 'aria-pressed': String(view === v), text: t, onclick: () => { view = v; setLook({ monView: v }); drawSeg(); draw(); } })));
+  const spreadStrip = (strip) => {
+    const sr = strip.getBoundingClientRect(), off = Math.ceil(sr.left) - sr.left;
+    const items = [...strip.children], n = items.length, room = Math.floor(sr.right) - Math.ceil(sr.left);
+    if (!n || !room) return;
+    const s = room / n, blocks = strip.classList.contains('ch-blocks'), sq = strip.classList.contains('hsq');
+    const w = blocks ? Math.max(4, Math.floor((room - (n - 1) * 4) / n))
+      : sq ? Math.max(4, Math.min(16, Math.round(s * 0.65))) : Math.max(2, Math.round(s * 0.65));
+    const gaps = Math.max(0, room - n * w);
+    strip.style.gap = '0px';
+    strip.style.justifyContent = 'flex-start';
+    items.forEach((el, i) => {
+      el.style.width = w + 'px';
+      if (sq) el.style.height = w + 'px';
+      el.style.marginLeft = i ? (Math.floor(i * gaps / (n - 1)) - Math.floor((i - 1) * gaps / (n - 1))) + 'px' : off.toFixed(3) + 'px';
+    });
+  };
+  const fitTable = (sc) => {
+    if (!sc.isConnected) return;
+    sc.querySelectorAll('tbody > tr:not(.ev-tr) > .mon-hcell').forEach((cell) => {
+      const s = cell.querySelector('.zv-spark, .ch-cols, .ch-ticks, .ch-blocks');
+      if (!s) return;
+      if (s.classList.contains('zv-spark')) s._zshare = () => { s.style.paddingRight = '0px'; spreadStrip(s); };
+      s.style.paddingRight = '0px';
+      spreadStrip(s);
+      const cap = s.nextElementSibling;
+      if (cap?.classList.contains('ch-axis')) { cap.style.marginLeft = '0px'; cap.style.width = '100%'; }
+    });
+  };
   const drawTable = () => {
     const heads = [['host', 'Сайт', ''], ['now', 'Сейчас', ''], [null, colHead(), 'mon-wide'], ['pct', 'Доступность', 'num'], ['when', 'Проверен', 'num mon-wide mon-when'], [null, '', 'mon-actcol']];
     const th = ([k, t, cls]) => h('th', { class: cls, 'aria-sort': k && sort.key === k ? (sort.dir > 0 ? 'ascending' : 'descending') : null },
@@ -188,20 +220,36 @@ async function viewMonitor(main) {
         try { localStorage.setItem('nfqws-ui-mon-sort', JSON.stringify(sort)); } catch { /* no storage */ }
         draw();
       } }, k === 'pct' ? [h('span', { class: 'mon-wide', text: t }), h('span', { class: 'mon-narrow', text: '%' })] : t, sort.key === k ? icon(sort.dir > 0 ? 'up' : 'down') : null));
-    return h('div', { class: 'scroll' }, h('table', { class: 'tbl mon-tbl ch-fixed' + (z ? ' zmon' : '') }, h('thead', {}, h('tr', {}, heads.map(th))),
-      h('tbody', {}, sorted().map((host) => {
+    const evRow = () => {
+      const strip = monEvStrip([...tbody.querySelectorAll('.mon-hcell')].map((c) => c.querySelector('.zv-spark, .ch-cols, .ch-hours, .ch-blocks')).filter(Boolean));
+      if (!strip) return;
+      const hrs = strip.classList.contains('ch-hours');
+      tbody.prepend(h('tr', { class: 'ev-tr mon-wide' }, h('td', { class: 'mon-host ev-host', text: 'Правки' }), h('td'),
+        h('td', { class: 'mon-wide mon-hcell' }, strip.nextElementSibling?.classList.contains('ch-axis') ? axisRow() : null, monEvLane(strip, ev, evSt, hrs ? ['вчера', 'сегодня'] : [])),
+        h('td'), h('td', { class: 'mon-wide mon-when' }), h('td', { class: 'mon-actcol' })));
+    };
+    const tbody = h('tbody', {}, sorted().map((host) => {
         const hist = histOf(host), x = hist.at(-1), p = pctOf(hist);
         const down = x && !x[1] && !checking.has(host);
         return h('tr', { class: dupHosts.has(host) ? 'mon-dup' : down ? 'mon-down' : '' },
           // a long name may wrap only after a dot, never in the middle of a word; why it does not open — under the name
-          h('td', { class: 'mono mon-host' }, h('button', { class: 'linkish', type: 'button', title: 'Подробно: какой профиль обрабатывает сайт', onclick: () => checkHost(host) },
+          z ? h('td', { class: 'mono mon-host' }, h('button', { class: 'linkish mon-name', type: 'button', title: host + ' — подробно: какой профиль обрабатывает сайт', onclick: () => checkHost(host), text: host }), down ? h('div', { class: 'mon-why', text: x[3], title: x[3] }) : null, acts(host, ' mon-under'))
+          : h('td', { class: 'mono mon-host' }, h('button', { class: 'linkish', type: 'button', title: 'Подробно: какой профиль обрабатывает сайт', onclick: () => checkHost(host) },
             host.split('.').flatMap((p, j) => j ? [h('wbr'), '.' + p] : [p])), down ? h('div', { class: 'mon-why', text: x[3], title: x[3] }) : null, acts(host, ' mon-under')),
           h('td', {}, statusChip(host, x)),
           h('td', { class: 'mon-wide mon-hcell' }, histBar(hist)),
           h('td', { class: 'num', text: p === null ? '—' : p + '%' }),
           h('td', { class: 'num sm muted mon-wide mon-when', text: x ? fmtAgo(nowS() - x[0]) : '—' }),
           h('td', { class: 'mon-actcol' }, acts(host)));
-      }))), tblLegend() ? h('div', { class: 'mtl-legend sm muted mon-wide' }, tblLegend().map(([k, t]) => h('span', { class: k, text: t }))) : null);
+      }));
+    const tableEl = h('table', { class: 'tbl mon-tbl ch-fixed' + (z ? ' zmon' : '') }, h('thead', {}, h('tr', {}, heads.map(th))), tbody);
+    if (!z) return h('div', { class: 'scroll' }, tableEl, tblLegend() ? h('div', { class: 'mtl-legend sm muted mon-wide' }, tblLegend().map(([k, t]) => h('span', { class: k, text: t }))) : null);
+    const sc = h('div', { class: 'scroll' }, tableEl);
+    sc._fit = () => fitTable(sc);
+    const tro = new ResizeObserver(() => requestAnimationFrame(() => { if (!sc.isConnected) { tro.disconnect(); return; } fitTable(sc); }));
+    tro.observe(tableEl);
+    if (evLoaded) { evRow(); monEvGuides(sc, evSt, '.ev-tr .ev-lane', 'tbody > tr:not(.ev-tr) > .mon-hcell'); }
+    return [sc, h('div', { class: 'mon-legs' }, h('div', { class: 'mtl-legend sm muted' }, tblLegend().map(([k, t]) => h('span', { class: k, text: t }))), evLoaded ? monEvLegend() : null)];
   };
   // Timeline: every site on one time axis — the window from the oldest check to now in 96 slots, each slot shows the
   // worst result in it. A slot where every checked site failed points at the provider or the router, not a block.
@@ -232,7 +280,7 @@ async function viewMonitor(main) {
     // one point of the line per slot: failed if any check in it failed, otherwise the slowest answer when slow, else the mean
     const slotItem = (c) => {
       const okMs = c.xs.filter((x) => x[1]).map((x) => x[2]);
-      return { ok: c.k !== 'bad', ms: c.k === 'slow' ? Math.max(...okMs) : Math.round(okMs.reduce((a, b) => a + b, 0) / (okMs.length || 1)), tip: c.xs.map(cellTitle).join('\n') };
+      return { ok: c.k !== 'bad', ms: c.k === 'slow' ? Math.max(...okMs) : Math.round(okMs.reduce((a, b) => a + b, 0) / (okMs.length || 1)), tip: c.xs.map(cellTitle).join('\n'), t: c.xs[0]?.[0] };
     };
     const line = (cells) => { let prev = null; return cells.map((c) => (prev = c.xs.length ? slotItem(c) : c.k !== 'none' ? prev : null)); };   // a drifted slot repeats the one before
     const box = h('div', { class: 'mtl ch-fixed' },
@@ -241,42 +289,56 @@ async function viewMonitor(main) {
           h('span', { class: 'mtl-name', text: host })),
         (() => { const its = line(cells), k = monChart(), b = its.length > 48 ? chBuckets(its, 2) : its;
           // each look keeps its own face on the shared time axis: hours — grey squares, words — 12 big blocks
-          return k === 'cols' ? chCols(b) : k === 'hours' ? chTicks(b, 'hsq') : k === 'words' ? h('div', { class: 'ch-blocks tl' }, chBuckets(its, Math.ceil(its.length / 12)).map((x) => h('i', { class: chKind(x), title: x?.tip || null }))) : chTicks(b); })(),
+          return k === 'cols' ? chCols(b) : k === 'hours' ? chTicks(b, 'hsq') : k === 'words' ? h('div', { class: 'ch-blocks tl' }, chBuckets(its, Math.ceil(its.length / 12)).map((x) => h('i', { class: chKind(x), title: x?.tip || null, 'data-t': x?.t ?? null }))) : chTicks(b); })(),
         h('div', { class: 'num sm', text: pctOf(histOf(host)) === null ? '—' : pctOf(histOf(host)) + '%' })]).flat(),
       h('div', { class: 'mtl-axis' }, [1, 0.75, 0.5, 0.25, 0].map((f) => h('span', { text: f ? ago(span * f) + ' назад' : 'сейчас' }))),
       run ? h('div', { class: 'mtl-note', text: `${fmtDate(Math.round(slotT(run[0])))} — ${fmtDate(Math.round(slotT(run[1] + 1)))}: не открывался ни один сайт. Похоже на сбой провайдера или роутера, а не на блокировку.` }) : null,
       h('div', { class: 'mtl-legend sm muted' }, [monChart() === 'cols' ? ['ln', 'время ответа'] : monChart() === 'ticks' ? ['ok', 'открывался'] : ['cell', 'всё хорошо'],
         ['slow', 'медленно, больше 5 с'], ['bad', 'не открывался'], ['none', 'не проверялся']].map(([k, t]) => h('span', { class: k, text: t }))));
-    const spread = (strip) => {
-      const sr = strip.getBoundingClientRect(), off = Math.ceil(sr.left) - sr.left;
-      const items = [...strip.children], n = items.length, room = Math.floor(sr.right) - Math.ceil(sr.left);
-      if (!n || !room) return;
-      const s = room / n, blocks = strip.classList.contains('ch-blocks'), sq = strip.classList.contains('hsq');
-      const w = blocks ? Math.max(4, Math.floor((room - (n - 1) * 4) / n))
-        : sq ? Math.max(4, Math.min(16, Math.round(s * 0.65))) : Math.max(2, Math.round(s * 0.65));
-      const gaps = Math.max(0, room - n * w);
-      strip.style.gap = '0px';
-      strip.style.justifyContent = 'flex-start';
-      items.forEach((el, i) => {
-        el.style.width = w + 'px';
-        if (sq) el.style.height = w + 'px';
-        el.style.marginLeft = i ? (Math.floor(i * gaps / (n - 1)) - Math.floor((i - 1) * gaps / (n - 1))) + 'px' : off.toFixed(3) + 'px';
-      });
-    };
+    if (z && evLoaded) {
+      const strip = monEvStrip([...box.children].filter((x) => x.querySelector?.('i[data-t]') || x.matches?.('.ch-ticks, .ch-cols, .ch-blocks, .ch-hours')));
+      box.prepend(h('div', { class: 'mono mtl-host ev-host', text: 'Правки' }), monEvLane(strip, ev, evSt), h('div', { class: 'num sm' }));
+      monEvGuides(box, evSt);
+      box.querySelector('.mtl-legend').after(monEvLegend());
+    }
+    const spread = spreadStrip;
     const fit = () => {
       if (!box.isConnected) { fitRo.disconnect(); return; }
-      box.querySelectorAll(':scope > .mtl-host + *').forEach(spread);
+      box.querySelectorAll(':scope > .mtl-host:not(.ev-host) + *').forEach(spread);
     };
     const fitRo = new ResizeObserver(() => requestAnimationFrame(fit));
     fitRo.observe(box);
-    box.querySelectorAll(':scope > .mtl-host + *').forEach((s) => fitRo.observe(s));
+    box.querySelectorAll(':scope > .mtl-host:not(.ev-host) + *').forEach((s) => fitRo.observe(s));
     document.fonts?.ready.then(() => requestAnimationFrame(fit));
+    box._fit = fit;
     return box;
   };
+  const showEvCard = (keep) => {
+    const was = keep && evCard.isConnected && !evCard.hidden ? evCard.offsetHeight : 0;
+    const next = evSt.sel && sites.length ? monEvCard(evSt.sel) : h('section', { hidden: true });
+    if (was) next.style.minHeight = was + 'px';
+    evCard.replaceWith(next);
+    evCard = next;
+  };
+  const drawEv = () => {
+    if (!z) return;
+    ev = evItems.length ? monEvGroups(evItems, m.data.sites) : { runs: [], groups: [] };
+    evSt.guides = null;
+    evSt.sel = ev.groups.find((g) => g.key === evSt.sel?.key) || (evSt.sel?.parts ? evSt.sel : null) || monEvPick(ev.groups);
+    showEvCard(false);
+  };
+  evSt.select = () => {
+    showEvCard(true);
+    listBox.querySelectorAll('.ev-lane').forEach((l) => l._draw?.());
+  };
   const draw = () => {
+    drawEv();
     drawSum();
     sitesH.textContent = 'Сайты, ' + sites.length;
-    listBox.replaceChildren(!sites.length ? h('p', { class: 'muted', text: 'Сайтов нет — добавьте хотя бы один.' }) : view === 'tl' ? drawTimeline() : drawTable());
+    listBox.replaceChildren(...[!sites.length ? h('p', { class: 'muted', text: 'Сайтов нет — добавьте хотя бы один.' }) : view === 'tl' ? drawTimeline() : drawTable()].flat());
+    if (z && sumBox.isConnected) [...sumBox.querySelectorAll('.zv-spark'), ...listBox.querySelectorAll('.zv-spark')].forEach((s) => { if (s._zv && !s._zshare && !s._zstrip) { zvFit(s); zvWidth.set(s, Math.round(s.getBoundingClientRect().width)); } });
+    listBox.querySelectorAll(':scope > .mtl, :scope > .scroll').forEach((b) => b._fit?.());
+    listBox.querySelectorAll('.ev-lane').forEach((l) => l._draw?.());
   };
   const addNote = h('div', { class: 'mon-note' });
   let dupHosts = new Set();
@@ -316,7 +378,7 @@ async function viewMonitor(main) {
       h('div', { class: 'zm-addbar' }, h('div', { class: 'zm-add' }, add, btn('Добавить', addSite, 'primary', 'plus')), addNote),
       h('div', { class: 'row zm-bar mon-viewrow' }, viewSeg, newTag('mon:view'), chartSeg, newTag('mon:chart')),
       listBox,
-      h('div', { class: 'zm-foot' }, h('p', { text: hint }))));
+      h('div', { class: 'zm-foot' }, h('p', { text: hint }))), evCard);
   else main.append(
     policyNote(), policyProbeHint(),
     panel('Сайты', h('div', { class: 'row mon-ctrls' }, sw, interval, ownBox,
@@ -326,6 +388,7 @@ async function viewMonitor(main) {
       h('div', { class: 'row' }, add, btn('Добавить', addSite, 'primary', 'plus')), addNote,
       h('div', { class: 'row mon-viewrow' }, viewSeg, newTag('mon:view'), chartSeg, newTag('mon:chart')), listBox));
   drawSeg();
+  if (z) api('history_log', { limit: 500 }).then((r) => { evItems = r?.items || []; evLoaded = true; if (main.isConnected) draw(); }).catch(() => {});
   interval.addEventListener('change', () => { ownBox.hidden = interval.value !== 'own'; save(); draw(); });
   // own interval: saved once the number settles; the field shows what was actually set (rounded to 10 minutes)
   let ownSync = false;   // the page itself switches hours → minutes (1.5 h → 90 min): that change is not the reader's

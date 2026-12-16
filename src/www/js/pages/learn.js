@@ -185,7 +185,7 @@ async function zViewLearn(main) {
   const scroll = h('div', { class: 'scroll' }, h('table', { class: 'tbl ph-tbl' },
     h('thead', {}, h('tr', {}, h('th'), h('th', { text: 'Сайт' }), h('th', { text: 'Стратегии' }), h('th', { text: 'Последняя запись' }), h('th', { class: 'wide', text: 'Сейчас' }), h('th'))), body));
   const boxTitle = h('h2', { text: 'Сайты' });
-  const tableBox = h('section', { class: 'zy-box ph-box z-fit z-fill' },
+  const tableBox = h('section', { class: 'zy-box ph-box z-fit' },
     h('div', { class: 'zy-h' }, boxTitle),
     h('div', { class: 'ph-tools' }, search, h('span', { class: 'grow' }), btn('Забыть всё', () => forget(null), 'small danger', 'trash')),
     scroll,

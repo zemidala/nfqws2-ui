@@ -40,7 +40,8 @@ const RAIL_PAGES = ['diag', 'frz', 'dns', 'conns', 'voice', 'yt', 'cfg', 'pick',
 // main comes empty for every page (route): the rail is put together anew, its blocks (SIDE.*) move over as they are
 function railTarget(main, page) {
   main.classList.toggle('formy', RAIL_PAGES.includes(page));   // строки форм на широком экране — подсказки справа от поля
-  if (!isWide() || overviewCol() || !RAIL_PAGES.includes(page)) return main;
+  const rail = getLook().variant === 'z' ? [...RAIL_PAGES.filter((p) => p !== 'hist'), 'log'] : RAIL_PAGES;
+  if (!isWide() || overviewCol() || !rail.includes(page)) return main;
   sideBlocks(false);
   const col = h('div', { class: 'mcol' });
   main.replaceChildren(h('div', { class: 'mwrap' }, col, h('aside', { class: 'rail', 'aria-label': 'Состояние' }, SIDE.service, SIDE.problems, SIDE.monitor, SIDE.backup)));
@@ -72,14 +73,14 @@ function chBuckets(items, size) {
     if (!xs.length) { out.push(null); continue; }
     const okMs = xs.filter((x) => x.ok).map((x) => x.ms);
     const bad = xs.some((x) => !x.ok), slow = okMs.some((m) => m > SLOW_MS);
-    out.push({ ok: !bad, ms: slow ? Math.max(...okMs) : Math.round(okMs.reduce((a, b) => a + b, 0) / (okMs.length || 1)), tip: xs.map((x) => x.tip).filter(Boolean).join('\n') });
+    out.push({ ok: !bad, ms: slow ? Math.max(...okMs) : Math.round(okMs.reduce((a, b) => a + b, 0) / (okMs.length || 1)), tip: xs.map((x) => x.tip).filter(Boolean).join('\n'), t: xs[0].t });
   }
   return out;
 }
-const chTicks = (items, cls = '') => h('div', { class: ('ch-ticks ' + cls).trim() }, items.map((x) => h('i', { class: chKind(x), title: x?.tip || null })));
+const chTicks = (items, cls = '') => h('div', { class: ('ch-ticks ' + cls).trim() }, items.map((x) => h('i', { class: chKind(x), title: x?.tip || null, 'data-t': x?.t ?? null })));
 function chCols(items, cls = '') {
   const max = Math.max(1, ...items.filter((x) => x?.ok).map((x) => Math.min(x.ms, 3000)));
-  return h('div', { class: ('ch-cols ' + cls).trim() }, items.map((x) => h('i', { class: chKind(x), title: x?.tip || null,
+  return h('div', { class: ('ch-cols ' + cls).trim() }, items.map((x) => h('i', { class: chKind(x), title: x?.tip || null, 'data-t': x?.t ?? null,
     style: x?.ok && x.ms <= SLOW_MS ? `height:${Math.max(12, Math.round(Math.min(x.ms, 3000) / max * 100))}%` : null })));
 }
 // by the clock: yesterday and today, an hour per cell; hours still to come are empty frames
@@ -87,7 +88,7 @@ function chHours(checks) {
   const d = new Date(), t0 = new Date(d.getFullYear(), d.getMonth(), d.getDate() - 1).getTime() / 1000, now = d.getTime() / 1000;
   const cells = Array.from({ length: 48 }, () => []);
   for (const x of checks) { const i = Math.floor((x.t - t0) / 3600); if (i >= 0 && i < 48) cells[i].push(x); }
-  const cell = (xs, i) => { const b = xs.length ? chBuckets(xs, xs.length)[0] : null; return h('i', { class: t0 + i * 3600 > now ? 'future' : chKind(b), title: b?.tip || null }); };
+  const cell = (xs, i) => { const b = xs.length ? chBuckets(xs, xs.length)[0] : null; return h('i', { class: t0 + i * 3600 > now ? 'future' : chKind(b), title: b?.tip || null, 'data-t': t0 + i * 3600 }); };
   return h('div', { class: 'ch-hours' }, h('span', { text: 'вчера' }), h('div', {}, cells.slice(0, 24).map((xs, i) => cell(xs, i))),
     h('span', { text: 'сегодня' }), h('div', {}, cells.slice(24).map((xs, i) => cell(xs, i + 24))));
 }
@@ -99,7 +100,7 @@ function chWords(items) {
   const text = !runs.length ? h('b', { class: 'ok', text: 'без сбоев' })
     : down ? h('b', { class: 'bad', text: 'не открывается' + (runs.at(-1).end - runs.at(-1).start ? `, ${runs.at(-1).end - runs.at(-1).start + 1} проверок подряд` : '') })
     : h('span', {}, h('b', { class: 'bad', text: plural(runs.length, 'сбой', 'сбоя', 'сбоев') }), h('span', { class: 'muted', text: ' · последний ' + (items[runs.at(-1).end]?.when || '') }));
-  return h('div', { class: 'ch-words' }, text, h('div', { class: 'ch-blocks' }, chBuckets(items, Math.ceil(items.length / 12)).map((x) => h('i', { class: chKind(x), title: x?.tip || null }))));
+  return h('div', { class: 'ch-words' }, text, h('div', { class: 'ch-blocks' }, chBuckets(items, Math.ceil(items.length / 12)).map((x) => h('i', { class: chKind(x), title: x?.tip || null, 'data-t': x?.t ?? null }))));
 }
 // the column's recent checks: response time in ms, 0 — failed (a server before 1.27 sends true/false)
 // The same look as chosen on «Мониторинг», in a short row (the column on the right, the tile on «Обзор»)
@@ -139,10 +140,11 @@ function zmonSite(s, now) {
 const zmonFit = new ResizeObserver((es) => es.forEach(({ target }) => {
   const c = target.querySelector('.zmon-cells');
   if (!c || !c.clientWidth) return;
-  const g = parseFloat(getComputedStyle(c).columnGap) || 0;
+  const g = c._g ??= parseFloat(getComputedStyle(c).columnGap) || 0;
   const cw = Math.max(4, Math.floor((c.clientWidth - (ZMON_N - 1) * g) / ZMON_N));
   target.style.setProperty('--zc', cw + 'px');
-  target.style.setProperty('--za', ZMON_N * cw + (ZMON_N - 1) * g + 'px');
+  target.style.setProperty('--za', c.clientWidth + 'px');
+  target.querySelectorAll('.zmon-cells').forEach((x) => zvSpread(x));
 }));
 function renderZMonitor(el, m) {
   const min = Number(m.interval) || 30;
@@ -198,7 +200,7 @@ function renderSideService(el) {
     // restart / stop live in the top bar; here only where the bar has none of them — «Вкладки» on a wide screen
     layout() !== 'tabs' || !isWide() ? null : h('div', { class: 'svc-buttons' },
       st.running
-        ? [svcBtn('Перезапустить', 'restart', safeRestart, 'small', 'power', { title: restartTip(), disabled: pendingActive() }),
+        ? [svcBtn('Перезапустить', 'restart', safeRestart, 'small', getLook().variant === 'z' ? 'restart' : 'power', { title: restartTip(), disabled: pendingActive() }),
           svcBtn('Остановить', 'stop', () => service('stop'), 'small danger', 'stop', { title: 'Остановить nfqws2 — обход блокировок перестанет работать', disabled: pendingActive() })]
         : svcBtn('Запустить', 'start', () => service('start'), 'small primary', 'play')),
     h('p', { class: 'muted sm num', text: [st.version && 'nfqws2 v' + st.version, st.running && st.process.started && 'запущен ' + fmtAgo(st.now - st.process.started), st.running && st.process.rss_kb && (st.process.rss_kb / 1024).toFixed(1).replace('.', ',') + ' МБ'].filter(Boolean).join(' · ') }),
@@ -352,7 +354,7 @@ function problemItems() {
   }
   if (st.running && st.pid_lost) {
     items.push({ level: 'error', title: 'nfqws2 не перезапускается', text: `Скрипт запуска nfqws2 не видит работающий процесс (PID ${st.process?.pid}): его файл PID с ним не совпадает. Так бывает, если при перезапуске рядом работал ещё один nfqws2. Пока это так, «Перезапустить» и restart в консоли его не трогают — новый конфиг не применяется. Кнопка остановит процесс сама и запустит сервис заново.`,
-      href: PAGES.log[0], fix: btn('Перезапустить', safeRestart, 'small', 'refresh', { title: restartTip() }) });
+      href: PAGES.log[0], fix: btn('Перезапустить', safeRestart, 'small', getLook().variant === 'z' ? 'restart' : 'refresh', { title: restartTip() }) });
   }
   if (st.rivals?.length) {
     items.push({ level: 'warning', title: 'Работает другой обходчик', text: `${st.rivals.join(', ')} — он правит те же пакеты, что и nfqws2: стратегии мешают друг другу, результаты подбора ненадёжны. Оставьте что-то одно.`, href: PAGES.log[0] });
@@ -450,7 +452,7 @@ function renderSideProblems(el) {
   const LIMIT = 6;
   const row = (x, act) => h('div', { class: 'problem' }, levelIcon(x.level),
     h('div', { class: 'item-main' },
-      h('a', { href: x.href, class: 'problem-link' }, h('b', { text: x.title }), x.code ? h('code', { class: 'ellipsis', text: x.code }) : null, h('span', { class: 'sm', text: x.text })),
+      h('a', { href: x.href, class: 'problem-link' }, h('b', { text: x.title }), x.code ? h('code', { class: 'ellipsis', text: x.code }) : null, h('span', { class: 'sm', text: x.text, title: x.text })),
       h('div', { class: 'row' }, act === 'hide' ? x.fix : null, act === 'hide' ? btn('Скрыть', () => problemHide(x, true), 'small ghost') : btn('Вернуть', () => problemHide(x, false), 'small ghost', 'undo'))));
   el.replaceChildren(
     h('div', { class: 'blk-h' }, h('h2', { text: 'Проблемы' }),

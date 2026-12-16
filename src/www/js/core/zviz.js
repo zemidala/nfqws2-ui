@@ -4,11 +4,11 @@ const ZV_RANK = { none: 0, z: 1, ok: 2, warn: 3, stack: 4, bar: 5 };
 const zvBadness = (x) => x.w ?? (x.k === 'stack' ? 1 - x.v : x.v || 0);
 const zvMerge = (a, b) => {
   const worse = ZV_RANK[b.k] > ZV_RANK[a.k] || (b.k === a.k && zvBadness(b) > zvBadness(a));
-  return { ...(worse ? b : a), t: [a.t, b.t].filter(Boolean).join('\n') };
+  return { ...(worse ? b : a), t: [a.t, b.t].filter(Boolean).join('\n'), ts: a.ts ?? b.ts };
 };
-const zvCol = (x, H) => x.k === 'stack' ? h('i', { title: x.t || null }, h('s', { style: `height:${Math.min(Math.round(x.v * H), H - 4)}px` }))
-  : x.k === 'z' || x.k === 'none' ? h('i', { class: x.k, title: x.t || null })
-  : h('i', { class: x.k, style: `height:${Math.max(Math.round(H / 3), Math.round(x.v * H))}px`, title: x.t || null });
+const zvCol = (x, H) => x.k === 'stack' ? h('i', { title: x.t || null, 'data-t': x.ts ?? null }, h('s', { style: `height:${Math.min(Math.round(x.v * H), H - 4)}px` }))
+  : x.k === 'z' || x.k === 'none' ? h('i', { class: x.k, title: x.t || null, 'data-t': x.ts ?? null })
+  : h('i', { class: x.k, style: `height:${Math.max(Math.round(H / 3), Math.round(x.v * H))}px`, title: x.t || null, 'data-t': x.ts ?? null });
 
 function zvFit(s) {
   const all = s._zv;
@@ -36,12 +36,21 @@ function zvFit(s) {
   s.style.setProperty('--cw', best.cw + 'px');
   const H = Math.round(s.clientHeight);
   s.replaceChildren(...items.map((x) => zvCol(x, H)));
-  const r = s.getBoundingClientRect().right;
-  s.style.paddingRight = (r - Math.floor(r)).toFixed(2) + 'px';
-  if (isCap) {
-    cap.style.marginLeft = Math.round(s.firstElementChild.getBoundingClientRect().left - s.getBoundingClientRect().left) + 'px';
-    if (cap.classList.contains('ch-axis')) cap.style.width = best.used + 'px';
-  }
+  zvSpread(s);
+  if (isCap) { cap.style.marginLeft = '0px'; if (cap.classList.contains('ch-axis')) cap.style.width = '100%'; }
+}
+
+function zvSpread(strip) {
+  const items = [...strip.children], n = items.length;
+  if (!n) return;
+  strip.style.gap = '0px';
+  strip.style.justifyContent = 'flex-start';
+  items.forEach((el) => { el.style.marginLeft = '0px'; });
+  const sr = strip.getBoundingClientRect(), off = Math.ceil(sr.left) - sr.left, room = Math.floor(sr.right) - Math.ceil(sr.left);
+  const w = Math.round(items[0].getBoundingClientRect().width), gaps = Math.max(0, room - n * w);
+  items.forEach((el, i) => {
+    el.style.marginLeft = i ? (n > 1 ? Math.floor(i * gaps / (n - 1)) - Math.floor((i - 1) * gaps / (n - 1)) : 0) + 'px' : off.toFixed(3) + 'px';
+  });
 }
 
 const zvWidth = new WeakMap();
