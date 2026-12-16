@@ -16,6 +16,8 @@ async function paneRaw(content) {
   const shown = (list) => getLook().rawNoWarn ? list.filter((x) => x.level === 'error') : list;
   let issues = shown(S.state.lint.issues);
   let dry = S.state.lint.dry_run;
+  let pending = false;
+  const onSave = 'nfqws2 проверит конфиг при сохранении';
   let findText = '';
   let findIdx = 0;
   const help = h('div', { class: 'help' });
@@ -101,7 +103,10 @@ async function paneRaw(content) {
     if (z) {
       const eye = dry ? 'проверка nfqws2 --dry-run ' + (dry.ok ? 'пройдена' : 'не пройдена') : 'конфиг не разобран';
       const where = 'Они подчёркнуты в тексте и собраны в «Замечаниях» под редактором.';
-      vdBox.replaceChildren(dry && !dry.ok ? zCheckVerdict('bad', eye, 'nfqws2 не запустится с этим конфигом', dry.message, [btn('К ошибке', toFirst)])
+      vdBox.replaceChildren(pending ? zCheckVerdict(e ? 'bad' : w ? 'warn' : 'ok', 'проверка черновика',
+        e ? plural(e, 'ошибка', 'ошибки', 'ошибок') + ' в конфиге' : w ? plural(w, 'замечание', 'замечания', 'замечаний') + ' к конфигу' : 'В черновике нет замечаний',
+        onSave + '.', e || w ? [btn(e ? 'К ошибке' : 'К замечанию', toFirst)] : null)
+        : dry && !dry.ok ? zCheckVerdict('bad', eye, 'nfqws2 не запустится с этим конфигом', dry.message, [btn('К ошибке', toFirst)])
         : !dry ? zCheckVerdict('bad', eye, 'В конфиге ошибка синтаксиса', 'nfqws2 не прочитает такой конфиг. Место подсвечено в тексте.', e || w ? [btn('К ошибке', toFirst)] : null)
           : e ? zCheckVerdict('bad', eye, plural(e, 'ошибка', 'ошибки', 'ошибок') + ' в конфиге', 'nfqws2 запустится, но эти места будут работать неправильно. ' + where, [btn('К ошибке', toFirst)])
             : w ? zCheckVerdict('warn', eye, plural(w, 'замечание', 'замечания', 'замечаний') + ' к конфигу', 'Конфиг рабочий: замечания о местах, которые, скорее всего, работают не так, как задумано. ' + where, [btn('К замечанию', toFirst)])
@@ -117,12 +122,12 @@ async function paneRaw(content) {
     const lines = ed.ta.value.split('\n').length;
     if (z) {
       status.replaceChildren(h('span', { text: caretInfo + ' · ' + plural(lines, 'строка', 'строки', 'строк') }),
-        dry ? h('span', { class: dry.ok ? null : 'status-bad', text: 'nfqws2 --dry-run: ' + (dry.ok ? 'пройдено' : dry.message) }) : h('span', { class: 'status-bad', text: 'проверка: ошибка синтаксиса' }),
+        pending ? h('span', { text: onSave }) : dry ? h('span', { class: dry.ok ? null : 'status-bad', text: 'nfqws2 --dry-run: ' + (dry.ok ? 'пройдено' : dry.message) }) : h('span', { class: 'status-bad', text: 'проверка: ошибка синтаксиса' }),
         h('span', { class: 'grow' }), diffBtn, saveBtn);
       return;
     }
     status.replaceChildren(h('span', { text: caretInfo }), h('span', { text: plural(lines, 'строка', 'строки', 'строк') }),
-      dry ? h('span', { class: dry.ok ? 'status-ok' : 'status-bad', text: 'nfqws2 --dry-run: ' + (dry.ok ? 'пройдено' : dry.message) }) : h('span', { text: 'проверка: ошибка синтаксиса' }),
+      pending ? h('span', { text: onSave }) : dry ? h('span', { class: dry.ok ? 'status-ok' : 'status-bad', text: 'nfqws2 --dry-run: ' + (dry.ok ? 'пройдено' : dry.message) }) : h('span', { text: 'конфиг не разобран' }),
       h('span', { class: 'grow' }), h('span', { text: `сохранён ${fmtDate(conf.mtime)} · перед сохранением делается снимок` }));
   }
   // Конфиг от другой системы (Keenetic ↔ OpenWrt, zapret2) переделывается прямо в редакторе — сохраняет пользователь
@@ -167,7 +172,8 @@ async function paneRaw(content) {
   }
   const relint = debounce(async (val) => {
     const r = await api('lint_raw', { content: val }).catch(() => null);
-    if (!r) return;
+    if (!r || val !== ed.ta.value) return;
+    pending = !!r.dry_run_pending;
     issues = shown(r.issues);
     dry = r.dry_run;
     ed.setIssues(issues);
@@ -204,9 +210,10 @@ async function paneRaw(content) {
       route();
     } catch (e) {
       if (e.data?.issues) {
+        pending = false;
         issues = shown(e.data.issues); dry = e.data.dry_run;
         ed.setIssues(issues); drawOutline(); drawCounts(); drawStatus(); drawExtra();
-        if (e.data.fatal) toast('Не сохранено: nfqws2 с таким конфигом не запустится', { err: true });
+        if (e.data.fatal) toast(dry ? 'Не сохранено: nfqws2 с таким конфигом не запустится' : issues[0].msg, { err: true });
         else if (await ask('Сохранить конфиг с ошибками?\n\nОни подсвечены в тексте. nfqws2 запустится, но эти места будут работать неправильно.', 'Сохранить всё равно', 'danger')) save(true);
       } else toast(e.message, { err: true });
     }

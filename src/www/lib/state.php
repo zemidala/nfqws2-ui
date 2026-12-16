@@ -342,7 +342,8 @@ function candidateFromVars(array $vars): array
       if (!in_array($v, ['$MODE_LIST', '$MODE_ALL', '$MODE_AUTO'], true)) {
         fail('Недопустимый режим');
       }
-    } elseif (preg_match('/\$\{?' . $n . '\b/', $v)) {
+    } elseif (preg_match('/\$\{?' . $n . '\b/', $v)
+      || preg_match('/\$(?:' . $n . '\b|\{' . $n . '\})/', confVarMatch($text, $n)[0] ?? '')) {
       // NFQWS_ARGS_CUSTOM="$NFQWS_ARGS_CUSTOM --new …": интерфейс видит только последнее присваивание — сохранив, потерял бы остальные
       fail("$n в конфиге собирается по частям ($n=\"\$$n …\") — интерфейс видит только последнюю часть и при сохранении потерял бы остальные. "
         . 'Соберите профили в одну переменную через --new («Конфиг целиком»), тогда кнопки заработают.');
@@ -359,7 +360,7 @@ function saveConf(string $text, array $raw, bool $force, string $note = 'пра�
 {
   $lint = lintConf($raw, $text);
   $errors = array_filter($lint['issues'], fn($x) => $x['level'] === 'error');
-  // Отказ nfqws2 или ошибка sh — сервис не запустится, такое не сохраняем даже с force
+  // A parse error or failed dry run blocks saving even with force.
   $fatal = !$lint['dry_run'] || !$lint['dry_run']['ok'];
   if ($errors && (!$force || $fatal)) {
     respond(['error' => 'В конфиге есть ошибки', 'issues' => lintMark($lint)['issues'], 'fatal' => $fatal, 'dry_run' => $lint['dry_run']], 422);

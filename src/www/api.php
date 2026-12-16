@@ -46,7 +46,7 @@ function ldate(string $fmt, ?int $ts = null): string
   return gmdate($fmt, ($ts ?? time()) + TZ_OFFSET);
 }
 
-const UI_VERSION = '1.44.1';
+const UI_VERSION = '1.44.2';
 
 // Пути пакета nfqws2-keenetic. На OpenWrt — корень «/», в Entware (Keenetic) — «/opt».
 // Not OpenWrt with Entware's nfqws2 — «/opt», as install.sh and nfqws-ui-setup decide: a firmware with its own
@@ -683,11 +683,11 @@ switch ($cmd) {
 
   case 'lint':
     [$text, $raw] = candidateFromVars(is_array($in['vars'] ?? null) ? $in['vars'] : []);
-    respond(lintMark(lintConf($raw, $text)));
+    respond(lintMark(lintDraft($raw, $text)));
 
   case 'lint_raw':
     $text = normalizeText($str('content'));
-    respond(lintMark(lintConf(confRawVars($text), $text)));
+    respond(lintMark(lintDraft(confRawVars($text), $text)));
 
   case 'lint_hide':
     // «don't show» on a config note, or show it again (on = false); key comes from lintMark()
