@@ -526,6 +526,7 @@
 .zf-foot { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2) var(--sp-3); padding-top: 12px; border-top: 1px solid var(--line); }
 .zf-foot > span { flex: 1 1 280px; color: var(--muted); font-size: var(--fs-xs); line-height: 16px; }
 .zf-r { display: grid; grid-template-columns: minmax(0, 1fr) 88px minmax(0, 1.4fr) auto; gap: 12px; align-items: center; padding: 12px var(--sp-3); box-shadow: inset 0 1px 0 var(--line); }
+.zf-rn { grid-template-columns: minmax(0, 1fr) 88px minmax(0, 1.2fr) minmax(0, 2fr); }
 .zy-h + .zf-r { box-shadow: none; }
 .zf-net { display: grid; min-width: 0; }
 .zf-net b { font-size: var(--fs-sm); line-height: 20px; font-weight: 600; overflow-wrap: anywhere; }

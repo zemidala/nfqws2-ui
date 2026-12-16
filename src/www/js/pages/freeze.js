@@ -118,6 +118,7 @@ async function viewFreeze(main) {
   const ZWHERE = 'Опорные адреса самой компании-хостинга провайдер иногда режет строже, чем сайты её клиентов, — впишите в «Свои сайты» сайт, который живёт в этой сети и не открывается у вас, или запустите на нём подбор с уточнением.';
   const zMs = (v) => v >= 1000 ? String(Math.round(v / 100) / 10).replace('.', ',') + ' с' : v + ' мс';
   const zKey = (n) => n.asn || n.host;
+  const zTried = (n) => [...new Set((n.tried || []).map((t) => t.name))];
   function zKind(n) {
     if (n.baseline?.ok) return 'ok';
     if (n.no_tcp) return 'notcp';
@@ -153,7 +154,7 @@ async function viewFreeze(main) {
     }
     const works = by('works'), apply = by('apply'), bad = by('bad'), noTcp = by('notcp');
     const routes = [...new Set(works.map((n) => n.in_conf.route))];
-    const tried = Math.max(0, ...bad.map((n) => n.tried?.length || 0));
+    const tried = Math.max(0, ...bad.map((n) => zTried(n).length));
     const waits = bad.some((n) => !n.tried?.length);
     const aside = [to.length ? `${to.length} не проверить` : '', noTcp.length ? `${noTcp.length} без соединения` : ''].filter(Boolean);
     return [['ok', 'Обрыва нет', plural(ok.length, 'сеть', 'сети', 'сетей'), aside.length ? 'и ' + aside.join(', ') : `из ${total} проверенных`],
@@ -176,13 +177,13 @@ async function viewFreeze(main) {
     if (bad.length) out.push(keyed(h('section', { class: 'zy-box' },
       head(`${running || waits ? 'Обрыв есть, имени нет' : 'Обрыв не снялся'}, ${bad.length}`,
         running ? 'имена подберутся после проверки всех сетей' : waits ? `до ${plural(waits, 'сети', 'сетей', 'сетей')} подбор не дошёл` : 'ни одно имя не помогло'),
-      bad.map((n) => h('div', { class: 'zf-r', 'data-key': key(n) }, zNet(n), zAs(n), zBase(n),
-        h('div', { class: 'zf-names' }, (n.tried || []).map((t) => h('code', { text: t.name }))))),
+      bad.map((n) => h('div', { class: 'zf-r zf-rn', 'data-key': key(n) }, zNet(n), zAs(n), zBase(n),
+        h('div', { class: 'zf-names' }, zTried(n).map((t) => h('code', { text: t }))))),
       running ? null : h('div', { class: 'zf-bfoot' }, h('p', { text: ZWHERE }),
         bad.some((n) => n.stall) ? h('p', { text: 'Без обхода соединение с этим адресом открывается, но сервер не отвечает вовсе — провайдер глушит ещё раньше 16 КБ. Проба идёт мимо nfqws2, а «Диагноз» проверяет через ваш конфиг: если там сайт открывается, ваш профиль с этим уже справляется.' }) : null)), 'bad'));
     const noTcp = of('notcp');
     if (noTcp.length) out.push(keyed(h('section', { class: 'zy-box' }, head(`Нет соединения, ${noTcp.length}`, 'стратегия nfqws2 тут не поможет, нужен туннель'),
-      noTcp.map((n) => h('div', { class: 'zf-r', 'data-key': key(n) }, zNet(n), zAs(n), zBase(n), h('div', { class: 'zf-names' })))), 'notcp'));
+      noTcp.map((n) => h('div', { class: 'zf-r zf-rn', 'data-key': key(n) }, zNet(n), zAs(n), zBase(n), h('div', { class: 'zf-names' })))), 'notcp'));
     const works = of('works');
     if (works.length) {
       const names = [...new Set(works.map((n) => n.found.name))];

@@ -120,6 +120,34 @@ for (const [w, hgt] of [[390, 844], [1366, 900]]) {
   });
 }
 
+for (const [w, hgt] of [[1100, 900], [1366, 900], [1697, 922]]) {
+  test(`Z, обрыв на 16 КБ: длинный список имён не сжимает столбец сети, ${w}`, async ({ app, page }) => {
+    await page.setViewportSize({ width: w, height: hgt });
+    const twice = (n) => ({ ...n, tried: [...n.tried, ...n.tried.map((t) => ({ ...t, steps: [...t.steps, '--lua-desync=multisplit'] }))] });
+    const nets = [
+      twice(net(['Selectel — Россия, для сравнения', 'speedtest.selectel.ru', 49505, 'stall', 4003, null, null, 8])),
+      twice(net(['Linode (Akamai)', 'speedtest.frankfurt.linode.com', 63949, 'stall', 7000, null, null, 8])),
+      ...ROUTER.filter((n) => ['Contabo', 'FranTech (BuyVM)'].includes(n.label)),
+    ];
+    await app.mock((b) => b.cmd === 'freeze_get' ? { type: 'freeze', state: 'done', finished: 1791547777, nets } : undefined);
+    await app.open('#/tests/freeze', { variant: 'z' });
+    const rows = box(page, 'Обрыв не снялся').locator('.zf-r');
+    await expect(rows).toHaveCount(4);
+    const geo = await rows.evaluateAll((rs) => rs.map((r) => ({ net: r.querySelector('.zf-net').getBoundingClientRect().width,
+      base: r.querySelector('.zf-c').getBoundingClientRect().width, over: r.scrollWidth - r.clientWidth })));
+    console.log(`геометрия ${w}: ${JSON.stringify(geo)}`);
+    for (const g of geo) {
+      expect.soft(g.net, 'столбец сети').toBeGreaterThanOrEqual(120);
+      expect.soft(g.base, 'столбец итога').toBeGreaterThanOrEqual(150);
+      expect.soft(g.over, 'строка за краем').toBeLessThanOrEqual(0);
+    }
+    expect.soft(new Set(geo.map((g) => Math.round(g.net))).size, 'столбец сети одной ширины во всех строках').toBe(1);
+    for (let i = 0; i < 4; i++) await expect(rows.nth(i).locator('.zf-names code')).toHaveCount(8);
+    await expect(tiles(page).nth(3)).toContainText(': 8 имён');
+    await clean(page, `длинный список, ${w}`);
+  });
+}
+
 test('K: обрыв на 16 КБ — прежний вид', async ({ app, page }) => {
   await app.mock((b) => b.cmd === 'freeze_get' ? ST.router : undefined);
   await app.open('#/tests/freeze', { variant: 'k' });
