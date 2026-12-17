@@ -385,6 +385,7 @@ function renderShell() {
   const quick = h('input', { class: 'input', placeholder: 'проверить сайт…', autocapitalize: 'off', autocorrect: 'off', spellcheck: 'false', inputmode: 'url', enterkeyhint: 'go', 'aria-label': 'Сайт для проверки' });
   document.getElementById('app').replaceChildren(
     h('header', { class: 'top' },
+      newYear() ? h('canvas', { class: 'snow', 'aria-hidden': 'true' }) : null,
       h('div', { class: 'top-in' },
         h('button', { class: 'btn ghost icon', id: 'burger', type: 'button', title: 'Меню', 'aria-label': 'Меню', onclick: () => openDrawer() }, icon('menu')),
         h('a', { class: 'brand', href: PAGES.about[0], title: 'nfqws2-ui — о программе' }, logo(26), h('span', {}, 'nfqws2-ui', h('small', { id: 'ui-ver' }))),
@@ -415,6 +416,47 @@ function renderShell() {
       h('button', { type: 'button', onclick: () => openDrawer() }, icon('menu'), h('span', { text: 'Меню' }))),
     h('div', { id: 'drawer', class: 'drawer', hidden: true, onclick: (e) => { if (e.target.id === 'drawer' || e.target.closest('a')) openDrawer(false); } }, h('div', { class: 'drawer-in' })));
   watchTopBar();
+  headerSnow();
+}
+
+function headerSnow() {
+  const cv = document.querySelector('.top > canvas.snow');
+  if (!cv) return;
+  const cx = cv.getContext('2d'), still = matchMedia('(prefers-reduced-motion: reduce)'), root = document.documentElement;
+  let w = 0, hh = 0, dpr = 0, fl = [], dark = true, last = 0, frame = 0, clear = true;
+  const flake = (any) => { const z = Math.random(); return { x: Math.random() * w, y: any ? Math.random() * hh : -4, r: 1 + z * 1.8, v: 6 + z * 10, ph: Math.random() * 6.28, sw: 3 + Math.random() * 5, z }; };
+  const size = () => {
+    w = cv.clientWidth; hh = cv.clientHeight; dpr = devicePixelRatio || 1;
+    cv.width = Math.round(w * dpr); cv.height = Math.round(hh * dpr);
+    cx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    fl = Array.from({ length: Math.round(w / 31) }, () => flake(true));
+  };
+  const tint = () => {
+    const m = getComputedStyle(cv.parentNode).backgroundColor.match(/\d+(\.\d+)?/g) || [255, 255, 255];
+    dark = (0.2126 * m[0] + 0.7152 * m[1] + 0.0722 * m[2]) < 128;
+  };
+  const step = (t) => {
+    if (!cv.isConnected) return;
+    requestAnimationFrame(step);
+    if (t - last < 32) return;
+    const dt = Math.min(0.1, (t - last) / 1000); last = t;
+    if (cv.clientWidth !== w || cv.clientHeight !== hh || (devicePixelRatio || 1) !== dpr) size();
+    if (frame++ % 30 === 0) tint();
+    if (root.hasAttribute('data-noanim') || still.matches || !w) {
+      if (!clear) { cx.clearRect(0, 0, w, hh); clear = true; }
+      return;
+    }
+    cx.clearRect(0, 0, w, hh); clear = false;
+    for (const f of fl) {
+      f.y += f.v * dt;
+      if (f.y > hh + 4) Object.assign(f, flake(false));
+      cx.fillStyle = dark ? `rgba(241,244,250,${0.28 + f.z * 0.45})` : `rgba(150,166,192,${0.5 + f.z * 0.4})`;
+      cx.beginPath();
+      cx.arc(f.x + Math.sin(t / 1600 + f.ph) * f.sw, f.y, f.r, 0, 6.2832);
+      cx.fill();
+    }
+  };
+  requestAnimationFrame(step);
 }
 
 // Упрощённый вид: редкое из верхней панели — под «⋯»: обновить данные, HTTPS, GitHub, выход

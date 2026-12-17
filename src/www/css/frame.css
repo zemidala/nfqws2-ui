@@ -2,6 +2,9 @@
 
 /* ---------- шапка ---------- */
 .top { position: sticky; top: 0; z-index: 30; background: var(--surface); border-bottom: 1px solid var(--line); }
+.top > .snow { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.top:has(> .snow) > :not(.snow) { position: relative; }
+.zd.ny { overflow: visible; margin-right: 4px; }
 .top-in { display: flex; align-items: center; gap: 12px; padding: 0 16px; min-height: var(--top-h); }
 .top-in > nav.tabs:not(:has(*)), .top-in > span:empty:not(.grow) { display: none; }
 .brand { font-weight: 700; font-size: var(--fs-md); display: flex; align-items: baseline; gap: 8px; white-space: nowrap; color: inherit; text-decoration: none; }

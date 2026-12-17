@@ -104,8 +104,13 @@ function svgEl(viewBox, html, cls, label) {
   s.innerHTML = html;
   return s;
 }
+const LOGO_HAT = '<g transform="translate(150 30) rotate(20) scale(.8)"><path d="M-44 -6C-38 -56 8 -88 52 -70C70 -62 80 -44 78 -26L66 -30C62 -46 46 -54 32 -46C18 -38 30 -18 44 -6Z" fill="#d42a2a"/>'
+  + '<path d="M10 -8C2 -30 14 -46 32 -46C46 -54 62 -46 66 -30L78 -26C78 -40 70 -56 56 -64C44 -52 26 -42 10 -8Z" fill="#a51e22"/><rect x="-50" y="-14" width="100" height="26" rx="13" fill="#f4f6fa"/>'
+  + '<path d="M-46 4C-20 12 20 12 46 4" stroke="#d6dce6" stroke-width="4" fill="none" stroke-linecap="round"/><circle cx="74" cy="-24" r="14" fill="#f4f6fa"/>'
+  + '<path d="M64 -16a14 14 0 0 0 22 -4" stroke="#d6dce6" stroke-width="4" fill="none" stroke-linecap="round"/></g>';
+const newYear = (d = new Date()) => d.getMonth() === 11 || d.getMonth() === 0;
 function logo(size) {
-  const s = svgEl('0 0 200 200', LOGO, 'zd', 'ZD');
+  const s = svgEl('0 0 200 200', newYear() ? LOGO + LOGO_HAT : LOGO, newYear() ? 'zd ny' : 'zd', 'ZD');
   s.style.width = s.style.height = size + 'px';
   return s;
 }
