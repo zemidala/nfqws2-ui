@@ -9,7 +9,7 @@ test('колесо над таблицей двигает страницу', asy
   test.setTimeout(90_000);
   await page.setViewportSize({ width: 1366, height: 700 });
   await app.open('#/settings/backup', { variant: 'z', mode: 'dark' });
-  await page.waitForTimeout(1000);
+  await app.settle();
   const box = page.locator('main .scroll:has(> table.tbl)').first();
   await expect(box).toBeVisible();
   await page.evaluate(() => { const d = document.createElement('div'); d.style.height = '1800px'; document.querySelector('main').append(d); scrollTo(0, 0); });
@@ -33,7 +33,7 @@ for (const variant of ['z', 'k']) {
       const bad = [], seen = new Set();
       for (const hash of PAGES) {
         await app.open(hash, { variant, mode: 'dark', layout });
-        await page.waitForTimeout(600);
+        await app.settle();
         const r = await page.evaluate(async (sides) => {
           const found = sides.map((s) => [s, document.querySelector(s)]).filter(([, e]) => e && e.getBoundingClientRect().height > 40);
           // a page too short to scroll proves nothing: make it long

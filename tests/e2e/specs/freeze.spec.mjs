@@ -94,7 +94,8 @@ for (const w of [390, 1366]) {
 test('настоящий итог роутера отрисовывается и не пропадает', async ({ app, page }) => {
   await app.open('#/tests/freeze', { variant: 'k' });
   await expect(page.locator('.frz-row').first()).toBeVisible();
-  await page.waitForTimeout(8000);   // страница перерисовывается по обновлению состояния — итог должен остаться
+  await page.waitForResponse((r) => r.url().includes('api.php') && /"cmd":"state"/.test(r.request().postData() || ''), { timeout: 30_000 });   // страница перерисовывается по обновлению состояния — итог должен остаться
+  await app.settle();
   await expect(page.locator('.frz-row').first()).toBeVisible();
   await page.screenshot({ path: test.info().outputPath('real.png') });
 });

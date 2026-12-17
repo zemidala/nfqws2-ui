@@ -13,7 +13,7 @@ for (const variant of ['k', 'a']) for (const layout of ['menu', 'tabs', 'site'])
     for (const overview of VIEWS) {
       await app.page.setViewportSize({ width: 1366, height: 800 });
       await app.open('#/', { variant, layout, overview });
-      await app.page.waitForTimeout(800);   // блоки «Последние…» дорисовываются после ответа роутера
+      await app.settle();   // блоки «Последние…» дорисовываются после ответа роутера
       for (const w of WIDTHS) {
         await app.page.setViewportSize({ width: w, height: 800 });
         await app.page.waitForTimeout(150);

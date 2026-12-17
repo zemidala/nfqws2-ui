@@ -38,6 +38,15 @@ export const test = base.extend({
     // шрифты Google: сценарии не зависят от интернета (2026-10-23 fonts.gstatic.com висел ~20 с, и каждый тест шёл 40 с)
     // PW_FONTS=1 — the real web fonts, as people see them: what is measured for looks must be measured with them
     if (!process.env.PW_FONTS) await context.route(/^https:\/\/fonts\.(googleapis|gstatic)\.com\//, (r) => r.abort());
+    const inflight = new Set();
+    let lastNet = Date.now();
+    const isApi = (q) => q.url().includes('api.php') && !/"cmd":"state"/.test(q.postData() || '');
+    const started = new Map();
+    page.on('request', (q) => { if (q.isNavigationRequest() && q.frame() === page.mainFrame()) { inflight.clear(); started.clear(); } if (isApi(q)) { inflight.add(q); started.set(q, Date.now()); lastNet = Date.now(); } });
+    const done = (q) => { started.delete(q); if (inflight.delete(q)) lastNet = Date.now(); };
+    const busy = () => { for (const q of inflight) if (Date.now() - started.get(q) > 5000) inflight.delete(q); return inflight.size > 0; };
+    page.on('requestfinished', done);
+    page.on('requestfailed', done);
     const app = {
       page,
       errors,
@@ -52,6 +61,20 @@ export const test = base.extend({
         await expect(page.locator('main h1').first()).toBeVisible();
         await page.evaluate(() => document.fonts.ready);
       },
+      async settle({ quiet = 250, max = 8000, p = page } = {}) {
+        const end = Date.now() + max;
+        await p.waitForFunction(() => typeof S === 'undefined' || S.shownHash === location.hash, null, { timeout: max }).catch(() => {});
+        let prev = '';
+        while (Date.now() < end) {
+          const sig = await p.evaluate(() => new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(() => {
+            const m = document.querySelector('main');
+            ok((m ? m.querySelectorAll('*').length + ':' + [...m.children].map((c) => { const r = c.getBoundingClientRect(); return Math.round(r.top) + ',' + Math.round(r.height); }).join(';') : '') + ':' + document.documentElement.scrollHeight);
+          }))));
+          if (sig === prev && !busy() && Date.now() - lastNet >= quiet) break;
+          prev = sig;
+          await p.waitForTimeout(100);
+        }
+        await p.evaluate(() => document.fonts.ready);      },
       // подменить ответы роутера: fn(запрос) возвращает объект-ответ или undefined (тогда идёт на роутер)
       async mock(fn) {
         await page.route('**/api.php*', async (route) => {

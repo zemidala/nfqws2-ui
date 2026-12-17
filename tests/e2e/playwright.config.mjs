@@ -17,7 +17,7 @@ export default defineConfig({
   timeout: 90_000,
   expect: { timeout: 15_000 },
   fullyParallel: false,
-  workers: 1,               // one router: test rules and pick jobs are shared
+  workers: Object.keys(TARGETS).length,
   retries: 0,
   reporter: [['list'], ['html', { outputFolder: './report', open: 'never' }]],
   use: {
@@ -30,5 +30,6 @@ export default defineConfig({
     // to watch: pw.py … --headed, and PW_SLOWMO=500 — a pause (ms) between actions
     launchOptions: { slowMo: Number(process.env.PW_SLOWMO || 0) },
   },
-  projects: Object.entries(TARGETS).map(([name, t]) => ({ name, use: { baseURL: t.base, target: name } })),
+  // one router: test rules and pick jobs are shared
+  projects: Object.entries(TARGETS).map(([name, t]) => ({ name, workers: 1, use: { baseURL: t.base, target: name } })),
 });
