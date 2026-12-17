@@ -177,6 +177,9 @@ function adaptConf(string $text): array
   if (ROOT) {
     $needed += ['POLICY_NAME' => fn() => 'nfqws', 'POLICY_EXCLUDE' => fn() => '0'];
   }
+  if (!str_contains((string)@file_get_contents(INIT_SCRIPT), '$USER')) {
+    unset($needed['USER']);
+  }
   $added = [];
   foreach ($needed as $name => $val) {
     if (!array_key_exists($name, $raw)) {

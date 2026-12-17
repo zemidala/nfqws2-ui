@@ -107,7 +107,21 @@ function runningArgs(int $pid, ?bool &$cut = null): array
   $cut = strlen($raw) === 4096;
   $argv = explode("\0", rtrim($raw, "\0"));
   array_shift($argv);
-  return $argv;
+  return uidArgJoin($argv);
+}
+
+function uidArgJoin(array $argv): array
+{
+  $out = [];
+  foreach ($argv as $a) {
+    $n = count($out);
+    if ($n && preg_match('/^--uid=\d+$/', $out[$n - 1]) && preg_match('/^\d+(,\d+)*$/', $a)) {
+      $out[$n - 1] .= ":$a";
+      continue;
+    }
+    $out[] = $a;
+  }
+  return $out;
 }
 
 // Архитектура пакетов: uname на mipsel отвечает «mips», поэтому спрашиваем opkg (строка с наибольшим приоритетом)

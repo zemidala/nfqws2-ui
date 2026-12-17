@@ -46,7 +46,7 @@ function ldate(string $fmt, ?int $ts = null): string
   return gmdate($fmt, ($ts ?? time()) + TZ_OFFSET);
 }
 
-const UI_VERSION = '1.44.3';
+const UI_VERSION = '1.44.5';
 
 // Пути пакета nfqws2-keenetic. На OpenWrt — корень «/», в Entware (Keenetic) — «/opt».
 // Not OpenWrt with Entware's nfqws2 — «/opt», as install.sh and nfqws-ui-setup decide: a firmware with its own
@@ -208,7 +208,7 @@ if ($cli !== false && !isset($_SERVER['REQUEST_METHOD'])) {
   monitorRun(false);
   autoTick();
   notifyFlush();   // то, что не ушло в прошлые проходы
-  // новая версия nfqws2: в сети не чаще раза в 12 ч (после ошибки — 10 мин); в каждом проходе, а не раз в сутки,
+  // новая версия nfqws2: в сети не чаще раза в 6 ч (после ошибки — 10 мин); в каждом проходе, а не раз в сутки,
   // иначе после обновления интерфейса метка «↑» появлялась только наутро
   nfqUpdateCheck(false);
   if ($cli === 'daily') {
@@ -1953,7 +1953,7 @@ switch ($cmd) {
 
   case 'nfq_update_check':
     session_write_close();
-    respond(nfqUpdateCheck(!empty($in['force'])));
+    respond(nfqUpdateCheck(!empty($in['force']), !empty($in['fresh']) ? NFQ_CHECK_FRESH : NFQ_CHECK_EVERY));
 
   case 'nfq_update_run':
     nfqUpdateStart($str('version'), !empty($in['rollback']));

@@ -153,12 +153,12 @@ async function openNfqUpdate() {
 
   const draw = async (force = false) => {
     recheck.disabled = true;
-    const c = force ? await api('nfq_update_check', { force: true }).catch((e) => { toast(e.message, { err: true }); return null; }) : null;
+    const c = force ? await api('nfq_update_check', force === 'fresh' ? { fresh: true } : { force: true }).catch((e) => { toast(e.message, { err: true }); return null; }) : null;
     u = await api('nfq_update_status').catch((e) => { head.replaceChildren(notice('bad', e.message)); return null; });
     recheck.disabled = false;
     if (!u || !dlg.isConnected) return;
     if (!force && !u.checked) return draw(true);   // ни разу не проверяли (только что обновились) — спросить GitHub сразу
-    if (c?.error) toast('GitHub не ответил: ' + c.error, { err: true });
+    if (c?.error && force === true) toast('GitHub не ответил: ' + c.error, { err: true });
     if (u.running) { log.hidden = false; go.disabled = back.disabled = recheck.disabled = true; }
     drawHead();
     go.hidden = !(u.available && u.installed);
@@ -171,6 +171,7 @@ async function openNfqUpdate() {
     // итог прошлого обновления — пока можно вернуть прежнюю версию (после возврата он уже не нужен)
     else if (u.result && u.rollback) status.replaceChildren(h('p', { class: 'sm muted', text: `Обновление ${u.result.from} → ${u.result.to}, ${fmtDate(u.result.ts)}:` }), result(u.result));
     else if (log.hidden) status.replaceChildren();   // with the log on screen the status holds the outcome of this run
+    if (!force && u.stale && !u.running) draw('fresh');
   };
 
   // while the log is on screen, only the versions: the release notes would push the log out of the window on a phone
