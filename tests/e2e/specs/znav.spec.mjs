@@ -30,44 +30,34 @@ const geometry = (page) => page.evaluate(() => {
     const r = e.getBoundingClientRect();
     if (r.right > sb.right + 0.5 || r.left < sb.left - 0.5) out.push(`${e.className} ${Math.round(r.left)}–${Math.round(r.right)} вне меню ${Math.round(sb.left)}–${Math.round(sb.right)}`);
   }
-  for (const s of side.querySelectorAll('.zk-strip')) {
-    if (!s.offsetParent) continue;
-    const ws = [...s.children].map((i) => i.getBoundingClientRect().width);
-    if (ws.some((w) => Math.abs(w - Math.round(w)) > 0.01 || w < 2)) out.push(`деления не в целых пикселях: ${ws.join(',')}`);
-    const last = s.lastElementChild.getBoundingClientRect().right, box = s.getBoundingClientRect().right;
-    if (last > box + 0.5) out.push('деления вылезают из полоски');
-  }
   for (const e of side.querySelectorAll('.nm')) if (e.offsetParent && e.scrollWidth > e.clientWidth + 1) out.push('название обрезано: ' + e.textContent);
   return [...new Set(out)];
 });
 
-test('Z, меню: модули, отметки, текущий раздел открыт, полоска у свёрнутых, без прокрутки на 1697×922', async ({ app, page }) => {
+test('Z, меню: модули всегда раскрыты и не сворачиваются, отметки на 1697×922', async ({ app, page }) => {
   await page.setViewportSize({ width: 1697, height: 922 });
-  await openZ(app, page);
+  await openZ(app, page, '#/tests/monitor', { pins: [] });
   const cards = nav(page).locator('.zk-card');
   await expect(cards.locator('.zk-head > span:first-of-type')).toHaveText(['Проверка сайта', 'Наблюдение', 'Обход', 'Система']);
-  await expect(cards.nth(1)).toHaveClass(/\bopen\b/);
-  for (const i of [0, 2, 3]) {
-    await expect(cards.nth(i)).not.toHaveClass(/\bopen\b/);
-    await expect(cards.nth(i).locator('.zk-strip')).toBeVisible();
-    await expect(cards.nth(i).locator('.zn-row').first()).toBeHidden();
+  await expect(nav(page).locator('.zk-strip')).toHaveCount(0);
+  await expect(nav(page).locator('button.zk-head, .zk-head[aria-expanded]')).toHaveCount(0);
+  for (let i = 0; i < 4; i++) {
+    await expect(cards.nth(i)).toHaveClass(/\bopen\b/);
+    await expect(cards.nth(i).locator('.zn-row').first()).toBeVisible();
+    await expect(cards.nth(i).locator('.zk-head > svg')).toHaveCount(1);
   }
-  await expect(cards.nth(0).locator('.zk-strip i')).toHaveCount(11);
-  await expect(cards.nth(3).locator('.zk-strip i')).toHaveCount(9);
+  const head = await cards.nth(3).locator('.zk-head').evaluate((e) => ({ cursor: getComputedStyle(e).cursor }));
+  expect(head.cursor, 'заголовок модуля — подпись, не кнопка').not.toBe('pointer');
+  await cards.nth(3).locator('.zk-head').click();
+  await expect(cards.nth(3).locator('.zn-row').first(), 'клик по заголовку ничего не сворачивает').toBeVisible();
   const mon = nav(page).locator('a.zn-row', { hasText: 'Мониторинг' });
   await expect(mon).toHaveClass(/\bon\b/);
   await expect(mon.locator('.zn-tail')).toHaveText('1');
   await expect(mon.locator('.zn-tail .zlamp.bad')).toHaveCount(1);
   await expect(nav(page).locator('a.zn-row', { hasText: 'Автоподбор' }).locator('.zn-tail .zlamp.warn')).toHaveCount(1);
-  await expect(cards.nth(1).locator('.zk-head .zn-tail')).toHaveText('2');
+  await expect(nav(page).locator('.zk-head .zn-tail, .zk-head .zlamp'), 'в заголовках модулей нет отметок').toHaveCount(0);
   const sys = cards.nth(3);
-  await sys.locator('.zk-head').click();
-  await expect(sys).toHaveClass(/\bopen\b/);
-  await expect(sys.locator('a.zn-row', { hasText: 'Резервные копии' }).locator('.zn-tail')).toHaveText('71');
   await expect(sys.locator('a.zn-row', { hasText: 'О программе' }).locator('.zn-tail')).toHaveText('обновление');
-  await sys.locator('.zk-head').click();
-  const side = await page.locator('#side').evaluate((s) => s.scrollHeight - s.clientHeight);
-  expect(side, 'меню помещается по высоте').toBeLessThanOrEqual(0);
   const mini = await page.locator('#side .zk > .nav-mini').evaluate((b) => { const s = b.closest('#side').getBoundingClientRect(), r = b.getBoundingClientRect(), cs = getComputedStyle(b);
     return { gap: Math.round(s.bottom - r.bottom), h: Math.round(r.height), w: r.width, sw: b.closest('#side').clientWidth, fs: cs.fontSize, color: cs.color, muted: getComputedStyle(b.closest('.zk')).getPropertyValue('--muted').trim() }; });
   expect(mini.gap, '«Свернуть меню» у нижнего края').toBeLessThanOrEqual(1);
@@ -101,8 +91,6 @@ test('Z, меню: модули, отметки, текущий раздел о�
 test('Z, меню: наведение ни на одной строке не двигает текст и не прячет отметку, булавка слева', async ({ app, page }) => {
   await page.setViewportSize({ width: 1697, height: 922 });
   await openZ(app, page);
-  const heads = nav(page).locator('.zk-card:not(.open) > .zk-head');
-  while (await heads.count()) await heads.first().click();
   const rows = nav(page).locator('a.zn-row:not(.zn-top)');
   const n = await rows.count();
   expect(n).toBe(28);
@@ -127,12 +115,11 @@ test('Z, меню: наведение ни на одной строке не д�
   }
 });
 
-test('Z, меню: булавка закрепляет и не открывает страницу, раскрытый модуль помнится, ширина не меняется', async ({ app, page }) => {
+test('Z, меню: булавка закрепляет и не открывает страницу, ширина не меняется', async ({ app, page }) => {
   await page.setViewportSize({ width: 1697, height: 922 });
   await openZ(app, page, '#/tests/monitor', { pins: [] });
   const w0 = await nav(page).locator('.zk-card').first().evaluate((e) => e.getBoundingClientRect().width);
   const sys = nav(page).locator('.zk-card', { hasText: 'Система' });
-  await sys.locator('.zk-head').click();
   const row = sys.locator('a.zn-row', { hasText: 'Конфиг целиком' });
   await row.hover();
   await row.locator('.zn-pin').click();
@@ -141,19 +128,16 @@ test('Z, меню: булавка закрепляет и не открывае�
   await expect(pins.locator('.zk-head > span:first-of-type')).toHaveText('Закреплённые');
   await expect(pins.locator('a.zn-row .nm')).toHaveText(['Конфиг целиком']);
   await expect(nav(page).locator('.zk-card', { hasText: 'Система' }).locator('a.zn-row.pinned', { hasText: 'Конфиг целиком' })).toHaveCount(1);
-  const heads = nav(page).locator('.zk-card:not(.open) > .zk-head');
-  while (await heads.count()) await heads.first().click();
   const w1 = await nav(page).locator('.zk-card').first().evaluate((e) => e.getBoundingClientRect().width);
   expect(w1, 'ширина модулей не меняется, когда меню стало длиннее окна').toBe(w0);
   expect(await page.locator('#side').evaluate((s) => s.offsetWidth - s.clientWidth - 1), 'нет полосы прокрутки в меню').toBeLessThanOrEqual(0);
   await page.evaluate(() => { location.hash = '#/'; });
   await expect(page.locator('main h1').first()).toHaveText('Обзор');
-  await expect(nav(page).locator('.zk-card', { hasText: 'Обход' }), 'раскрытый модуль остаётся раскрытым на другой странице').toHaveClass(/\bopen\b/);
+  await expect(nav(page).locator('.zk-card:not(.open)'), 'на другой странице модули тоже раскрыты').toHaveCount(0);
   const pinned = nav(page).locator('.zk-card').first().locator('a.zn-row.pinned', { hasText: 'Конфиг целиком' });
   await pinned.hover();
   await pinned.locator('.zn-pin').click();
   await expect(nav(page).locator('.zk-card .zk-head > span:first-of-type', { hasText: 'Закреплённые' })).toHaveCount(0);
-  await page.evaluate(() => localStorage.removeItem('nfqws-ui-znav-open'));
 });
 
 test('Z, меню: окно сужают и расширяют, на телефоне меню выезжает', async ({ app, page }) => {

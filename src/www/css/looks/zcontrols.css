@@ -1,6 +1,6 @@
 :root[data-palette="zd"] { --z-veil: color-mix(in oklab, var(--fg) 6%, transparent); --z-press: color-mix(in oklab, var(--accent) 24%, var(--surface)); }
 
-:root:not([data-noanim])[data-palette="zd"] :is(.btn, .input, .textarea, .select, .dd-btn, .dd-o, .dd-q, .seg button, .chip, input[type="checkbox"], input[type="radio"], .zn-row, .zk-head, .mnav a, .zv-fact, .tile, .zmon-row) {
+:root:not([data-noanim])[data-palette="zd"] :is(.btn, .input, .textarea, .select, .dd-btn, .dd-o, .dd-q, .seg button, .chip, input[type="checkbox"], input[type="radio"], .zn-row, .mnav a, .zv-fact, .tile, .zmon-row) {
   transition: background-color .14s ease-out, border-color .14s ease-out, color .14s ease-out, box-shadow .14s ease-out;
 }
 :root:not([data-noanim])[data-palette="zd"] .sw { transition: background-color .14s ease-out, box-shadow .14s ease-out; }
@@ -148,3 +148,5 @@
 :root:root:root:root[data-palette="zd"] .seg button:not(.on):hover { color: var(--fg); background: var(--soft); border-color: var(--accent); position: relative; z-index: 1; }
 @container main (min-width: 561px) { :root:root:root[data-palette="zd"] .cf-line.cf-top:has(> .au-set > .cb-sig:first-child) > .cf-lbl { padding-top: 8px; } }
 :root:root:root[data-palette="zd"] .chip.add:hover { border-color: var(--accent); color: var(--accent-ink); }
+:root[data-palette="zd"] .zk-head { color: var(--accent-ink); font-weight: 700; text-transform: uppercase; }
+:root[data-palette="zd"] .zk-head > svg { color: var(--accent-ink); }

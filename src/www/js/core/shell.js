@@ -261,12 +261,8 @@ function zNavMark(id) {
 }
 const zNavTail = (m) => h('span', { class: 'zn-tail', title: m.title || null }, m.lamp ? h('i', { class: 'zlamp ' + m.lamp, 'aria-hidden': 'true' }) : null,
   m.text ? h('span', { class: m.cls || (m.lamp ? 'zn-t-' + m.lamp : ''), text: m.text }) : null);
-const ZNAV_KEY = 'nfqws-ui-znav-closed';
-
 function zMenuNav(menu, cur, pins) {
-  let closed = [];
-  try { closed = JSON.parse(localStorage.getItem(ZNAV_KEY)) || []; } catch { /* no storage */ }
-  menu = menu.map(([head, ids]) => [head, [...new Set(ids.map((id) => id === 'hist' ? 'backup' : id))]]);
+  menu =menu.map(([head, ids]) => [head, [...new Set(ids.map((id) => id === 'hist' ? 'backup' : id))]]);
   pins = [...new Set(pins.map((id) => id === 'hist' ? 'backup' : id))];
   const isOn = (id) => id === cur || (id === 'pick' && cur === 'site') || (id === 'backup' && cur === 'hist');
   const marks = Object.fromEntries(menu.flatMap(([, ids]) => ids).map((id) => [id, zNavMark(id)]));
@@ -278,25 +274,9 @@ function zMenuNav(menu, cur, pins) {
         onclick: (e) => { e.preventDefault(); e.stopPropagation(); pinPage(id, !pinned); } }, icon('pin')),
       h('span', { class: 'nm', text: id === 'backup' ? 'Откат и копии' : PAGES[id][1] }), marks[id] ? zNavTail(marks[id]) : null);
   };
-  const card = ([head, ids]) => {
-    const open = head === PIN_HEAD || ids.some(isOn) || !closed.includes(head);
-    const bad = ids.map((id) => marks[id]?.lamp).filter((k) => k === 'bad' || k === 'warn');
-    const worstK = bad.includes('bad') ? 'bad' : bad[0];
-    const strip = h('div', { class: 'zk-strip', 'aria-hidden': 'true' }, ids.map((id) => h('i', {
-      class: isOn(id) ? 'zk-here' : !PAGES[id][0] ? 'zk-soon' : ['bad', 'warn'].includes(marks[id]?.lamp) ? 'zk-' + marks[id].lamp : null })));
-    zFitStrip(strip);
-    const sec = h('section', { class: 'zk-card' + (open ? ' open' : '') },
-      h('button', { type: 'button', class: 'zk-head', 'aria-expanded': String(open), onclick: () => {
-        const now = !sec.classList.contains('open');
-        sec.classList.toggle('open', now);
-        sec.querySelector('.zk-head').setAttribute('aria-expanded', String(now));
-        closed = now ? closed.filter((x) => x !== head) : [...new Set([...closed, head])];
-        try { localStorage.setItem(ZNAV_KEY, JSON.stringify(closed)); } catch { /* no storage */ }
-      } }, icon(NAV_ICON[head] || 'settings'), h('span', { text: head }),
-        worstK ? zNavTail({ lamp: worstK, text: String(bad.length) }) : h('span'), icon('chev')),
-      strip, ids.map(row));
-    return sec;
-  };
+  const card = ([head, ids]) => h('section', { class: 'zk-card open' },
+    h('div', { class: 'zk-head' }, icon(NAV_ICON[head] || 'settings'), h('span', { text: head })),
+    ids.map(row));
   const [, topIds] = menu[0];
   return h('nav', { class: 'nav zk', 'aria-label': 'Разделы' },
     topIds.map((id) => h('a', { href: PAGES[id][0], 'data-pages': id, class: 'zn-row zn-top' + (isOn(id) ? ' on' : '') }, icon('dash'), h('span', { class: 'nm', text: PAGES[id][1] }))),

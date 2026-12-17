@@ -336,7 +336,7 @@ async function viewMonitor(main) {
     drawSum();
     sitesH.textContent = 'Сайты, ' + sites.length;
     listBox.replaceChildren(...[!sites.length ? h('p', { class: 'muted', text: 'Сайтов нет — добавьте хотя бы один.' }) : view === 'tl' ? drawTimeline() : drawTable()].flat());
-    if (z && sumBox.isConnected) [...sumBox.querySelectorAll('.zv-spark'), ...listBox.querySelectorAll('.zv-spark')].forEach((s) => { if (s._zv && !s._zshare && !s._zstrip) { zvFit(s); zvWidth.set(s, Math.round(s.getBoundingClientRect().width)); } });
+    if (z && sumBox.isConnected) [...sumBox.querySelectorAll('.zv-spark'), ...listBox.querySelectorAll('.zv-spark')].forEach((s) => { if (s._zv && !s._zshare) { zvFit(s); zvWidth.set(s, Math.round(s.getBoundingClientRect().width)); } });
     listBox.querySelectorAll(':scope > .mtl, :scope > .scroll').forEach((b) => b._fit?.());
     listBox.querySelectorAll('.ev-lane').forEach((l) => l._draw?.());
   };

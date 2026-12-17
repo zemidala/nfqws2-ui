@@ -237,7 +237,7 @@ async function paneLook(content) {
     panel(null, null, lookLayoutFs()),
     pinsPanel(),
     panel(null, null,
-      lookStyleFs(drawTint),
+      lookStyleFs(() => route()),
       tintRow,
       h('div', { class: 'look-sub' }, h('span', { class: 'sm muted', text: 'Тема' }),
         h('div', { class: 'seg', role: 'radiogroup', 'aria-label': 'Тема' }, [['auto', 'Как в системе'], ['light', 'Светлая'], ['dark', 'Тёмная']].map(([m, t]) =>
