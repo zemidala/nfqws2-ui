@@ -179,18 +179,36 @@ function nfqUpdateInfo(): array
   return ['current' => $cur, 'latest' => $latest, 'available' => $cur && $latest && version_compare($latest, $cur, '>'),
     'notes' => $d['notes'] ?? '', 'url' => $d['url'] ?? 'https://github.com/' . NFQ_REPO . '/releases', 'date' => $d['date'] ?? null,
     'checked' => $d['checked'] ?? 0, 'error' => $d['error'] ?? null, 'installed' => $cur !== null,
+    'stale' => nfqCheckDue($d, $cur, NFQ_CHECK_FRESH, time()),
     'running' => nfqRunning(), 'result' => $d['result'] ?? null,
     // вернуть можно ту версию, что стояла до последнего обновления, пока стоит та, на которую обновились
     'rollback' => $prev && $cur && ($d['result']['to'] ?? null) === $cur && empty($d['result']['rollback']) ? $prev : null];
 }
 
-function nfqUpdateCheck(bool $force): array
+const NFQ_CHECK_EVERY = 6 * 3600;
+const NFQ_CHECK_FRESH = 3600;
+
+function nfqCheckDue(array $d, ?string $cur, int $age, int $now): bool
+{
+  $since = $now - ($d['checked'] ?? 0);
+  if (!empty($d['error'])) {
+    return $since >= 600;
+  }
+  if ($cur && !empty($d['latest']) && version_compare($cur, $d['latest'], '>') && ($d['cur'] ?? null) !== $cur) {
+    return true;
+  }
+  return $since >= $age;
+}
+
+function nfqUpdateCheck(bool $force, int $age = NFQ_CHECK_EVERY): array
 {
   $d = nfqUpdData();
-  if (!$force && time() - ($d['checked'] ?? 0) < (!empty($d['error']) ? 600 : 12 * 3600)) {
+  $cur = nfqVer(packageVersion('nfqws2-keenetic'));
+  if (!$force && !nfqCheckDue($d, $cur, $age, time())) {
     return nfqUpdateInfo();
   }
   $d['checked'] = time();
+  $d['cur'] = $cur;
   unset($d['error']);
   $ch = curl_init('https://api.github.com/repos/' . NFQ_REPO . '/releases/latest');
   curl_setopt_array($ch, [CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 15, CURLOPT_CONNECTTIMEOUT => 8,

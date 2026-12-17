@@ -120,6 +120,31 @@ test('сообщение о неудаче не пропадает после о
   await expect(dlg(app)).toContainText('проверочная причина');
 });
 
+test('окно с устаревшей проверкой само спрашивает GitHub и показывает новую версию', async ({ app }) => {
+  const checks = [];
+  await app.page.route('**/api.php*', async (route) => {
+    let b = {};
+    try { b = JSON.parse(route.request().postData() || '{}'); } catch { /* не JSON */ }
+    if (b.cmd === 'state') {
+      const res = await route.fetch().catch(() => null);
+      if (!res) return;
+      const j = await res.json();
+      j.nfq_update = { latest: NEW, available: true, running: false, rollback: null };
+      return route.fulfill({ response: res, json: j });
+    }
+    if (b.cmd === 'nfq_update_check') { checks.push(b); return route.fulfill({ json: info() }); }
+    if (b.cmd === 'nfq_update_status') {
+      const fresh = checks.length > 0;
+      return route.fulfill({ json: { ...info(fresh ? {} : { current: '9.9.8', latest: '9.9.7', available: false, stale: true }), log: '', exit: null, job: null } });
+    }
+    return route.continue();
+  });
+  await app.open('#/');
+  await app.page.locator('#nfq-up').click();
+  await expect(dlg(app)).toContainText(`последняя: ${NEW}`);
+  expect(checks).toEqual([{ cmd: 'nfq_update_check', fresh: true }]);
+});
+
 test('пункт в «Проблемах» «Вышла nfqws2 9.9.9» открывает то же окно', async({ app }) => {
   await setup(app, () => ({}));
   const all = app.page.getByRole('button', { name: /Показать все/ }).first();

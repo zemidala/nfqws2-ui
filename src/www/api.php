@@ -1944,7 +1944,7 @@ switch ($cmd) {
 
   case 'nfq_update_check':
     session_write_close();
-    respond(nfqUpdateCheck(!empty($in['force'])));
+    respond(nfqUpdateCheck(!empty($in['force']), !empty($in['fresh']) ? NFQ_CHECK_FRESH : NFQ_CHECK_EVERY));
 
   case 'nfq_update_run':
     nfqUpdateStart($str('version'), !empty($in['rollback']));
