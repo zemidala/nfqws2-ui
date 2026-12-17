@@ -431,6 +431,7 @@ return array (
       5 => 'state',
     ),
     'list_move' => array (
+      0 => 'lists',
     ),
     'list_order' => array (
     ),
