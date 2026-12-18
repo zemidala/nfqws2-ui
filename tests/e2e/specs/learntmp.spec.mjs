@@ -10,7 +10,7 @@ test.afterEach(async ({ page }) => { await page.unrouteAll({ behavior: 'ignoreEr
 const withTmp = (page, locked) => page.route('**/api.php*', async (route) => {
   let body = {};
   try { body = JSON.parse(route.request().postData() || '{}'); } catch { /* not JSON */ }
-  if (body.cmd !== 'state') return route.continue();
+  if (body.cmd !== 'state') return route.fallback();
   const res = await route.fetch();
   const j = await res.json();
   (j.data || j).learn_tmp_locked = locked;

@@ -70,12 +70,12 @@ for (const w of [390, 1366]) {
     const num = page.getByRole('spinbutton', { name: 'Своя пауза, часов' });
     await expect(num).toBeVisible();
     await num.fill('500');
-    await num.press('Tab');
-    await expect.poll(() => sent.at(-1)).toBe(168);
     // the row: the select, the number and «ч» on one line, same height as the select
     const [sel, n] = await Promise.all([page.locator('main .dd-btn[aria-label="Пауза между попытками"]').boundingBox(), num.boundingBox()]);
     expect(Math.abs(sel.height - n.height)).toBeLessThanOrEqual(1);
     expect(Math.abs(sel.y - n.y)).toBeLessThanOrEqual(1);
     expect(await auditLayout(page, { ignore: ['ПРОКРУТКА ВБОК nav.subtabs'] })).toEqual([]);
+    await num.press('Tab');
+    await expect.poll(() => sent.at(-1)).toBe(168);
   });
 }

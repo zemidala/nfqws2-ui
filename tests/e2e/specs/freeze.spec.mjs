@@ -16,7 +16,7 @@ async function freezeRoute(page, edit) {
   await page.route('**/api.php*', async (route) => {
     let body = {};
     try { body = JSON.parse(route.request().postData() || '{}'); } catch { /* не JSON */ }
-    if (body.cmd !== 'freeze_get') return route.continue();
+    if (body.cmd !== 'freeze_get') return route.fallback();
     const res = await route.fetch();
     const j = await res.json();
     const st = j.data || j;

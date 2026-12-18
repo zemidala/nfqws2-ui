@@ -164,7 +164,7 @@ test('ход проверки: таблица сразу целиком, яче�
   await expect(rows.first()).toContainText('Comss.one');
 });
 
-test('настоящая проверка: запуск и остановка на устройстве', async ({ app, page }) => {
+test('настоящая проверка: запуск и остановка на устройстве', { tag: '@device' }, async ({ app, page }) => {
   test.setTimeout(120_000);
   await page.setViewportSize({ width: 1366, height: 900 });
   await app.open('#/tests/dns');

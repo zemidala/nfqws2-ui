@@ -53,7 +53,7 @@ test('«Оформление» → без предупреждений: в «К�
   await page.route('**/api.php*', async (route) => {
     let body = {};
     try { body = JSON.parse(route.request().postData() || '{}'); } catch { /* not JSON */ }
-    if (!['state', 'lint_raw'].includes(body.cmd)) return route.continue();
+    if (!['state', 'lint_raw'].includes(body.cmd)) return route.fallback();
     const res = await route.fetch();
     const j = await res.json();
     const st = j.data || j;

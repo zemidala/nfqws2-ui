@@ -176,7 +176,7 @@ async function mockLog(page, { debug, keenetic }) {
   await page.route('**/api.php*', async (route) => {
     let b = {};
     try { b = JSON.parse(route.request().postData() || '{}'); } catch { b = {}; }
-    if (b.cmd !== 'conf_get' && b.cmd !== 'log') return route.continue();
+    if (b.cmd !== 'conf_get' && b.cmd !== 'log') return route.fallback();
     const r = await route.fetch();
     const j = await r.json();
     if (b.cmd === 'conf_get' && debug) j.vars.LOG_LEVEL = '1';
@@ -267,7 +267,7 @@ for (const [w, hh] of SIZES) for (const mode of ['dark', 'light']) for (const up
     if (upd) await page.route('**/api.php*', async (route) => {
       let b = {};
       try { b = JSON.parse(route.request().postData() || '{}'); } catch { b = {}; }
-      if (b.cmd !== 'state') return route.continue();
+      if (b.cmd !== 'state') return route.fallback();
       const r = await route.fetch();
       const j = await r.json();
       if (j.ui) j.ui.update = { ...(j.ui.update || {}), available: true, latest: '9.9.0', can_update: true, checked: j.now };
@@ -291,7 +291,7 @@ for (const [w, hh] of SIZES) for (const mode of ['dark', 'light']) for (const va
     await page.route('**/api.php*', async (route) => {
       let b = {};
       try { b = JSON.parse(route.request().postData() || '{}'); } catch { b = {}; }
-      if (b.cmd !== 'state') return route.continue();
+      if (b.cmd !== 'state') return route.fallback();
       const r = await route.fetch();
       const j = await r.json();
       j.lint = { ...(j.lint || {}), hidden: { a1: msg(1), a3: msg(3), a5: msg(5) } };

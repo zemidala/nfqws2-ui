@@ -6,7 +6,7 @@ function freshSeen(page) {
     let body = {};
     try { body = JSON.parse(route.request().postData() || '{}'); } catch { body = {}; }
     if (body.cmd === 'seen_mark') return route.fulfill({ json: { seen: { since: '1.0.0', open: [], told: '1.0.0' } } });
-    if (body.cmd !== 'state') return route.continue().catch(() => {});
+    if (body.cmd !== 'state') return route.fallback().catch(() => {});
     try {
       const res = await route.fetch();
       const j = await res.json();

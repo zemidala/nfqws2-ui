@@ -80,7 +80,7 @@ async function mock(page, patch, writes = []) {
       const j = await r.json();
       return route.fulfill({ response: r, json: patch(j) });
     }
-    return route.continue();
+    return route.fallback();
   });
 }
 

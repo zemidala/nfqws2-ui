@@ -21,7 +21,7 @@ async function mock(page, change) {
     if (b.cmd === 'monitor_get') return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(m) });
     if (b.cmd === 'tg_info') return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(D.tg_info) });
     if (b.cmd === 'notify_test' || b.cmd === 'monitor_set' || b.cmd === 'tg_chats') return route.fulfill({ status: 200, contentType: 'application/json', body: '{"error":"не в проверке"}' });
-    return route.continue();
+    return route.fallback();
   });
 }
 

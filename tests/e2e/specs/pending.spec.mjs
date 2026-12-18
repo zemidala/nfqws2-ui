@@ -11,7 +11,7 @@ for (const variant of ['k', 'a']) {
       await page.route('**/api.php*', async (route) => {
         let body = {};
         try { body = JSON.parse(route.request().postData() || '{}'); } catch { /* не JSON */ }
-        if (body.cmd !== 'state') return route.continue();
+        if (body.cmd !== 'state') return route.fallback();
         const res = await route.fetch();
         const j = await res.json();
         const st = j.data || j;

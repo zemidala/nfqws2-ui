@@ -8,7 +8,7 @@ test('пункт «В PHP нет модуля curl» в «Проблемах»',
   await app.page.route('**/api.php*', async (route) => {
     let b = {};
     try { b = JSON.parse(route.request().postData() || '{}'); } catch { /* не JSON */ }
-    if (b.cmd !== 'state') return route.continue();
+    if (b.cmd !== 'state') return route.fallback();
     const res = await route.fetch();
     const j = await res.json();
     j.php_curl = "PHP Warning: PHP Startup: Unable to load dynamic library 'curl.so'";
@@ -39,7 +39,7 @@ for (const w of [390, 1366]) {
       let b = {};
       try { b = JSON.parse(route.request().postData() || '{}'); } catch { /* не JSON */ }
       if (b.cmd === 'php_curl_install') { sent.push(b); return route.fulfill({ json: { ok: false, error: 'в источнике пакетов нет более новой версии PHP', log: '', code: 3 } }); }
-      if (b.cmd !== 'state') return route.continue();
+      if (b.cmd !== 'state') return route.fallback();
       const res = await route.fetch();
       const j = await res.json();
       j.php_curl = "PHP Warning: PHP Startup: Unable to load dynamic library 'curl.so' (tried: /opt/lib/php8/curl.so (/opt/lib/php8/curl.so: undefined symbol: zend_register_internal_class_with_flags))";

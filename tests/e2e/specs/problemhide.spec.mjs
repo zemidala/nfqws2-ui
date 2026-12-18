@@ -12,7 +12,7 @@ function patchState(page, patch, hidden = {}) {
       else delete hidden[body.key];
       return route.fulfill({ json: { problems_hide: { ...hidden } } });
     }
-    if (body.cmd !== 'state') return route.continue().catch(() => {});
+    if (body.cmd !== 'state') return route.fallback().catch(() => {});
     try {
       const res = await route.fetch();
       const j = await res.json();

@@ -5,13 +5,14 @@ import { execFileSync } from 'node:child_process';
 import { randomBytes, createHash } from 'node:crypto';
 import { readFileSync, readdirSync, existsSync, mkdirSync, appendFileSync, statSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import path from 'node:path';
 import { TARGETS } from './playwright.config.mjs';
 
 export { expect };
 
 // Команда на роутере; вывод без предупреждений ssh
 export function ssh(target, cmd) {
-  if (REPLAY) throw new Error('this spec needs the device itself (ssh): it does not run on recorded answers (PW_REPLAY)');
+  if (REPLAY) base.info().skip(true, 'needs the device itself (ssh): not run on recorded answers');
   return execFileSync('ssh', [...TARGETS[target].ssh, cmd], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], timeout: 120_000 });
 }
 
@@ -30,6 +31,8 @@ const READS = new Set([
 const SRC = fileURLToPath(new URL('../../src/www/', import.meta.url));
 const RECORD = !!process.env.PW_RECORD;
 export const REPLAY = !!process.env.PW_REPLAY && !RECORD;
+let clockShift = 0;
+export const clockNow = () => Date.now() - clockShift;
 const LOCAL = !process.env.PW_STATIC || REPLAY;
 const DATA = fileURLToPath(new URL('../../local/e2e-data/', import.meta.url));
 const sortKeys = (v) => (Array.isArray(v) ? v.map(sortKeys) : v && typeof v === 'object' ? Object.fromEntries(Object.keys(v).sort().map((k) => [k, sortKeys(v[k])])) : v);
@@ -55,8 +58,9 @@ const recordsOf = (target) => {
       }
     }
     if (!map.size) throw new Error(`no recorded answers for ${target} in local/e2e-data/${target}: record them first (PW_RECORD=1 pw.py tests/e2e --project=${target})`);
+    const state = [...map.values()].find((r) => r.k.endsWith(' {"cmd":"state"}'));
     const newest = Math.max(...['api.php', ...readdirSync(SRC + 'lib').map((f) => 'lib/' + f)].map((f) => statSync(SRC + f).mtimeMs));
-    records.set(target, { map, at, stale: newest > at });
+    records.set(target, { map, at: state ? state.at : at, stale: newest > at });
   }
   return records.get(target);
 };
@@ -117,21 +121,31 @@ export const test = base.extend({
     const cmdOfBody = (b) => { try { return JSON.parse(b || '{}').cmd || ''; } catch { return ''; } };
     const keep = (k, status, type, body) => appendFileSync(file, JSON.stringify({ k, s: status, t: type, b: Buffer.from(body).toString('base64'), at: Date.now() }) + '\n');
     const answer = (k) => {
-      const hit = rec.map.get(k);
+      let hit = rec.map.get(k);
+      const typed = !hit && k.match(/^POST api\.php \{"cmd":"(lint|lint_raw)",/);
+      if (typed) {
+        let best = 0;
+        for (const [rk, r] of rec.map) {
+          if (!rk.startsWith(typed[0])) continue;
+          let i = typed[0].length;
+          while (i < rk.length && rk[i] === k[i]) i++;
+          if (i > best) { best = i; hit = r; }
+        }
+      }
       if (!hit) missing.push(k.slice(0, 200));
       return hit || { s: 200, t: 'application/json', b: Buffer.from(JSON.stringify({ error: 'e2e: no recorded answer' })).toString('base64') };
     };
-    if (REPLAY) await page.clock.setSystemTime(rec.at);
+    if (REPLAY) { clockShift = Date.now() - rec.at; await page.clock.setSystemTime(rec.at); }
     if (RECORD || REPLAY) {
       await context.route((u) => u.pathname.endsWith('/api.php'), async (r) => {
         const q = r.request();
         const k = keyOf(q.method(), q.url(), q.postData());
-        if (REPLAY) { const a = answer(k); return r.fulfill({ status: a.s, contentType: a.t, body: Buffer.from(a.b, 'base64') }); }
-        const res = await r.fetch();
-        const body = await res.body();
+        if (REPLAY) { const a = answer(k); return r.fulfill({ status: a.s, contentType: a.t, body: Buffer.from(a.b, 'base64') }).catch(() => {}); }
+        let res, body;
+        try { res = await r.fetch(); body = await res.body(); } catch { return r.abort().catch(() => {}); }
         const c = cmdOfBody(q.postData());
         if (!c || READS.has(c)) keep(k, res.status(), res.headers()['content-type'] || 'application/json', body);
-        return r.fulfill({ response: res, body });
+        return r.fulfill({ response: res, body }).catch(() => {});
       });
     }
     if (sameServer) {
@@ -144,9 +158,46 @@ export const test = base.extend({
         return r.fulfill({ status: 200, body, headers: { 'content-type': TYPES[rel.split('.').pop()] || 'application/octet-stream', 'cache-control': 'no-cache' } });
       });
     }
+    if (RECORD || REPLAY) {
+      const fake = (a, url) => {
+        const buf = Buffer.from(a.b, 'base64');
+        return { recorded: true, status: () => a.s, ok: () => a.s < 400, url: () => url, headers: () => ({ 'content-type': a.t }), headersArray: () => [{ name: 'content-type', value: a.t }], body: async () => buf, text: async () => buf.toString('utf8'), json: async () => JSON.parse(buf.toString('utf8')), dispose: async () => {} };
+      };
+      const wrap = (route) => new Proxy(route, {
+        get(t, p) {
+          if (p === 'fetch') return async (o) => {
+            const q = t.request();
+            if (o || !new URL(q.url()).pathname.endsWith('/api.php')) return t.fetch(o);
+            const k = keyOf(q.method(), q.url(), q.postData());
+            if (REPLAY) return fake(answer(k), q.url());
+            const res = await t.fetch();
+            const body = await res.body();
+            const c = cmdOfBody(q.postData());
+            if (!c || READS.has(c)) keep(k, res.status(), res.headers()['content-type'] || 'application/json', body);
+            return res;
+          };
+          if (p === 'fulfill') return async (o = {}) => {
+            if (!o.response?.recorded) return t.fulfill(o);
+            const { response: r, ...rest } = o;
+            return t.fulfill({ status: r.status(), contentType: r.headers()['content-type'], ...(rest.body === undefined && rest.json === undefined ? { body: await r.body() } : {}), ...rest });
+          };
+          const v = t[p];
+          return typeof v === 'function' ? v.bind(t) : v;
+        },
+      });
+      const orig = page.route.bind(page);
+      page.route = (url, h, opts) => orig(url, (route, req) => h(wrap(route), req), opts);
+    }
     const shared = !testInfo.project.name.endsWith('-one');
     const writes = [];
     const cmdOf = (q) => { try { return JSON.parse(q.postData() || '{}').cmd || ''; } catch { return ''; } };
+    const touched = { pages: new Set(), cmds: new Set() };
+    context.on('request', (q) => {
+      const p = new URL(q.url()).pathname;
+      const m = p.match(/\/js\/pages\/([\w-]+)\.js$/);
+      if (m) touched.pages.add(m[1]);
+      else if (p.endsWith('/api.php')) touched.cmds.add(cmdOf(q) || new URL(q.url()).searchParams.get('cmd') || new URL(q.url()).searchParams.get('download') || 'get');
+    });
     if (shared) page.on('requestfinished', async (q) => {
       const c = q.url().includes('api.php') ? cmdOf(q) : '';
       if (!c || READS.has(c)) return;
@@ -212,7 +263,7 @@ export const test = base.extend({
           let body = {};
           try { body = JSON.parse(route.request().postData() || '{}'); } catch { /* не JSON (загрузка файла) */ }
           const r = await fn(body);
-          if (r === undefined) return route.continue();
+          if (r === undefined) return route.fallback();
           if (r && r.__status) return route.fulfill({ status: r.__status, contentType: 'application/json', body: JSON.stringify(r.body || {}) });
           return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(r) });
         });
@@ -245,6 +296,12 @@ export const test = base.extend({
       },
     };
     await use(app);
+    if (RECORD && !page.isClosed()) {
+      await page.waitForTimeout(1000).catch(() => {});
+      for (const t0 = Date.now(); inflight.size && Date.now() - t0 < 15_000;) await new Promise((r) => setTimeout(r, 100));
+    }
+    mkdirSync(DATA + 'cover', { recursive: true });
+    appendFileSync(`${DATA}cover/${process.pid}.jsonl`, JSON.stringify({ spec: path.basename(testInfo.file), pages: [...touched.pages], cmds: [...touched.cmds] }) + '\n');
     expect([...new Set(missing)], 'no recorded answer for these requests: record again (PW_RECORD=1)').toEqual([]);
     expect(writes,'writes to the device: move this spec to tests/e2e/serial.mjs').toEqual([]);
   },

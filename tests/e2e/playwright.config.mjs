@@ -36,7 +36,7 @@ export default defineConfig({
   projects: Object.entries(TARGETS).flatMap(([name, t]) => {
     const use = { baseURL: REPLAY ? `http://${name}.e2e.test/` : t.base, target: name };
     return [
-      { name, fullyParallel: true, workers: N, testIgnore: SERIAL, use },
+      { name, fullyParallel: true, workers: N, testIgnore: SERIAL, ...(REPLAY ? { grepInvert: /@device/ } : {}), use },
       ...(REPLAY ? [] : [{ name: `${name}-one`, workers: 1, testMatch: SERIAL, use }]),
     ];
   }),

@@ -16,7 +16,7 @@ async function open(app, page, yt, profiles = []) {
       json.profiles = [...profiles, ...(json.profiles || []).filter((p) => p.name !== 'YouTube-узлы')];
       return route.fulfill({ response: resp, json });
     }
-    return route.continue();
+    return route.fallback();
   });
   await app.open('#/tests/youtube', { variant: 'k', mode: 'dark' });
   await app.settle();

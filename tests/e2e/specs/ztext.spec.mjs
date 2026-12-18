@@ -23,7 +23,7 @@ async function mock(page) {
     if (b.cmd === 'catalog') return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(SNAP.catalog) });
     if (/^conf_save/.test(b.cmd || '')) return route.fulfill({ status: 200, contentType: 'application/json', body: '{"error":"не в проверке"}' });
     if (b.cmd === 'lint') return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(SNAP.state.lint) });
-    return route.continue();
+    return route.fallback();
   });
 }
 
