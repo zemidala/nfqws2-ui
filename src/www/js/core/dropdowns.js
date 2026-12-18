@@ -135,6 +135,11 @@ function ddShow(sel) {
   const phone = ddPhone.matches;
   const opts = [...sel.options];
   const pop = h('div', { class: 'dd-pop' + (phone ? ' sheet' : ''), role: 'listbox', 'aria-label': b.getAttribute('aria-label') });
+  pop.addEventListener('wheel', (e) => {
+    const o = pop.querySelector('.dd-opts');
+    const room = o ? (e.deltaY > 0 ? o.scrollHeight - o.clientHeight - o.scrollTop : o.scrollTop) : 0;
+    if (!o || !o.contains(e.target) || room < 1) e.preventDefault();
+  }, { passive: false });
   const back = h('div', { class: 'dd-back' + (phone ? ' on' : ''), onclick: () => ddClose() });
   ddOpen = { sel, btn: b, pop, back, act: Math.max(0, sel.selectedIndex), q: '', at: performance.now() };
   if (phone) pop.append(h('div', { class: 'dd-sh' }, h('b', { text: b.getAttribute('aria-label') || '' }), btn('Готово', () => ddClose(true), 'small ghost')));

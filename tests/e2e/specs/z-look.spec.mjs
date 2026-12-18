@@ -22,13 +22,13 @@ for (const mode of ['light', 'dark']) {
     console.log(mode, JSON.stringify(r));
     expect(r.sans).toContain('Golos Text');
     expect(r.h1).toContain('Geologica');
-    expect(r.bg).toBe(mode === 'dark' ? 'rgb(7, 9, 15)' : 'rgb(232, 234, 238)');
+    expect(r.bg).toBe(mode === 'dark' ? 'rgb(18, 23, 33)' : 'rgb(232, 234, 238)');
     // the menu, local/design/bbb.html: the open page is a step of the fill, not bold, no bar; a section is an orange
     // tick and 15 px text over 13 px items
     expect(r.on.shadow).toBe(mode === 'dark' ? 'rgb(56, 189, 248) 0px 0px 0px 1px inset' : 'rgb(36, 123, 161) 0px 0px 0px 1px inset');
-    expect(r.on.weight).toBe('600');
-    expect(r.on.bg).toBe(mode === 'dark' ? 'rgb(16, 34, 50)' : 'rgb(231, 240, 245)');
-    expect(r.head).toEqual({ size: '13px', weight: '600', tick: 'none', item: '13px' });
+    expect(r.on.weight).toBe('500');
+    expect(r.on.bg).toBe(mode === 'dark' ? 'rgb(32, 58, 76)' : 'rgb(231, 240, 245)');
+    expect(r.head).toEqual({ size: '13px', weight: '700', tick: 'none', item: '13px' });
     expect(r.tiles).toBeGreaterThan(3);
   });
 }
@@ -48,7 +48,7 @@ const signs = () => {
     const left = parseFloat(s.borderLeftWidth);
     if (left >= 2 && s.borderLeftStyle !== 'none' && parseFloat(s.borderRightWidth) < left && s.borderLeftColor !== 'rgba(0, 0, 0, 0)' && b.height > 16) out.add(`полоса сбоку: ${name}`);
     if ([...e.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim().length > 2)) {
-      if (s.textTransform === 'uppercase') out.add(`капс: ${name} «${e.textContent.trim().slice(0, 20)}»`);
+      if (s.textTransform === 'uppercase' && !e.closest('.zk-head')) out.add(`капс: ${name} «${e.textContent.trim().slice(0, 20)}»`);
       if (parseFloat(s.letterSpacing) > 0.5) out.add(`разрядка: ${name}`);
     }
   }

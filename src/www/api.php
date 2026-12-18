@@ -1850,15 +1850,24 @@ switch ($cmd) {
     $file = $in['file'] ?? '';
     $limit = max(1, min(1000, (int)($in['limit'] ?? 200)));
     $items = [];
+    $files = [];
+    $firstTs = null;
+    $total = 0;
     foreach (histLog(true) as $e) {
+      if ($e['file'] !== '*') {
+        $files[$e['file']] = true;
+      }
+      $firstTs = $firstTs === null ? $e['ts'] : min($firstTs, $e['ts']);
       if (!is_string($file) || $file === '' || $e['file'] === $file) {
-        $items[] = $e;
-        if (count($items) >= $limit) {
-          break;
+        $total++;
+        if (count($items) < $limit) {
+          $items[] = $e;
         }
       }
     }
-    respond(['items' => $items]);
+    $files = array_keys($files);
+    sort($files);
+    respond(['items' => $items, 'total' => $total, 'files' => $files, 'first_ts' => $firstTs]);
 
   case 'history_diff':
     foreach (histLog() as $e) {

@@ -77,6 +77,8 @@ const FEATURES = [
   ['auto:pause', '1.31.0', '«Автоподбор»: своя пауза между попытками — от 1 до 168 часов'],
   ['prof:text', '1.41.0', 'Профиль, «Текст»: подсказки у курсора с пояснением и раскраска параметров шагов'],
   ['lists:find', '1.41.0', '«Списки»: поиск сайта во всех списках и свой порядок списков'],
+  ['mon:ev', '1.45.0', '«Мониторинг»: отметки правок над графиками — видно, после какой правки сайт перестал открываться'],
+  ['backup:rollback', '1.45.0', '«Откат и копии» в стиле Z: четыре способа вернуться, правки и снимки на одной странице'],
   ['lists:full', '1.31.0', '«Списки»: список во весь экран, выход по Esc'],
   ['dns:btn', '1.31.0', '«DNS-серверы»: «Проверить» — под полем своих серверов'],
   ['pick:speed', '1.33.0', '«Подбор стратегии»: под временем — первый байт ответа и скорость скачивания у трёх самых быстрых'],
@@ -210,7 +212,8 @@ const NAV_ICON = { [PIN_HEAD]: 'pin', 'Проверка сайта': 'search', '
 const menuPins = () => (Array.isArray(getLook().pins) ? getLook().pins : []).filter((id, i, a) => PAGES[id]?.[0] && id !== 'over' && a.indexOf(id) === i && MENU.some(([, ids]) => ids.includes(id)));
 function pinPage(id, on, order) {
   const now = menuPins();
-  setLook({ pins: order || (on ? [...now.filter((x) => x !== id), id] : now.filter((x) => x !== id)) });
+  const off = (x) => x !== id && !(id === 'backup' && x === 'hist');
+  setLook({ pins: order || (on ? [...now.filter(off), id] : now.filter(off)) });
   placeSide();
   if (!document.getElementById('drawer')?.hidden) openDrawer(true);
 }
@@ -258,40 +261,22 @@ function zNavMark(id) {
 }
 const zNavTail = (m) => h('span', { class: 'zn-tail', title: m.title || null }, m.lamp ? h('i', { class: 'zlamp ' + m.lamp, 'aria-hidden': 'true' }) : null,
   m.text ? h('span', { class: m.cls || (m.lamp ? 'zn-t-' + m.lamp : ''), text: m.text }) : null);
-const ZNAV_KEY = 'nfqws-ui-znav-open';
-
 function zMenuNav(menu, cur, pins) {
-  let opened = [];
-  try { opened = JSON.parse(localStorage.getItem(ZNAV_KEY)) || []; } catch { /* no storage */ }
-  const isOn = (id) => id === cur || (id === 'pick' && cur === 'site');
+  menu =menu.map(([head, ids]) => [head, [...new Set(ids.map((id) => id === 'hist' ? 'backup' : id))]]);
+  pins = [...new Set(pins.map((id) => id === 'hist' ? 'backup' : id))];
+  const isOn = (id) => id === cur || (id === 'pick' && cur === 'site') || (id === 'backup' && cur === 'hist');
   const marks = Object.fromEntries(menu.flatMap(([, ids]) => ids).map((id) => [id, zNavMark(id)]));
   const row = (id) => {
     if (!PAGES[id][0]) return h('span', { class: 'zn-row soon', title: SOON_HINT, 'aria-disabled': 'true' }, h('span', { class: 'nm', text: PAGES[id][1] }), h('span', { class: 'zn-tail', text: 'скоро' }));
     const pinned = pins.includes(id);
-    return h('a', { href: PAGES[id][0], 'data-pages': id === 'pick' ? 'pick site' : id, class: 'zn-row' + (isOn(id) ? ' on' : '') + (pinned ? ' pinned' : '') },
+    return h('a', { href: id === 'backup' ? PAGES.hist[0] : PAGES[id][0], 'data-pages': id === 'pick' ? 'pick site' : id === 'backup' ? 'backup hist' : id, class: 'zn-row' + (isOn(id) ? ' on' : '') + (pinned ? ' pinned' : '') },
       h('span', { class: 'zn-pin', 'aria-hidden': 'true', 'data-tip': pinned ? 'Открепить' : 'Закрепить наверху меню',
         onclick: (e) => { e.preventDefault(); e.stopPropagation(); pinPage(id, !pinned); } }, icon('pin')),
-      h('span', { class: 'nm', text: PAGES[id][1] }), marks[id] ? zNavTail(marks[id]) : null);
+      h('span', { class: 'nm', text: id === 'backup' ? 'Откат и копии' : PAGES[id][1] }), marks[id] ? zNavTail(marks[id]) : null);
   };
-  const card = ([head, ids]) => {
-    const open = head === PIN_HEAD || ids.some(isOn) || opened.includes(head);
-    const bad = ids.map((id) => marks[id]?.lamp).filter((k) => k === 'bad' || k === 'warn');
-    const worstK = bad.includes('bad') ? 'bad' : bad[0];
-    const strip = h('div', { class: 'zk-strip', 'aria-hidden': 'true' }, ids.map((id) => h('i', {
-      class: isOn(id) ? 'zk-here' : !PAGES[id][0] ? 'zk-soon' : ['bad', 'warn'].includes(marks[id]?.lamp) ? 'zk-' + marks[id].lamp : null })));
-    zFitStrip(strip);
-    const sec = h('section', { class: 'zk-card' + (open ? ' open' : '') },
-      h('button', { type: 'button', class: 'zk-head', 'aria-expanded': String(open), onclick: () => {
-        const now = !sec.classList.contains('open');
-        sec.classList.toggle('open', now);
-        sec.querySelector('.zk-head').setAttribute('aria-expanded', String(now));
-        opened = now ? [...new Set([...opened, head])] : opened.filter((x) => x !== head);
-        try { localStorage.setItem(ZNAV_KEY, JSON.stringify(opened)); } catch { /* no storage */ }
-      } }, icon(NAV_ICON[head] || 'settings'), h('span', { text: head }),
-        worstK ? zNavTail({ lamp: worstK, text: String(bad.length) }) : h('span'), icon('chev')),
-      strip, ids.map(row));
-    return sec;
-  };
+  const card = ([head, ids]) => h('section', { class: 'zk-card open' },
+    h('div', { class: 'zk-head' }, icon(NAV_ICON[head] || 'settings'), h('span', { text: head })),
+    ids.map(row));
   const [, topIds] = menu[0];
   return h('nav', { class: 'nav zk', 'aria-label': 'Разделы' },
     topIds.map((id) => h('a', { href: PAGES[id][0], 'data-pages': id, class: 'zn-row zn-top' + (isOn(id) ? ' on' : '') }, icon('dash'), h('span', { class: 'nm', text: PAGES[id][1] }))),
@@ -508,7 +493,7 @@ function updateChrome() {
   const busy = pendingActive();
   document.getElementById('svc-ctl').replaceChildren(
     st.running
-      ? [svcBtn(h('span', { class: 'ctl-label', text: 'Перезапустить' }), 'restart', safeRestart, 'small', 'power', { title: restartTip(), 'aria-label': 'Перезапустить', disabled: busy }),
+      ? [svcBtn(h('span', { class: 'ctl-label', text: 'Перезапустить' }), 'restart', safeRestart, 'small', getLook().variant === 'z' ? 'restart' : 'power', { title: restartTip(), 'aria-label': 'Перезапустить', disabled: busy }),
         svcBtn(h('span', { class: 'ctl-label', text: 'Остановить' }), 'stop', () => service('stop'), 'small danger', 'stop', { title: 'Остановить nfqws2 — обход блокировок перестанет работать', 'aria-label': 'Остановить', disabled: busy })]
       : svcBtn(h('span', { class: 'ctl-label', text: 'Запустить' }), 'start', () => service('start'), 'small primary', 'play', { title: 'Запустить nfqws2', 'aria-label': 'Запустить' }));
   document.getElementById('ver').textContent = st.version ? 'v' + st.version : '';
@@ -529,7 +514,7 @@ function updateChrome() {
   document.getElementById('banner').replaceChildren(
     need ? h('div', { class: 'banner' }, h('div', { class: 'banner-in' },
       h('span', { text: 'Конфиг изменён после запуска — изменения вступят в силу после перезапуска.', title: (st.restart_why || []).join('; ') }),
-      btn(restartLabel(), safeRestart, 'warn small', 'refresh'))) : []);
+      btn(restartLabel(), safeRestart, 'warn small', getLook().variant === 'z' ? 'restart' : 'refresh'))) : []);
   // Плашка обновления — отдельно: #banner на широком экране скрыт (там «нужен перезапуск» показывает колонка слева)
   document.getElementById('upd-banner').replaceChildren(
     u?.available && !updateSkipped(u.latest) ? h('div', { class: 'banner info' }, h('div', { class: 'banner-in' },

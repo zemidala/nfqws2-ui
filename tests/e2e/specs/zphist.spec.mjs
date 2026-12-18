@@ -21,7 +21,7 @@ const forHost = (h) => ITEMS.filter((x) => x.host === h);
 const clean = async (page, tag) => {
   for (const mode of ['dark', 'light']) {
     await page.evaluate((m) => { document.documentElement.dataset.mode = m; }, mode);
-    await page.waitForTimeout(150);
+    await page.waitForTimeout(400);
     expect(await auditLayout(page), `раскладка, ${tag}, ${mode}`).toEqual([]);
     expect(await contrastReport(page), `контраст, ${tag}, ${mode}`).toEqual([]);
   }

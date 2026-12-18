@@ -74,7 +74,7 @@ async function viewPickHistSite(main, host, bare) {
   const applied = runs.find((e) => e.applied)?.applied;
   const proto = runs[0]?.proto || 'https';
   main.append(
-    bare ? null : h('div', { class: 'vh' }, h('a', { class: 'btn ghost small', href: PAGES.phist[0] }, icon('back'), 'Вся история'), h('h1', { class: 'site-name', text: host })),
+    bare ? null : h('div', { class: 'vh' }, h('a', { class: 'btn ghost small', href: PAGES.phist[0] }, icon('back'), h('btn-l', {}, 'Вся история')), h('h1', { class: 'site-name', text: host })),
     !runs.length ? panel(null, null, h('p', { class: 'muted', text: `Для ${host} подбор ещё не запускался.` }), h('div', { class: 'row' }, h('a', { class: 'btn primary', href: pickHref(host) }, 'Подобрать стратегию'))) : [
       panel(null, null, h('div', { class: 'row' },
         list.some((g) => g.full) ? btn('Проверить снова', () => pickAgain(host, proto), 'primary', 'play') : null,
@@ -117,7 +117,6 @@ const PH_LAMP = {
   skip: 'Последний подбор остановлен до конца, итога нет',
 };
 const phRunTip = (x) => `${fmtDate(x.ts)}: ${PH_RUN[phKind(x)]}` + (x.best && !x.baseline?.ok ? ` — ${x.best}` : '') + (x.total ? `\n${x.ok} из ${x.total} стратегий открыли сайт` : '') + (x.auto ? '\nЗапущен автоподбором' : '');
-const phLamp = (k, tip) => h('span', { class: 'ph-lamp', title: tip }, h('i', { class: 'zlamp ' + k }));
 const phStrip = (runs) => h('span', { class: 'ph-runs' }, runs.slice(-10).map((x) => h('i', { class: phKind(x), title: phRunTip(x) })));
 const phChip = (text, tip) => h('span', { class: 'ph-chip', title: tip, text });
 const phTags = (x) => [x.auto ? phChip('авто', 'Подбор запустил автоподбор сам, когда сайт перестал открываться') : null, x.tls12 ? phChip('TLS 1.2', 'Сайт проверялся по TLS 1.2: с TLS 1.3 он не отвечал') : null];
@@ -207,7 +206,7 @@ const phFoot = () => h('div', { class: 'zy-foot' },
   h('p', { class: 'sm', text: 'Хранится до 100 подборов, не больше 10 на сайт. Работавшие стратегии подбор пробует первыми — галочка «что работало раньше».' }));
 
 function zPickHistSite(main, host, runs, bare) {
-  const head = bare ? null : h('div', { class: 'vh' }, h('a', { class: 'btn ghost small', href: PAGES.phist[0] }, icon('back'), 'Вся история'), h('h1', { class: 'site-name', text: host }));
+  const head = bare ? null : h('div', { class: 'vh' }, h('a', { class: 'btn ghost small', href: PAGES.phist[0] }, icon('back'), h('btn-l', {}, 'Вся история')), h('h1', { class: 'site-name', text: host }));
   if (!runs.length) {
     main.append(head, zCheckVerdict('skip', host, 'Подбор для этого сайта ещё не запускался', null,
       [h('a', { class: 'btn primary', href: pickHref(host) }, h('btn-l', {}, 'Подобрать стратегию'))]));
