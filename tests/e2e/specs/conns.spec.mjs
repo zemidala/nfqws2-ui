@@ -72,7 +72,7 @@ test('снимок для Wiki', async ({ app, page }) => {
   await page.screenshot({ path: '../../local/wiki/images/shots/p7-conns.png', clip: { x: r.x, y: r.y, width: r.width, height: Math.min(r.height, 1000 - r.y) } });
 });
 
-test('настоящая запись на 30 секунд доходит до конца', async ({ app, page, target }) => {
+test('настоящая запись на 30 секунд доходит до конца', { tag: '@device' }, async ({ app, page, target }) => {
   test.setTimeout(120_000);
   await app.open('#/tests/conns');
   const devs = await page.locator('main select[aria-label="Устройство"] option').evaluateAll((o) => o.map((x) => x.value).filter(Boolean));

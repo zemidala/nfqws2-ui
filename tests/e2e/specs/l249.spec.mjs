@@ -34,8 +34,9 @@ const DEVICES = (tcpdump) => ({ items: [{ ip: '192.168.1.140', name: 'Pixel-8', 
 const RUNS = [[1366, 'light', 'z'], [1366, 'dark', 'z'], [390, 'light', 'z'], [390, 'dark', 'z'],
   ...['k', 'a', 'b', 'c'].flatMap((v) => [[1366, 'light', v], [1366, 'dark', v]])];
 
-async function check(page, what) {
-  await page.waitForTimeout(1000);   // blocks fade in: measured mid-way they look pale
+async function check(app, what) {
+  const page = app.page;
+  await app.settle();
   expect(await page.locator('main').innerText(), `${what}: «null» в тексте`).not.toMatch(/\bnull\b|undefined/);
   // the connections table scrolls inside its frame on a phone on purpose (local/design/bbb.html, Б)
   expect(await auditLayout(page, { ignore: ['ПРОКРУТКА ВБОК nav.subtabs', 'ПРОКРУТКА ВБОК div.conn-box'] }), what).toEqual([]);
@@ -58,7 +59,7 @@ for (const [w, mode, variant] of RUNS) {
     await expect(row('multisplit pos=2').locator('td.num .sm')).toHaveCount(0);
     if (variant === 'z') await expect(page.locator('main .pk-k', { hasText: 'Скачивание' }).locator('b')).toHaveText('1,5 МБ/с');
     else await expect(page.locator('main .notice.ok .t').first()).toHaveText(/^Скачивание до 1 МБ: 1,5 МБ\/с\. /);
-    await check(page, 'подбор');
+    await check(app, 'подбор');
   });
 
   test(`L249: имена в «Соединениях», ${variant}, ${w} px, ${mode}`, async ({ app, page }) => {
@@ -84,12 +85,12 @@ for (const [w, mode, variant] of RUNS) {
     await more.locator('summary').click();
     await expect(more.getByRole('link', { name: 'Скачать .pcap' })).toHaveAttribute('href', 'api.php?download=conns-pcap');
     await expect(more).toContainText('1,2 МБ');
-    await check(page, 'соединения');
+    await check(app, 'соединения');
     // no tcpdump: an offer to install it instead of the checkbox
     tcpdump = false;
     await page.reload();
     await expect(page.locator('main .notice.info', { hasText: 'нет tcpdump' }).getByRole('button', { name: 'Установить tcpdump' })).toBeVisible({ timeout: 20_000 });
     await expect(page.locator('main label.chk', { hasText: 'Определять имена сайтов' })).toHaveCount(0);
-    await check(page, 'без tcpdump');
+    await check(app, 'без tcpdump');
   });
 }

@@ -39,7 +39,7 @@ for (const hash of ['#/tests/history', '#/tests', '#/settings/backups', '#/setti
   test(`таблицы не выше лимита: ${hash}`, async ({ app, page }) => {
     await page.setViewportSize({ width: 1366, height: 800 });
     await app.open(hash, { variant: 'k' });
-    await page.waitForTimeout(1500);
+    await app.settle();
     const bad = await page.evaluate(() => [...document.querySelectorAll('.scroll:not(.md-tbl)')].filter((s) => s.querySelector(':scope > table.tbl'))
       .map((s) => s.clientHeight).filter((h) => h > Math.min(innerHeight * 0.7, 720) + 1));
     expect(bad).toEqual([]);

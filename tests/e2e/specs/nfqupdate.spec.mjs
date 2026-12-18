@@ -33,7 +33,7 @@ async function setup(app, status, { width } = {}) {
       if (!started) return route.fulfill({ json: { ...info(), log: '', exit: null, job: null } });
       return route.fulfill({ json: status(polls++) });
     }
-    return route.continue();
+    return route.fallback();
   });
   await app.open('#/');
 }
@@ -137,7 +137,7 @@ test('окно с устаревшей проверкой само спраши�
       const fresh = checks.length > 0;
       return route.fulfill({ json: { ...info(fresh ? {} : { current: '9.9.8', latest: '9.9.7', available: false, stale: true }), log: '', exit: null, job: null } });
     }
-    return route.continue();
+    return route.fallback();
   });
   await app.open('#/');
   await app.page.locator('#nfq-up').click();

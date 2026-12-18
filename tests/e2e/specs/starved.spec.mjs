@@ -1,14 +1,13 @@
 import { test, expect } from '../fixtures.mjs';
 
-async function stateOf(page) {
-  const r = await page.request.post('api.php', { data: { cmd: 'state' } });
-  const j = await r.json();
+async function stateOf(app) {
+  const j = await app.api('state');
   return j.data || j;
 }
 
 test('профиль, чьи стратегии не получают своих соединений, назван в «Проблемах», на своей странице и в «Обучении»', async ({ app, page }) => {
   await app.open('#/');
-  const st = await stateOf(page);
+  const st = await stateOf(app);
   for (const p of st.profiles) {
     if (p.starved?.length) expect(p.state, `#${p.index}`).toBe('partial');
   }

@@ -2,6 +2,7 @@ import { test, expect } from '../fixtures.mjs';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import * as C from '../checks.mjs';
+import { watchShifts } from 'pw-lib/rules-states.mjs';
 
 const PAGES = ['#/', '#/diag', '#/tests', '#/tests/freeze', '#/tests/dns', '#/tests/conns', '#/tests/voice', '#/tests/youtube', '#/tests/configs', '#/tests/pick',
   '#/tests/trace', '#/tests/history', '#/tests/phist', '#/tests/community', '#/tests/monitor', '#/tests/auto', '#/tests/learn', '#/tests/notify',
@@ -20,12 +21,17 @@ const CHECKS = [
   ['текст в полях по центру', C.fields, (c) => zk(c) && c.w === 1366],
   ['значки и ряды ровные', C.even, (c) => c.variant === 'z' && c.w <= 1366],
   ['свод вёрстки', C.rules, (c) => zk(c) && c.w <= 1366],
+  ['свои полосы прокрутки', C.bars, zk],
+  ['столбцы и страница при переключателях', C.shifts, zk],
 ];
 
 const RUNS = [
   ...['z', 'k', 'a', 'b', 'c'].flatMap((variant) => [[390, 844], [1366, 900]].map(([w, h]) => ({ variant, w, h }))),
   ...[[900, 1000], [1920, 1080], [2560, 1440]].map(([w, h]) => ({ variant: 'k', w, h })),
+  ...['z', 'k'].map((variant) => ({ variant, w: 1697, h: 922 })),
 ];
+
+test.use({ launchOptions: { ignoreDefaultArgs: ['--hide-scrollbars'] } });
 
 for (const run of RUNS) {
   test.describe(`обход ${run.variant} ${run.w}`, () => {
@@ -36,6 +42,7 @@ for (const run of RUNS) {
       const ctx = { ...run };
       const checks = CHECKS.filter(([, , when]) => when(ctx));
       const found = Object.fromEntries(checks.map(([name]) => [name, []]));
+      if (checks.some(([, fn]) => fn === C.shifts)) await watchShifts(page);
       for (const [i, hash] of PAGES.entries()) {
         try {
           if (i === 0) {
@@ -49,7 +56,7 @@ for (const run of RUNS) {
           }
           await page.waitForFunction(() => S.shownHash === location.hash, null, { timeout: 30_000 });
           await page.evaluate(() => { scrollTo(0, 0); const m = document.querySelector('main'); if (m) m.scrollTop = 0; });
-          await page.waitForTimeout(1200);
+          await app.settle();
         } catch (e) {
           for (const name of Object.keys(found)) found[name].push(`${hash} страница не открылась: ${String(e.message).split('\n')[0].slice(0, 120)}`);
           continue;

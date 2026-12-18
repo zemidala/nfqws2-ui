@@ -66,7 +66,7 @@ for (const [variant, mode] of [['z', 'dark'], ['k', 'light'], ['a', 'dark']]) {
       const bad = [];
       for (const hash of PAGES) {
         await app.open(hash, { variant, mode });
-        await page.waitForTimeout(1200);
+        await app.settle();
         for (const x of await page.evaluate(measure)) if (Math.abs(x.dy) > TOL) bad.push({ page: hash, ...x });
       }
       fs.mkdirSync('test-results/align', { recursive: true });

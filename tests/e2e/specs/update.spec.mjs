@@ -22,7 +22,7 @@ async function setup(app, status) {
       const r = status(polls++);
       return r.__status ? route.fulfill({ status: r.__status, json: r.body || {} }) : route.fulfill({ json: r });
     }
-    return route.continue();
+    return route.fallback();
   });
   await app.open('#/');
   await app.page.locator('#upd-banner').getByRole('button', { name: 'Обновить' }).click();

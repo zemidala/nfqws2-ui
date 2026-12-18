@@ -22,7 +22,7 @@ async function mock(page, { starved, partial }) {
         : starved ? SNAP.state.profiles : st.profiles.map((p) => ({ ...p, starved: [], state: ['dead', 'excludes-only', 'partial'].includes(p.state) ? 'active' : p.state }));
       return route.fulfill({ response: r, body: JSON.stringify(st) });
     }
-    return route.continue();
+    return route.fallback();
   });
 }
 

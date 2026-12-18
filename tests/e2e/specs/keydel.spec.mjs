@@ -36,7 +36,7 @@ for (const [w, mode, variant] of [[1366, 'dark', 'z'], [390, 'light', 'z'], [136
     await open(app, page, st, { variant, mode });
     const row = keyRow(page);
     await row.scrollIntoViewIfNeeded();
-    await page.waitForTimeout(800);
+    await app.settle();
     await expect(row).toContainText('Войти по нему на роутер нельзя');
     const del = row.getByRole('button', { name: 'Удалить ключ' });
     const copy = row.getByRole('button', { name: 'Копировать' });
@@ -56,7 +56,7 @@ for (const [w, mode, variant] of [[1366, 'dark', 'z'], [390, 'light', 'z'], [136
     await expect.poll(() => st.deleted).toBe(1);
     await expect(row.getByRole('button', { name: 'Создать ключ роутера' })).toBeVisible();
     await expect(row).toContainText('Нужен, только чтобы отправлять снимки на NAS');
-    await page.waitForTimeout(800);
+    await app.settle();
     expect(await auditLayout(page), 'раскладка без ключа').toEqual([]);
     expect(await contrastReport(page, { ignore: Z_ACCEPTED }), 'контраст без ключа').toEqual([]);
   });

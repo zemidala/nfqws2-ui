@@ -70,7 +70,7 @@ test('кнопка спрашивает подтверждение и шлёт �
 const withState = (page, patch) => page.route('**/api.php*', async (route) => {
   let body = {};
   try { body = JSON.parse(route.request().postData() || '{}'); } catch { body = {}; }
-  if (body.cmd !== 'state') return route.continue();
+  if (body.cmd !== 'state') return route.fallback();
   const res = await route.fetch();
   const j = await res.json();
   Object.assign(j.data || j, patch);

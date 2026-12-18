@@ -88,7 +88,7 @@ for (const [w, hh] of SIZES) for (const mode of ['dark', 'light']) {
     await expect(page.locator('main .dg-vd.warn .dg-title')).toContainText('ipset_as16509.list');
     await expect(page.locator('main .dg-kpi .dg-k')).toHaveCount(4);
     await expect(page.locator('main table.as-t tbody tr')).toHaveCount(3);
-    await page.waitForTimeout(1200);
+    await app.settle();
     expect(await wide(page)).toBe(0);
     expect(await auditLayout(page)).toEqual([]);
     expect(await align(page)).toEqual([]);

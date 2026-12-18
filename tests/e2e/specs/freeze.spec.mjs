@@ -16,7 +16,7 @@ async function freezeRoute(page, edit) {
   await page.route('**/api.php*', async (route) => {
     let body = {};
     try { body = JSON.parse(route.request().postData() || '{}'); } catch { /* не JSON */ }
-    if (body.cmd !== 'freeze_get') return route.continue();
+    if (body.cmd !== 'freeze_get') return route.fallback();
     const res = await route.fetch();
     const j = await res.json();
     const st = j.data || j;
@@ -94,7 +94,8 @@ for (const w of [390, 1366]) {
 test('настоящий итог роутера отрисовывается и не пропадает', async ({ app, page }) => {
   await app.open('#/tests/freeze', { variant: 'k' });
   await expect(page.locator('.frz-row').first()).toBeVisible();
-  await page.waitForTimeout(8000);   // страница перерисовывается по обновлению состояния — итог должен остаться
+  await page.waitForResponse((r) => r.url().includes('api.php') && /"cmd":"state"/.test(r.request().postData() || ''), { timeout: 30_000 });   // страница перерисовывается по обновлению состояния — итог должен остаться
+  await app.settle();
   await expect(page.locator('.frz-row').first()).toBeVisible();
   await page.screenshot({ path: test.info().outputPath('real.png') });
 });

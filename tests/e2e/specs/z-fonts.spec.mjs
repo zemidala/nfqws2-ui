@@ -12,7 +12,7 @@ test('Z: только настоящие начертания шрифтов', a
     await app.open(hash, { variant: 'z', mode: 'dark' });
     await page.reload();
     await page.waitForLoadState('networkidle').catch(() => {});
-    await page.waitForTimeout(1500);
+    await app.settle();
     const r = await page.evaluate(async () => {
       await document.fonts.ready;
       const faces = {};

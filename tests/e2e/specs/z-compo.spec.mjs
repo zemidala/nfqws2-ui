@@ -20,7 +20,7 @@ for (const [w, ht] of [[390, 844], [1100, 800], [1280, 800], [1366, 900], [1697,
           if (first) { await app.open('#/', look); first = false; }
           await page.reload();
           await expect(page.locator('main h1').first()).toBeVisible();
-          await page.waitForTimeout(450);
+          await app.settle();
           const lay = await auditLayout(page, { ignore: ['ПРОКРУТКА ВБОК nav.subtabs', 'span.tk-', 'span.iss'] });
           const [a, b, c, d] = [await page.evaluate(signs), await page.evaluate(tightButtons), await page.evaluate(rows), await page.evaluate(topBar)];
           for (const x of [...a, ...b, ...c, ...d, ...lay]) all.add(mode === 'dark' ? `${layout}: ${x}` : `${layout}: ${x} (светлая)`);

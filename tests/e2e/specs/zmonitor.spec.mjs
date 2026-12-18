@@ -1,11 +1,11 @@
-import { test, expect } from '../fixtures.mjs';
+import { test, expect, clockNow } from '../fixtures.mjs';
 import { auditLayout } from 'pw-lib/layout.mjs';
 import { contrastReport } from 'pw-lib/contrast.mjs';
 
 test.afterEach(async ({ page }) => { await page.unrouteAll({ behavior: 'ignoreErrors' }); });
 
 const TO = 'нет ответа (тайм-аут) — похоже на блокировку';
-const now = () => Math.floor(Date.now() / 1000);
+const now = () => Math.floor(clockNow() / 1000);
 // 96 checks every ivl minutes, the newest 120 s ago; fail(i) — the i-th check (0 = oldest) did not open
 const hist = (ivl, last, fail, ms = 400) => Array.from({ length: 96 }, (_, i) => {
   const t = last - (95 - i) * ivl * 60;

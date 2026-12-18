@@ -1,5 +1,6 @@
 import { auditLayout } from 'pw-lib/layout.mjs';
 import { auditRules } from 'pw-lib/rules.mjs';
+import { auditShifts } from 'pw-lib/rules-states.mjs';
 
 // полосы вкладок над страницей прокручиваются вбок намеренно
 // редактор: подсветка (span.tk-*) шире окна и прокручивается вбок вместе с полем ввода — так задумано
@@ -281,4 +282,64 @@ export const RULES_OPTS = {
 
 export async function rules(page) {
   return auditRules(page, RULES_OPTS);
+}
+
+const BARS = `() => {
+  const out = [];
+  const shown = (d) => d && d.isConnected && !d.classList.contains('sbar-gone');
+  for (const el of [document.documentElement, ...document.querySelectorAll('body *')]) {
+    if (el.classList?.contains('sbar')) continue;
+    const cs = getComputedStyle(el);
+    const root = el === document.documentElement;
+    const y = (root || /auto|scroll/.test(cs.overflowY)) && el.scrollHeight > el.clientHeight + 1;
+    const x = !root && /auto|scroll/.test(cs.overflowX) && el.scrollWidth > el.clientWidth + 1;
+    if (!y && !x) continue;
+    const r = el.getBoundingClientRect();
+    if (!root && (!r.width || !r.height || cs.visibility === 'hidden')) continue;
+    const name = el.tagName.toLowerCase() + (el.id ? '#' + el.id : '') + (typeof el.className === 'string' && el.className.trim() ? '.' + el.className.trim().split(/\\s+/).slice(0, 2).join('.') : '');
+    const native = root ? innerWidth - document.documentElement.clientWidth : el.offsetWidth - el.clientWidth - (parseFloat(cs.borderLeftWidth) + parseFloat(cs.borderRightWidth));
+    if (native > 0.5) out.push({ name, text: 'системная полоса прокрутки ' + native.toFixed(1) + ' px' });
+    const s = el._sbar;
+    const none = el.matches(':root[data-palette="zd"] #side:has(> .zk), .subtabs, #side, .rail');
+    if (!none && ((y && !shown(s?.y)) || (x && !shown(s?.x)))) {
+      el.dataset.sbq = String(out.length);
+      out.push({ name, q: el.dataset.sbq, text: 'нет своей полосы прокрутки' + (y ? ' по высоте' : '') + (x ? ' вбок' : '') });
+    }
+    if (shown(s?.y)) {
+      const q = s.y.getBoundingClientRect();
+      const right = root ? document.documentElement.clientWidth : r.left + el.clientLeft + el.clientWidth;
+      if (Math.abs(q.right - right) > 0.6) out.push({ name, text: 'своя полоса не у края, сдвиг ' + (q.right - right).toFixed(1) });
+    }
+  }
+  return out;
+}`;
+
+const BAR_AFTER = `(q) => {
+  const e = document.querySelector('[data-sbq="' + q + '"]');
+  if (!e) return true;
+  const shown = (d) => d && d.isConnected && !d.classList.contains('sbar-gone');
+  const cs = getComputedStyle(e);
+  const y = e.scrollHeight > e.clientHeight + 1 && /auto|scroll/.test(cs.overflowY);
+  const x = e.scrollWidth > e.clientWidth + 1 && /auto|scroll/.test(cs.overflowX);
+  return (!y || shown(e._sbar?.y)) && (!x || shown(e._sbar?.x));
+}`;
+
+export async function bars(page) {
+  const found = await page.evaluate(`(${BARS})()`);
+  const out = [];
+  for (const f of found) {
+    let ok = false;
+    if (f.q != null) for (const block of ['end', 'start']) {
+      await page.evaluate(([q, block]) => document.querySelector(`[data-sbq="${q}"]`)?.scrollIntoView({ block }), [f.q, block]);
+      await page.waitForTimeout(400);
+      if (await page.evaluate(`(${BAR_AFTER})(${JSON.stringify(f.q)})`)) { ok = true; break; }
+    }
+    if (!ok) out.push(`${f.text}: ${f.name}`);
+  }
+  await page.evaluate(() => { for (const e of document.querySelectorAll('[data-sbq]')) delete e.dataset.sbq; scrollTo(0, 0); const m = document.querySelector('main'); if (m) m.scrollTop = 0; });
+  return out;
+}
+
+export async function shifts(page) {
+  return (await auditShifts(page, { toggles: 'main .seg button, main [role="tab"]', max: 30 })).filter((x) => x.startsWith('В-10'));
 }

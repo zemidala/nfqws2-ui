@@ -8,7 +8,7 @@ const run = async (app, host) => {
 };
 const verdict = (app) => app.page.locator('main :is(.notice, .dg-vd)').filter({ hasText: /./ }).first();
 
-test('настоящий диагноз: сайт доходит до итога, «с роутера открывается» и что проверить на устройстве', async ({ app }) => {
+test('настоящий диагноз: сайт доходит до итога, «с роутера открывается» и что проверить на устройстве', { tag: '@device' }, async ({ app }) => {
   await app.open('#/diag');
   await run(app, 'ya.ru');
   await expect(verdict(app)).toContainText('С роутера сайт открывается', { timeout: 60_000 });
@@ -69,7 +69,7 @@ test('ответ не JSON → понятная ошибка вместо «read
     let b = {};
     try { b = JSON.parse(route.request().postData() || '{}'); } catch { /* не JSON */ }
     if (b.cmd === 'diag' && b.step === 'dns') return route.fulfill({ status: 200, contentType: 'text/html', body: '<br />\n<b>Warning</b>: something in <b>api.php</b> on line 1<br />\n{"host":"x"' });
-    return route.continue();
+    return route.fallback();
   });
   await app.open('#/diag');
   await run(app, 'rutracker.org');

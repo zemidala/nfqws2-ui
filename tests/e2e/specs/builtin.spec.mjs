@@ -1,15 +1,14 @@
 import { test, expect } from '../fixtures.mjs';
 
-async function stateOf(page) {
-  const r = await page.request.post('api.php', { data: { cmd: 'state' } });
-  const j = await r.json();
+async function stateOf(app) {
+  const j = await app.api('state');
   return j.data || j;
 }
 
 test('служебный профиль исключений: конфиг совпадает с запущенным, профиль виден и не правится', async ({ app, page }) => {
   await app.open('#/settings');
-  const st = await stateOf(page);
-  const b = (st.conf_profiles || []).find((p) => p.builtin === 'exclude');
+  const st = await stateOf(app);
+  const b =(st.conf_profiles || []).find((p) => p.builtin === 'exclude');
   test.skip(!b, 'скрипт запуска nfqws2 не ставит профиль исключений (nfqws2-keenetic до 1.4)');
   expect(st.in_sync, (st.restart_why || []).join('; ')).toBe(true);
   const run = (st.profiles || []).find((p) => p.builtin === 'exclude');
@@ -31,7 +30,7 @@ test('служебный профиль исключений: конфиг со�
 
 test('без профиля исключений номера профилей как раньше', async ({ app, page }) => {
   await app.open('#/settings');
-  const st = await stateOf(page);
+  const st = await stateOf(app);
   test.skip((st.conf_profiles || []).some((p) => p.builtin), 'на этом роутере скрипт запуска ставит профиль исключений');
   expect(st.in_sync, (st.restart_why || []).join('; ')).toBe(true);
   expect(st.conf_profiles.map((p) => p.index)).toEqual(st.conf_profiles.map((_, i) => i + 1));

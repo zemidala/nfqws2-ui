@@ -10,7 +10,7 @@ test.afterEach(async ({ page }) => { await page.unrouteAll({ behavior: 'ignoreEr
 const withTmp = (page, locked) => page.route('**/api.php*', async (route) => {
   let body = {};
   try { body = JSON.parse(route.request().postData() || '{}'); } catch { /* not JSON */ }
-  if (body.cmd !== 'state') return route.continue();
+  if (body.cmd !== 'state') return route.fallback();
   const res = await route.fetch();
   const j = await res.json();
   (j.data || j).learn_tmp_locked = locked;
@@ -26,7 +26,7 @@ for (const variant of ['k', 'z']) for (const w of [390, 1366]) {
     await expect(item).toBeVisible();
     await expect(item).toContainText('chmod 1777 /tmp');
     await item.scrollIntoViewIfNeeded();
-    await page.waitForTimeout(1000);   // blocks fade in: measured mid-way the text reads pale
+    await app.settle();
     expect(await auditLayout(page)).toEqual([]);
     const pale = (await contrastReport(page)).filter((s) => s.includes('Обучение не сохраняет') || s.includes('nobody'));
     expect(pale).toEqual([]);
@@ -37,6 +37,6 @@ test('права в порядке — заметки нет', async ({ app, pag
   await withTmp(page, false);
   await app.open('#/', { variant: 'k' });
   await expect(page.locator('main h1').first()).toBeVisible();
-  await page.waitForTimeout(1500);
+  await app.settle();
   await expect(page.locator('.problem', { hasText: 'Обучение не сохраняет выученное' })).toHaveCount(0);
 });

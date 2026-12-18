@@ -10,7 +10,7 @@ for (const mode of ['light', 'dark']) {
   test(`Z ${mode}: шрифты, поверхности, меню и плитки`, async ({ app, page }) => {
     await page.setViewportSize({ width: 1366, height: 900 });
     await app.open('#/', { variant: 'z', mode });
-    await page.waitForTimeout(800);
+    await app.settle();
     const r = await page.evaluate(() => {
       const c = (s) => getComputedStyle(document.querySelector(s));
       const root = getComputedStyle(document.documentElement);
@@ -61,8 +61,8 @@ for (const mode of ['light', 'dark']) {
     await page.setViewportSize({ width: 1366, height: 900 });
     const all = new Set();
     for (const hash of [...PAGES, '#/tests/dns', '#/tests/monitor', '#/settings/basic', '#/settings/backup', '#/devices', '#/settings/raw']) {
-      await app.open(hash, { variant: 'z', mode });
-      await page.waitForTimeout(500);
+      await app.go(hash, { variant: 'z', mode });
+      await app.settle();
       for (const x of await page.evaluate(signs)) all.add(`${hash} ${x}`);
     }
     console.log(`приметы ${mode}: ${all.size}\n${[...all].join('\n')}`);
@@ -86,9 +86,8 @@ for (const [w, ht] of [[390, 844], [1366, 900], [1697, 922]]) {
     const out = [];
     for (const mode of ['light', 'dark']) {
       for (const hash of PAGES) {
-        await app.open(hash, { variant: 'z', mode });
-        await page.reload();   // a change of the hash alone does not reload the page, so the theme would stay
-        await page.waitForTimeout(700);
+        await app.go(hash, { variant: 'z', mode });
+        await app.settle();
         expect(await page.evaluate(() => document.documentElement.dataset.mode)).toBe(mode);
         const a = await auditLayout(page, { ignore: ['ПРОКРУТКА ВБОК nav.subtabs', 'span.tk-', 'span.iss'] });
         if (a.length) out.push(`${mode} ${hash}: ${a.slice(0, 3).join(' | ')}`);

@@ -85,7 +85,7 @@ test('поиск: найти, открыть, добавить', async ({ app, p
     let b = {};
     try { b = JSON.parse(route.request().postData() || '{}'); } catch { b = {}; }
     if (b.cmd === 'list_add') { added.push(b); return route.fulfill({ status: 200, contentType: 'application/json', body: '{"changed":1}' }); }
-    return route.continue();
+    return route.fallback();
   });
   await app.open('#/sites', { variant: 'z', mode: 'dark' });
   const entry = await page.evaluate(async () => {
@@ -109,7 +109,7 @@ test('поиск: найти, открыть, добавить', async ({ app, p
   await expect(page).toHaveURL(/\?hl=/);
   await expect(page.locator('main .ls-ent tr.new')).toHaveCount(1);
   await expect(page.locator('main .ls-ent tr.new td.c-e')).toHaveText(entry.e);
-  const none = 'zz-nowhere-' + Date.now() + '.example';
+  const none = 'zz-nowhere-e2e.example';
   await page.locator('main .ls-q input').fill(none);
   await expect(page.locator('main .ls-addq')).toBeVisible();
   expect(await rows(page), 'строка «Добавить»: ряды').toEqual([]);
@@ -139,7 +139,7 @@ const orderRoute = async (page, sent) => page.route('**/api.php*', async (route)
   try { b = JSON.parse(route.request().postData() || '{}'); } catch { b = {}; }
   if (b.cmd === 'list_order') { sent.push(b.order); return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ list_order: b.order }) }); }
   if (b.cmd === 'list_add') { sent.push(['add', ...b.items]); return route.fulfill({ status: 200, contentType: 'application/json', body: '{"changed":1}' }); }
-  return route.continue();
+  return route.fallback();
 });
 const segNames = (page, root) => page.evaluate((r) => {
   const it = [...document.querySelectorAll(r + ' [data-lo]')];
@@ -200,7 +200,7 @@ for (const [w, hgt] of SIZES) test(`K: поиск сайта во всех сп�
   await app.open('#/sites', { variant: 'k', mode: w === 1100 ? 'light' : 'dark' });
   const q = page.locator('main nav.lnav input[type="search"]');
   await expect(q).toHaveAttribute('placeholder', 'Найти список или сайт');
-  const none = 'zz-nowhere-' + Date.now() + '.example';
+  const none = 'zz-nowhere-e2e.example';
   await q.fill(none);
   await expect(page.locator('main .k-find')).toBeVisible();
   await expect(page.locator('main .k-find .k-add')).toBeVisible();

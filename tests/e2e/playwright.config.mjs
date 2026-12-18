@@ -10,16 +10,19 @@ if (!fs.existsSync(local)) {
   throw new Error('tests/e2e/targets.local.mjs is missing: copy targets.example.mjs and put your devices in it');
 }
 export const { TARGETS } = await import(local.href);
+const { SERIAL } = await import(new URL('./serial.mjs', import.meta.url).href);
+const REPLAY = !!process.env.PW_REPLAY && !process.env.PW_RECORD;
+const N = Math.max(1, Number(process.env.PW_WORKERS || (REPLAY ? 4 : 2)));
 
 export default defineConfig({
   testDir: './specs',
-  outputDir: './test-results',
+  outputDir: process.env.PW_OUT || './test-results',
   timeout: 90_000,
   expect: { timeout: 15_000 },
   fullyParallel: false,
-  workers: 1,               // one router: test rules and pick jobs are shared
+  workers: Object.keys(TARGETS).length * N,
   retries: 0,
-  reporter: [['list'], ['html', { outputFolder: './report', open: 'never' }]],
+  reporter: [['list'], ['html', { outputFolder: process.env.PW_REPORT || './report', open: 'never' }]],
   use: {
     channel: 'msedge',      // the installed Edge: Playwright downloads no browsers
     headless: true,
@@ -30,5 +33,11 @@ export default defineConfig({
     // to watch: pw.py … --headed, and PW_SLOWMO=500 — a pause (ms) between actions
     launchOptions: { slowMo: Number(process.env.PW_SLOWMO || 0) },
   },
-  projects: Object.entries(TARGETS).map(([name, t]) => ({ name, use: { baseURL: t.base, target: name } })),
+  projects: Object.entries(TARGETS).flatMap(([name, t]) => {
+    const use = { baseURL: REPLAY ? `http://${name}.e2e.test/` : t.base, target: name };
+    return [
+      { name, fullyParallel: true, workers: N, testIgnore: SERIAL, ...(REPLAY ? { grepInvert: /@device/ } : {}), use },
+      ...(REPLAY ? [] : [{ name: `${name}-one`, workers: 1, testMatch: SERIAL, use }]),
+    ];
+  }),
 });

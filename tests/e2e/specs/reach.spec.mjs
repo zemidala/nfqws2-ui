@@ -45,14 +45,14 @@ test('всё, что есть на компьютере, есть и на тел
     const drawn = () => S.shownHash === location.hash;
     await app.open(hash, { variant: 'z', mode: 'dark' });
     await page.waitForFunction(drawn, null, { timeout: 30_000 });
-    await page.waitForTimeout(800);
+    await app.settle();
     // a phone shows an open list alone, with «Списки» back to the column (the column itself is checked on #/sites)
     const listPage = hash.startsWith('#/sites/');
     const wide = await page.evaluate(collect, listPage ? ', .ls-nav' : '');
     if (hash === PAGES[0]) await phone.addInitScript(() => localStorage.setItem('nfqws-ui-look', JSON.stringify({ variant: 'z', mode: 'dark', noanim: true })));
     await phone.goto(page.url());
     await phone.waitForFunction(drawn, null, { timeout: 30_000 });
-    await phone.waitForTimeout(800);
+    await app.settle({ p: phone });
     const narrow = new Set(await phone.evaluate(collect));
     if (listPage) await expect(phone.locator('main .pf-crumb a[href="#/sites"]')).toBeVisible();
     // a phone opens on the list column; the overview the wide screen shows beside it is the column's «Все списки»
@@ -60,7 +60,7 @@ test('всё, что есть на компьютере, есть и на тел
       await expect(phone.locator('main a[href="#/sites/~all"]')).toBeVisible();
       await phone.goto(page.url().replace(/#.*$/, '#/sites/~all'));
       await phone.waitForFunction(drawn, null, { timeout: 30_000 });
-      await phone.waitForTimeout(800);
+      await app.settle({ p: phone });
       for (const k of await phone.evaluate(collect)) narrow.add(k);
     }
     for (const k of wide) if (!narrow.has(k) && !MAY_MISS.some((re) => re.test(k))) missing.push(`${hash} ${k}`);

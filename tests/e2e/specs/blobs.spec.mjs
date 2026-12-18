@@ -10,7 +10,7 @@ test('пометка «не используется» берётся из blobs
   await page.route('**/api.php*', async (route) => {
     let body = {};
     try { body = JSON.parse(route.request().postData() || '{}'); } catch { /* not JSON */ }
-    if (body.cmd !== 'conf_get') return route.continue();
+    if (body.cmd !== 'conf_get') return route.fallback();
     const res = await route.fetch();
     const j = await res.json();
     const c = j.data || j;
