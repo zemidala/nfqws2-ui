@@ -91,7 +91,7 @@ for (const [w, hgt] of [[390, 844], [1366, 900], [1697, 922]]) {
     expect(cols, 'одна проверка — один столбик: 14 без сбоев, 10 с одним неоткрывшимся').toEqual([...Array(14).fill('ok'), ...Array(10).fill('stack')]);
     await expect(top.locator('.zv-facts .zv-fact small')).toHaveText(['Проблемы', 'Списки', 'Копии']);
     if (w === 1697) {
-      const r = await top.evaluate((e) => ({ top: e.getBoundingClientRect().width, cols: e.parentElement.querySelector('.ov-cols, .blk').getBoundingClientRect().width }));
+      const r = await top.evaluate((e) => ({ top: e.getBoundingClientRect().width, cols: e.parentElement.clientWidth }));
       expect(Math.abs(r.top - r.cols), 'схема на всю ширину блоков под ней: ' + JSON.stringify(r)).toBeLessThan(1);
     }
     await clean(page, `обзор ${w}`);
