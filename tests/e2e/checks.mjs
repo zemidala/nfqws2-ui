@@ -1,5 +1,6 @@
 import { auditLayout } from 'pw-lib/layout.mjs';
 import { auditRules } from 'pw-lib/rules.mjs';
+import { auditDesign } from 'pw-lib/design.mjs';
 import { auditShifts } from 'pw-lib/rules-states.mjs';
 
 // полосы вкладок над страницей прокручиваются вбок намеренно
@@ -282,6 +283,11 @@ export const RULES_OPTS = {
 
 export async function rules(page) {
   return auditRules(page, RULES_OPTS);
+}
+
+export async function design(page) {
+  const r = await auditDesign(page, { root: 'main' });
+  return [...r.type, ...r.surface];
 }
 
 const BARS = `() => {

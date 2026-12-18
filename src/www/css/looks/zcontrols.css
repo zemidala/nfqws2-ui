@@ -170,7 +170,7 @@
 :root:root:root[data-palette="zd"] .ls-t td .ls-sub { display: inline-block; vertical-align: top; line-height: 20px; }
 :root:root:root[data-palette="zd"] .cm-marks .cm-cells { margin-top: 4px; }
 :root:root:root[data-variant="k"] :is(pre.logv, pre.logv .lg) { line-height: 18px; }
-:root:root:root[data-palette="zd"] .cf-line.cf-top:has(> .au-set > :is(.tg-field, .row):first-child) > .cf-lbl.au { padding-top: 5px; }
+@container main (min-width: 561px) { :root:root:root[data-palette="zd"] .cf-line.cf-top:has(> .au-set > :is(.tg-field, .row):first-child) > .cf-lbl.au { padding-top: 8px; } }
 :root:root:root[data-palette="zd"] .over-row > .faint { font-size: inherit; }
 :root:root:root[data-variant="k"]:not([data-palette="zd"]) .outline > .nav-h { padding-inline: 8px; }
 :root:root:root[data-variant="k"]:not([data-palette="zd"]) .contrib-dl { margin-left: 28px; }
