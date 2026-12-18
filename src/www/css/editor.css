@@ -23,7 +23,7 @@
 .fn-sel { font-family: var(--mono); font-weight: 500; color: var(--tk-fn); font-size: var(--fs-sm); border: 1px solid var(--line); background: var(--surface); border-radius: 6px; padding: 2px 8px; min-height: 28px; }
 .params { display: flex; flex-wrap: wrap; gap: 8px; }
 .param { display: inline-flex; align-items: stretch; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); font-family: var(--mono); font-size: var(--fs-xs); overflow: hidden; max-width: 100%; }
-.param .k { color: var(--tk-key); padding: 2px 8px; background: var(--soft); border: 0; border-right: 1px solid var(--line); cursor: help; font: inherit; }
+.param .k { color: var(--tk-key); padding: 2px 8px; background: var(--soft); border: 0; border-right: 1px solid var(--line); cursor: help; font: inherit; white-space: nowrap; flex: none; }
 .param .v { border: 0; background: transparent; color: var(--fg); padding: 2px 8px; min-width: 3ch; font: inherit; outline: none; }
 .param .v:focus { background: var(--accent-soft); }
 .param .x { border: 0; background: transparent; color: var(--faint); cursor: pointer; padding: 0 8px; }
