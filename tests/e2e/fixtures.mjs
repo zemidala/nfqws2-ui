@@ -12,6 +12,18 @@ export function ssh(target, cmd) {
   return execFileSync('ssh', [...TARGETS[target].ssh, cmd], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], timeout: 120_000 });
 }
 
+const READS = new Set([
+  'asn_get', 'asn_lookup', 'auto_get', 'catalog', 'cfg_fetch', 'cfg_get', 'check', 'community_get',
+  'conf_adapt', 'conf_format', 'conf_get', 'conns_devices', 'conns_get', 'devices_get', 'diag', 'direct',
+  'dns', 'dns_get', 'dns_set_info', 'dnsx_get', 'doc', 'dup_scan', 'exclude_preview', 'freeze_get',
+  'history', 'history_diff', 'history_get', 'history_log', 'http', 'initial_get', 'learn_get', 'leftovers', 'lint',
+  'lint_raw', 'list_find', 'list_get', 'list_lint', 'load', 'log', 'monitor_get', 'nfq_update_check',
+  'nfq_update_status', 'other', 'pending_get', 'probe', 'profile_check', 'provider_asn', 'provider_detect', 'quic',
+  'report', 'seen_mark', 'session', 'settings_get', 'share_get', 'share_info', 'sni', 'snapshot_file',
+  'snapshots', 'state', 'strategy_check', 'sysinfo', 'tcp', 'test_candidates', 'test_status', 'tests_history',
+  'tg_chats', 'tg_info', 'update_check', 'update_status', 'verdict', 'via', 'voice_get', 'yt_get',
+]);
+
 export const test = base.extend({
   target: ['router', { option: true, scope: 'worker' }],
 
@@ -33,8 +45,17 @@ export const test = base.extend({
   },
 
   // открыть страницу интерфейса: app.open('#/diag', { layout: 'tabs', variant: 'a' })
-  app: async ({ page, context, sid, baseURL, errors }, use) => {
+  app: async ({ page, context, sid, baseURL, errors }, use, testInfo) => {
     await context.addCookies([{ name: 'PHPSESSID', value: sid, url: baseURL }]);
+    const shared = !testInfo.project.name.endsWith('-one');
+    const writes = [];
+    const cmdOf = (q) => { try { return JSON.parse(q.postData() || '{}').cmd || ''; } catch { return ''; } };
+    if (shared) page.on('requestfinished', async (q) => {
+      const c = q.url().includes('api.php') ? cmdOf(q) : '';
+      if (!c || READS.has(c)) return;
+      const r = await q.response().catch(() => null);
+      if (r && r.headers()['x-powered-by']) writes.push(c);
+    });
     // шрифты Google: сценарии не зависят от интернета (2026-10-23 fonts.gstatic.com висел ~20 с, и каждый тест шёл 40 с)
     // PW_FONTS=1 — the real web fonts, as people see them: what is measured for looks must be measured with them
     if (!process.env.PW_FONTS) await context.route(/^https:\/\/fonts\.(googleapis|gstatic)\.com\//, (r) => r.abort());
@@ -60,19 +81,32 @@ export const test = base.extend({
         await page.goto(baseURL + hash);
         await expect(page.locator('main h1').first()).toBeVisible();
         await page.evaluate(() => document.fonts.ready);
+        app.look = JSON.stringify(look);
       },
-      async settle({ quiet = 250, max = 8000, p = page } = {}) {
+      async go(hash = '#/', look = {}) {
+        if (app.look !== JSON.stringify(look) || !page.url().startsWith(baseURL)) {
+          const loaded = page.url().startsWith(baseURL);
+          await app.open(hash, look);
+          if (loaded) { await page.reload(); await expect(page.locator('main h1').first()).toBeVisible(); }
+          return;
+        }
+        await page.evaluate((h) => { location.hash = h; }, hash);
+        await page.waitForFunction((h) => typeof S !== 'undefined' && S.shownHash === h, hash, { timeout: 30_000 });
+        await expect(page.locator('main h1').first()).toBeVisible();
+      },
+      async settle({ quiet = 150, max = 8000, p = page } = {}) {
         const end = Date.now() + max;
         await p.waitForFunction(() => typeof S === 'undefined' || S.shownHash === location.hash, null, { timeout: max }).catch(() => {});
         let prev = '';
         while (Date.now() < end) {
           const sig = await p.evaluate(() => new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(() => {
             const m = document.querySelector('main');
-            ok((m ? m.querySelectorAll('*').length + ':' + [...m.children].map((c) => { const r = c.getBoundingClientRect(); return Math.round(r.top) + ',' + Math.round(r.height); }).join(';') : '') + ':' + document.documentElement.scrollHeight);
+            const anim = document.getAnimations().filter((a) => a.playState === 'running' && (a.effect?.getTiming?.().iterations ?? 1) !== Infinity).length;
+            ok((m ? m.querySelectorAll('*').length + ':' + [...m.children].map((c) => { const r = c.getBoundingClientRect(); return Math.round(r.top) + ',' + Math.round(r.height); }).join(';') : '') + ':' + document.documentElement.scrollHeight + (anim ? ':anim' + Math.random() : ''));
           }))));
           if (sig === prev && !busy() && Date.now() - lastNet >= quiet) break;
           prev = sig;
-          await p.waitForTimeout(100);
+          await p.waitForTimeout(50);
         }
         await p.evaluate(() => document.fonts.ready);      },
       // подменить ответы роутера: fn(запрос) возвращает объект-ответ или undefined (тогда идёт на роутер)
@@ -89,6 +123,7 @@ export const test = base.extend({
       // вызов API интерфейса из браузера (с той же сессией)
       // (запросом Playwright: cookie та же, открытая страница не нужна, подмены ответов на него не действуют)
       api: async (cmd, data = {}) => {
+        if (shared && !READS.has(cmd)) writes.push(cmd);
         const post = () => page.request.post(baseURL + 'api.php', { data: { cmd, ...data } });
         try { return (await post()).json(); } catch (e) {
           if (!/ECONNRESET|socket hang up/.test(String(e))) throw e;
@@ -107,5 +142,6 @@ export const test = base.extend({
       },
     };
     await use(app);
+    expect(writes, 'writes to the device: move this spec to tests/e2e/serial.mjs').toEqual([]);
   },
 });

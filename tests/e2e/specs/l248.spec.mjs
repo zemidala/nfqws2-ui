@@ -45,7 +45,7 @@ for (const [w, mode, variant] of RUNS) {
       // the real address opens without bypass: one notice, not «no block» beside «the strategy removes the block»
       if (s === ONLY_DNS) await expect(page.locator('main .notice', { hasText: 'Без обхода сайт открывается' })).toHaveCount(0);
       await expect(box.getByRole('link', { name: 'DNS-серверы' })).toHaveAttribute('href', '#/tests/dns');
-      await page.waitForTimeout(1000);   // blocks fade in: measured mid-way they look pale
+      await app.settle();
       expect(await auditLayout(page, { ignore: ['ПРОКРУТКА ВБОК nav.subtabs'] })).toEqual([]);
       // only the new block is judged here: the rest of the page has its own contrast run
       expect((await contrastReport(page)).filter((x) => /подменя|DNS-серверы|172\.67|rutracker\.org/.test(x))).toEqual([]);

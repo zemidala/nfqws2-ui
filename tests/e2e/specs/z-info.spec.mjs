@@ -7,9 +7,9 @@ for (const mode of ['dark', 'light']) {
   test(`Z: у «i» в пояснении видна точка, ${mode}`, async ({ app, page }) => {
     await page.setViewportSize({ width: 1366, height: 900 });
     await app.open('#/settings/basic', { variant: 'z', mode });
-    const ex = page.locator('main .frow > .hint:not(.error, .warning, .bad, :empty), main .panel > p.sm.muted').first();
+    const ex = page.locator('main .frow > .hint:not(.error, .warning, .bad, :empty), main .panel > p.sm.muted, main :is(.zf-hint, .st-sub):not(:empty)').first();
     await ex.scrollIntoViewIfNeeded();
-    await page.waitForTimeout(800);
+    await app.settle();
     const b = await ex.boundingBox();
     const shot = await page.screenshot({ clip: { x: b.x + 12, y: b.y + 12, width: 20, height: 20 } });
     const col = await page.evaluate(async (png) => {

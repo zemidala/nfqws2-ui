@@ -22,7 +22,7 @@ for (const variant of ['z', 'k', 'a', 'b', 'c']) {
       for (const hash of PAGES) {
         // PW_SCHEME=night — every style but z in that colour scheme
         await app.open(hash, { variant, mode, ...(process.env.PW_SCHEME ? { scheme: process.env.PW_SCHEME } : {}) });
-        await app.page.waitForTimeout(700);
+        await app.settle();
         const { items } = await auditContrast(app.page);
         for (const g of items) {
           const key = `${g.txt}|${g.bg}|${g.px}|${g.weight >= 600 ? 'b' : 'n'}`;

@@ -10,9 +10,16 @@ for (const variant of ['z', 'k', 'a', 'b', 'c']) for (const w of [390, 1366]) {
       await app.open(hash, { variant, mode: 'dark' });
       const lg = page.locator('main ' + sel).first();
       if (sel === '.mtl-legend') {   // the monitor's legend belongs to its table or chart and is hidden on a phone
-        await page.waitForTimeout(2000);
+        await app.settle();
         if (!await lg.isVisible()) continue;
-      } else await expect(lg, hash).toBeVisible({ timeout: 20_000 });
+      } else {
+        await app.settle();
+        if (!await page.locator('main table.dnsx-tbl').count()) {
+          test.info().annotations.push({ type: 'skipped part', description: `${hash}: no DNS check results on this device, so no legend` });
+          continue;
+        }
+        await expect(lg, hash).toBeVisible({ timeout: 20_000 });
+      }
       const r = await lg.evaluate((e) => {
         const kids = [...e.children].map((k) => k.getBoundingClientRect()).filter((b) => b.width);
         let touching = 0;

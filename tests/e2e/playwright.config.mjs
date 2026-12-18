@@ -10,6 +10,8 @@ if (!fs.existsSync(local)) {
   throw new Error('tests/e2e/targets.local.mjs is missing: copy targets.example.mjs and put your devices in it');
 }
 export const { TARGETS } = await import(local.href);
+const { SERIAL } = await import(new URL('./serial.mjs', import.meta.url).href);
+const N = Math.max(1, Number(process.env.PW_WORKERS || 4));
 
 export default defineConfig({
   testDir: './specs',
@@ -17,7 +19,7 @@ export default defineConfig({
   timeout: 90_000,
   expect: { timeout: 15_000 },
   fullyParallel: false,
-  workers: Object.keys(TARGETS).length,
+  workers: Object.keys(TARGETS).length * N,
   retries: 0,
   reporter: [['list'], ['html', { outputFolder: './report', open: 'never' }]],
   use: {
@@ -30,6 +32,12 @@ export default defineConfig({
     // to watch: pw.py … --headed, and PW_SLOWMO=500 — a pause (ms) between actions
     launchOptions: { slowMo: Number(process.env.PW_SLOWMO || 0) },
   },
-  // one router: test rules and pick jobs are shared
-  projects: Object.entries(TARGETS).map(([name, t]) => ({ name, workers: 1, use: { baseURL: t.base, target: name } })),
+  projects: Object.entries(TARGETS).flatMap(([name, t]) => {
+    const use = { baseURL: t.base, target: name };
+    return [
+      { name: `${name}-gate`, testDir: '.', testMatch: /gate\.setup\.mjs$/, teardown: `${name}-one`, use },
+      { name, dependencies: [`${name}-gate`], fullyParallel: true, workers: N, testIgnore: SERIAL, use },
+      { name: `${name}-one`, workers: 1, testMatch: SERIAL, use },
+    ];
+  }),
 });

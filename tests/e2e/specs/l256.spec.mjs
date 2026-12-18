@@ -18,7 +18,7 @@ for (const [w, mode, variant] of [[1366, 'dark', 'z'], [390, 'light', 'z'], [136
     await app.open('#/tests', { variant, mode });
     const step = page.locator('main section.panel[data-key="run"] .sm', { hasText: 'Шаг' });
     await expect(step).toHaveText('Шаг 1 из 3 — каждый сайт без обхода: что открывается и так, в подборе не участвует. Обычно до минуты', { timeout: 20_000 });
-    await page.waitForTimeout(1000);   // blocks fade in: measured mid-way they look pale
+    await app.settle();
     expect(await auditLayout(page, { ignore: ['ПРОКРУТКА ВБОК nav.subtabs'] }), 'шаг 1').toEqual([]);
     expect(await contrastReport(page, { ignore: Z_ACCEPTED }), 'шаг 1').toEqual([]);
     st = multi('scan', 12, 57);
@@ -42,7 +42,7 @@ for (const [w, mode, variant] of [[1366, 'dark', 'z'], [390, 'light', 'z'], [136
     await expect(sink).toBeVisible({ timeout: 30_000 });
     await expect(sink).toContainText('фильтром рекламы и фишинга');
     await expect(sink).not.toContainText('DNS-over-HTTPS');
-    await page.waitForTimeout(1000);
+    await app.settle();
     expect(await auditLayout(page, { ignore: ['ПРОКРУТКА ВБОК nav.subtabs'] }), '0.0.0.0').toEqual([]);
     expect(await contrastReport(page, { ignore: Z_ACCEPTED }), '0.0.0.0').toEqual([]);
     // a provider's stub keeps its own advice
@@ -62,7 +62,7 @@ for (const [w, mode, variant] of [[1366, 'dark', 'z'], [390, 'light', 'z'], [136
     await expect(page.locator('main :is(.notice, .dg-vd)', { hasText: 'DNS роутера блокирует это имя' })).toContainText('Резолвер роутера отвечает 0.0.0.0', { timeout: 90_000 });
     await expect(page.locator('main')).toContainText('так DNS сам блокирует имя');
     await expect(page.locator('main')).not.toContainText('часто так выглядит заглушка провайдера');
-    await page.waitForTimeout(1000);
+    await app.settle();
     expect(await auditLayout(page, { ignore: ['ПРОКРУТКА ВБОК nav.subtabs'] }), 'диагноз').toEqual([]);
     expect(await contrastReport(page, { ignore: Z_ACCEPTED }), 'диагноз').toEqual([]);
   });

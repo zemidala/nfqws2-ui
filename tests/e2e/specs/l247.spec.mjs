@@ -16,7 +16,7 @@ for (const [w, mode, variant] of [[1366, 'dark', 'z'], [390, 'light', 'z'], [136
     const keenetic = await page.locator('main h2', { hasText: 'Как выбрать устройства на Keenetic' }).count() > 0;
     await expect(lead).toContainText(variant !== 'z' ? /^Кто в домашней сети идёт через nfqws2/
       : keenetic ? 'Кто идёт через nfqws2, а кто напрямую' : /через nfqws2|для всей сети|не видит устройств/);
-    await page.waitForTimeout(1000);   // blocks fade in: measured mid-way they look pale
+    await app.settle();
     expect(await auditLayout(page), 'вёрстка').toEqual([]);
     expect(await contrastReport(page, { ignore: Z_ACCEPTED }), 'контраст').toEqual([]);
     // nothing on a fraction of a pixel: the line sits right above the panel
