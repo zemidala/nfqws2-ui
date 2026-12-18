@@ -205,9 +205,18 @@ async function viewMonitor(main) {
     sc.querySelectorAll('tbody > tr:not(.ev-tr) > .mon-hcell').forEach((cell) => {
       const s = cell.querySelector('.zv-spark, .ch-cols, .ch-ticks, .ch-blocks');
       if (!s) return;
-      if (s.classList.contains('zv-spark')) s._zshare = () => { s.style.paddingRight = '0px'; spreadStrip(s); };
-      s.style.paddingRight = '0px';
-      spreadStrip(s);
+      const fit = () => {
+        s.style.paddingRight = '0px';
+        const all = s.classList.contains('zv-spark') ? s._zv : null;
+        if (all) {
+          const room = Math.floor(s.getBoundingClientRect().width);
+          if (room && room < all.length * 2) { zvFit(s); return; }
+          if (s.children.length !== all.length) { const H = Math.round(s.clientHeight); s.replaceChildren(...all.map((x) => zvCol(x, H))); }
+        }
+        spreadStrip(s);
+      };
+      if (s.classList.contains('zv-spark')) s._zshare = fit;
+      fit();
       const cap = s.nextElementSibling;
       if (cap?.classList.contains('ch-axis')) { cap.style.marginLeft = '0px'; cap.style.width = '100%'; }
     });
