@@ -345,6 +345,7 @@ details.dns-more-panel > summary { cursor: pointer; color: var(--accent-ink); }
 :root[data-mode="dark"] { --new-bg: #7c4ce8; }
 .tag.new { background: var(--new-bg); color: var(--new-fg); border: 0; padding: 0 6px; height: 18px; display: inline-flex; align-items: center; line-height: 1; font-weight: 500; }
 .tag.new > .tag-t { text-box: trim-both cap alphabetic; }
+p > .tag.new { margin-left: var(--sp-2); }
 /* «Обрыв на 16 КБ»: строки сетей; на телефоне — карточки */
 .frz-row { display: grid; grid-template-columns: minmax(0, 1.3fr) 80px minmax(0, 2fr) 240px; gap: 8px 16px; align-items: center; padding: 12px 0; border-top: 1px solid var(--line); }
 .frz-row:first-child { border-top: 0; }

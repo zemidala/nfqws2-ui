@@ -385,7 +385,7 @@ async function viewDns(main) {
     // blocks are brought up to date in place (morph): numbers land in their cells, nothing blinks or jumps
     if (!q.started) {
       morphKids(out, [panel(null, null, h('p', { text: 'Проверка спрашивает DNS роутера, DNS провайдера и около 50 публичных серверов (Cloudflare, Google, Quad9, AdGuard, Яндекс, Comss.one, XboxDNS и другие) тремя способами: обычный DNS на порт 53, DoT и DoH. Смотрит, кто на самом деле отвечает на порт 53, и сверяет, не подменяет ли DNS роутера адреса закрытых сайтов.' }),
-        h('p', { class: 'sm muted' }, 'Занимает 1–2 минуты, идёт в фоне. Нажмите «Проверить». ', newTag('dns:full')))]);
+        h('p', { class: 'sm muted' }, 'Занимает 1–2 минуты, идёт в фоне. Нажмите «Проверить».', newTag('dns:full')))]);
       return;
     }
     const died = q.died || x.died;
