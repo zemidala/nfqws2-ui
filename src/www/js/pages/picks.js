@@ -51,7 +51,7 @@ async function viewPickHist(main, r, bare = false) {
       h('div', { class: 'row' }, search, h('span', { class: 'grow' }), h('span', { class: 'sm muted num', text: `${plural(sites.size, 'сайт', 'сайта', 'сайтов')} · ${plural(all.length, 'подбор', 'подбора', 'подборов')}` }),
         btn('Очистить всё', async () => { if (await ask('Удалить всю историю подборов? На профили и конфиг это не влияет.', 'Удалить всё', 'danger', 'trash') && await guarded(() => api('picks_delete', {}), 'История очищена')) route(true); }, 'small danger', 'trash')),
       h('div', { class: 'scroll' }, h('table', { class: 'tbl' },
-        h('thead', {}, h('tr', {}, h('th'), h('th', { text: 'Сайт' }), h('th', { text: 'Последний подбор' }), h('th', { class: 'wide', text: 'Итог' }), h('th', { class: 'num', text: 'Запусков' }), h('th'))), body)),
+        h('thead', {}, h('tr', {}, h('th'), h('th', { text: 'Сайт' }), h('th', { class: 'fit', text: 'Последний подбор' }), h('th', { class: 'wide', text: 'Итог' }), h('th', { class: 'num', text: 'Запусков' }), h('th'))), body)),
       h('p', { class: 'sm faint', text: 'Хранится до 100 подборов, не больше 10 на сайт. Работавшие стратегии подбор пробует первыми — галочка «что работало раньше».' })));
 }
 
@@ -182,7 +182,7 @@ function zPickHist(main, all, bare) {
         btn('', del(g), 'small ghost', 'trash', { 'aria-label': 'Удалить историю сайта', title: 'Удалить историю сайта' }))));
   };
   const table = h('table', { class: 'tbl ph-tbl' },
-    h('thead', {}, h('tr', {}, h('th'), h('th', { text: 'Сайт' }), h('th', { text: 'Подборы' }), h('th', { text: 'Последний' }), h('th', { class: 'wide', text: 'Итог' }), h('th'))), body);
+    h('thead', {}, h('tr', {}, h('th'), h('th', { text: 'Сайт' }), h('th', { class: 'fit', text: 'Подборы' }), h('th', { class: 'fit', text: 'Последний' }), h('th', { class: 'wide', text: 'Итог' }), h('th'))), body);
   const wrap = h('div', { class: 'scroll' }, table);
   function draw() {
     const q = search.value.trim().toLowerCase();

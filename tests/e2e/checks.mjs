@@ -285,8 +285,17 @@ export async function rules(page) {
   return auditRules(page, RULES_OPTS);
 }
 
+export const DESIGN_OPTS = {
+  boldOk: 'b, strong, .dg-title, .sn, .svc-state, .sq, .zd-bm',
+  italicOk: '.sm.muted, .frow > .hint, .tk-comment',
+  surfaceSkip: '.thumb, .th-z, .th-k',
+  colorRoles: ['--fg', '--muted', '--faint', '--accent-ink', '--accent-fg', '--sel-fg', '--ok', '--bad', '--warn', '--ok-ink', '--bad-ink', '--warn-ink',
+    '--bad-fg', '--new-fg', '--n-ink', '--code-fg', '--track-fg', '--zd-blue', '--ag-ok', '--ag-bad', '--ag-warn', '--ink-ok', '--ink-bad', '--ink-link', '--ink-ip',
+    '--tk-key', '--tk-opt', '--tk-fn', '--tk-var', '--tk-val', '--tk-str', '--tk-p', '--tk-com', '--zt-var', '--zt-str', '--zt-opt', '--zt-fn', '--surface', '--bg'],
+};
+
 export async function design(page) {
-  const r = await auditDesign(page, { root: 'main' });
+  const r = await auditDesign(page, { root: 'main', ...DESIGN_OPTS });
   return [...r.type, ...r.surface];
 }
 

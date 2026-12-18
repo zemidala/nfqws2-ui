@@ -90,7 +90,7 @@ async function paneBackup(content) {
         h('p', { class: 'sm muted', text: 'Архив .tar.gz сохраняется на устройство, с которого открыт интерфейс — ПК или телефон. Из него же можно восстановить: перед этим делается снимок текущего состояния.' }))),
     remotePanel(data),
     panel(R.stored ? 'Снимки' : 'Снимки на роутере', data.items.length ? [newTag('backup:delete'), selBar] : null, data.items.length ? h('div', { class: 'scroll' }, h('table', { class: 'tbl snaps' },
-      h('thead', {}, h('tr', {}, h('th', { class: 'chk' }, all), h('th', { text: 'Когда' }), h('th', { text: 'Почему' }), h('th', { class: 'wide', text: 'По сравнению с текущим' }), h('th', { text: 'Где' }), h('th', { class: 'num', text: 'Размер' }), h('th'))),
+      h('thead', {}, h('tr', {}, h('th', { class: 'chk' }, all), h('th', { class: 'fit', text: 'Когда' }), h('th', { text: 'Почему' }), h('th', { class: 'wide', text: 'По сравнению с текущим' }), h('th', { text: 'Где' }), h('th', { class: 'num', text: 'Размер' }), h('th'))),
       h('tbody', {}, rows))) : h('p', { class: 'muted', text: 'Снимков пока нет.' })));
 }
 

@@ -514,7 +514,7 @@ function sentPanel(sent) {
         m.ok && m.ts - m.at > 120 ? h('div', { class: 'sm muted', text: `отправлено в ${fmtDate(m.ts)}, с опозданием` }) : null,
         m.ok ? null : h('div', { class: 'sm', style: 'color:var(--bad)', text: m.error }))))];
   return panel('Последние сообщения', newTag('tg:log'),
-    h('div', { class: 'scroll' }, h('table', { class: 'tbl' }, h('thead', {}, h('tr', {}, h('th', { text: 'Когда' }), h('th'), h('th', { class: 'wide', text: 'Сообщение' }))), h('tbody', {}, rows))),
+    h('div', { class: 'scroll' }, h('table', { class: 'tbl' }, h('thead', {}, h('tr', {}, h('th', { class: 'fit', text: 'Когда' }), h('th'), h('th', { class: 'wide', text: 'Сообщение' }))), h('tbody', {}, rows))),
     h('p', { class: 'sm muted', text: 'Если Telegram недоступен, сообщение не теряется: оно ждёт и уходит, как только связь появится, с пометкой о времени события.' }));
 }
 
@@ -607,7 +607,7 @@ function zViewNotify(main, m, c) {
   const journal = h('section', { class: 'zy-box au-box z-fit' },
     h('div', { class: 'zy-h' }, h('h2', { text: n ? `Сообщения, ${n}` : 'Сообщения' })),
     n ? h('div', { class: 'scroll' }, h('table', { class: 'tbl au-tbl' },
-      h('thead', {}, h('tr', {}, h('th', {}), h('th', { text: 'Когда' }), h('th', { text: 'Сайт' }), h('th', { text: 'Что сообщил роутер' }))), h('tbody', {}, rows)))
+      h('thead', {}, h('tr', {}, h('th', {}), h('th', { class: 'fit', text: 'Когда' }), h('th', { text: 'Сайт' }), h('th', { text: 'Что сообщил роутер' }))), h('tbody', {}, rows)))
       : h('div', { class: 'zf-form' }, h('p', { class: 'muted', text: conf ? 'Сообщений ещё не было. Здесь появится, что и когда роутер отправил в Telegram и дошло ли.' : 'Telegram не настроен — сообщений нет.' })),
     n ? h('div', { class: 'zy-foot' }, legend, h('p', { class: 'sm', text: 'Хранятся последние 30 сообщений. Если Telegram недоступен, сообщение не теряется: оно ждёт и уходит, как только связь появится, с пометкой о времени события.' })) : null);
 
@@ -1741,7 +1741,7 @@ async function viewTests(main, r, bare = false) {
       h('div', { class: 'row' }, startBtn, h('span', { class: 'sm muted grow note-wide', text: PICK_HINT.safe }))),
     out,
     tab === 'pick' && !bare && hist.items.length ? panel('Последние подборы', linkBtn(PAGES.phist[0], 'Вся история'), h('div', { class: 'scroll' }, h('table', { class: 'tbl' },
-      h('thead', {}, h('tr', {}, h('th', { text: 'Когда' }), h('th', { text: 'Сайт' }), h('th', { text: 'Без обхода' }), h('th', { class: 'num', text: 'Сработало' }), h('th', { text: 'Лучшая' }))),
+      h('thead', {}, h('tr', {}, h('th', { class: 'fit', text: 'Когда' }), h('th', { text: 'Сайт' }), h('th', { text: 'Без обхода' }), h('th', { class: 'num', text: 'Сработало' }), h('th', { text: 'Лучшая' }))),
       h('tbody', {}, hist.items.slice(0, 5).map((x) => h('tr', {}, h('td', { class: 'date', text: fmtDate(x.ts) }), h('td', { class: 'mono' }, h('a', { href: pickHistHref(x.host), text: x.host })),
         h('td', { text: x.baseline?.ok ? 'открывается' : x.baseline?.reason || '—' }), h('td', { class: 'num', text: `${x.ok} из ${x.total}` }), h('td', { class: 'mono sm', text: x.best || '—' }))))))) : null);
   if (isQuic() || dnsMode) drawMode();   // пришли из диагноза с ?proto=quic

@@ -47,7 +47,7 @@ function zPaneAbout(content) {
     goLink('https://t.me/nfqws2_ui', 'Чат в Telegram', 'быстрый вопрос и отчёт одним сообщением', 't.me/nfqws2_ui', true),
     goLink(REPO + '/issues/new/choose', 'Сообщить о проблеме', 'issue на GitHub', 'github.com', true)));
   const cons = zsCard('Из консоли роутера', 'короткое имя nfqws-ui = nfqws-ui-setup', h('div', { class: 'scroll' }, h('table', { class: 'tbl st-t' },
-    h('thead', {}, h('tr', {}, h('th', { text: 'Команда' }), h('th', { class: 'c-hide', text: 'Что делает' }), h('th', {}))),
+    h('thead', {}, h('tr', {}, h('th', { class: 'st-grow', text: 'Команда' }), h('th', { class: 'c-hide st-grow', text: 'Что делает' }), h('th', {}))),
     h('tbody', {}, ABOUT_CMDS.map(([c, w]) => h('tr', { class: 'has-btn' }, h('td', { class: 'mono', text: c }), h('td', { class: 'mut c-hide', text: w }),
       h('td', { class: 'c-act' }, h('div', { class: 'st-acts' }, btn('', () => copyText(c), 'small ghost icon', 'copy', { 'aria-label': 'Скопировать: ' + c, title: 'Скопировать' })))))))));
   const nfq = st.version ? h('div', { class: 'row' }, h('span', { class: 'st-sub', text: st.nfq_update?.available ? `nfqws2: вышла ${st.nfq_update.latest}` : 'nfqws2 v' + st.version }),
