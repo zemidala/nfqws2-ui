@@ -23,8 +23,8 @@
 .fn-sel { font-family: var(--mono); font-weight: 500; color: var(--tk-fn); font-size: var(--fs-sm); border: 1px solid var(--line); background: var(--surface); border-radius: 6px; padding: 2px 8px; min-height: 28px; }
 .params { display: flex; flex-wrap: wrap; gap: 8px; }
 .param { display: inline-flex; align-items: stretch; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); font-family: var(--mono); font-size: var(--fs-xs); overflow: hidden; max-width: 100%; }
-.param .k { color: var(--tk-key); padding: 2px 8px; background: var(--soft); border: 0; border-right: 1px solid var(--line); cursor: help; font: inherit; white-space: nowrap; flex: none; }
-.param .v { border: 0; background: transparent; color: var(--fg); padding: 2px 8px; min-width: 3ch; font: inherit; outline: none; }
+.param .k { color: var(--tk-key); padding: 1px 8px; background: var(--soft); border: 0; border-right: 1px solid var(--line); cursor: help; font: inherit; white-space: nowrap; flex: none; }
+.param .v { border: 0; background: transparent; color: var(--fg); padding: 1px 8px; min-width: 3ch; font: inherit; outline: none; }
 .param .v:focus { background: var(--accent-soft); }
 .param .x { border: 0; background: transparent; color: var(--faint); cursor: pointer; padding: 0 8px; }
 .param .x:hover { color: var(--bad); }
@@ -34,7 +34,7 @@
 .fix { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 8px 12px; border-radius: 7px; background: var(--bad-soft); font-size: var(--fs-sm); }
 .fix.warning { background: var(--warn-soft); }
 .fix b { color: var(--bad); } .fix.warning b { color: var(--warn); }
-.mini-sel { font-size: var(--fs-xs); border: 1px solid var(--line); background: var(--surface); color: var(--fg); border-radius: 6px; padding: 2px 8px; min-height: 26px; max-width: 100%; }
+.mini-sel { font-size: var(--fs-xs); border: 1px solid var(--line); background: var(--surface); color: var(--fg); border-radius: 6px; padding: 1px 8px; min-height: 24px; line-height: 20px; max-width: 100%; }
 .mini-sel.mono { font-family: var(--mono); }
 .help { border: 1px dashed var(--line); border-radius: calc(var(--radius) * .7 + 2px); padding: calc(var(--pad-card) - 1px); font-size: var(--fs-sm); display: grid; gap: 4px; align-content: start; min-width: 0; overflow-wrap: anywhere; }
 .two > .help { position: sticky; top: calc(var(--top-h) + 16px); }
@@ -89,7 +89,7 @@
 .hid-t > b { font-size: var(--fs-sm); line-height: 20px; }
 .hid-t > span { color: var(--muted); font-size: var(--fs-sm); line-height: 20px; }
 @media (max-width: 479px) { .hid-row { flex-wrap: wrap; } }
-.suggest { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; min-height: 26px; font-size: var(--fs-xs); }
+.suggest { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; min-height: 28px; font-size: var(--fs-xs); }
 .suggest:empty { display: none; }   /* no suggestions — no 26 px hole under the editor */
 .suggest button { font-family: var(--mono); font-size: var(--fs-xs); border: 1px solid var(--line); background: var(--surface); color: var(--fg); border-radius: 6px; padding: 1px 8px; cursor: pointer; }
 .suggest button:first-of-type { border-color: var(--accent); color: var(--accent-ink); }
@@ -108,7 +108,7 @@
 :root:root .cfg-tools .input { min-height: var(--bar-h); height: var(--bar-h); }   /* above the styles' own field height */
 .cfg-tools .chip { min-height: var(--bar-h); }
 .outline { border-right: 1px solid var(--line); padding: 8px 8px; display: grid; gap: 1px; align-content: start; overflow: auto; }
-.outline button { display: flex; gap: 8px; align-items: center; font-family: var(--mono); font-size: var(--fs-xs); text-align: left; background: none; border: 0; color: var(--fg); padding: 4px 8px; border-radius: 6px; cursor: pointer; }
+.outline button { display: flex; gap: 8px; align-items: center; min-height: 28px; box-sizing: border-box; font-family: var(--mono); font-size: var(--fs-xs); text-align: left; background: none; border: 0; color: var(--fg); padding: 4px 8px; border-radius: 6px; cursor: pointer; }
 .outline button:hover { background: var(--soft); }
 .outline button .tail { margin-left: auto; color: var(--faint); font-family: var(--sans); font-size: var(--fs-xs); }
 .outline button.error { color: var(--bad); } .outline button.warning { color: var(--warn); }

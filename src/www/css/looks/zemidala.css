@@ -226,7 +226,7 @@
 .zk-head { display: grid; grid-template-columns: 16px minmax(0, 1fr); align-items: center; column-gap: var(--sp-2); width: 100%; height: 32px; padding: 0 var(--sp-2);
   border: 0; border-radius: 4px; background: none; color: var(--fg); font: inherit; font-weight: 500; text-align: left; box-sizing: border-box; }
 .zk-head > svg { width: 16px; height: 16px; color: var(--muted); }
-:root:root[data-palette="zd"] .zk > .nav-mini { position: sticky; bottom: 0; z-index: 1; display: grid; grid-template-columns: 16px minmax(0, 1fr); align-items: center; column-gap: var(--sp-2); height: 37px; width: auto;
+:root:root[data-palette="zd"] .zk > .nav-mini { position: sticky; bottom: 0; z-index: 1; display: grid; grid-template-columns: 16px minmax(0, 1fr); align-items: center; column-gap: var(--sp-2); height: 36px; width: auto;
   margin: auto -12px 0; padding: 0 24px; border: 0; border-top: 1px solid var(--line); border-radius: 0; background: var(--surface); color: var(--muted); font: inherit; text-align: left; cursor: pointer; }
 :root:root[data-palette="zd"] .zk > .nav-mini:hover { color: var(--fg); background: var(--surface); }
 .zk > .nav-mini svg { width: 16px; height: 16px; }
@@ -791,7 +791,7 @@
 /* exactly the control height, not «the tallest»: a three-line hint in the same row stretched the button to its size */
 :is(.row, .quick, .search):has(> .input, > .dd-btn) > :is(input.input, .btn, .dd-btn) { align-self: center; height: var(--ctl-h); min-height: var(--ctl-h); }
 /* a row of chips with a field or a dropdown in it: everything one height, in every style */
-.chips:has(> .input, > .dd-btn) { --chips-h: 30px; align-items: center; }
+.chips:has(> .input, > .dd-btn) { --chips-h: 32px; align-items: center; }
 @media (max-width: 759px) { .chips:has(> .input, > .dd-btn) { --chips-h: var(--ctl-h); } }
 :root:root .chips:has(> .input, > .dd-btn) > :is(.chip, input.input, .btn, .dd-btn) { height: var(--chips-h); min-height: var(--chips-h); }
 /* an icon alone in a table cell sits on the first line of the row, next to the text it belongs to */
@@ -962,7 +962,7 @@
 .cb-ready { display: grid; gap: 2px; font-size: var(--fs-sm); line-height: 20px; }
 .cb-ready .mono { font-family: var(--mono); }
 .cb-sig { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; } .cb-sig .input { flex: 0 1 240px; }
-.cb-sw { display: flex; align-items: center; gap: 12px; min-height: 22px; font-size: var(--fs-sm); line-height: 20px; }
+.cb-sw { display: flex; align-items: center; gap: 12px; min-height: 24px; font-size: var(--fs-sm); line-height: 20px; }
 .cm-box > .hw { margin: 0; padding: 12px var(--sp-3) 12px calc(var(--sp-3) + 18px); display: grid; gap: 8px; font-size: var(--fs-sm); line-height: 20px; }
 @container main (max-width: 560px) {
   .cm-box > .scroll:has(> .cm-tbl) { overflow: visible; }
@@ -1138,7 +1138,7 @@
 .pf-help .zf-form > * { max-width: none; }
 .pf-help code { font-family: var(--mono); font-size: var(--fs-xs); }
 .pf-cards .zf-form .chips { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; min-width: 0; }
-.pf-cards { --pf-ch: 30px; }
+.pf-cards { --pf-ch: 32px; }
 @media (max-width: 759px) { .pf-cards { --pf-ch: 40px; } }
 .pf-cards :is(.zf-form .chip, .zf-form .chips > .input, .zf-form .chips > .btn, .zf-form .chips > .mini-sel, .cond-t > .chip, .cond-t > .mini-sel, .cond-t > .input) { height: var(--pf-ch); min-height: var(--pf-ch); box-sizing: border-box; padding-top: 0; padding-bottom: 0; }
 .pf-cards .zf-form .chips > .btn.icon { width: var(--pf-ch); }
@@ -1148,7 +1148,7 @@
 @container main (min-width: 561px) { :root:root:root .ph-box .pf-tbl td:not(.c-act) { padding-top: calc(var(--pad-cell-y) + (var(--ctl-hs) - 20px) / 2); } }
 @container pfc (min-width: 761px) {
   :root:root:root .ph-box .pf-lists td:not(.c-x) { padding-top: calc(var(--pad-cell-y) + (var(--ctl-hs) - 20px) / 2); }
-  .pf-steps td.c-par > :first-child { margin-top: calc((var(--ctl-h) - 26px) / 2); }
+  .pf-steps td.c-par > :first-child { margin-top: calc((var(--ctl-h) - 24px) / 2); }
 }
 .pf-lists .role { color: var(--muted); font-size: var(--fs-sm); white-space: nowrap; }
 .pf-lists a { color: inherit; }
@@ -1237,7 +1237,7 @@
   :root[data-palette="zd"] .suggest button { flex: none; height: 36px; padding: 0 12px; font-family: var(--mono); font-size: var(--fs-xs); border: 1px solid var(--line); border-radius: var(--ctl-r); background: var(--surface); color: var(--fg); }
   :root[data-palette="zd"] .suggest button:first-of-type { border-color: var(--accent); color: var(--accent-ink); }
 }
-.pf-steps .c-par :is(.param, .mini-sel) { height: 26px; min-height: 26px; box-sizing: border-box; }
+.pf-steps .c-par :is(.param, .mini-sel) { height: 24px; min-height: 24px; box-sizing: border-box; }
 .pf-steps .param .k { color: var(--muted); }
 .pf-steps .param.flag .k { color: var(--fg); }
 .pf-steps .param .v { color: var(--fg); font-weight: 500; }
@@ -1639,7 +1639,7 @@ button.ls-navh[aria-expanded="true"] svg { transform: rotate(90deg); }
 .st-pm .p { color: var(--ok); } .st-pm .m { color: var(--bad); }
 .st-diff { margin: 8px 0 0; padding: 8px 12px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--bg); font: 12px/18px var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; }
 .st-diff .a { color: var(--ok); } .st-diff .d { color: var(--bad); } .st-diff .c { color: var(--muted); }
-.st-tag { display: inline-flex; align-items: center; height: 22px; padding: 0 8px; border: 1px solid var(--line); border-radius: var(--ctl-r); font-size: var(--fs-xs); line-height: 18px; color: var(--muted); white-space: nowrap; }
+.st-tag { display: inline-flex; align-items: center; height: 24px; padding: 0 8px; border: 1px solid var(--line); border-radius: var(--ctl-r); font-size: var(--fs-xs); line-height: 18px; color: var(--muted); white-space: nowrap; }
 .st-tag.ok { color: var(--ok); border-color: color-mix(in oklab, var(--ok-fill) 50%, var(--line)); }
 .st-tag.warn { color: var(--warn); border-color: color-mix(in oklab, var(--warn-fill) 50%, var(--line)); }
 
@@ -1660,7 +1660,7 @@ button.ls-navh[aria-expanded="true"] svg { transform: rotate(90deg); }
 
 /* ports */
 .st-ports { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
-.st-ports .chip { height: 30px; }
+.st-ports .chip { height: 32px; }
 
 /* editor */
 .st-ed-foot { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; padding: 12px var(--sp-3); color: var(--muted); font-size: var(--fs-xs); line-height: 16px; }

@@ -73,16 +73,16 @@ async function zPaneBasic(content) {
       const on = cur.includes(x.name);
       return h('tr', { class: on ? 'on' : null, role: 'checkbox', 'aria-checked': String(on), tabindex: 0, style: 'cursor:pointer', title: on ? 'Убрать из ISP_INTERFACE' : 'Добавить в ISP_INTERFACE',
         onclick: () => toggle(x.name), onkeydown: (e) => { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); toggle(x.name); } } },
-      h('td', {}, h('span', { class: 'rd' })), h('td', { class: 'mono', text: x.name }),
+      h('td', {}, h('span', { class: 'rd' })), h('td', { class: 'mono nowrap', text: x.name }),
       h('td', {}, h('div', { class: 'st-nm' }, h('span', { text: role(x) + (x.logical.length ? ', ' + x.logical.join(', ') : '') }), x.default.length ? h('small', { text: 'маршрут по умолчанию идёт сюда' }) : null)),
-      h('td', { class: 'mono c-hide', text: x.ips[0] || '' }));
+      h('td', { class: 'mono nowrap c-hide', text: x.ips[0] || '' }));
     };
-    const missRows = missing.map((n) => h('tr', { class: 'on' }, h('td', {}, h('span', { class: 'rd' })), h('td', { class: 'mono', text: n }),
+    const missRows = missing.map((n) => h('tr', { class: 'on' }, h('td', {}, h('span', { class: 'rd' })), h('td', { class: 'mono nowrap', text: n }),
       h('td', {}, h('div', { class: 'st-nm' }, h('span', { class: 'status-bad', text: 'нет на этом роутере' }), h('small', { text: 'nfqws2 не увидит трафик через него' }))),
       h('td', { class: 'c-hide' }, btn('', () => toggle(n), 'small icon ghost', 'x', { title: 'Убрать из ISP_INTERFACE', 'aria-label': 'Убрать ' + n + ' из ISP_INTERFACE' }))));
     const ifCard = zsCard('Интерфейс в интернет', 'ISP_INTERFACE',
       ifaces.length || missing.length ? h('div', { class: 'scroll' }, h('table', { class: 'tbl st-t st-if' },
-        h('thead', {}, h('tr', {}, h('th', {}), h('th', { text: 'Интерфейс' }), h('th', { text: 'Что это' }), h('th', { class: 'c-hide', text: 'Адрес' }))),
+        h('thead', {}, h('tr', {}, h('th', {}), h('th', { text: 'Интерфейс' }), h('th', { class: 'st-grow', text: 'Что это' }), h('th', { class: 'c-hide', text: 'Адрес' }))),
         h('tbody', {}, missRows, (showAll ? [...main, ...rest] : main).map(ifRow))))
         : h('div', { class: 'zf-form' }, h('p', { class: 'zf-hint', text: 'Список интерфейсов роутера не получен. Текущее значение: ' + (vals.ISP_INTERFACE || 'не задано') })),
       h('div', { class: 'zy-foot' },
@@ -200,7 +200,7 @@ async function zPaneBase(content) {
     if (path.replace(/\/[^/]*$/, '') !== dir) return ['skip', 'файл вне папки ' + dir + ' — не проверяется'];
     return list.includes(base(path)) ? ['ok', 'файл на месте'] : ['bad', 'файла нет на роутере'];
   };
-  const tblOf = (head, rows) => h('div', { class: 'scroll' }, h('table', { class: 'tbl st-t' }, h('thead', {}, h('tr', {}, head.map((t) => h('th', { text: t })))), h('tbody', {}, rows)));
+  const tblOf = (head, rows) => h('div', { class: 'scroll' }, h('table', { class: 'tbl st-t' }, h('thead', {}, h('tr', {}, head.map(([t, cls]) => h('th', { class: cls || null, text: t })))), h('tbody', {}, rows)));
 
   function drawParts() {
     const toks = tokensOf(ed.ta.value);
@@ -222,11 +222,11 @@ async function zPaneBase(content) {
       : !sys ? zCheckVerdict('skip', 'параметры запуска', 'Файлы не проверены', 'Список файлов роутера не получен. Здесь меняют редко: при обновлении nfqws2 или по совету из чата.')
         : zCheckVerdict(n ? 'ok' : 'warn', 'параметры запуска', n ? 'Скрипты и блобы на месте' : 'Lua-скрипты не подключены',
           (!n ? 'Стратегии --lua-desync без них работать не будут.' : n === 1 ? 'Файл, который nfqws2 загружает при запуске, есть на роутере.' : `Все ${plural(n, 'файл', 'файла', 'файлов')}, которые nfqws2 загружает при запуске, есть на роутере.`) + ' Здесь меняют редко: при обновлении nfqws2 или по совету из чата.');
-    const luaRows = lua.map(([t, path, k, tip]) => h('tr', { class: 'has-btn' }, h('td', { class: 'c-l' }, phLamp(k, tip)), h('td', { class: 'mono', text: base(path) }),
+    const luaRows = lua.map(([t, path, k, tip]) => h('tr', { class: 'has-btn' }, h('td', { class: 'c-l' }, phLamp(k, tip)), h('td', { class: 'mono nowrap', text: base(path) }),
       h('td', { class: 'mut' }, ...((info) => info ? [info, k === 'bad' ? h('small', { class: 'status-bad', text: 'файла нет: nfqws2 не запустится' }) : null]
         : [k === 'bad' ? h('span', { class: 'status-bad', text: 'файла нет: nfqws2 не запустится' }) : ''])(LUA_INFO[base(path)] || ZS_LUA_INFO[base(path)])),
       h('td', { class: 'c-act' }, h('div', { class: 'st-acts' }, btn('', () => dropTok(t), 'small icon ghost', 'x', { title: 'Убрать из параметров запуска', 'aria-label': 'Убрать ' + base(path) })))));
-    const blobRows = blobs.map(([t, n, path, k, tip]) => h('tr', { class: 'has-btn' }, h('td', { class: 'c-l' }, phLamp(k, tip)), h('td', { class: 'mono', text: n }),
+    const blobRows = blobs.map(([t, n, path, k, tip]) => h('tr', { class: 'has-btn' }, h('td', { class: 'c-l' }, phLamp(k, tip)), h('td', { class: 'mono nowrap', text: n }),
       h('td', { class: 'mono' }, base(path), usedSet.has(n) ? null : h('small', { text: 'не используется в стратегиях' }), k === 'bad' ? h('small', { class: 'status-bad', text: 'файла нет: nfqws2 не запустится' }) : null),
       h('td', { class: 'c-act' }, h('div', { class: 'st-acts' }, btn('', () => dropTok(t), 'small icon ghost', 'x', { title: 'Убрать из параметров запуска', 'aria-label': 'Убрать ' + n })))));
     const luaAdd = sys ? pick('+ lua-скрипт', sys.lua.filter((f) => !luaOn.includes(f)).map((f) => ({ f, text: f + (LUA_INFO[f] ? ' — ' + LUA_INFO[f] : '') })), (x) => addTok('--lua-init=@' + sys.lua_dir + '/' + x.f)) : null;
@@ -234,10 +234,10 @@ async function zPaneBase(content) {
       (x) => { let n = x.f.replace(/\.[^.]+$/, '').replace(/[^\w-]/g, '_'); while (blobNames.includes(n)) n += '_2'; addTok('--blob=' + n + ':@' + sys.blob_dir + '/' + x.f); toast('Блоб «' + n + '» — это имя подставляется в шаги: blob=' + n); }) : null;
     top.replaceChildren(vd,
       zsCard(lua.length ? 'Lua-скрипты, ' + lua.length : 'Lua-скрипты', 'загружаются при запуске',
-        lua.length ? tblOf(['', 'Файл', 'Что это', ''], luaRows) : h('div', { class: 'zf-form' }, h('p', { class: 'zf-hint status-warn', text: 'Не подключены — стратегии --lua-desync работать не будут.' })),
+        lua.length ? tblOf([[''], ['Файл'], ['Что это', 'st-grow'], ['']], luaRows) : h('div', { class: 'zf-form' }, h('p', { class: 'zf-hint status-warn', text: 'Не подключены — стратегии --lua-desync работать не будут.' })),
         h('div', { class: 'zy-foot' }, luaAdd, h('span', { class: 'st-sub', text: 'В списке — скрипты из папки lua, которых ещё нет в параметрах.' }))),
       zsCard(blobs.length ? 'Блобы, ' + blobs.length : 'Блобы', 'имена для шагов стратегий: blob=…',
-        blobs.length ? tblOf(['', 'Имя', 'Файл', ''], blobRows) : h('div', { class: 'zf-form' }, h('p', { class: 'zf-hint', text: 'Блобов нет.' })),
+        blobs.length ? tblOf([[''], ['Имя'], ['Файл', 'st-grow'], ['']], blobRows) : h('div', { class: 'zf-form' }, h('p', { class: 'zf-hint', text: 'Блобов нет.' })),
         h('div', { class: 'zy-foot' }, blobAdd, h('span', { class: 'st-sub', text: sys ? `В папке блобов ${plural(sys.blobs.length, 'файл', 'файла', 'файлов')}. Блоб с именем можно подставлять в шаги: blob=${blobNames[0] || 'имя'}.` : 'Блоб с именем можно подставлять в шаги: blob=имя.' }))));
   }
   const paramAdd = () => {

@@ -60,7 +60,7 @@
 .tbl td.src { min-width: 150px; }
 /* крестик на метке — под палец */
 @media (max-width: 759px), (pointer: coarse) {
-  .chip .x { min-width: 26px; min-height: 26px; margin: -5px -8px -5px -2px; font-size: var(--fs-md); }
+  .chip .x { min-width: 28px; min-height: 28px; margin: -5px -8px -5px -2px; font-size: var(--fs-md); }
 }
 /* пояснение рядом с кнопкой: если рядом ему тесно — переносится под кнопку, а не сжимается в столбик */
 .note-wide { flex: 1 1 220px; min-width: 0; }

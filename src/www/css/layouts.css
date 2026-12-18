@@ -28,7 +28,7 @@
 @media (min-width: 1100px) and (max-width: 1439px) { :root[data-layout="site"] .tabs a:not(.on) span { display: none; } :root[data-layout="site"] .quick .input { width: 150px; } }
 @media (min-width: 760px) and (max-width: 1099px) { .repo-link { display: none; } .top-in { gap: 8px; } :root[data-layout="site"] .quick { display: none; } .quick .input { width: 130px; } }
 .mnav { padding: 12px 8px 20px; background: var(--surface); min-height: 100%; }
-.soon { display: flex; align-items: center; gap: 8px; padding: 8px 12px; min-height: 34px; font-size: var(--fs-sm); color: var(--faint); cursor: not-allowed; user-select: none; }
+.soon { display: flex; align-items: center; gap: 8px; padding: 8px 12px; min-height: 36px; font-size: var(--fs-sm); color: var(--faint); cursor: not-allowed; user-select: none; }
 .tag { margin-left: auto; flex: none; font-size: var(--fs-xs); font-weight: 700; border: 1px solid var(--line); border-radius: 4px; padding: 0 4px; line-height: 16px; color: var(--faint); }
 .subtabs { display: flex; gap: 2px; border-bottom: 1px solid var(--line); overflow-x: auto; scrollbar-width: none; }
 .subtabs a, .subtabs .soon { flex: none; padding: 8px 12px; min-height: 0; white-space: nowrap; border-bottom: 2px solid transparent; font-weight: 500; font-size: var(--fs-sm); }
@@ -94,7 +94,7 @@ a.over-row:hover { background: var(--soft); }
 
 /* меню списков: разделы «сайты» и «IP», строка в одну линию (полоска — обход или исключение, номера профилей, число записей),
    действия закреплены внизу */
-.nav a.lrow { min-height: 30px; padding: 4px 8px 4px 4px; gap: 8px; font-size: var(--fs-sm); }
+.nav a.lrow { min-height: 32px; padding: 4px 8px 4px 4px; gap: 8px; font-size: var(--fs-sm); }
 .lrow .bar { width: 3px; height: 16px; border-radius: 2px; flex: none; }
 .lrow .bar.inc { background: var(--accent); } .lrow .bar.exc { background: var(--warn); }
 /* при нехватке места сначала сжимается имя файла, потом название */

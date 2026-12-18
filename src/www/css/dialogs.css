@@ -103,7 +103,7 @@ select, .select, .mini-sel, .fn-sel { max-width: 100%; min-width: 0; }
 .ch-blocks i { width: 28px; height: 12px; flex: none; border-radius: 3px; background: color-mix(in srgb, var(--fg) 16%, var(--surface)); }
 .ch-blocks i.none { background: transparent; box-shadow: inset 0 0 0 1px var(--line); }
 .mon-mini { display: grid; gap: 2px; margin-inline: -8px; }
-.mon-row { display: flex; align-items: center; gap: 8px; padding: 4px 8px; border-radius: 7px; background: none; border: 0; cursor: pointer; text-align: left; min-width: 0; }
+.mon-row { display: flex; align-items: center; gap: 8px; min-height: 32px; box-sizing: border-box; padding: 4px 8px; border-radius: 7px; background: none; border: 0; cursor: pointer; text-align: left; min-width: 0; }
 .mon-row:hover { background: var(--soft); }
 /* laid out like a table: names on the left, charts of one width (16 × 8 px) lined up on the right */
 .mon-row .ellipsis { flex: 1 1 0; min-width: 0; }
@@ -224,7 +224,7 @@ select, .select, .mini-sel, .fn-sel { max-width: 100%; min-width: 0; }
 /* without its label the button is a square icon button; with the label (wide screens below) it takes its width */
 :root .svc-ctl .btn { width: var(--ctl-h); padding: 0; }
 /* the narrowest phones (360 px): the top bar's icon buttons a little smaller, or the bar is 10 px wider than the screen */
-@media (max-width: 419px) { :root:root .top-in .btn.icon, :root:root .svc-ctl .btn { width: 34px; min-height: 34px; } :root:root .top-in .btn.small { min-height: 34px; } .svc-ctl { gap: 2px; } }
+@media (max-width: 419px) { :root:root .top-in .btn.icon, :root:root .svc-ctl .btn { width: 36px; min-height: 36px; } :root:root .top-in .btn.small { min-height: 36px; } .svc-ctl { gap: 2px; } }
 /* with «Отменить» and the new version mark at once the bar is full: the program's name goes first, then its mark */
 @media (max-width: 519px) { :root .brand > span { display: none; } }
 @media (max-width: 379px) { .top-in .brand { display: none; } }
