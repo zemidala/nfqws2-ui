@@ -150,7 +150,7 @@ async function viewDiag(main, r, bare = false) {
   const sideEl = h('div', { class: 'dg-side' });
   const intro = h('p', { class: 'sm muted' }, (z ? 'Семь шагов, 10–30 секунд. Ваш трафик и основной nfqws2 не затрагиваются.'
     : 'Роутер по шагам выясняет, почему сайт не открывается: DNS, блокировка по имени или по адресу, заморозка — и поможет ли подбор стратегии. Занимает 10–30 секунд. Ваш трафик и основной nfqws2 не затрагиваются.')
-    + ' Можно ввести и IPv4-адрес — для игр и программ, которые ходят без имени.', newTag('diag:ip'));
+    + ' Можно ввести и IPv4-адрес — для игр и программ, которые ходят без имени.', ' ', newTag('diag:ip'));
   const ICON = { ok: () => levelIcon('ok'), bad: () => levelIcon('error'), warn: () => levelIcon('warning'), info: () => levelIcon('info'), run: () => h('span', { class: 'spin' }), skip: () => h('span', { class: 'lvl faint', text: '–' }) };
   let R = {}, stepNo = 0, done = false, prev = null, snap = {};
   const zTileEls = (list) => tilesEl.replaceChildren(...list.map(([lvl, label, value, sub], i) => {
