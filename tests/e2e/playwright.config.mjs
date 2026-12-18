@@ -15,13 +15,13 @@ const N = Math.max(1, Number(process.env.PW_WORKERS || 4));
 
 export default defineConfig({
   testDir: './specs',
-  outputDir: './test-results',
+  outputDir: process.env.PW_OUT || './test-results',
   timeout: 90_000,
   expect: { timeout: 15_000 },
   fullyParallel: false,
   workers: Object.keys(TARGETS).length * N,
   retries: 0,
-  reporter: [['list'], ['html', { outputFolder: './report', open: 'never' }]],
+  reporter: [['list'], ['html', { outputFolder: process.env.PW_REPORT || './report', open: 'never' }]],
   use: {
     channel: 'msedge',      // the installed Edge: Playwright downloads no browsers
     headless: true,
@@ -35,8 +35,7 @@ export default defineConfig({
   projects: Object.entries(TARGETS).flatMap(([name, t]) => {
     const use = { baseURL: t.base, target: name };
     return [
-      { name: `${name}-gate`, testDir: '.', testMatch: /gate\.setup\.mjs$/, teardown: `${name}-one`, use },
-      { name, dependencies: [`${name}-gate`], fullyParallel: true, workers: N, testIgnore: SERIAL, use },
+      { name, fullyParallel: true, workers: N, testIgnore: SERIAL, use },
       { name: `${name}-one`, workers: 1, testMatch: SERIAL, use },
     ];
   }),
