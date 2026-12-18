@@ -2,7 +2,9 @@
 // сбор ошибок JS. Сессия создаётся на время прогона и удаляется — пароль не нужен и нигде не хранится.
 import { test as base, expect } from '@playwright/test';
 import { execFileSync } from 'node:child_process';
-import { randomBytes } from 'node:crypto';
+import { randomBytes, createHash } from 'node:crypto';
+import { readFileSync, readdirSync, existsSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { TARGETS } from './playwright.config.mjs';
 
 export { expect };
@@ -24,8 +26,34 @@ const READS = new Set([
   'tg_chats', 'tg_info', 'update_check', 'update_status', 'verdict', 'via', 'voice_get', 'yt_get',
 ]);
 
+const SRC = fileURLToPath(new URL('../../src/www/', import.meta.url));
+const LOCAL = !process.env.PW_STATIC;
+const TYPES = { js: 'application/javascript', css: 'text/css', html: 'text/html', svg: 'image/svg+xml', json: 'application/json', png: 'image/png', woff2: 'font/woff2', txt: 'text/plain', md: 'text/plain' };
+const files = new Map();
+const fileOf = (rel) => {
+  if (!files.has(rel)) files.set(rel, existsSync(SRC + rel) ? readFileSync(SRC + rel) : null);
+  return files.get(rel);
+};
+const serverSums = () => {
+  const names = ['api.php', ...readdirSync(SRC + 'lib').filter((f) => f.endsWith('.php')).sort().map((f) => 'lib/' + f)];
+  return names.map((f) => f + ' ' + createHash('md5').update(readFileSync(SRC + f, 'utf8').split('\n').filter((l) => !l.includes('UI_VERSION')).join('\n')).digest('hex')).join('\n');
+};
+
 export const test = base.extend({
   target: ['router', { option: true, scope: 'worker' }],
+
+  sameServer: [async ({ target }, use) => {
+    if (LOCAL) {
+      const www = TARGETS[target].www;
+      const there = ssh(target, `cd ${www} && for f in api.php $(ls lib/*.php | sort); do printf '%s ' "$f"; grep -v UI_VERSION "$f" | md5sum | cut -c1-32; done`).trim().replace(/\r/g, '');
+      const here = serverSums();
+      if (there !== here) {
+        const a = new Set(here.split('\n')), diff = there.split('\n').filter((l) => !a.has(l)).map((l) => l.split(' ')[0]);
+        throw new Error(`server code on ${target} differs from src/www (${diff.slice(0, 5).join(', ') || 'file list'}): deploy src/www there, or run with PW_STATIC=device`);
+      }
+    }
+    await use(LOCAL);
+  }, { scope: 'worker' }],
 
   // одна сессия на прогон (воркер один)
   sid: [async ({ target }, use) => {
@@ -45,8 +73,18 @@ export const test = base.extend({
   },
 
   // открыть страницу интерфейса: app.open('#/diag', { layout: 'tabs', variant: 'a' })
-  app: async ({ page, context, sid, baseURL, errors }, use, testInfo) => {
+  app: async ({ page, context, sid, baseURL, errors, sameServer }, use, testInfo) => {
     await context.addCookies([{ name: 'PHPSESSID', value: sid, url: baseURL }]);
+    if (sameServer) {
+      const root = new URL(baseURL);
+      await context.route((u) => u.origin === root.origin && !u.pathname.endsWith('/api.php'), (r) => {
+        let rel = decodeURIComponent(new URL(r.request().url()).pathname.slice(root.pathname.length));
+        if (!rel || rel.endsWith('/')) rel += 'index.html';
+        const body = rel.includes('..') ? null : fileOf(rel);
+        if (!body) return r.continue();
+        return r.fulfill({ status: 200, body, headers: { 'content-type': TYPES[rel.split('.').pop()] || 'application/octet-stream', 'cache-control': 'no-cache' } });
+      });
+    }
     const shared = !testInfo.project.name.endsWith('-one');
     const writes = [];
     const cmdOf = (q) => { try { return JSON.parse(q.postData() || '{}').cmd || ''; } catch { return ''; } };
