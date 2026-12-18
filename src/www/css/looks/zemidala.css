@@ -811,7 +811,7 @@
 }
 :root:root:root:root[data-palette="zd"][data-mode="dark"] {
   --bg: #121721; --surface: #1b212b; --soft: #242a35; --line: #363c48; --fg: #e3ecfa; --muted: #d0daeb; --faint: #d0daeb;
-  --accent: #38bdf8; --accent-ink: #63e1ff; --accent-fg: #ffffff; --accent-soft: #203a4c; --sel: #0b77b0; --sel-fg: #ffffff;
+  --accent: #38bdf8; --accent-ink: #7fe7ff; --accent-fg: #ffffff; --accent-soft: #203a4c; --sel: #0b77b0; --sel-fg: #ffffff;
   --ok: #65f696; --warn: #ffd45a; --bad: #ffccc9; --zd-blue: #63e1ff; --ok-fill: #4ade80; --warn-fill: #f59f00; --bad-fill: #f87171;
   --ok-soft: #213835; --warn-soft: #353026; --bad-soft: #362b33; --zd-blue-soft: #203a4c; --ex-bg: #203a4c; --ex-ic: #38bdf8;
   --k-side: #0d131d; --k-active: #142e40; --shadow: none;
@@ -821,7 +821,7 @@
 @media (prefers-color-scheme: dark) {
   :root:root:root:root[data-palette="zd"]:not([data-mode="light"]) {
     --bg: #121721; --surface: #1b212b; --soft: #242a35; --line: #363c48; --fg: #e3ecfa; --muted: #d0daeb; --faint: #d0daeb;
-    --accent: #38bdf8; --accent-ink: #63e1ff; --accent-fg: #ffffff; --accent-soft: #203a4c; --sel: #0b77b0; --sel-fg: #ffffff;
+    --accent: #38bdf8; --accent-ink: #7fe7ff; --accent-fg: #ffffff; --accent-soft: #203a4c; --sel: #0b77b0; --sel-fg: #ffffff;
     --ok: #65f696; --warn: #ffd45a; --bad: #ffccc9; --zd-blue: #63e1ff; --ok-fill: #4ade80; --warn-fill: #f59f00; --bad-fill: #f87171;
     --ok-soft: #213835; --warn-soft: #353026; --bad-soft: #362b33; --zd-blue-soft: #203a4c; --ex-bg: #203a4c; --ex-ic: #38bdf8;
     --k-side: #0d131d; --k-active: #142e40; --shadow: none;
@@ -1162,6 +1162,7 @@
 .pf-steps .cond-t > b { font-weight: 500; font-size: var(--fs-sm); }
 .pf-steps .sn { display: inline-flex; width: 24px; height: 24px; align-items: center; justify-content: center; border-radius: var(--radius); background: var(--soft); font-family: var(--mono); font-size: var(--fs-xs); margin-top: 4px; }
 .pf-steps .sn svg { width: 14px; height: 14px; }
+:root:root:root:root:root[data-palette="zd"] .pf-steps > tbody > tr > td:has(> .sn) { padding-top: 8px; } .pf-steps td > .sn { margin-top: calc((var(--ctl-h) - 24px) / 2); }
 .pf-steps tr.cond .sn { background: var(--surface); }
 .pf-steps .sn { margin-top: calc((var(--ctl-h) - 24px) / 2); }
 .pf-steps .sn.o { color: var(--zd-blue); }

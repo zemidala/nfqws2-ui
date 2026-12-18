@@ -135,7 +135,7 @@ async function viewDiag(main, r, bare = false) {
     ? h('div', { class: 'dg-row' }, h('button', { type: 'button', class: 'dg-st', 'aria-expanded': 'false', onclick: () => zToggle(rows[id]) },
       h('i', { class: 'zlamp skip' }), h('span', { class: 'nm', text: title }), h('span', { class: 'vl' }), h('span', { class: 'car', 'aria-hidden': 'true' })), h('p', { class: 'dg-more', hidden: true }))
     : h('div', { class: 'dstep' }, h('span', { class: 'lvl' }), h('b', { text: title }), h('span', { class: 'sm muted' })))));
-  const panelEl = z ? h('section', { class: 'panel dg-steps' }, h('div', { class: 'panel-h' }, h('h2', { text: 'Что проверено' }), h('span', { class: 'dg-tap', text: 'нажмите на шаг' })), stepsEl)
+  const panelEl = z ? h('section', { class: 'panel dg-steps', style: 'gap:0' }, h('div', { class: 'panel-h' }, h('h2', { text: 'Что проверено' }), h('span', { class: 'dg-tap', text: 'нажмите на шаг' })), stepsEl)
     : panel('Что проверено', null, stepsEl);
   panelEl.hidden = true;
   const tilesEl = h('div', { class: 'dg-kpi', hidden: true });
@@ -185,7 +185,7 @@ async function viewDiag(main, r, bare = false) {
   const zAdvice = (host, R) => sideEl.replaceChildren(h('section', { class: 'panel dg-adv diag-next' }, h('h2', { text: 'Если на устройстве всё равно не открывается' }), deviceNextList(host, R)));
   const zOpenFirstBad = () => { const first = DIAG_STEPS.map(([id]) => rows[id]).find((row) => row.querySelector('.vl.bad')); if (first) zToggle(first); };
   const zReset = () => { intro.hidden = true; firstEl.hidden = true; panelEl.hidden = false; tilesEl.hidden = false; sideEl.replaceChildren(); DIAG_STEPS.forEach(([id]) => rows[id].classList.contains('open') && zToggle(rows[id])); };
-  const firstEl = h('section', { class: 'panel dg-steps dg-first' }, h('div', { class: 'panel-h' }, h('h2', { text: 'Что проверит диагноз' })),
+  const firstEl = h('section', { class: 'panel dg-steps dg-first', style: 'gap:0' }, h('div', { class: 'panel-h' }, h('h2', { text: 'Что проверит диагноз' })),
     DIAG_STEPS.map(([, title], i) => h('div', { class: 'dg-row' }, h('div', { class: 'dg-st' }, h('i', { class: 'zlamp skip' }), h('span', { class: 'nm', text: title }), h('span', { class: 'vl', text: DIAG_LEARN[i] })))));
   const histEl = h('div', { class: 'dg-histbox' });
   const savedHref = (e) => { const u = diagHref(e.host); return tlsHref(u + (u.includes('?') ? '&' : '?') + 'saved=1', e.tls12); };

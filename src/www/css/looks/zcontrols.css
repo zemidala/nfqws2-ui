@@ -165,6 +165,7 @@
 @container main (min-width: 561px) { :root:root[data-variant="k"] .tbl > tbody > tr:has(> td .btn) > td:not(:has(.btn, .dd-btn, .input, .sw, .seg, select, textarea)) { padding-top: calc(var(--pad-cell-y) + (var(--ctl-hs) - 20px) / 2); } }
 :root:root:root[data-variant="k"] .tbl td .sm { font-size: var(--fs-sm); line-height: 20px; }
 :root:root:root[data-palette="zd"] :is(.zmon > .blk-h, .zy-h):has(> :is(.btn, button, .chip, .pill, .tag, .seg, .dd-btn, .sw, input, select)) { align-items: center; }
+:root:root:root[data-palette="zd"] .zy-h > :is(h2, h2 + span:not([class])) { align-self: baseline; }
 :root:root:root[data-palette="zd"] .ls-t td .ls-sub { display: inline-block; vertical-align: top; line-height: 20px; }
 :root:root:root[data-palette="zd"] .cm-marks .cm-cells { margin-top: 4px; }
 :root:root:root[data-variant="k"] :is(pre.logv, pre.logv .lg) { line-height: 18px; }

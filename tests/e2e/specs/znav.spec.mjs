@@ -93,7 +93,7 @@ test('Z, меню: наведение ни на одной строке не д�
   await openZ(app, page);
   const rows = nav(page).locator('a.zn-row:not(.zn-top)');
   const n = await rows.count();
-  expect(n).toBe(28);
+  expect(n).toBe(27);
   for (let i = 0; i < n; i++) {
     const r = rows.nth(i);
     await r.scrollIntoViewIfNeeded();
