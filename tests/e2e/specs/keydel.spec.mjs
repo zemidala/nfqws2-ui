@@ -21,9 +21,13 @@ async function open(app, page, st, look) {
     return undefined;
   });
   await app.open('#/settings/backup', look);
-  await expect(page.locator('main .panel', { hasText: 'Копии на NAS' })).toBeVisible();
+  if (look.variant === 'z') {
+    const card = page.locator('main .zy-box', { has: page.locator('h2', { hasText: 'Копии на NAS' }) });
+    await expect(card).toBeVisible();
+    await card.getByRole('button', { name: /^(Изменить|Подключить NAS)$/ }).click();
+  } else await expect(page.locator('main .panel', { hasText: 'Копии на NAS' })).toBeVisible();
 }
-const keyRow = (page) => page.locator('main .frow', { has: page.locator('.lbl', { hasText: 'Ключ роутера' }) });
+const keyRow = (page) => page.locator('main :is(.frow, .cf-line)', { has: page.locator(':is(.lbl, .cf-lbl)', { hasText: 'Ключ роутера' }) });
 
 for (const [w, mode, variant] of [[1366, 'dark', 'z'], [390, 'light', 'z'], [1366, 'light', 'k'], [390, 'dark', 'k'], [1366, 'dark', 'a'], [390, 'light', 'c']]) {
   test(`L263: ключ с пояснением и удалением, ${variant}, ${w} px, ${mode}`, async ({ app, page }) => {
