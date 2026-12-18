@@ -87,7 +87,8 @@ async function viewMonitor(main) {
   };
   const axisRow = () => { const hrs = Math.round(96 * ivl() / 60), half = Math.round(hrs / 2);
     const t = (n) => n <= 72 ? n + ' ч' : Math.round(n / 24) + ' дн';
-    return h('div', { class: 'ch-axis' }, h('span', { text: t(hrs) + ' назад' }), h('span', { text: t(half) }), h('span', { text: 'сейчас' })); };
+    return h('div', { class: 'ch-axis' }, h('span', { class: 'ax-w', text: t(hrs) + ' назад' }), h('span', { class: 'ax-n', text: t(half) + ' назад' }),
+      h('span', { class: 'ax-w', text: t(half) }), h('span', { class: 'ax-n', text: t(Math.round(hrs / 4)) }), h('span', { text: 'сейчас' })); };
   const colHead = () => { const hourly = ivl() === 30;
     return { ticks: hourly ? 'По часам' : spanText(), hours: 'По часам, 00 → 23', cols: hourly ? 'Время ответа по часам' : 'Время ответа', words: 'За ' + spanText() }[monChart()]; };
   const tblLegend = () => getLook().variant === 'z' ? [monChart() === 'cols' ? ['ln', 'время ответа'] : monChart() === 'ticks' ? ['ok', 'открывался'] : ['cell', 'всё хорошо'],
