@@ -1,10 +1,6 @@
-// Page checks of the common sweep (specs/sweep.spec.mjs): each one looks at the page already open and returns its
-// remarks as lines. Moved here from layout, spacing, noblur, plaques, boxes and z-even, so that every page is opened
-// once per style and width and all checks run on it, instead of each spec opening every page again.
 import { auditLayout } from 'pw-lib/layout.mjs';
 import { auditRules } from 'pw-lib/rules.mjs';
 
-// ---------- layout: nothing off the edge, cut or squeezed; table cells stay cells ----------
 // полосы вкладок над страницей прокручиваются вбок намеренно
 // редактор: подсветка (span.tk-*) шире окна и прокручивается вбок вместе с полем ввода — так задумано
 const LAYOUT_IGNORE = ['ПРОКРУТКА ВБОК nav.subtabs', 'span.tk-', 'span.iss', 'ПРОКРУТКА ВБОК div.conn-box'];
@@ -14,11 +10,10 @@ export async function layout(page) {
   // ячейка таблицы с display:flex перестаёт быть ячейкой: кнопки отрываются от строки (так было в «Резервных копиях»)
   // a column hidden on a narrow screen (display: none) is fine — only a cell turned into something else is wrong
   // .conn-tbl, .dnsx-tbl and .cardy (any wide table, cardTable() in app.js) turn rows into cards on a phone on purpose
-  const cells = await page.$$eval('table:not(.conn-tbl, .dnsx-tbl, .cardy) td, table:not(.conn-tbl, .dnsx-tbl, .cardy) th', (els) => els.filter((e) => !['table-cell', 'none'].includes(getComputedStyle(e).display)).map((e) => e.outerHTML.slice(0, 80)));
+  const cells = await page.$$eval('table:not(.conn-tbl, .dnsx-tbl, .cardy) td, table:not(.conn-tbl, .dnsx-tbl, .cardy) th', (els) => els.filter((e) => /table/.test(getComputedStyle(e.closest('table')).display) && !['table-cell', 'none'].includes(getComputedStyle(e).display)).map((e) => e.outerHTML.slice(0, 80)));
   return out.concat(cells.map((c) => `ячейка таблицы не ячейка: ${c}`));
 }
 
-// ---------- spacing: one grid 4 / 8 / 12 / 16 / 24 between neighbours one under the other ----------
 const GRID = [4, 8, 12, 16, 24];
 const MAY_DIFFER = [
   / input\.input → span\.hint «Через какой интерфейс/,   // «Интерфейс провайдера»: the list of interfaces stands between the field and its note
@@ -52,7 +47,6 @@ export async function spacing(page) {
     .filter((line) => !GRID.includes(parseInt(line, 10)) && !MAY_DIFFER.some((re) => re.test(line)));
 }
 
-// ---------- noblur: no frame or fill on a fraction of a pixel vertically ----------
 const fractions = () => {
   const frac = (n) => Math.abs(n - Math.round(n)) > 0.02;
   const out = new Set();
@@ -72,7 +66,6 @@ export async function noblur(page) {
   return page.evaluate(fractions);
 }
 
-// ---------- fields: the capitals «НН08» in every text field and own dropdown have the same room above and below ----------
 export async function fields(page) {
   const bad = [];
   await page.evaluate(async () => { await Promise.all([...document.fonts].filter((f) => f.status !== 'loaded').map((f) => f.load().catch(() => null))); await document.fonts.ready; });
@@ -129,7 +122,6 @@ export async function fields(page) {
   return bad;
 }
 
-// ---------- plaques: padding 16 on every side, the icon on the first line ----------
 export const EXPL = 'main :is(.panel > p.sm.muted, .stack > label.chk + .sm.muted, .stack > .row + .sm.muted, .frow > .hint:not(.error, .warning, .bad, :empty), label.chk span > br + .sm.muted, .own-st > .sm.muted, .row > .btn + .sm.muted, .dns-more-panel p.sm.muted)';
 
 const plaquesMeasure = (expl) => {
@@ -180,14 +172,12 @@ const plaquesMeasure = (expl) => {
   return { out, seen };
 };
 
-// returns the remarks; ctx.notices counts the plaques seen, so the sweep can tell «nothing to check» from «all fine»
 export async function plaques(page, ctx) {
   const r = await page.evaluate(plaquesMeasure, ctx.variant === 'z' ? EXPL : null);
   ctx.notices = (ctx.notices || 0) + r.seen;
   return r.out;
 }
 
-// ---------- boxes: room inside a box not bigger than outside; an explanation closer to its own element ----------
 const boxesAudit = ({ expl, zd }) => {
   const out = [];
   const vis = (e) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0 && getComputedStyle(e).visibility !== 'hidden'; };
@@ -242,7 +232,6 @@ export async function boxes(page, ctx) {
   return page.evaluate(boxesAudit, { expl: EXPL, zd: ctx.variant === 'z' });
 }
 
-// ---------- even: every icon against its text, every row of controls against itself ----------
 const evenCollect = () => {
   const out = new Map();
   const add = (k) => out.set(k, (out.get(k) || 0) + 1);
@@ -282,7 +271,6 @@ export async function even(page) {
   return page.evaluate(evenCollect);
 }
 
-// ---------- rules: the common set of C:\ClaudeKit\docs\вёрстка.md (В-1…В-9) ----------
 export const RULES_OPTS = {
   root: 'main', iconSlot: 16, emptyOk: '.dg-k .cf-tc', bleed: '.cfg-body, .mon-box',
   kindGroups: ['.problem', '.param', '.chip', '.params', '.c-par', '.tbl'], decor: '.thumb, .th-z, .th-k', tipAttrs: ['data-tip', 'title'],

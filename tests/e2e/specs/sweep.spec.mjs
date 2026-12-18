@@ -1,8 +1,3 @@
-// The common sweep: every page once per style and width, all page checks on it (checks.mjs). It replaces the separate
-// sweeps of layout, spacing, noblur, plaques, boxes and z-even, each of which opened every page again for itself.
-// Pages are switched by their address inside one tab, without reloading. Read-only. Remarks of each check fail the
-// test separately (soft); all of them also go to test-results/sweep/<style>-<width>.json.
-// PW_PAGES=#/a,#/b — only the pages touched.
 import { test, expect } from '../fixtures.mjs';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
@@ -29,7 +24,6 @@ const CHECKS = [
 
 const RUNS = [
   ...['z', 'k', 'a', 'b', 'c'].flatMap((variant) => [[390, 844], [1366, 900]].map(([w, h]) => ({ variant, w, h }))),
-  // the wide screens and a tablet: the layout only, in the default style
   ...[[900, 1000], [1920, 1080], [2560, 1440]].map(([w, h]) => ({ variant: 'k', w, h })),
 ];
 
@@ -50,7 +44,7 @@ for (const run of RUNS) {
           }
           await page.waitForFunction(() => S.shownHash === location.hash, null, { timeout: 30_000 });
           await page.evaluate(() => { scrollTo(0, 0); const m = document.querySelector('main'); if (m) m.scrollTop = 0; });
-          await page.waitForTimeout(1200);   // part of the blocks is drawn after the router answers
+          await page.waitForTimeout(1200);
         } catch (e) {
           for (const name of Object.keys(found)) found[name].push(`${hash} страница не открылась: ${String(e.message).split('\n')[0].slice(0, 120)}`);
           continue;

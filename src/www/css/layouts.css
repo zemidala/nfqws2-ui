@@ -86,6 +86,7 @@
 .over-row { display: flex; align-items: center; gap: 8px; padding: 4px 8px; border-radius: 7px; color: inherit; min-width: 0; font-size: var(--fs-sm); line-height: 20px; }
 a.over-row:hover { background: var(--soft); }
 .over-row .ellipsis { flex: 1; }
+.over-row > span:is(.ellipsis, .faint) { align-self: baseline; }
 .over-row .faint { flex: 0 1 auto; max-width: 50%; }
 .kv { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; font-size: var(--fs-sm); }
 .kv > span:last-child { min-width: 0; overflow-wrap: anywhere; text-align: right; }
