@@ -44,7 +44,7 @@ async function viewMonitor(main) {
   };
   // a check result: [time, opened, ms, reason]; «slow» — opened, but longer than SLOW_MS (5 s)
   const kindOf = (x) => !x ? 'none' : !x[1] ? 'bad' : x[2] > SLOW_MS ? 'slow' : 'ok';
-  const resText = (x) => !x ? 'ещё не проверялся' : !x[1] ? 'не открывается' : x[2] > SLOW_MS ? `медленно, ${(x[2] / 1000).toFixed(1).replace('.', ',')} с` : `${x[2]} мс`;
+  const resText = (x) => !x ? 'ещё не проверялся' : !x[1] ? 'не открывается' : x[2] > SLOW_MS ? `медленно, ${(x[2] / 1000).toFixed(1).replace('.', ',')}\u00a0с` : `${x[2]}\u00a0мс`;
   const statusChip = (host, x) => checking.has(host) ? h('span', { class: 'mst none' }, h('span', { class: 'spin' }), 'проверяю…')
     : h('span', { class: 'mst ' + kindOf(x), title: x && !x[1] ? 'Не открывается: ' + x[3] : null, text: resText(x) });
   const histOf = (host) => m.data.sites[host] || [];
