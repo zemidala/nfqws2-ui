@@ -36,7 +36,7 @@ const geometry = (page) => page.evaluate(() => {
     if (f.width < 2) out.push(`столбик ${f.width} px`);
     if (box.right > W + 0.5) out.push('график за краем окна');
     const cap = s.nextElementSibling;
-    if (cap && Math.abs(cap.firstElementChild.getBoundingClientRect().left - f.left) > 1) out.push('подпись не под первым столбиком');
+    if (cap && cap.firstElementChild?.getClientRects().length && Math.abs(cap.firstElementChild.getBoundingClientRect().left - f.left) > 1) out.push(`подпись не под первым столбиком: ${s.className} в ${s.closest('.tile, .dg-k, td').className || 'td'}, подпись ${cap.className} «${cap.firstElementChild.textContent}» ${Math.round(cap.firstElementChild.getBoundingClientRect().left)}, столбик ${Math.round(f.left)}`);
   }
   for (const e of document.querySelectorAll('main :is(.zv-top, .dg-kpi, .zmon-rows) *')) {
     const cs = getComputedStyle(e);
