@@ -134,6 +134,7 @@
   position: absolute; top: -8px; left: 10px; z-index: 1; background: var(--surface); padding: 0 4px; font-size: var(--fs-sm); line-height: 18px; max-width: calc(100% - 24px); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 :root[data-variant="k"] .frow > .lbl + .input, :root[data-variant="k"] .frow > .lbl + .select { max-width: 520px; min-height: var(--ctl-h); font-size: var(--fs-md); padding: 4px var(--pad-ctl); }
 :root[data-variant="k"] .frow > .lbl + .input.mono { font-size: var(--fs-md); }
+:root[data-variant="k"] .frow > .lbl + .row > .input.grow, :root[data-variant="k"] .frow > .lbl + .stack > .row > .input.grow { max-width: 520px; }
 :root[data-variant="k"] .frow + .frow { margin-top: 12px; }
 /* тёмная тема K — цвета со скриншота тёмной темы KeeneticOS 4.2 (справка Keenetic, Buddy 5):
    фон #1a2533, меню #151c26, рамки #4c545e, текст #c2c2c2, подписи #949b9f, синий #269fd4 */

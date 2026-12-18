@@ -140,7 +140,7 @@ async function viewProfile(content, index, r) {
   const head = h('div', {});
   const body = h('div', {});
   const bar = h('div', { class: 'savebar', hidden: true });
-  const helpBox = z ? h('div', { class: 'pf-hb' }) : h('aside', { class: 'help', 'aria-label': 'Справка' });
+  const helpBox = z ? h('div', { class: 'pf-hb', 'data-empty': 'Нажмите на шаг или его параметр — здесь появится справка.' }) : h('aside', { class: 'help', 'aria-label': 'Справка', 'data-empty': 'Нажмите на шаг или его параметр — здесь появится справка.' });
   content.replaceChildren(head, body, bar);
   // a field row and a block: the K form (frow, group) or the Z cards (cf-line, zy-box)
   const row = (label, ...kids) => z ? h('div', { class: 'cf-line' }, h('span', { class: 'cf-lbl au' }, label), ...kids) : h('div', { class: 'frow' }, h('span', { class: 'lbl' }, label), ...kids);

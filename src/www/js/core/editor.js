@@ -446,7 +446,7 @@ function keyNeedsValue(fnName, key) {
 }
 
 function renderHelp(box, info, tokIssues) {
-  if (!info && !tokIssues?.length) { box.replaceChildren(h('span', { class: 'sm muted', text: 'Поставьте курсор на аргумент или шаг — здесь появится справка.' })); return; }
+  if (!info && !tokIssues?.length) { box.replaceChildren(h('span', { class: 'sm muted', text: box.dataset.empty || 'Поставьте курсор на аргумент или шаг — здесь появится справка.' })); return; }
   box.replaceChildren(
     (tokIssues || []).map((x) => h('div', { class: 'help-iss ' + x.level }, levelIcon(x.level), h('span', { text: x.msg }))),
     info ? h('div', { class: 'help-t' }, h('code', { text: info.title }), info.sub ? h('span', { class: 'sm muted', text: ' · ' + info.sub }) : null) : null,
