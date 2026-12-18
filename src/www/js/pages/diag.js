@@ -30,6 +30,13 @@ function diagVerdictText(R) {
   const v = R.verdict;
   const p = v.profile ? `профиль #${v.profile}` : null;
   const how = R.direct && !R.direct.ok ? DIAG_KIND[R.direct.kind] || 'не открывается' : 'не открывается';
+  const noPick = 'Подбор стратегии по адресу пока не умеет: если знаете имя сайта, проверьте его.';
+  if (R.dns?.status === 'ip') {
+    const t = { tls_block: ['bad', 'Соединение рвётся при установке шифрования', 'Похоже на блокировку DPI. ' + noPick],
+      isp_page: ['bad', 'Вместо ответа — страница провайдера о блокировке', 'Провайдер подменяет ответ этого адреса. ' + noPick],
+      unknown: ['warn', 'Причину определить не удалось', 'Адрес не отвечает, но ни под один известный вид блокировки это не подходит. ' + noPick] }[v.code];
+    if (t) return t;
+  }
   return {
     // checked from the router and for this one name: a device can still fail (other addresses of the service, QUIC,
     // TLS 1.2, its own DNS) — the verdict says what was checked, the block under it — what to check next
@@ -101,6 +108,7 @@ function diagTiles(R, done) {
   const https = !v ? wait('Обычный HTTPS') : v.ok ? ['ok', 'Обычный HTTPS', where, `HTTP ${v.code}, ${v.ms} мс`] : ['bad', 'Обычный HTTPS', 'не открывается', v.reason];
   let quic = wait('QUIC (HTTP/3)');
   if (tunnel) quic = ['skip', 'QUIC (HTTP/3)', 'не проверялся', 'сайт идёт через podkop'];
+  else if (d?.status === 'ip') quic = ['skip', 'QUIC (HTTP/3)', 'не проверялся', 'нужно имя сайта'];
   else if (R.quic) {
     const q = R.quic, qp = q.profile ? `профиль #${q.profile}` : null;
     const [lvl] = quicStepText(q, qp);
@@ -123,7 +131,7 @@ const diagWhen = (t) => `${fmtDay(t).toLowerCase()}, ${fmtTime(t)}`;
 async function viewDiag(main, r, bare = false) {
   const KEY = 'nfqws-ui-recent';
   const recentGet = () => { try { return JSON.parse(localStorage.getItem(KEY)) || []; } catch { return []; } };
-  const input = h('input', { class: 'input mono grow', id: 'd-host', value: r.q.get('host') || '', placeholder: 'rutracker.org', autocapitalize: 'off', autocorrect: 'off', spellcheck: 'false', inputmode: 'url', enterkeyhint: 'go', 'aria-label': 'Сайт для диагноза' });
+  const input = h('input', { class: 'input mono grow', id: 'd-host', value: r.q.get('host') || '', placeholder: 'rutracker.org или 1.2.3.4', autocapitalize: 'off', autocorrect: 'off', spellcheck: 'false', inputmode: 'url', enterkeyhint: 'go', 'aria-label': 'Сайт или адрес для диагноза' });
   // «as old devices»: every request of the diagnosis over TLS 1.2, and «Подобрать стратегию» opens the pick the same way
   const tls12 = h('input', { type: 'checkbox', id: 'd-tls12', checked: r.q.get('tls12') === '1' });
   const tlsHref = (href, on) => on ? href + (href.includes('?') ? '&' : '?') + 'tls12=1' : href;
@@ -140,8 +148,9 @@ async function viewDiag(main, r, bare = false) {
   panelEl.hidden = true;
   const tilesEl = h('div', { class: 'dg-kpi', hidden: true });
   const sideEl = h('div', { class: 'dg-side' });
-  const intro = h('p', { class: 'sm muted', text: z ? 'Семь шагов, 10–30 секунд. Ваш трафик и основной nfqws2 не затрагиваются.'
-    : 'Роутер по шагам выясняет, почему сайт не открывается: DNS, блокировка по имени или по адресу, заморозка — и поможет ли подбор стратегии. Занимает 10–30 секунд. Ваш трафик и основной nfqws2 не затрагиваются.' });
+  const intro = h('p', { class: 'sm muted' }, (z ? 'Семь шагов, 10–30 секунд. Ваш трафик и основной nfqws2 не затрагиваются.'
+    : 'Роутер по шагам выясняет, почему сайт не открывается: DNS, блокировка по имени или по адресу, заморозка — и поможет ли подбор стратегии. Занимает 10–30 секунд. Ваш трафик и основной nfqws2 не затрагиваются.')
+    + ' Можно ввести и IPv4-адрес — для игр и программ, которые ходят без имени.', newTag('diag:ip'));
   const ICON = { ok: () => levelIcon('ok'), bad: () => levelIcon('error'), warn: () => levelIcon('warning'), info: () => levelIcon('info'), run: () => h('span', { class: 'spin' }), skip: () => h('span', { class: 'lvl faint', text: '–' }) };
   let R = {}, stepNo = 0, done = false, prev = null, snap = {};
   const zTileEls = (list) => tilesEl.replaceChildren(...list.map(([lvl, label, value, sub], i) => {
@@ -217,7 +226,7 @@ async function viewDiag(main, r, bare = false) {
 
   async function run(raw) {
     const my = ++seq;
-    let host = raw.trim().replace(/^[a-z]+:\/\//i, '').replace(/[/?#].*$/, '');
+    let host = raw.trim().replace(/^[a-z]+:\/\//i, '').replace(/[/?#].*$/, '').replace(/^(\d{1,3}(?:\.\d{1,3}){3}):\d+$/, '$1');
     if (!host) return;
     input.value = host;
     panelEl.hidden = false;
@@ -238,12 +247,14 @@ async function viewDiag(main, r, bare = false) {
     };
     try {
       // 1. имя
-      const d = R.dns = await step('dns');
+      const byIp = /^\d{1,3}(\.\d{1,3}){3}$/.test(host);
+      const d = R.dns = byIp ? { host, status: 'ip', ips: [host], system: [], ref: [], alt: [], doh: [], podkop: false } : await step('dns');
       host = d.host;
       const names = d.doh.filter((x) => x.ok).map((x) => x.name).join(' и ') || 'защищённый DNS';
       const sys = d.system.slice(0, 3).join(', ');
       const ref = d.ref.slice(0, 3).join(', ');
-      set('dns', { ok: 'ok', podkop: 'info', differs: 'warn', unverified: 'warn' }[d.status] || 'bad', {
+      if (byIp) set('dns', 'skip', 'Введён адрес — DNS не нужен.', 'не нужно: адрес');
+      else set('dns',{ ok: 'ok', podkop: 'info', differs: 'warn', unverified: 'warn' }[d.status] || 'bad', {
         ok: `Адрес ${sys} — тот же, что отвечает защищённый DNS (${names}). Подмены нет.`,
         nxdomain: d.doh_answered ? 'Такого имени нет — ни у роутера, ни у защищённого DNS.' : 'Роутер адрес не нашёл, а защищённый DNS недоступен — сверить не с чем.',
         no_system: `Роутер адрес не получил, а защищённый DNS отвечает: ${ref}.`,
@@ -266,7 +277,7 @@ async function viewDiag(main, r, bare = false) {
           : `Установлено за ${up[0].ms} мс` + (up.length < tcp.length ? `; не отвечают: ${tcp.filter((x) => !x.ok).map((x) => x.ip).join(', ')}.` : ' — адрес не заблокирован.'),
         !up.length ? 'нет ответа' : `${up[0].ms} мс, ` + (up.length < tcp.length ? 'часть адресов молчит' : 'адрес открыт'));
         // закрыты все адреса от своего DNS — может быть, другой DNS выдаёт рабочий (у Meta, Google, CDN так бывает)
-        if (!up.length && !d.podkop) {
+        if (!up.length && !d.podkop && !byIp) {
           set('tcp', 'run', 'Нет ответа. Спрашиваю адреса у других DNS…');
           const o = R.other = await api('diag', { step: 'other', host, tls12: old, tried: [...new Set([...d.system, ...d.ref, ...d.ips])] });
           if (my !== seq || !stepsEl.isConnected) throw new Error('cancelled');
@@ -286,7 +297,8 @@ async function viewDiag(main, r, bare = false) {
             : dr.ok ? `Сайт отвечает: HTTP ${dr.code}, ${dr.ms} мс.` : `Не открывается: ${DIAG_KIND[dr.kind] || dr.error}.` + (R.alt_ok ? ' По адресу от защищённого DNS — открывается.' : ''),
           dr.isp_page ? 'страница провайдера' : dr.ok ? `HTTP ${dr.code}, ${dr.ms} мс` : DIAG_KIND[dr.kind] || 'не открывается');
           // 4. по имени или по адресу
-          if (!dr.ok && !dr.isp_page && ['timeout', 'reset', 'tls', 'alert', 'stall', 'empty'].includes(dr.kind) && !R.alt_ok) {
+          if (byIp) set('sni', 'skip', 'Не нужно: у адреса нет имени.', 'не нужно: адрес');
+          else if (!dr.ok && !dr.isp_page && ['timeout', 'reset', 'tls', 'alert', 'stall', 'empty'].includes(dr.kind) && !R.alt_ok) {
             const s = R.sni = await step('sni', { ip });
             set('sni', s.by_name ? 'ok' : 'warn', s.foreign_addr?.blocked ? 'Имя сайта рвётся даже на постороннем адресе — режут именно по имени.'
               : s.foreign_name?.reached ? 'С именем ya.ru этот же адрес отвечает — значит, режут именно по имени сайта.'
@@ -311,7 +323,8 @@ async function viewDiag(main, r, bare = false) {
           via.ok ? `HTTP ${via.code}, ${via.ms} мс` : 'не открывается');
         // 7. QUIC: настоящий первый пакет HTTP/3 на имя сайта — мимо nfqws2 и через него
         const qip = ip || d.ips[0];
-        if (d.podkop || !qip) set('quic', 'skip', d.podkop ? 'Не проверялось: сайт идёт через podkop.' : 'Не проверялось: адреса нет.', 'не проверялось');
+        if (byIp) set('quic', 'skip', 'Не проверялось: первый пакет QUIC несёт имя сайта, а у адреса его нет.', 'нужно имя сайта');
+        else if (d.podkop || !qip) set('quic', 'skip', d.podkop ? 'Не проверялось: сайт идёт через podkop.' : 'Не проверялось: адреса нет.', 'не проверялось');
         else {
           const q = R.quic = await step('quic', { ip: qip });
           const qp = q.profile ? `профиль #${q.profile}` : null;

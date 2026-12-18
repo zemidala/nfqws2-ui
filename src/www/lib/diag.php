@@ -371,7 +371,7 @@ function diagDirect(string $host, string $ip): array
 {
   $body = TEST_DIR . '/diag.body';
   @unlink($body);
-  $pin = '--resolve ' . escapeshellarg("$host:443:$ip");
+  $pin = isIp4($host) ? '' : '--resolve ' . escapeshellarg("$host:443:$ip");
   $r = diagCurl($pin . ' -r 0-' . (VOLUME_BYTES - 1) . ' -o ' . escapeshellarg($body) . ' ' . escapeshellarg("https://$host/"), 8);
   $r['ip'] = $ip;
   $r['isp_page'] = diagIspPage($host, $r, $body);
@@ -419,7 +419,7 @@ function diagHttp(string $host, string $ip): array
 {
   $body = TEST_DIR . '/diag.body';
   @unlink($body);
-  $r = diagCurl('--resolve ' . escapeshellarg("$host:80:$ip") . ' -r 0-8191 -o ' . escapeshellarg($body) . ' ' . escapeshellarg("http://$host/"), 6);
+  $r = diagCurl((isIp4($host) ? '' : '--resolve ' . escapeshellarg("$host:80:$ip")) . ' -r 0-8191 -o ' . escapeshellarg($body) . ' ' . escapeshellarg("http://$host/"), 6);
   $r['isp_page'] = diagIspPage($host, $r, $body);
   @unlink($body);
   return $r;
@@ -435,13 +435,13 @@ function diagVia(string $host): array
 }
 
 // Сводит результаты ступеней в диагноз. pick — имеет ли смысл подбирать стратегию.
-function diagVerdict(array $r): array
+function diagVerdict(array $r, bool $byIp = false): array
 {
-  $dns = $r['dns'] ?? [];
+  $dns = $byIp ? [] : $r['dns'] ?? [];
   $direct = $r['direct'] ?? null;
   $via = $r['via'] ?? null;
   $tcpOk = (bool)array_filter($r['tcp'] ?? [], fn($x) => !empty($x['ok']));
-  $v = fn(string $code, bool $pick = false) => ['code' => $code, 'pick' => $pick, 'profile' => $via['profile'] ?? null];
+  $v = fn(string $code, bool $pick = false) => ['code' => $code, 'pick' => $pick && !$byIp, 'profile' => $via['profile'] ?? null];
   $status = $dns['status'] ?? '';
   if ($status === 'nxdomain') {
     return $v('nxdomain');

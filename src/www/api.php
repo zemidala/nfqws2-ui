@@ -413,12 +413,15 @@ switch ($cmd) {
   case 'diag':
     $host = cleanHost($str('host'));
     curlRequire();
-    if (!validHost($host) || isIp($host)) {
-      fail('Введите имя сайта, например rutracker.org');
+    if (!validHost($host) || (isIp($host) && !isIp4($host))) {
+      fail(isIp($host) ? 'Диагноз по адресу — только для IPv4.' : 'Введите имя сайта или IPv4-адрес, например rutracker.org');
     }
+    $byIp = isIp4($host);
+    $byIp && ipReserved($host) && fail('Это внутренний или служебный адрес — диагноз для него не нужен.');
     $step = $str('step');
+    $byIp && in_array($step, ['dns', 'sni', 'quic', 'other'], true) && fail('Для адреса этот шаг не нужен.');
     $GLOBALS['PROBE_TLS12'] = !empty($in['tls12']);   // «as old devices»: every request of the diagnosis over TLS 1.2
-    $ip = is_string($in['ip'] ?? null) ? $in['ip'] : '';
+    $ip = $byIp ? $host : (is_string($in['ip'] ?? null) ? $in['ip'] : '');
     if (in_array($step, ['direct', 'sni', 'http', 'quic'], true) && !isIp4($ip)) {
       fail('нет адреса сайта');
     }
@@ -441,7 +444,7 @@ switch ($cmd) {
       case 'other':
         respond(diagOther($host, array_values(array_filter(is_array($in['tried'] ?? null) ? $in['tried'] : [], fn($x) => is_string($x) && isIp4($x)))));
       case 'verdict':
-        respond(diagVerdict(is_array($in['r'] ?? null) ? $in['r'] : []));
+        respond(diagVerdict(is_array($in['r'] ?? null) ? $in['r'] : [], $byIp));
     }
     fail('неизвестная ступень');
 

@@ -35,6 +35,13 @@ const CASES = {
     via: { ok: true, code: 301, ms: 405, profile: null, running: true },
     verdict: { code: 'podkop_ok', pick: false, profile: null },
   },
+  '203.0.113.5': {
+    tcp: { results: [{ ip: '203.0.113.5', ok: true, ms: 41 }] },
+    direct: { ok: false, kind: 'reset', error: 'reset', ip: '203.0.113.5', isp_page: false },
+    http: { ok: false, kind: 'timeout', code: 0 },
+    via: { ok: false, reason: 'соединение сброшено', profile: null, running: true },
+    verdict: { code: 'tls_block', pick: false, profile: null },
+  },
 };
 const mockCase = (app, host, hold) => app.mock(async (b) => {
   if (b.cmd !== 'diag') return undefined;
@@ -159,6 +166,31 @@ for (const [w, hgt] of [[390, 844], [1366, 900]]) {
     await expect(tiles(page).nth(3)).toContainText('не проверялся');
     await expect(page.locator('main .dg-row').nth(0).locator('.vl')).toHaveText('адрес podkop');
     await clean(page, 'youtube');
+  });
+
+  test(`Z, диагноз по IPv4-адресу: без DNS, SNI и QUIC, без подбора, ${w}`, async ({ app, page }) => {
+    await page.setViewportSize({ width: w, height: hgt });
+    const steps = [];
+    await app.mock((b) => { if (b.cmd !== 'diag') return undefined; steps.push(b.step); return CASES['203.0.113.5'][b.step]; });
+    await app.open('#/diag', { variant: 'z' });
+    await expect(page.locator('#d-host')).toHaveAttribute('placeholder', 'rutracker.org или 1.2.3.4');
+    await expect(page.locator('main p.sm', { hasText: 'Можно ввести и IPv4-адрес' })).toBeVisible();
+    await page.fill('#d-host', '203.0.113.5:443');
+    await page.locator('main form .btn.primary').click();
+    const vd = page.locator('main .dg-vd');
+    await expect(vd.locator('.dg-title')).toHaveText('Соединение рвётся при установке шифрования', { timeout: 30_000 });
+    await expect(page.locator('#d-host')).toHaveValue('203.0.113.5');
+    expect(steps).toEqual(['tcp', 'direct', 'http', 'via', 'verdict']);
+    await expect(vd.locator('.dg-desc')).toContainText('Подбор стратегии по адресу пока не умеет');
+    await expect(vd.getByRole('button', { name: 'Подобрать стратегию' })).toHaveCount(0);
+    await expect(vd.getByRole('button', { name: 'Подобрать для QUIC' })).toHaveCount(0);
+    const rows = page.locator('main .dg-steps:not(.dg-first) .dg-row');
+    await expect(rows.nth(0).locator('.vl')).toHaveText('не нужно: адрес');
+    await expect(rows.nth(3).locator('.vl')).toHaveText('не нужно: адрес');
+    await expect(rows.nth(6).locator('.vl')).toHaveText('нужно имя сайта');
+    await expect(tiles(page).nth(3)).toContainText('нужно имя сайта');
+    await expect(page.locator('main .dg-hrow.on')).toContainText('203.0.113.5');
+    await clean(page, 'адрес');
   });
 
   test(`Z, диагноз: идёт проверка, ${w}`, async ({ app, page }) => {
