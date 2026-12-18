@@ -381,7 +381,7 @@ async function zPaneRollback(content, r, tab0) {
     return h('section', { class: 'zy-box z-fit' }, h('div', { class: 'zy-h' }, h('h2', { text: total ? 'Правки, ' + total : 'Правки' }), h('span', { text: 'конфиг и списки' + (firstTs ? ' · с ' + fmtDay(firstTs).toLowerCase() : '') })),
       tools(fileSel, segOf('Откуда', [['all', 'Все'], ['ui', 'Через интерфейс'], ['out', 'Вне интерфейса']], srcF, (v) => { srcF = v; }), h('span', { class: 'grow' }),
         h('span', { class: 'st-sub', text: 'Правки по SSH и при обновлении пакета тоже видны.' })),
-      rows.length ? tblOf([['Время'], ['Что'], ['Откуда', 'c-hide'], ['Строк', 'c-hide'], ['']], rows)
+      rows.length ? tblOf([['Время'], ['Что', 'st-grow'], ['Откуда', 'c-hide st-src'], ['Строк', 'c-hide st-lines'], ['']], rows)
         : h('div', { class: 'zf-form' }, h('p', { class: 'zf-hint', text: edits.length ? 'Под этот выбор правок нет.' : 'Изменений пока нет. Здесь появятся все правки конфига и списков: через интерфейс, по SSH и при обновлении пакета.' })),
       shown.total > shown.items.length ? h('div', { class: 'zf-form' }, h('p', { class: 'zf-hint', text: `Показаны последние ${shown.items.length} из ${shown.total}.` })) : null);
   }
@@ -411,7 +411,7 @@ async function zPaneRollback(content, r, tab0) {
       return h('tr', { class: 'has-btn' }, h('td', { class: 'num st-time', text: fmtTime(e.ts) }),
       h('td', {}, h('div', { class: 'st-nm' }, h('span', { class: 'st-nm-tag' }, h('span', { class: 'st-tag ' + (kind[e.reason] ?? ''), text: e.reason })), e.note ? h('small', { text: e.note }) : null, e.pinned ? h('small', { text: 'закреплён: не удаляется с роутера' }) : null)),
       h('td', { class: 'c-hide st-cmp' }, h('span', { class: 'st-cmp-t ' + cmpLvl(e) }, cmpLvl(e) ? h('i', { class: 'zlamp ' + cmpLvl(e) }) : null, cmp(e))),
-      h('td', { class: 'c-hide' }, h('span', { class: 'st-tag' + (e.local ? ' ok' : ''), text: where(e) })),
+      h('td', { class: 'c-hide st-where' }, h('span', { class: 'st-tag' + (e.local ? ' ok' : ''), text: where(e) })),
       h('td', { class: 'num c-hide st-size', text: fmtBytes(e.size) }),
       h('td', { class: 'c-act' }, h('div', { class: 'st-acts' },
         btn('Сравнить', () => compareSnapshot(e), 'small ghost', null, { disabled: e.available === false || e.partial || !e.differs?.length }),
@@ -425,7 +425,7 @@ async function zPaneRollback(content, r, tab0) {
     return h('section', { class: 'zy-box z-fit' }, h('div', { class: 'zy-h' }, h('h2', { text: snaps.items.length ? 'Снимки, ' + snaps.items.length : 'Снимки' }), newTag('backup:delete'),
       h('span', { text: `${snaps.local} на роутере${R.stored ? ` · ${R.stored} на NAS` : ''}` })),
       tools(segOf('Какие', [['all', 'Все'], ['before', 'Перед правками'], ['daily', 'Ежедневные']], kindF, (v) => { kindF = v; }), h('span', { class: 'grow' }), btn('Создать снимок сейчас', snapNow, 'small', 'plus')),
-      rows.length ? tblOf([['Время'], ['Почему'], ['По сравнению с текущим', 'c-hide'], ['Где', 'c-hide'], ['Размер', 'c-hide st-size'], ['']], rows)
+      rows.length ? tblOf([['Время'], ['Почему', 'st-why'], ['По сравнению с текущим', 'c-hide st-grow'], ['Где', 'c-hide st-where'], ['Размер', 'c-hide st-size'], ['']], rows)
         : h('div', { class: 'zf-form' }, h('p', { class: 'zf-hint', text: snaps.items.length ? 'Под этот выбор снимков нет.' : 'Снимков пока нет.' })));
   }
 

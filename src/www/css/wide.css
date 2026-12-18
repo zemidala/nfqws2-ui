@@ -40,8 +40,11 @@ main { container: main / inline-size; }   /* at every width: the narrow-table ru
   .ov-brief > .ov-folds { grid-column: 1 / -1; display: block; columns: 520px; column-gap: 0; column-rule: 1px solid var(--line); }
   .ov-brief .ofold { break-inside: avoid; }
   /* list entries in several columns instead of one long strip */
-  .entries { display: block; columns: 640px; column-gap: 0; column-rule: 1px solid var(--line); }
+  .entries { display: block; columns: 640px; column-gap: 1px; column-rule: 1px solid var(--line); background: var(--surface); }
   .entries > .ent { break-inside: avoid; }
+  .entries { border-width: 0; outline: 1px solid var(--line); outline-offset: -1px; }
+  .entries > .ent:first-child { border-top: 1px solid var(--line); min-height: calc(var(--ctl-h, 30px) + 9px); }
+  .entries > .ent > .t { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; overflow-wrap: normal; }
   .two { grid-template-columns: minmax(0, 1fr) minmax(340px, 30%); }
 }
 
@@ -71,20 +74,12 @@ main { container: main / inline-size; }   /* at every width: the narrow-table ru
 
 /* полосы прокрутки: тонкая дорожка в цвет темы, ползунок светлее, при наведении — акцент темы */
 :root { --sb-track: var(--soft); --sb-thumb: color-mix(in srgb, var(--fg) 24%, var(--soft)); }
-@supports not selector(::-webkit-scrollbar) {
-  * { scrollbar-width: thin; scrollbar-color: var(--sb-thumb) var(--sb-track); }
-}
-::-webkit-scrollbar { width: 10px; height: 10px; }
-::-webkit-scrollbar-track, ::-webkit-scrollbar-corner { background: var(--sb-track); }
-::-webkit-scrollbar-thumb { background: var(--sb-thumb); border-radius: 6px; border: 2px solid var(--sb-track); }
-::-webkit-scrollbar-thumb:hover, ::-webkit-scrollbar-thumb:active { background: var(--accent); }
-::-webkit-scrollbar-button { display: none; }
-.thd::-webkit-scrollbar-track { margin-top: var(--thead-h, 0px); }
-.thd::-webkit-scrollbar { background: linear-gradient(var(--thead-bg, transparent) calc(var(--thead-h, 0px) - 1px), var(--line) 0 var(--thead-h, 0px), transparent 0); }
-.subtabs::-webkit-scrollbar { display: none; }
+* { scrollbar-width: none; }
+::-webkit-scrollbar { display: none; }
+.sbar { position: absolute; z-index: 5; box-sizing: border-box; border: 2px solid transparent; border-radius: 6px; background: var(--sb-thumb); background-clip: padding-box; touch-action: none; transition: background-color var(--dur, .15s), opacity var(--dur, .15s); }
+.sbar-fixed { position: fixed; z-index: 20; }
+.sbar:hover, .sbar.drag { background-color: var(--accent); }
+.sbar-off { opacity: 0; pointer-events: none; }
+.sbar-gone:not(.drag) { pointer-events: none; }
 /* the menu scrolls on its own (it stays in place while the page scrolls), but its bar shows only under the pointer —
    otherwise two bars stand on screen at once */
-:is(#side, .rail)::-webkit-scrollbar-track, :is(#side, .rail)::-webkit-scrollbar-thumb { background: transparent; border-color: transparent; }
-:is(#side, .rail):hover::-webkit-scrollbar-track { background: var(--sb-track); border-color: var(--sb-track); }
-:is(#side, .rail):hover::-webkit-scrollbar-thumb { background: var(--sb-thumb); border-color: var(--sb-track); }
-:is(#side, .rail):hover::-webkit-scrollbar-thumb:hover { background: var(--accent); }

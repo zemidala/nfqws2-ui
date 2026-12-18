@@ -68,8 +68,9 @@ function monEvPlace(strip, ev) {
     by.set(k, prev ? monEvFinish({ from: Math.min(prev.from, g.from), to: Math.max(prev.to, g.to), items: [...prev.items, ...g.items].sort((a, b) => a.ts - b.ts), parts: [...prev.parts, g] }, ev.runs)
       : { ...g, parts: [g] });
   }
-  const tops = [...new Set(cells.map((c) => Math.round(c.r.top)))];
-  const marks = [...by].map(([k, g]) => ({ g, x: cells[k].r.left + cells[k].r.width / 2, row: tops.indexOf(Math.round(cells[k].r.top)) }))
+  let wrap = 0;
+  const rowOf = cells.map((c, i) => (i && c.r.left < cells[i - 1].r.left - 0.5 ? ++wrap : wrap));
+  const marks = [...by].map(([k, g]) => ({ g, x: cells[k].r.left + cells[k].r.width / 2, row: rowOf[k] }))
     .sort((a, b) => a.row - b.row || a.x - b.x);
   const out = [];
   for (const m of marks) {
@@ -83,7 +84,7 @@ function monEvPlace(strip, ev) {
   }
   for (const m of out) {
     if (m.x0 === m.x1) continue;
-    const row = cells.filter((c) => tops.indexOf(Math.round(c.r.top)) === m.row).map((c) => c.r.left + c.r.width / 2);
+    const row = cells.filter((c, i) => rowOf[i] === m.row).map((c) => c.r.left + c.r.width / 2);
     m.x = row.reduce((a, c) => Math.abs(c - m.x) < Math.abs(a - m.x) ? c : a, m.x0);
   }
   return out;

@@ -412,13 +412,13 @@ async function clearLog(name) {
 // Замечание «маскировка только через tcp_ts»: текст пункта — ссылка, команду из него не выделить.
 // Кто уже включил метки на своём Windows, скрывает пункт — в этом браузере, вернуть можно в «Оформлении»
 function winTsActions() {
-  return h('span', { class: 'row', style: 'gap:6px' },
+  return h('span', { class: 'row', style: 'gap:8px' },
     btn('Копировать команду', () => copyText(WIN_TS_CMD), 'small', 'copy', { title: WIN_TS_CMD }),
     btn('Не показывать', () => { setLook({ hideWinTs: true }); toast('Скрыто в этом браузере. Вернуть: Оформление → «Напоминать про метки TCP в Windows»'); updateSide(); }, 'small ghost', null,
       { title: 'Метки TCP на компьютере уже включены — не напоминать в этом браузере' }));
 }
 function logActions(name, debug) {
-  return h('span', { class: 'row', style: 'gap:6px' },
+  return h('span', { class: 'row', style: 'gap:8px' },
     btn('Очистить', async () => { if (await clearLog(name)) route(); }, 'small', 'trash'),
     debug ? btn('Выключить отладку', async () => {
       if (!(await saveVars({ LOG_LEVEL: '0' }, 'выключен отладочный журнал'))) return;

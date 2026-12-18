@@ -74,6 +74,7 @@ select, .select, .mini-sel, .fn-sel { max-width: 100%; min-width: 0; }
 .ch-hours i.future { background: transparent; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--line) 60%, transparent); }   /* hours still to come */
 /* a fixed-size chart: its column is as wide as the chart, the room left goes to the other columns */
 .mon-tbl.ch-fixed .mon-hcell { width: 1%; min-width: 0; }
+@container monbox (min-width: 1000px) { .mon-tbl.ch-fixed td.mon-hcell { min-width: 464px; } }
 .ch-words { min-width: 380px; } .ch-words > :first-child { white-space: nowrap; }   /* words on one line, all 12 blocks */
 /* the table watches its own width: with little room the «checked» column goes (the time is in the tooltips),
    with even less a fixed chart shows only its newest marks — max-width also caps what the table reserves for it */
@@ -111,7 +112,7 @@ select, .select, .mini-sel, .fn-sel { max-width: 100%; min-width: 0; }
 .ch-hmini i { width: 8px; height: 8px; border-radius: 2px; flex: none; background: color-mix(in srgb, var(--fg) 16%, var(--surface)); }
 .ch-hmini i.bad { background: var(--bad); } .ch-hmini i.slow { background: var(--warn); }
 .ch-hmini i.none { background: transparent; box-shadow: inset 0 0 0 1px var(--line); }
-.ch-wmini { text-align: right; font-size: var(--fs-sm); font-weight: 600; } .ch-wmini.ok { color: var(--ok); } .ch-wmini.bad { color: var(--bad); }
+.ch-wmini { text-align: right; font-size: var(--fs-sm); font-weight: 500; } .ch-wmini.ok { color: var(--ok); } .ch-wmini.bad { color: var(--bad); }
 /* Monitoring: three equal summary tiles, the switch row, the table and the timeline */
 .mon-ctrls { align-items: center; }
 .mon-own { gap: 8px; flex-wrap: nowrap; }
@@ -119,7 +120,7 @@ select, .select, .mini-sel, .fn-sel { max-width: 100%; min-width: 0; }
 .mon-sw { display: inline-flex; align-items: center; gap: 8px; font-size: var(--fs-md); cursor: pointer; }
 .mon-tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
 .mon-tile { border: 1px solid var(--line); border-radius: var(--radius); background: var(--soft); min-width: 0; }
-.mon-tile b { display: block; font-size: var(--fs-2xl); font-weight: 600; --lh: 1.15; font-variant-numeric: tabular-nums; }
+.mon-tile b { display: block; font-size: var(--fs-2xl); font-weight: 700; --lh: 1.15; font-variant-numeric: tabular-nums; }
 .mon-tile span { display: block; font-size: var(--fs-sm); color: var(--muted); margin-top: 2px; }
 .mon-tile .okc { color: var(--ok); } .mon-tile .badc { color: var(--bad); }
 @media (max-width: 599px) { .mon-tiles { grid-template-columns: 1fr 1fr; } .mon-tile:last-child { grid-column: 1 / -1; } }
@@ -138,7 +139,7 @@ select, .select, .mini-sel, .fn-sel { max-width: 100%; min-width: 0; }
 .mst.bad { background: var(--bad-soft); color: var(--bad); }
 .tbl.mon-tbl td { vertical-align: middle; }
 .tbl.mon-tbl tr.mon-dup td { background: var(--warn-soft); }
-.mon-host .linkish { all: unset; cursor: pointer; font-weight: 600; overflow-wrap: break-word; }
+.mon-host .linkish { all: unset; cursor: pointer; font-weight: 500; overflow-wrap: break-word; }
 .mon-host .linkish:hover { color: var(--accent-ink); text-decoration: underline; }
 .mon-host .linkish:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 2px; }
 .mon-hcell { width: 40%; min-width: 180px; }
@@ -168,7 +169,7 @@ select, .select, .mini-sel, .fn-sel { max-width: 100%; min-width: 0; }
 @container monbox (min-width: 1410px) { .mtl.ch-fixed { --st: 24px; --bw: 12px; --hs: 16px; } }
 @container monbox (min-width: 1600px) { .mtl.ch-fixed { --st: 28px; --bw: 12px; --hs: 16px; } }
 @container monbox (min-width: 1790px) { .mtl.ch-fixed { --st: 32px; --bw: 16px; --hs: 16px; } }
-.mtl-host { display: flex; align-items: center; gap: 8px; font-weight: 600; white-space: nowrap; }
+.mtl-host { display: flex; align-items: center; gap: 8px; font-weight: 500; white-space: nowrap; }
 @media (min-width: 600px) {
   .mtl.ch-fixed { grid-template-columns: max-content minmax(0, 1fr) max-content; justify-content: stretch; }
 }
@@ -247,14 +248,14 @@ pre.logv { white-space: normal; word-break: normal; padding: 8px 0; font-family:
 .logv .lg-warn-line { background: var(--warn-soft); }
 .lg-time { color: var(--faint); }
 .lg-lvl { color: var(--muted); }
-.lg-proc { color: var(--accent-ink); font-weight: 600; }
+.lg-proc { color: var(--accent-ink); font-weight: 500; }
 .lg-path, .lg-url { color: var(--tk-key); }
-.lg-file { color: var(--tk-key); font-weight: 600; }
+.lg-file { color: var(--tk-key); font-weight: 500; }
 .lg-opt { color: var(--tk-opt); }
 .lg-ip { color: var(--tk-fn); }
-.lg-err { color: var(--bad); font-weight: 600; }
-.lg-warn { color: var(--warn); font-weight: 600; }
-.lg-ok { color: var(--ok); font-weight: 600; }
+.lg-err { color: var(--bad); font-weight: 500; }
+.lg-warn { color: var(--warn); font-weight: 500; }
+.lg-ok { color: var(--ok); font-weight: 500; }
 
 
 /* ---------- документы: README, история версий, описание релиза ---------- */

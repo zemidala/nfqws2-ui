@@ -376,7 +376,7 @@ async function viewProfile(content, index, r) {
       inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); addPort(); } });
       const lvl = worst(oi.get(key));
       return [row(label,
-        h('div', { class: 'chips' }, arr.map((x, i) => h('span', { class: 'chip mono' + (lvl ? ' ' + (lvl === 'error' ? 'bad' : 'warn') : '') }, x, h('button', { class: 'x', type: 'button', 'aria-label': 'Убрать ' + x, text: '×', onclick: () => { arr.splice(i, 1); if (!arr.length) model[key] = null; touch(); draw(); } }))), inp, btn('', addPort, 'small icon', 'plus', { 'aria-label': 'Добавить' })),
+        h('div', { class: 'chips' }, arr.map((x, i) => h('span', { class: 'chip mono' + (lvl ? ' ' + (lvl === 'error' ? 'bad' : 'warn') : '') }, x, h('button', { class: 'x', type: 'button', 'aria-label': 'Убрать ' + x, text: '×', onclick: () => { arr.splice(i, 1); if (!arr.length) model[key] = null; touch(); draw(); } }))), inp, btn('', addPort, 'small icon', 'plus', { title: 'Добавить порт', 'aria-label': 'Добавить' })),
         // notes inside the field row: its CSS puts them under the field on a phone, beside the label column otherwise
         (oi.get(key) || []).map((x) => h('div', { class: 'hint ' + x.level }, levelIcon(x.level), ' ', x.msg)))];
     };
@@ -549,9 +549,9 @@ async function viewProfile(content, index, r) {
     let dragFrom = null;
     const move = (from, to) => { if (to < 0 || to >= seq.length || from === to) return; const [it] = seq.splice(from, 1); seq.splice(to, 0, it); touch(); draw(); };
     const ctl = (i) => h('div', { class: 'step-ctl' },
-      btn('', () => move(i, i - 1), 'small icon ghost', 'up', { 'aria-label': 'Выше', disabled: i === 0 }),
-      btn('', () => move(i, i + 1), 'small icon ghost', 'down', { 'aria-label': 'Ниже', disabled: i === seq.length - 1 }),
-      btn('', () => { seq.splice(i, 1); touch(); draw(); }, 'small icon ghost', 'x', { 'aria-label': 'Удалить шаг' }));
+      btn('', () => move(i, i - 1), 'small icon ghost', 'up', { title: 'Выше', 'aria-label': 'Выше', disabled: i === 0 }),
+      btn('', () => move(i, i + 1), 'small icon ghost', 'down', { title: 'Ниже', 'aria-label': 'Ниже', disabled: i === seq.length - 1 }),
+      btn('', () => { seq.splice(i, 1); touch(); draw(); }, 'small icon ghost', 'x', { title: 'Удалить шаг', 'aria-label': 'Удалить шаг' }));
     const wrapStep = (i, it, cls, badge, mainEl) => {
       const iss = oi.get(it) || [];
       const lvl = worst(iss);

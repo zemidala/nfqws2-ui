@@ -289,7 +289,7 @@ async function viewMonitor(main) {
           h('span', { class: 'mtl-name', text: host })),
         (() => { const its = line(cells), k = monChart(), b = its.length > 48 ? chBuckets(its, 2) : its;
           // each look keeps its own face on the shared time axis: hours — grey squares, words — 12 big blocks
-          return k === 'cols' ? chCols(b) : k === 'hours' ? chTicks(b, 'hsq') : k === 'words' ? h('div', { class: 'ch-blocks tl' }, chBuckets(its, Math.ceil(its.length / 12)).map((x) => h('i', { class: chKind(x), title: x?.tip || null, 'data-t': x?.t ?? null }))) : chTicks(b); })(),
+          return k === 'cols' ? chCols(b) : k === 'hours' ? chTicks(b, 'hsq') : k === 'words' ? h('div', { class: 'ch-blocks tl' }, chBuckets(its, Math.ceil(its.length / 12)).map((x) => h('i', { class: chKind(x), title: x?.tip || null, 'data-t': x?.t ?? null }))) : chTicks(its); })(),
         h('div', { class: 'num sm', text: pctOf(histOf(host)) === null ? '—' : pctOf(histOf(host)) + '%' })]).flat(),
       h('div', { class: 'mtl-axis' }, [1, 0.75, 0.5, 0.25, 0].map((f) => h('span', { text: f ? ago(span * f) + ' назад' : 'сейчас' }))),
       run ? h('div', { class: 'mtl-note', text: `${fmtDate(Math.round(slotT(run[0])))} — ${fmtDate(Math.round(slotT(run[1] + 1)))}: не открывался ни один сайт. Похоже на сбой провайдера или роутера, а не на блокировку.` }) : null,
@@ -314,11 +314,12 @@ async function viewMonitor(main) {
     return box;
   };
   const showEvCard = (keep) => {
-    const was = keep && evCard.isConnected && !evCard.hidden ? evCard.offsetHeight : 0;
+    const was = keep && evCard.isConnected && !evCard.hidden ? evCard.offsetHeight + (parseFloat(evCard.style.marginBottom) || 0) : 0;
     const next = evSt.sel && sites.length ? monEvCard(evSt.sel) : h('section', { hidden: true });
-    if (was) next.style.minHeight = was + 'px';
     evCard.replaceWith(next);
     evCard = next;
+    const lack = was - (next.hidden ? 0 : next.offsetHeight);
+    if (lack > 0) next.style.marginBottom = lack + 'px';
   };
   const drawEv = () => {
     if (!z) return;
@@ -1344,7 +1345,7 @@ async function viewTests(main, r, bare = false) {
     const list = h('div', { class: 'menu-list wide', hidden: true, role: 'menu', style: 'right:0;left:auto' },
       h('div', { class: 'nav-h', text: 'Куда применить эту стратегию' }),
       applyTargets(x, st).map((o) => h('button', { type: 'button', role: 'menuitem', class: 'opt' + (o.dim ? ' dim' : ''), onclick: () => { list.hidden = true; o.run(); } },
-        h('span', { class: 'row', style: 'gap:6px' }, h('b', { text: o.title }), o.recommended ? chip('рекомендуется', 'ok') : null),
+        h('span', { class: 'row', style: 'gap:8px' }, h('b', { text: o.title }), o.recommended ? chip('рекомендуется', 'ok') : null),
         h('span', { class: 'sm muted', text: o.desc }))));
     const b = btn(label, () => { list.hidden = !list.hidden; }, 'small ' + cls, null, { 'aria-haspopup': 'menu' });
     wrap.append(b, list);

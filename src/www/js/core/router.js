@@ -64,13 +64,16 @@ async function route(refresh = false) {
   // copy made every search of the page find things twice for a moment). Then: another page fades in over the old one
   // (Оформление → «Анимации»); the same page with other data (profile → profile, a refresh) just replaces it.
   // A skeleton only when there is nothing on screen yet or the browser cannot do view transitions.
+  const lookSwap = () => { if (!S.lookNext) return false; setLook(S.lookNext); S.lookNext = null; updateChrome(); return true; };
   const build = async () => {
+    const swapped = lookSwap();
     const target = railTarget(freshMain(), page);
     target.replaceChildren(subTabs(page));
     placeSide();
     updatedNote();
     try {
       await view(target, r);
+      if (swapped && document.fonts) { void document.body.offsetHeight; await Promise.race([document.fonts.ready, new Promise((res) => setTimeout(res, 1500))]); }
     } catch (e) {
       console.error(e);
       target.replaceChildren(notice('bad', 'Ошибка', e.message));
@@ -86,6 +89,7 @@ async function route(refresh = false) {
     S.vt.finished.catch(() => {});
     await S.vt.updateCallbackDone.catch(() => {});
   } else {
+    lookSwap();
     const target = railTarget(freshMain(), page);
     const wait = skel(2, 5);
     target.replaceChildren(subTabs(page), wait);

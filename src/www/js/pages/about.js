@@ -140,7 +140,7 @@ function pinsPanel() {
 
 function lookStyleFs(after) {
   const look = getLook();
-  const card = (v, title, text, thumb) => h('label', { class: 'look' }, h('input', { type: 'radio', name: 'look', value: v, checked: look.variant === v, onchange: () => { setLook({ variant: v }); after(); } }), thumb, h('b', { text: title }), h('span', { class: 'sm muted', text }));
+  const card = (v, title, text, thumb) => h('label', { class: 'look' }, h('input', { type: 'radio', name: 'look', value: v, checked: look.variant === v, onchange: () => { S.lookNext = { variant: v }; after(); } }), thumb, h('b', { text: title }), h('span', { class: 'sm muted', text }));
   const i = (cls, style) => h('i', { class: cls, style });
   return h('fieldset', { class: 'looks' }, h('legend', { class: 'sm muted', text: 'Стиль интерфейса' }),
     card('a', 'A · Консоль', 'Плотно, панель с разделителями. Больше всего данных на экране.', h('span', { class: 'thumb th-a' }, h('span', { class: 'tl' }, i('acc'), i(), i(), i()), h('span', { class: 'tr' }, i(), i('', 'width:70%'), i('acc', 'width:40%')))),

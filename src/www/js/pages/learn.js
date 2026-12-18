@@ -83,7 +83,7 @@ async function viewLearn(main) {
     const lf = lastFail(it);
     const toggle = () => { if (open.has(it.host)) open.delete(it.host); else open.add(it.host); draw(); };
     const main = h('tr', { 'data-key': it.key + ':' + it.host },
-      h('td', { class: 'nm' }, h('button', { type: 'button', class: 'lex', 'aria-expanded': String(isOpen), 'aria-label': (isOpen ? 'Свернуть ' : 'Все стратегии ') + it.host, onclick: toggle }, icon(isOpen ? 'down' : 'chev')), h('span', { class: 'mono', text: it.host })),
+      h('td', { class: 'nm' }, h('button', { type: 'button', class: 'lex', 'aria-expanded': String(isOpen), 'aria-label': (isOpen ? 'Свернуть ' : 'Все стратегии ') + it.host, title: isOpen ? 'Свернуть' : 'Все стратегии', onclick: toggle }, icon(isOpen ? 'down' : 'chev')), h('span', { class: 'mono', text: it.host })),
       // no profile has these strategies any more (changed or removed): the record waits, the module will not use it
       h('td', { class: 'mono sm c-cur', 'data-h': 'Сейчас', text: stratName(s) + (it.profile ? '' : ' · профиль изменён') }),
       h('td', { class: 'c-sure', 'data-h': 'Уверенность' }, bar(s.score), ' ', h('span', { class: 'sm', text: pct(s.score) + ' %' })),
@@ -227,6 +227,7 @@ async function zViewLearn(main) {
     const o = LEARN_OPEN.has(k);
     b.setAttribute('aria-expanded', String(o));
     b.setAttribute('aria-label', (o ? 'Свернуть ' : 'Все стратегии ') + it.host);
+    b.setAttribute('title', o ? 'Свернуть' : 'Все стратегии');
     b.replaceChildren(icon(o ? 'down' : 'chev'));
     zvSnapAll();
   }
@@ -236,7 +237,7 @@ async function zViewLearn(main) {
     const o = LEARN_OPEN.has(it.key + ':' + it.host);
     const opened = it.strategies.filter((s) => s.ok > 0).length;
     const tip = (s) => `${s.n}. ${learnName(s)}: ${LN_RUN[lnKind(s)]}` + (lnTried(s) ? `\nудач ${lnNum(s.ok)}, неудач ${lnNum(s.fail)}` : '') + (s.last ? `\nпоследняя запись ${fmtDate(s.last)}` : '') + (s.n === it.cur ? '\nстоит сейчас' : '');
-    const ex = h('button', { type: 'button', class: 'lex', 'data-host': it.host, 'aria-expanded': String(o), 'aria-label': (o ? 'Свернуть ' : 'Все стратегии ') + it.host }, icon(o ? 'down' : 'chev'));
+    const ex = h('button', { type: 'button', class: 'lex', 'data-host': it.host, 'aria-expanded': String(o), 'aria-label': (o ? 'Свернуть ' : 'Все стратегии ') + it.host, title: o ? 'Свернуть' : 'Все стратегии' }, icon(o ? 'down' : 'chev'));
     const tr = h('tr', {},
       h('td', {}, phLamp(k, LN_LAMP[k])),
       h('td', {}, h('span', { class: 'ln-site' }, ex, h('a', { class: 'ph-site', href: pickHistHref(it.host), text: it.host }))),

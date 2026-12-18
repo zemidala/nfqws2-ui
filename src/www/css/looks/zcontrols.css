@@ -1,12 +1,13 @@
 :root[data-palette="zd"] { --z-veil: color-mix(in oklab, var(--fg) 6%, transparent); --z-press: color-mix(in oklab, var(--accent) 24%, var(--surface)); }
 
-:root:not([data-noanim])[data-palette="zd"] :is(.btn, .input, .textarea, .select, .dd-btn, .dd-o, .dd-q, .seg button, .chip, input[type="checkbox"], input[type="radio"], .zn-row, .mnav a, .zv-fact, .tile, .zmon-row) {
+:root:not([data-noanim])[data-variant="k"] :is(a, .btn, .input, .textarea, .select, .dd-btn, .dd-o, .dd-q, .seg button, .chip, input[type="checkbox"], input[type="radio"], .zn-row, .mnav a, .zv-fact, .tile, .zmon-row, .mon-row, .nav-mini, .outline button, .tbl > tbody > tr, .icon-link, .ed, .th-sort, .st-opt, .ls-navh, .ls-act, .lex, .ev-in, .ev-back, .ni, button.x, .linkish) {
   transition: background-color .14s ease-out, border-color .14s ease-out, color .14s ease-out, box-shadow .14s ease-out;
 }
-:root:not([data-noanim])[data-palette="zd"] .sw { transition: background-color .14s ease-out, box-shadow .14s ease-out; }
-:root:not([data-noanim])[data-palette="zd"] .tbl > tbody > tr > td { transition: box-shadow .14s ease-out; }
+:root:not([data-noanim])[data-variant="k"] .sw { transition: background-color .14s ease-out, box-shadow .14s ease-out; }
+:root:not([data-noanim])[data-variant="k"] .tbl > tbody > tr > td { transition: box-shadow .14s ease-out; }
 
-:root:root:root[data-palette="zd"] :is(.input, .textarea, .select):hover:not(:disabled, :focus) { border-color: color-mix(in oklab, var(--accent) 65%, var(--line)); }
+:root:root:root[data-variant="k"] :is(.input, .textarea, .select):hover:not(:disabled, :focus) { border-color: color-mix(in oklab, var(--accent) 65%, var(--line)); }
+:root:root:root[data-variant="k"] main :is(p, td, li, span, small, .sm, .muted, .dg-desc) > a:not([class]):hover { text-decoration: underline; }
 :root:root:root[data-palette="zd"] .dd-pop .dd-q:hover:not(:focus) { border-color: color-mix(in oklab, var(--accent) 65%, var(--line)); }
 :root:root:root[data-palette="zd"] .dd-pop .dd-o:not([aria-disabled="true"]):hover { background: var(--soft); }
 :root:root:root[data-palette="zd"] .dd-pop .dd-o[aria-selected="true"] { background: var(--accent-soft); }
@@ -17,19 +18,26 @@
 :root:root:root[data-palette="zd"] .btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 :root:root:root[data-palette="zd"] .modal .btn.ghost:not(.icon) { border-color: var(--accent); color: var(--accent-ink); background: var(--surface); }
 :root:root:root[data-palette="zd"] .modal .btn.ghost:not(.icon):hover { background: var(--accent-soft); }
-:root:root:root[data-palette="zd"] .sw:hover:not(:disabled) { box-shadow: 0 0 0 1px var(--accent); }
+:root:root:root[data-variant="k"] .sw:hover:not(:disabled) { box-shadow: 0 0 0 1px var(--accent); }
 :root:root:root[data-palette="zd"] input:is([type="checkbox"], [type="radio"]):not(:disabled):hover { border-color: var(--accent); }
 :root:root:root[data-palette="zd"] input:is([type="checkbox"], [type="radio"]):is(:checked, :indeterminate) { background: var(--sel); border-color: var(--sel); }
 :root:root:root[data-palette="zd"] input:is([type="checkbox"], [type="radio"]):is(:checked, :indeterminate):not(:disabled):hover { border-color: var(--accent); }
 :root:root:root[data-palette="zd"] input[type="checkbox"]:checked::after { border-color: var(--sel-fg); transform: translate(0.5px, -2px) rotate(45deg); }
 :root:root:root[data-palette="zd"] input[type="checkbox"]:indeterminate::after, :root:root:root[data-palette="zd"] input[type="radio"]:checked::after { background: var(--sel-fg); }
 
-:root:root:root:root[data-palette="zd"] main .panel.dg-steps { padding: 0; gap: 0; }
+:root:root:root:root[data-palette="zd"] main .panel:is(.dg-steps, .dg-hist) { padding: 0; gap: 0; }
 @media (min-width: 760px) { :root:root:root[data-palette="zd"] .dg-first .dg-st { grid-template-columns: 16px 240px minmax(0, 1fr); } }
 
 :root:root:root[data-palette="zd"] .tbl > tbody > tr:not(.ls-grp, .dv-grp, .sep, .st-day):hover > td { box-shadow: inset 0 0 0 100vmax var(--z-veil); }
 :root:root:root[data-palette="zd"] main .tbl { --ctl-h: 32px; --ctl-hs: 32px; }
-:root:root:root:root[data-palette="zd"] .tbl.zmon td { padding-top: var(--pad-cell-y); padding-bottom: var(--pad-cell-y); }
+:root:root:root:root[data-palette="zd"] .tbl.zmon td { padding-bottom: var(--pad-cell-y); }
+:root:root:root:root[data-palette="zd"] .tbl.zmon tr:not(:has(> td .btn)) > td { padding-top: var(--pad-cell-y); }
+:root:root:root:root[data-palette="zd"] .tbl.zmon td.mon-actcol { padding-top: var(--pad-cell-y); }
+:root:root:root:root[data-palette="zd"] .tbl.zmon tr:not(:has(> td .btn)) > td.ev-host { padding-top: calc(var(--pad-cell-y) - 1px); }
+:root:root:root[data-variant="k"]:not([data-palette="zd"]) .mon-tbl td .mst { margin-block: -2px; }
+:root:root:root:root[data-palette="zd"] .ph-tbl td > .ph-out:has(> .ph-best:first-child) { padding-top: 2px; }
+:root:root:root:root[data-palette="zd"] .cm-tbl td > .cm-where { margin-top: 1px; }
+:root:root:root[data-variant="k"] .mon-tbl td.mon-hcell > .ch-wrap { margin-top: 2px; }
 @media (min-width: 721px) {
   :root:root:root[data-palette="zd"] .ph-tbl tr:has(+ tr.lmore) > td { border-bottom-color: transparent; }
   :root:root:root[data-palette="zd"] .ph-tbl tbody tr:has(+ tr.lmore:hover) > td, :root:root:root[data-palette="zd"] .ph-tbl tbody tr:hover + tr.lmore > td { box-shadow: inset 0 0 0 100vmax var(--z-veil); }
@@ -87,12 +95,13 @@
 .ev-in { --ev: var(--zd-blue); }
 .ev-back { --ev: var(--warn); }
 .ev-out { --ev: var(--muted); }
-.ev-host { color: var(--muted); font-family: var(--sans); font-weight: 600; }
+.ev-host { color: var(--muted); font-family: var(--sans); font-weight: 500; }
 :root[data-palette="zd"] .mtl { position: relative; }
 :root[data-palette="zd"] .mon-host .linkish.mon-name { display: block; max-width: clamp(120px, 17cqi, 220px); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ev-lane { position: relative; height: 24px; min-width: 0; }
 .ev-lane > button { position: absolute; width: 8px; height: 24px; padding: 0; border: 0; background: none; cursor: pointer; }
 .ev-lane > button::before { content: ""; position: absolute; left: 0; top: 6px; width: 8px; height: 12px; border-radius: 2px; background: var(--ev); }
+.ev-lane > button:not([aria-pressed="true"]):hover::before { box-shadow: 0 0 0 2px var(--surface), 0 0 0 3px var(--ev); }
 .ev-lane > button[aria-pressed="true"]::before { box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--ev); }
 .ev-lane > button.many::after { content: ""; position: absolute; left: 2px; top: 8px; width: 4px; height: 2px; border-radius: 1px; background: var(--surface); opacity: .7; }
 .ev-lane > button:focus-visible { outline: 2px solid var(--ev); outline-offset: 2px; }
@@ -112,7 +121,7 @@
 .ev-row > time { font-family: var(--mono); font-size: var(--fs-xs); color: var(--muted); white-space: nowrap; }
 .ev-row > .zlamp { margin-top: 6px; justify-self: center; }
 .ev-row > div { min-width: 0; display: grid; gap: 2px; }
-.ev-row b { font-weight: 600; overflow-wrap: anywhere; }
+.ev-row b { font-weight: 500; overflow-wrap: anywhere; }
 .ev-row small { color: var(--muted); font-size: var(--fs-xs); line-height: 16px; overflow-wrap: anywhere; }
 .ev-row code { font-family: var(--mono); font-size: var(--fs-xs); }
 .ev-foot { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; justify-content: space-between; padding: 12px var(--sp-3); border-top: 1px solid var(--line); }
@@ -150,3 +159,44 @@
 :root:root:root[data-palette="zd"] .chip.add:hover { border-color: var(--accent); color: var(--accent-ink); }
 :root[data-palette="zd"] .zk-head { color: var(--accent-ink); font-weight: 700; text-transform: uppercase; }
 :root[data-palette="zd"] .zk-head > svg { color: var(--accent-ink); }
+:root:root:root[data-palette="zd"] .st-pm { display: inline-block; vertical-align: top; }
+:root:root:root[data-palette="zd"] .tbl td .st-tag { vertical-align: top; margin-block: -1px; }
+:root:root:root[data-palette="zd"] :is(.ls-t td, p) > .ph-lamp { vertical-align: top; margin-block: -2px; }
+@container main (min-width: 561px) { :root:root[data-variant="k"] .tbl > tbody > tr:has(> td .btn) > td:not(:has(.btn, .dd-btn, .input, .sw, .seg, select, textarea)) { padding-top: calc(var(--pad-cell-y) + (var(--ctl-hs) - 20px) / 2); } }
+:root:root:root[data-variant="k"] .tbl td .sm { font-size: var(--fs-sm); line-height: 20px; }
+:root:root:root[data-palette="zd"] :is(.zmon > .blk-h, .zy-h):has(> :is(.btn, button, .chip, .pill, .tag, .seg, .dd-btn, .sw, input, select)) { align-items: center; }
+:root:root:root[data-palette="zd"] .ls-t td .ls-sub { display: inline-block; vertical-align: top; line-height: 20px; }
+:root:root:root[data-palette="zd"] .cm-marks .cm-cells { margin-top: 4px; }
+:root:root:root[data-variant="k"] :is(pre.logv, pre.logv .lg) { line-height: 18px; }
+:root:root:root[data-palette="zd"] .cf-line.cf-top:has(> .au-set > :is(.tg-field, .row):first-child) > .cf-lbl.au { padding-top: 5px; }
+:root:root:root[data-palette="zd"] .over-row > .faint { font-size: inherit; }
+:root:root:root[data-variant="k"]:not([data-palette="zd"]) .outline > .nav-h { padding-inline: 8px; }
+:root:root:root[data-variant="k"]:not([data-palette="zd"]) .contrib-dl { margin-left: 28px; }
+:root:root:root[data-variant="k"]:not([data-palette="zd"]) :is(.panel-h, .vh):not(:has(button, .btn, .dd-btn, input, select, .seg, .sw, .chip, .tag, .mst, > svg, > i, > img, > .ph-lamp, > .dot)) { align-items: baseline; }
+:root:root:root[data-palette="zd"] button.ls-navh { padding-bottom: 7px; }
+@container main (min-width: 1061px) { :root:root:root[data-palette="zd"] .zv-facts:has(> .zv-fact:nth-child(3):last-child) { align-self: start; height: calc(round(down, 100% - 4px, 3px) + 4px); } }
+:root:root:root[data-variant="k"] .param > :is(.k, .v, .x) { box-sizing: border-box; height: 24px; line-height: 20px; }
+:root:root:root[data-variant="k"]:not([data-palette="zd"]) .chips > .btn.small.icon:not(.ghost) { width: 30px; min-width: 30px; padding: 0; }
+:root:root:root[data-variant="k"] .fn-sel.dd-btn { min-height: var(--ctl-hs); }
+:root:root:root[data-palette="zd"] .ph-runs:empty { display: none; }
+:root:root:root[data-variant="k"] td .mono { line-height: inherit; }
+:root:root:root[data-palette="zd"] .zy-box > .zv { padding-inline: 16px; }
+:root:root:root[data-variant="k"] .tbl td .btn { line-height: 20px; }
+:root:root:root[data-palette="zd"] .banner.info { color: var(--fg); }
+:root:root:root[data-palette="zd"] .tbl.zmon td { vertical-align: top; }
+@container main (min-width: 561px) { :root:root:root[data-variant="k"] .tbl > tbody > tr:has(> td .btn) > td.mon-host { padding-top: calc(var(--pad-cell-y) + (var(--ctl-hs) - 20px) / 2); } }
+:root:root:root[data-variant="k"] .frow.kv:has(.dd-btn, .select, .input, .btn) { align-items: center; }
+:root:root:root[data-variant="k"] .icon-link:hover { color: var(--accent-ink); }
+:root:root:root[data-variant="k"] main a.mono:hover { text-decoration: underline; }
+:root:root:root:root:root[data-palette="zd"] main a.mono:hover { color: var(--fg); }
+:root:root:root[data-variant="k"] :is(input[type="checkbox"], input[type="radio"]):not(:checked):hover:not(:disabled) { background-color: color-mix(in srgb, var(--accent) 14%, var(--surface)); }
+:root:root:root[data-variant="k"] .ed:has(> .ed-ta:hover) { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 35%, transparent); }
+:root:root:root[data-variant="k"] .ed:has(> .ed-ta:focus-visible) { box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--accent) 60%, transparent); }
+:root:root:root[data-variant="k"] .param .v:hover:not(:focus) { background: var(--soft); }
+:root:root:root[data-variant="k"] button.ls-navh:hover { background: var(--soft); }
+:root:root:root[data-variant="k"] .lex:hover { color: var(--accent-ink); }
+:root:root:root[data-variant="k"] { --ink-link: color-mix(in srgb, var(--accent-ink) 70%, var(--fg)); --ink-ok: color-mix(in srgb, var(--ag-ok, var(--ok)) 55%, var(--fg)); --ink-bad: color-mix(in srgb, var(--bad) 65%, var(--fg)); --ink-ip: color-mix(in srgb, var(--tk-fn) 70%, var(--fg)); }
+:root:root:root[data-variant="k"] .dg-vd :is(.dg-note, .dg-desc) a:not(.btn) { color: var(--ink-link); text-decoration: underline; }
+:root:root:root[data-variant="k"] .tbl tr .chip.ok { color: var(--ink-ok); }
+:root:root:root[data-variant="k"] .dnsx-tbl .bad-t { color: var(--ink-bad); }
+:root:root:root[data-variant="k"] .lg-err-line .lg-ip { color: var(--ink-ip); }
