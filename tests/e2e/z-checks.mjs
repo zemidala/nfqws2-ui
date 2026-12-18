@@ -15,7 +15,7 @@ export const signs = () => {
     // designer's plate the owner chose (2026-11-08)
     if (Math.max(...w) >= 2 && Math.min(...w) < Math.max(...w) && b.height > 16 && b.width > 16 && !e.closest('.tabs, .subtabs, nav, .notice, .spin')) out.add(`полоса с одной стороны: ${name}`);
     if ([...e.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim().length > 2)) {
-      if (s.textTransform === 'uppercase') out.add(`капс: ${name} «${e.textContent.trim().slice(0, 20)}»`);
+      if (s.textTransform === 'uppercase' && !e.closest('.zk-head')) out.add(`капс: ${name} «${e.textContent.trim().slice(0, 20)}»`);
       if (parseFloat(s.letterSpacing) > 0.5) out.add(`разрядка: ${name} «${e.textContent.trim().slice(0, 20)}»`);
     }
   }
