@@ -3,7 +3,7 @@
 import { test as base, expect } from '@playwright/test';
 import { execFileSync } from 'node:child_process';
 import { randomBytes, createHash } from 'node:crypto';
-import { readFileSync, readdirSync, existsSync } from 'node:fs';
+import { readFileSync, readdirSync, existsSync, mkdirSync, appendFileSync, statSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { TARGETS } from './playwright.config.mjs';
 
@@ -11,6 +11,7 @@ export { expect };
 
 // Команда на роутере; вывод без предупреждений ssh
 export function ssh(target, cmd) {
+  if (REPLAY) throw new Error('this spec needs the device itself (ssh): it does not run on recorded answers (PW_REPLAY)');
   return execFileSync('ssh', [...TARGETS[target].ssh, cmd], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], timeout: 120_000 });
 }
 
@@ -27,7 +28,39 @@ const READS = new Set([
 ]);
 
 const SRC = fileURLToPath(new URL('../../src/www/', import.meta.url));
-const LOCAL = !process.env.PW_STATIC;
+const RECORD = !!process.env.PW_RECORD;
+export const REPLAY = !!process.env.PW_REPLAY && !RECORD;
+const LOCAL = !process.env.PW_STATIC || REPLAY;
+const DATA = fileURLToPath(new URL('../../local/e2e-data/', import.meta.url));
+const sortKeys = (v) => (Array.isArray(v) ? v.map(sortKeys) : v && typeof v === 'object' ? Object.fromEntries(Object.keys(v).sort().map((k) => [k, sortKeys(v[k])])) : v);
+const keyOf = (method, url, body) => {
+  const u = new URL(url);
+  let b = body || '';
+  try { b = JSON.stringify(sortKeys(JSON.parse(b))); } catch { /* not JSON */ }
+  return `${method} ${u.pathname.split('/').pop()}${u.search} ${b}`;
+};
+const records = new Map();
+const recordsOf = (target) => {
+  if (!records.has(target)) {
+    const dir = DATA + target + '/', map = new Map();
+    let at = 0;
+    if (existsSync(dir)) {
+      for (const f of readdirSync(dir).filter((x) => x.endsWith('.jsonl')).sort()) {
+        for (const line of readFileSync(dir + f, 'utf8').split('\n')) {
+          if (!line) continue;
+          const r = JSON.parse(line);
+          if (!map.has(r.k)) map.set(r.k, r);
+          if (!at || r.at < at) at = r.at;
+        }
+      }
+    }
+    if (!map.size) throw new Error(`no recorded answers for ${target} in local/e2e-data/${target}: record them first (PW_RECORD=1 pw.py tests/e2e --project=${target})`);
+    const newest = Math.max(...['api.php', ...readdirSync(SRC + 'lib').map((f) => 'lib/' + f)].map((f) => statSync(SRC + f).mtimeMs));
+    records.set(target, { map, at, stale: newest > at });
+  }
+  return records.get(target);
+};
+const recordFile = (target) => { mkdirSync(DATA + target, { recursive: true }); return `${DATA}${target}/rec-${process.pid}.jsonl`; };
 const TYPES = { js: 'application/javascript', css: 'text/css', html: 'text/html', svg: 'image/svg+xml', json: 'application/json', png: 'image/png', woff2: 'font/woff2', txt: 'text/plain', md: 'text/plain' };
 const files = new Map();
 const fileOf = (rel) => {
@@ -43,7 +76,9 @@ export const test = base.extend({
   target: ['router', { option: true, scope: 'worker' }],
 
   sameServer: [async ({ target }, use) => {
-    if (LOCAL) {
+    if (REPLAY) {
+      if (recordsOf(target).stale) console.warn(`recorded answers of ${target} are older than api.php or lib/*.php: record them again (PW_RECORD=1)`);
+    } else if (LOCAL) {
       const www = TARGETS[target].www;
       const there = ssh(target, `cd ${www} && for f in api.php $(ls lib/*.php | sort); do printf '%s ' "$f"; grep -v UI_VERSION "$f" | md5sum | cut -c1-32; done`).trim().replace(/\r/g, '');
       const here = serverSums();
@@ -58,6 +93,7 @@ export const test = base.extend({
   // одна сессия на прогон (воркер один)
   sid: [async ({ target }, use) => {
     const sid = 'e2e' + randomBytes(12).toString('hex');
+    if (REPLAY) { await use(sid); return; }
     ssh(target, `mkdir -p /tmp/nfqws-ui-sess && printf 'auth|b:1;' > /tmp/nfqws-ui-sess/sess_${sid} && chmod 600 /tmp/nfqws-ui-sess/sess_${sid}`);
     await use(sid);
     ssh(target, `rm -f /tmp/nfqws-ui-sess/sess_${sid}`);
@@ -73,15 +109,38 @@ export const test = base.extend({
   },
 
   // открыть страницу интерфейса: app.open('#/diag', { layout: 'tabs', variant: 'a' })
-  app: async ({ page, context, sid, baseURL, errors, sameServer }, use, testInfo) => {
+  app: async ({ page, context, sid, baseURL, errors, sameServer, target }, use, testInfo) => {
     await context.addCookies([{ name: 'PHPSESSID', value: sid, url: baseURL }]);
+    const missing = [];
+    const rec = REPLAY ? recordsOf(target) : null;
+    const file = RECORD ? recordFile(target) : null;
+    const cmdOfBody = (b) => { try { return JSON.parse(b || '{}').cmd || ''; } catch { return ''; } };
+    const keep = (k, status, type, body) => appendFileSync(file, JSON.stringify({ k, s: status, t: type, b: Buffer.from(body).toString('base64'), at: Date.now() }) + '\n');
+    const answer = (k) => {
+      const hit = rec.map.get(k);
+      if (!hit) missing.push(k.slice(0, 200));
+      return hit || { s: 200, t: 'application/json', b: Buffer.from(JSON.stringify({ error: 'e2e: no recorded answer' })).toString('base64') };
+    };
+    if (REPLAY) await page.clock.setSystemTime(rec.at);
+    if (RECORD || REPLAY) {
+      await context.route((u) => u.pathname.endsWith('/api.php'), async (r) => {
+        const q = r.request();
+        const k = keyOf(q.method(), q.url(), q.postData());
+        if (REPLAY) { const a = answer(k); return r.fulfill({ status: a.s, contentType: a.t, body: Buffer.from(a.b, 'base64') }); }
+        const res = await r.fetch();
+        const body = await res.body();
+        const c = cmdOfBody(q.postData());
+        if (!c || READS.has(c)) keep(k, res.status(), res.headers()['content-type'] || 'application/json', body);
+        return r.fulfill({ response: res, body });
+      });
+    }
     if (sameServer) {
       const root = new URL(baseURL);
       await context.route((u) => u.origin === root.origin && !u.pathname.endsWith('/api.php'), (r) => {
         let rel = decodeURIComponent(new URL(r.request().url()).pathname.slice(root.pathname.length));
         if (!rel || rel.endsWith('/')) rel += 'index.html';
         const body = rel.includes('..') ? null : fileOf(rel);
-        if (!body) return r.continue();
+        if (!body) return REPLAY ? r.fulfill({ status: 404, body: '' }) : r.continue();
         return r.fulfill({ status: 200, body, headers: { 'content-type': TYPES[rel.split('.').pop()] || 'application/octet-stream', 'cache-control': 'no-cache' } });
       });
     }
@@ -162,7 +221,13 @@ export const test = base.extend({
       // (запросом Playwright: cookie та же, открытая страница не нужна, подмены ответов на него не действуют)
       api: async (cmd, data = {}) => {
         if (shared && !READS.has(cmd)) writes.push(cmd);
-        const post = () => page.request.post(baseURL + 'api.php', { data: { cmd, ...data } });
+        const k = keyOf('POST', baseURL + 'api.php', JSON.stringify({ cmd, ...data }));
+        if (REPLAY) return JSON.parse(Buffer.from(answer(k).b, 'base64').toString('utf8'));
+        const post = async () => {
+          const res = await page.request.post(baseURL + 'api.php', { data: { cmd, ...data } });
+          if (RECORD && READS.has(cmd)) keep(k, res.status(), res.headers()['content-type'] || 'application/json', await res.body());
+          return res;
+        };
         try { return (await post()).json(); } catch (e) {
           if (!/ECONNRESET|socket hang up/.test(String(e))) throw e;
           await page.waitForTimeout(1000);
@@ -180,6 +245,7 @@ export const test = base.extend({
       },
     };
     await use(app);
-    expect(writes, 'writes to the device: move this spec to tests/e2e/serial.mjs').toEqual([]);
+    expect([...new Set(missing)], 'no recorded answer for these requests: record again (PW_RECORD=1)').toEqual([]);
+    expect(writes,'writes to the device: move this spec to tests/e2e/serial.mjs').toEqual([]);
   },
 });

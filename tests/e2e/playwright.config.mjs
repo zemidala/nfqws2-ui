@@ -11,7 +11,8 @@ if (!fs.existsSync(local)) {
 }
 export const { TARGETS } = await import(local.href);
 const { SERIAL } = await import(new URL('./serial.mjs', import.meta.url).href);
-const N = Math.max(1, Number(process.env.PW_WORKERS || 2));
+const REPLAY = !!process.env.PW_REPLAY && !process.env.PW_RECORD;
+const N = Math.max(1, Number(process.env.PW_WORKERS || (REPLAY ? 4 : 2)));
 
 export default defineConfig({
   testDir: './specs',
@@ -33,10 +34,10 @@ export default defineConfig({
     launchOptions: { slowMo: Number(process.env.PW_SLOWMO || 0) },
   },
   projects: Object.entries(TARGETS).flatMap(([name, t]) => {
-    const use = { baseURL: t.base, target: name };
+    const use = { baseURL: REPLAY ? `http://${name}.e2e.test/` : t.base, target: name };
     return [
       { name, fullyParallel: true, workers: N, testIgnore: SERIAL, use },
-      { name: `${name}-one`, workers: 1, testMatch: SERIAL, use },
+      ...(REPLAY ? [] : [{ name: `${name}-one`, workers: 1, testMatch: SERIAL, use }]),
     ];
   }),
 });
