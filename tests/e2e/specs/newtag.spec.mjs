@@ -11,6 +11,7 @@ function freshSeen(page) {
       const res = await route.fetch();
       const j = await res.json();
       const st = j.data || j;
+      st.ui.version = '1.41.0';
       st.ui.seen = { since: '1.0.0', open: [], told: st.ui.version };
       await route.fulfill({ response: res, json: j });
     } catch {
@@ -26,10 +27,8 @@ for (const [w, hgt] of [[390, 844], [1366, 900]]) {
         await page.setViewportSize({ width: w, height: hgt });
         await freshSeen(page);
         // a page with a feature of the current release: older ones are not new any more (vage)
-        await app.open('#/settings/backup', { variant, mode });
+        await app.open('#/sites', { variant, mode });
         const tags = page.locator('.tag.new:visible');
-        const burger = page.locator('#burger:visible');
-        if (!(await tags.count()) && (await burger.count())) await burger.click();
         await expect(tags.first()).toBeVisible();
         await page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== 'running'));
         await page.waitForTimeout(300);
