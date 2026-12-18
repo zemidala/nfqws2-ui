@@ -203,8 +203,8 @@ function zlCrossCell(l, d) {
   const it = zlDupsOf(d, l.name);
   if (!it.length) return h('span', { class: 'ls-sub', text: 'нет' });
   const k = (t) => it.filter((x) => x.kind === t).length;
-  return h('span', { class: 'ls-cell' }, ...zlJoin([k('conflict') && h('span', { class: 'warn-t', text: plural(k('conflict'), 'конфликт', 'конфликта', 'конфликтов') }),
-    k('dup') && plural(k('dup'), 'повтор', 'повтора', 'повторов'), k('covered') && `${k('covered')} покрыты`].filter(Boolean)));
+  return h('span', { class: 'ls-cell' }, ...zlJoin([k('conflict') && h('span', { class: 'warn-t nowrap', text: plural(k('conflict'), 'конфликт', 'конфликта', 'конфликтов') }),
+    k('dup') && h('span', { class: 'nowrap', text: plural(k('dup'), 'повтор', 'повтора', 'повторов') }), k('covered') && h('span', { class: 'nowrap', text: `${k('covered')} покрыты` })].filter(Boolean)));
 }
 
 function zlRow(l, d) {

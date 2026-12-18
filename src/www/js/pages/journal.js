@@ -59,7 +59,7 @@ async function zViewLog(main, data) {
   const max = ipt[0]?.pkts || 1;
   const share = (n) => { const p = pk ? n / pk : 0; return (p * 100).toFixed(p < 0.01 ? 2 : 0).replace('.', ',') + ' %'; };
   const trafCard = zsCard('Трафик в очередь nfqws2', started, h('div', { class: 'scroll' }, h('table', { class: 'tbl st-t' },
-    h('thead', {}, h('tr', {}, h('th', { text: 'Направление' }), h('th', { class: 'st-grow', text: 'Что' }), h('th', { class: 'num', text: 'Пакетов' }), h('th', { class: 'num c-hide', text: 'Объём' }), h('th', { class: 'c-hide', text: 'Доля' }))),
+    h('thead', {}, h('tr', {}, h('th', { text: 'Направление' }), h('th', { class: 'st-grow', text: 'Что' }), h('th', { class: 'num', text: 'Пакетов' }), h('th', { class: 'num c-hide', text: 'Объём' }), h('th', { class: 'c-hide fit', text: 'Доля' }))),
     h('tbody', {}, ipt.length ? ipt.map((x) => h('tr', {},
       h('td', { class: 'mut', text: x.dir === 'out' ? 'исходящие' : 'входящие' }),
       h('td', { text: x.proto + (x.what === 'data' ? ', первые пакеты' : ', ' + x.what) }),
