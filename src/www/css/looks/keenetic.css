@@ -126,6 +126,7 @@
 :root[data-variant="k"] .frow { grid-template-columns: minmax(0, 1fr); gap: 8px; align-items: start; }
 :root[data-variant="k"] .frow > .lbl { font-size: var(--fs-md); color: var(--muted); padding: 0; }
 :root[data-variant="k"] .frow > .hint { grid-column: 1; margin-top: 0; font-size: var(--fs-sm); }
+:root[data-variant="k"] .frow > .iface-pick { grid-column: 1; }
 :root[data-variant="k"] .frow:has(> .lbl + .input), :root[data-variant="k"] .frow:has(> .lbl + .select) { position: relative; padding-top: 2px; }
 :root[data-variant="k"] .frow:has(> .lbl + .input) > .lbl, :root[data-variant="k"] .frow:has(> .lbl + .select) > .lbl {
   position: absolute; top: -8px; left: 10px; z-index: 1; background: var(--surface); padding: 0 4px; font-size: var(--fs-sm); line-height: 18px; max-width: calc(100% - 24px); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
