@@ -11,7 +11,7 @@ if (!fs.existsSync(local)) {
 }
 export const { TARGETS } = await import(local.href);
 const { SERIAL } = await import(new URL('./serial.mjs', import.meta.url).href);
-const N = Math.max(1, Number(process.env.PW_WORKERS || 4));
+const N = Math.max(1, Number(process.env.PW_WORKERS || 2));
 
 export default defineConfig({
   testDir: './specs',
