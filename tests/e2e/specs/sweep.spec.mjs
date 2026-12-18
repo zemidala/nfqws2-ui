@@ -32,12 +32,17 @@ for (const run of RUNS) {
     test.use({ viewport: { width: run.w, height: run.h }, isMobile: run.w < 700, hasTouch: run.w < 700 });
     test(`все страницы, стиль ${run.variant}, ${run.w} px`, async ({ app, page }) => {
       test.setTimeout(30 * 60_000);
+      await page.context().unroute(/^https:\/\/fonts\.(googleapis|gstatic)\.com\//);
       const ctx = { ...run };
       const checks = CHECKS.filter(([, , when]) => when(ctx));
       const found = Object.fromEntries(checks.map(([name]) => [name, []]));
       for (const [i, hash] of PAGES.entries()) {
         try {
-          if (i === 0) await app.open(hash, { variant: run.variant, mode: 'dark' });
+          if (i === 0) {
+            await app.open(hash, { variant: run.variant, mode: 'dark' });
+            const fonts = await page.evaluate(async () => { await document.fonts.ready; return [...document.fonts].filter((f) => f.status === 'loaded').map((f) => f.family); });
+            expect(fonts.length, `шрифты страницы не загрузились: замеры шли бы запасным шрифтом`).toBeGreaterThan(0);
+          }
           else {
             await page.evaluate((h) => { location.hash = h; }, hash);
             await expect(page.locator('main h1').first()).toBeVisible();
