@@ -122,8 +122,9 @@ test('«Не показывать»: замечание пропадает из 
     }
     await hid.click();
     const dlg = app.page.locator('.modal');
-    await expect(dlg).toContainText(note.msg.slice(0, 40));
-    await dlg.locator('.hid-row', { hasText: note.msg.slice(0, 40) }).getByRole('button', { name: 'Показать снова' }).click();
+    const shown = note.msg.split(': ').slice(-1)[0].slice(0, 40);
+    await expect(dlg).toContainText(shown);
+    await dlg.locator('.hid-row', { hasText: shown }).getByRole('button', { name: 'Показать снова' }).click();
     await expect.poll(async () => (await app.api('state')).lint.issues.some((x) => x.key === note.key)).toBe(true);
   } finally {
     await app.api('lint_hide', { key: note.key, msg: note.msg, on: false });
