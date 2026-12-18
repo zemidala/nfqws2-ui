@@ -91,7 +91,7 @@ for (const [w, hgt] of [[390, 844], [1366, 900], [1697, 922]]) {
     expect(cols, 'одна проверка — один столбик: 14 без сбоев, 10 с одним неоткрывшимся').toEqual([...Array(14).fill('ok'), ...Array(10).fill('stack')]);
     await expect(top.locator('.zv-facts .zv-fact small')).toHaveText(['Проблемы', 'Списки', 'Копии']);
     if (w === 1697) {
-      const r = await top.evaluate((e) => ({ top: e.getBoundingClientRect().width, cols: e.parentElement.clientWidth }));
+      const r = await top.evaluate((e) => ({ top: e.getBoundingClientRect().width, cols: ((rs) => Math.max(...rs.map((x) => x.right)) - Math.min(...rs.map((x) => x.left)))([...e.parentElement.querySelectorAll('.blk')].filter((x) => !e.contains(x)).map((x) => x.getBoundingClientRect())) }));
       expect(Math.abs(r.top - r.cols), 'схема на всю ширину блоков под ней: ' + JSON.stringify(r)).toBeLessThan(1);
     }
     await clean(page, `обзор ${w}`);
@@ -137,7 +137,7 @@ test('Z, мониторинг: графики в плитках и шкала п
   await expect(k.nth(1).locator('.zv-spark > i')).toHaveCount(16);
   const fails = await k.nth(2).locator('.zv-spark > i').evaluateAll((is) => is.map((i) => i.className));
   expect(fails.filter((c) => c === 'bar').length, 'часы со сбоями').toBeGreaterThanOrEqual(5);
-  const ticks = page.locator('main table.zmon tbody tr').first().locator('.zv-ticks > i');
+  const ticks = page.locator('main table.zmon tbody tr:not(.ev-tr)').first().locator('.zv-ticks > i');
   await expect(ticks).toHaveCount(96);
   expect(await ticks.evaluateAll((is) => is.slice(-26).every((i) => i.className === 'bar')), 'последние проверки rutracker.org красные').toBe(true);
   await clean(page, 'мониторинг 1366');
