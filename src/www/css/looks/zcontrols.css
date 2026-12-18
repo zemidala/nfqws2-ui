@@ -176,7 +176,7 @@
 :root:root:root[data-variant="k"]:not([data-palette="zd"]) .contrib-dl { margin-left: 28px; }
 :root:root:root[data-variant="k"]:not([data-palette="zd"]) :is(.panel-h, .vh):not(:has(button, .btn, .dd-btn, input, select, .seg, .sw, .chip, .tag, .mst, > svg, > i, > img, > .ph-lamp, > .dot)) { align-items: baseline; }
 :root:root:root[data-palette="zd"] button.ls-navh { padding-bottom: 7px; }
-@container main (min-width: 1061px) { :root:root:root[data-palette="zd"] .zv-facts:has(> .zv-fact:nth-child(3):last-child) { align-self: start; height: calc(round(down, 100% - 4px, 3px) + 4px); } }
+@container main (min-width: 1061px) { :root:root:root[data-palette="zd"] .zv-facts:has(> .zv-fact:nth-child(3):last-child) { grid-template-rows: repeat(2, round((100% - 2px) / 3, 2px)) 1fr; grid-auto-rows: auto; } }
 :root:root:root[data-variant="k"] .param > :is(.k, .v, .x) { box-sizing: border-box; height: 24px; line-height: 20px; }
 :root:root:root[data-variant="k"]:not([data-palette="zd"]) .chips > .btn.small.icon:not(.ghost) { width: 30px; min-width: 30px; padding: 0; }
 :root:root:root[data-variant="k"] .fn-sel.dd-btn { min-height: var(--ctl-hs); }
