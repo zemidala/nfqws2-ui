@@ -196,7 +196,7 @@ function zPaneLook(content) {
         swRow('Нагрузка роутера в шапке', newTag('look:load'), 'Загрузка процессора и память рядом с nfqws2. Цифра желтеет, если процессор занят больше 80 % или памяти меньше 15 %.', !!look.showLoad, (v) => { setLook({ showLoad: v }); drawLoad(); }),
         swRow('Предупреждения в «Конфиге целиком»', newTag('raw:nowarn'), 'Советы под редактором и подчёркивания в тексте. Без них — только ошибки.', !look.rawNoWarn, (v) => setLook({ rawNoWarn: !v })),
         swRow('Метки TCP в Windows', newTag('look:wints'), `Пункт в «Проблемах» у профиля, стратегия которого держится только на tcp_ts: в Windows она работает, только если включены метки TCP (${WIN_TS_CMD}).`, !look.hideWinTs, (v) => { setLook({ hideWinTs: !v }); updateSide(); }),
-        swRow('Анимации', newTag('look:anim'), 'Плавное появление страниц, меню и окон. Если в системе включено «уменьшить движение», их нет и так.', !look.noanim, (v) => setLook({ noanim: !v })))),
+        swRow('Анимации', newTag('look:anim'), 'Плавное появление страниц, меню и окон, в декабре и январе — снег в шапке. Если в системе включено «уменьшить движение», появления нет и так, а снег выключается только здесь.', !look.noanim, (v) => setLook({ noanim: !v })))),
       pins))));
 }
 
@@ -233,7 +233,7 @@ async function paneLook(content) {
       h('label', { class: 'chk' }, h('input', { type: 'checkbox', checked: !look.rawNoWarn, onchange: (e) => { setLook({ rawNoWarn: !e.target.checked }); } }),
         h('span', {}, h('b', { text: 'Предупреждения в «Конфиге целиком»' }), ' ', newTag('raw:nowarn'), h('br'), h('span', { class: 'sm muted', text: 'Предупреждения и советы под редактором и подчёркивания в тексте. Если снять галочку, останутся только ошибки — с ними nfqws2 не запустится или будет работать не так, как записано. Отдельное замечание можно скрыть и там, кнопкой «Не показывать». Действует в этом браузере.' }))),
       h('label', { class: 'chk' }, h('input', { type: 'checkbox', checked: !look.noanim, onchange: (e) => { setLook({ noanim: !e.target.checked }); } }),
-        h('span', {}, h('b', { text: 'Анимации' }), ' ', newTag('look:anim'), h('br'), h('span', { class: 'sm muted', text: 'Страница плавно появляется при переходе, меню и окна — при открытии. Если в системе включено «уменьшить движение», анимаций нет независимо от этой галочки.' })))),
+        h('span', {}, h('b', { text: 'Анимации' }), ' ', newTag('look:anim'), h('br'), h('span', { class: 'sm muted', text: 'Страница плавно появляется при переходе, меню и окна — при открытии, в декабре и январе в шапке идёт снег. Если в системе включено «уменьшить движение», появления нет независимо от этой галочки, а снег выключается только ею.' })))),
     panel(null, null, lookLayoutFs()),
     pinsPanel(),
     panel(null, null,

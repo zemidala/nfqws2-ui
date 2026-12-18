@@ -407,7 +407,7 @@ function renderShell() {
 function headerSnow() {
   const cv = document.querySelector('.top > canvas.snow');
   if (!cv) return;
-  const cx = cv.getContext('2d'), still = matchMedia('(prefers-reduced-motion: reduce)'), root = document.documentElement;
+  const cx = cv.getContext('2d'), root = document.documentElement;
   let w = 0, hh = 0, dpr = 0, fl = [], dark = true, last = 0, frame = 0, clear = true;
   const flake = (any) => { const z = Math.random(); return { x: Math.random() * w, y: any ? Math.random() * hh : -4, r: 1 + z * 1.8, v: 6 + z * 10, ph: Math.random() * 6.28, sw: 3 + Math.random() * 5, z }; };
   const size = () => {
@@ -427,7 +427,7 @@ function headerSnow() {
     const dt = Math.min(0.1, (t - last) / 1000); last = t;
     if (cv.clientWidth !== w || cv.clientHeight !== hh || (devicePixelRatio || 1) !== dpr) size();
     if (frame++ % 30 === 0) tint();
-    if (root.hasAttribute('data-noanim') || still.matches || !w) {
+    if (root.hasAttribute('data-noanim') || !w) {
       if (!clear) { cx.clearRect(0, 0, w, hh); clear = true; }
       return;
     }
