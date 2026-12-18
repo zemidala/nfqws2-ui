@@ -1112,7 +1112,7 @@ function configWriteLock()
 function writeWithBackup(string $path, string $content, string $note = '', ?string $expected = null): bool
 {
   $lock = configWriteLock();
-  return $lock && writeLocked($path, $content, $note, $expected);
+  return writeLocked($path, $content, $note, $expected);
 }
 
 // The caller holds configWriteLock() until all writes in the operation are complete.

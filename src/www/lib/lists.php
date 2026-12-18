@@ -208,9 +208,6 @@ function listMove(string $from, string $toPath, array $items, bool $copy): int
   }
   $from === $toPath && fail('Это тот же список');
   $lock = configWriteLock();
-  if (!$lock) {
-    fail('Не удалось заблокировать списки для записи', 500);
-  }
   // One selected item must not add extra lines.
   $items = array_values(array_filter($items, fn($x) => is_string($x) && !preg_match('/[\r\n]/', $x)));
   $want = array_flip(array_map(fn($x) => strtolower(trim($x)), $items));

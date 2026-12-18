@@ -570,7 +570,7 @@ async function drawList(content, name, opts = {}) {
     const moveTo = async (items, to, copy) => {
       if (!to) return;
       const r = await guarded(() => api('list_move', { name, to, items, copy }));
-      if (!r) return;
+      if (!r) { reload(); return; }
       toast(`${copy ? 'Скопировано' : 'Перенесено'} в ${to}: ${items.length}`);
       selected.clear();
       reload();

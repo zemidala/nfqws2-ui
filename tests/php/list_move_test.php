@@ -3,7 +3,7 @@
 define('API_FILE', __FILE__);
 require __DIR__ . '/../../src/www/lib/lists.php';
 function fail(string $msg, int $code = 400): void { throw new RuntimeException($msg, $code); }
-function configWriteLock() { return true; }
+function configWriteLock() { return $GLOBALS['lock'] ?? true; }
 function normalizeText(string $text): string { return $text; }
 function writeLocked(string $path, string $content, string $note, string $expected): bool
 {
@@ -51,6 +51,12 @@ try {
   if (listMove($from, $to, [$site, "bad\nline", 42], true) !== 1
     || file_get_contents($from) !== $site || file_get_contents($to) !== 'EXAMPLE.COM') {
     throw new RuntimeException('Copy changed the source or added an invalid or duplicate entry');
+  }
+  $lock = false;
+  file_put_contents($from, $site);
+  file_put_contents($to, '');
+  if (listMove($from, $to, [$site], false) !== 1 || file_get_contents($from) !== '' || file_get_contents($to) !== $site) {
+    throw new RuntimeException('A move must not depend on getting the lock');
   }
 } finally {
   unlink($from);

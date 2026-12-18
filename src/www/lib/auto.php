@@ -382,19 +382,20 @@ function autoApply(string $host, array $steps, string $who): array
     }
   }
   if ($why !== null) {
-    if (!writeWithBackup(CONF_FILE, $old, "откат ($who, $host): $why", md5($new))) {
-      return $done(false, 'fail', 'Откат не выполнен: конфиг изменился или запись на диск не удалась.');
-    }
+    $back = writeWithBackup(CONF_FILE, $old, "откат ($who, $host): $why", md5($new));
     // после отката сервис обязан работать: ждём запуска, при неудаче пробуем ещё раз
-    $up = false;
+    $up = !$back && findPid() !== null;
     for ($try = 0; $try < 2 && !$up; $try++) {
       serviceRun('restart');
       for ($i = 0; $i < 10 && !($up = findPid() !== null); $i++) {
         sleep(1);
       }
     }
-    return $done(false, 'rolled', "Применено и откачено: $why. Конфиг возвращён как был"
-      . ($up ? ', nfqws2 работает.' : ', но nfqws2 после отката не запустился — проверьте сервис.'));
+    $state = $up ? ', nfqws2 работает.' : ', но nfqws2 не запустился — проверьте сервис.';
+    if (!$back) {
+      return $done(false, 'fail', "Не помогло: $why. Откат не выполнен: конфиг изменился за время проверки или не записался. Профиль для $host остался в конфиге" . $state);
+    }
+    return $done(false, 'rolled', "Применено и откачено: $why. Конфиг возвращён как был" . $state);
   }
   // отметка в истории подборов и свежая запись в мониторинге
   $items = picksLoad();
