@@ -26,8 +26,10 @@ for (const [w, hgt] of [[390, 844], [1366, 900]]) {
         await page.setViewportSize({ width: w, height: hgt });
         await freshSeen(page);
         // a page with a feature of the current release: older ones are not new any more (vage)
-        await app.open('#/sites', { variant, mode });
+        await app.open('#/settings/backup', { variant, mode });
         const tags = page.locator('.tag.new:visible');
+        const burger = page.locator('#burger:visible');
+        if (!(await tags.count()) && (await burger.count())) await burger.click();
         await expect(tags.first()).toBeVisible();
         await page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== 'running'));
         await page.waitForTimeout(300);
