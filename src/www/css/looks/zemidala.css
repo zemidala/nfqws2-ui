@@ -1553,7 +1553,8 @@ button.ls-navh[aria-expanded="true"] svg { transform: rotate(90deg); }
 .as-t td.c-prof { font-size: var(--fs-sm); line-height: 20px; white-space: nowrap; }
 .as-t td.c-prof .warn { color: var(--warn-ink, var(--muted)); }
 .as-t td.c-act { width: 1%; white-space: nowrap; }
-.as-acts { display: flex; gap: 8px; justify-content: flex-end; margin: -8px 0; }
+.as-acts { display: flex; gap: 8px; justify-content: flex-end; margin: 0; }
+@container main (min-width: 561px) { :root:root:root .ph-box .as-t td:not(.c-act) { padding-top: calc(var(--pad-cell-y) + (var(--ctl-hs) - 20px) / 2); } }
 .as-nm > .as-acts { justify-content: flex-start; align-items: center; gap: 16px; margin: 8px 0 0; }
 .as-upd { display: flex; align-items: center; gap: 8px; height: 20px; white-space: nowrap; cursor: pointer; }
 .as-nm > .as-acts .as-upd { color: var(--fg); font-size: var(--fs-sm); }
