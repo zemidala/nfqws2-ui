@@ -129,3 +129,8 @@
   :root:root:root .seg > button { flex: 1 1 0; min-width: 0; padding: 4px 8px; white-space: normal; --lh: 1.15; line-height: 16px; text-box: none; }
 }
 :root:root:root :is(main, .modal) details:is(.panel, .blk):not([open]) { row-gap: 0; }
+:root:root:root:root[data-variant="k"]:not([data-scheme], [data-palette]) main :is(.panel, .panel + .panel):not(.ov .panel, .rail .panel) { padding-block: 0; }
+:root:root:root:root[data-variant="k"]:not([data-scheme], [data-palette]) main .panel + .panel:not(.ov .panel, .rail .panel) { border-top-color: transparent; position: relative; overflow: visible; }
+:root:root:root:root[data-variant="k"]:not([data-scheme], [data-palette]) main .panel + .panel:not(.ov .panel, .rail .panel)::before { content: ""; position: absolute; inset: -13px 0 auto; height: 1px; background: var(--line); }
+:root:root:root:root[data-variant="k"]:not([data-scheme], [data-palette]) main:has(> .panel:not(.ov .panel, .rail .panel)), :root:root:root:root[data-variant="k"]:not([data-scheme], [data-palette]) main :is(.stack, .mcol, .mwrap, .cards2):has(> .panel:not(.ov .panel, .rail .panel)) { row-gap: 24px; }
+:root:root:root:root[data-variant="k"]:not([data-scheme], [data-palette]) main :is(main, .stack, .mcol, .mwrap):has(> .panel:not(.ov .panel, .rail .panel)) > .vh + p, :root:root:root:root[data-variant="k"]:not([data-scheme], [data-palette]) main:has(> .panel:not(.ov .panel, .rail .panel)) > .vh + p { margin-top: -16px; }

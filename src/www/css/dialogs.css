@@ -75,6 +75,7 @@ select, .select, .mini-sel, .fn-sel { max-width: 100%; min-width: 0; }
 /* a fixed-size chart: its column is as wide as the chart, the room left goes to the other columns */
 .mon-tbl.ch-fixed .mon-hcell { width: 1%; min-width: 0; }
 .ch-wrap > :is(.ch-ticks, .ch-cols) { width: 380px; max-width: 100%; }
+.mon-tbl.ch-fixed:not(.zmon) td.mon-hcell { min-width: 460px; }
 .ch-axis > .ax-n { display: none; }
 .ch-words { min-width: 380px; } .ch-words > :first-child { white-space: nowrap; }   /* words on one line, all 12 blocks */
 /* the table watches its own width: with little room the «checked» column goes (the time is in the tooltips),
@@ -85,16 +86,17 @@ select, .select, .mini-sel, .fn-sel { max-width: 100%; min-width: 0; }
   .mon-tbl :is(.ch-ticks, .ch-cols, .ch-axis) { max-width: 188px; }
   .mon-tbl:not(.zmon) .ch-axis > .ax-w { display: none; }
   .mon-tbl:not(.zmon) .ch-axis > .ax-n { display: inline; }
+  .mon-tbl.ch-fixed:not(.zmon) td.mon-hcell { min-width: 270px; }
   /* hours and blocks get smaller instead of cut: all 24 hours and all 12 blocks stay (8 and 12 px — still whole pixels) */
   .ch-hours > div { grid-template-columns: repeat(24, 6px); grid-auto-rows: 6px; gap: 2px; }
   .ch-hours i { border-radius: 2px; }
   .ch-words .ch-blocks i { width: 12px; }
   .ch-words { min-width: 0; }
 }
-@container monbox (max-width: 880px) { .ch-hours > div { gap: 1px; } }
+@container monbox (max-width: 880px) { .ch-hours > div { gap: 1px; } .mon-tbl.ch-fixed:not(.zmon) td.mon-hcell { min-width: 260px; } }
 /* all three buttons stay: in a line under the site name instead of their own column (owner's mockup А, 2026-11-08) —
    below 700 px of table the column with three buttons no longer fits (measured: 662 px of table in a 620 px box) */
-@container monbox (max-width: 760px) {
+@container monbox (max-width: 820px) {
   .mon-tbl .mon-actcol { display: none; }
   .mon-tbl .mon-acts.mon-under { display: flex; justify-content: flex-start; margin-top: 8px; }
   .scroll > table.tbl.mon-tbl:has(th) { min-width: 0; }   /* the tables' 600 px floor: here the table fits without it */

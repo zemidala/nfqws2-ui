@@ -485,6 +485,7 @@ async function viewProfile(content, index, r) {
       const el = h('tr', { class: [cls, lvl === 'error' || lvl === 'warning' ? lvl : ''].filter(Boolean).join(' ') || null, ...attrs },
         h('td', { class: 'c-grip' }, h('span', { class: 'grip', title: 'Перетащите, чтобы изменить порядок', text: '⋮⋮' })), ...tds, ctl(i));
       el.querySelector('.grip').addEventListener('mousedown', () => { el.draggable = true; });
+      el.addEventListener('click', (e) => { if (!it.fn || e.target.closest('button, input, select, a, .param, .grip')) return; helpInfo = fnHelp(it.fn); helpIss = oi.get(it); renderHelp(helpBox, helpInfo, helpIss); });
       el.addEventListener('dragstart', (e) => { dragFrom = i; el.classList.add('dragging'); e.dataTransfer.effectAllowed = 'move'; });
       el.addEventListener('dragend', () => { el.draggable = false; el.classList.remove('dragging'); });
       el.addEventListener('dragover', (e) => { if (dragFrom === null) return; e.preventDefault(); el.classList.add('drop'); });
@@ -559,6 +560,7 @@ async function viewProfile(content, index, r) {
         h('span', { class: 'grip', title: 'Перетащите, чтобы изменить порядок', text: '⋮⋮' }), badge, mainEl, ctl(i));
       el.addEventListener('dragstart', (e) => { if (e.target.closest('input,select,button')) { e.preventDefault(); return; } dragFrom = i; el.classList.add('dragging'); });
       el.addEventListener('dragend', () => el.classList.remove('dragging'));
+      el.addEventListener('click', (e) => { if (!it.fn || e.target.closest('button, input, select, a, .param, .grip')) return; helpInfo = fnHelp(it.fn); helpIss = oi.get(it); renderHelp(helpBox, helpInfo, helpIss); });
       el.addEventListener('dragover', (e) => { e.preventDefault(); el.classList.add('drop'); });
       el.addEventListener('dragleave', () => el.classList.remove('drop'));
       el.addEventListener('drop', (e) => { e.preventDefault(); el.classList.remove('drop'); move(dragFrom, i); });
