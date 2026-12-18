@@ -36,7 +36,7 @@
 .ofold > summary::before { content: ""; width: 7px; height: 7px; flex: none; border-right: 2px solid var(--faint); border-bottom: 2px solid var(--faint); transform: rotate(-45deg); transition: transform .15s; }
 .ofold[open] > summary::before { transform: translateY(-2px) rotate(45deg); }
 .ofold > summary:hover { background: var(--soft); }
-.ofold > summary b { flex: none; font-weight: 600; }
+.ofold > summary b { flex: none; font-weight: 500; }
 .ofold > summary .sm.ellipsis { margin-left: auto; min-width: 0; text-align: right; }
 .ofold > .blk, .ofold > div > .blk { border: 0; border-radius: 0; box-shadow: none; background: none; padding: 4px 16px 16px 35px; margin: 0; }
 .ofold .blk > .blk-h { display: none; }

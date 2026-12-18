@@ -7,7 +7,7 @@
    (the distances between panels and inside them are rhythm.css's, the same in every style) */
 :root[data-variant="a"] { --radius: 3px; --gap: 0px; --ctl-h: 30px;
   --fs-xs: 11px; --fs-sm: 12px; --fs-md: 14px; --fs-lg: 15px; --fs-xl: 17px; --fs-2xl: 22px; }
-:root[data-variant="a"] :is(main h1, .panel-h h2, .vh h1) { font-family: var(--mono); font-weight: 600; letter-spacing: -.01em; }
+:root[data-variant="a"] :is(main h1, .panel-h h2, .vh h1) { font-family: var(--mono); font-weight: 700; letter-spacing: -.01em; }
 :root[data-variant="a"] .panel-h h2 { font-size: var(--fs-sm); color: var(--muted); }
 :root[data-variant="a"] main .panel { padding: 12px 16px; }
 :root[data-variant="a"] .btn { font-weight: 500; }

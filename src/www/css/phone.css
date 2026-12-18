@@ -42,7 +42,7 @@
   :root:root:root .tbl.cardy td { display: block; padding: 4px 0; border: 0; text-align: right; overflow-wrap: anywhere; white-space: normal; width: auto; }
   .tbl.cardy td::before { content: attr(data-th); float: left; margin-right: 12px; color: var(--muted); font-size: var(--fs-sm); font-weight: 400; text-align: left; }
   .tbl.cardy td:not([data-th])::before, .tbl.cardy td:first-child::before { content: none; }
-  .tbl.cardy td:first-child { text-align: left; font-weight: 600; padding-bottom: 8px; }
+  .tbl.cardy td:first-child { text-align: left; font-weight: 500; padding-bottom: 8px; }
   .tbl.cardy td:empty { display: none; }
   .tbl.cardy td:not([data-th]) { padding-top: 8px; }
   .tbl.cardy td > .row { justify-content: flex-start; }   /* card actions from the left: a button that wraps starts a new line there, not alone on the right */

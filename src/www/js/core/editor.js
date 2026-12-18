@@ -233,7 +233,7 @@ function codeEditor({ value, mode, onInput, onCaret, rows = 4, maxHeight = 520, 
     setIssues(list) { issues = list || []; paint(); },
     setFind(f) { find = (f || '').toLowerCase(); paint(); },
     setValue(v) { ta.value = v; paint(); fit(); },
-    select(start, end) { ta.focus({ preventScroll: true }); ta.setSelectionRange(start, end); const ln = ta.value.slice(0, start).split('\n').length; ta.scrollTop = Math.max(0, (ln - 5) * (parseFloat(getComputedStyle(ta).lineHeight) || 20.6)); sync(); el.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); caret(); },
+    select(start, end) { ta.focus({ preventScroll: true }); ta.setSelectionRange(start, end); const ln = ta.value.slice(0, start).split('\n').length; ta.scrollTop = Math.max(0, (ln - 5) * (parseFloat(getComputedStyle(ta).lineHeight) || 20.6)); sync(); const er = el.getBoundingClientRect(); if (er.top < 0 || er.top > innerHeight - 120) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); caret(); },
     repaint: paint,
   };
 }
@@ -490,9 +490,10 @@ function hiddenNotesDialog() {
   const list = h('div', { class: 'stack', style: 'gap:0' });
   const draw = () => {
     const hid = Object.entries(S.state.lint?.hidden || {});
-    list.replaceChildren(hid.length ? hid.map(([key, msg]) => h('div', { class: 'row hid-row' }, h('span', { class: 'grow', text: msg }),
+    const part = (msg) => { const m = /^([^:]{1,40}):\s+(.+)$/s.exec(msg); return m ? [h('b', { text: m[1] }), h('span', { text: m[2] })] : [h('span', { text: msg })]; };
+    list.replaceChildren(hid.length ? hid.map(([key, msg]) => h('div', { class: 'row hid-row' }, h('div', { class: 'grow hid-t' }, ...part(msg)),
       btn('Показать снова', async () => { if (await lintHide({ key, msg }, false)) draw(); }, 'small'))): h('p', { class: 'muted', text: 'Скрытых замечаний нет.' }));
   };
   draw();
-  modal('Скрытые замечания', h('div', {}, h('p', { class: 'sm muted', style: 'margin-top:0', text: 'Ошибки не скрываются. Если в конфиге изменится то, о чём говорит замечание, и его текст станет другим, оно снова появится.' }), list));
+  modal('Скрытые замечания', h('div', { class: 'modal-b' }, h('p', { class: 'sm muted', style: 'margin-top:0', text: 'Ошибки не скрываются. Если в конфиге изменится то, о чём говорит замечание, и его текст станет другим, оно снова появится.' }), list));
 }

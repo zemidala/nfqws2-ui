@@ -127,3 +127,4 @@
   :root:root:root .seg { display: flex; flex-wrap: nowrap; width: 100%; }
   :root:root:root .seg > button { flex: 1 1 0; min-width: 0; padding: 4px 8px; white-space: normal; --lh: 1.15; line-height: 16px; text-box: none; }
 }
+:root:root:root :is(main, .modal) details:is(.panel, .blk):not([open]) { row-gap: 0; }

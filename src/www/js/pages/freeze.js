@@ -102,7 +102,7 @@ async function viewFreeze(main) {
         nets.map((n) => h('div', { class: 'frz-row', 'data-key': n.host + ':' + (n.pad?.port ?? 443) },
           h('div', {}, h('div', { text: n.label }), h('div', { class: 'sm muted mono', text: n.host })),
           h('div', { class: 'mono sm', text: n.asn ? 'AS' + n.asn : '—' }),
-          h('div', { class: 'row', style: 'gap:6px;flex-wrap:nowrap;align-items:flex-start' }, ...verdict(n)),
+          h('div', { class: 'row', style: 'gap:8px;flex-wrap:nowrap;align-items:flex-start' }, ...verdict(n)),
           // кнопки — один раз на сеть: у адреса, где имя нашлось
           // own address on another port: «apply for the network» makes a TLS-on-443 profile — it would not cover it
           h('div', { class: 'row frz-act' }, netActs(n)))))) : null, 'nets')]);

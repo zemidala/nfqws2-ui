@@ -48,11 +48,12 @@
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
 html { -webkit-text-size-adjust: 100%; }
-body { margin: 0; background: var(--bg); color: var(--fg); font: var(--fs-md) var(--sans); --lh: 1.5; padding-bottom: calc(58px + env(safe-area-inset-bottom)); }
+body { margin: 0; background: var(--bg); color: var(--fg); font: var(--fs-md) var(--sans); --lh: 1.5; font-variant-numeric: tabular-nums; padding-bottom: calc(58px + env(safe-area-inset-bottom)); }
 /* the browser must not paint a fake bold or italic: without the real face it takes the nearest real one */
 html { font-synthesis: none; }
 @media (min-width: 760px) { body { padding-bottom: 0; } }
 a { color: var(--accent-ink); text-decoration: none; }
+b, strong { font-weight: 500; }
 h1, h2, h3 { margin: 0; --lh: 1.3; text-wrap: balance; }
 /* Typography (approved mockup local/design/typography.html, variant A): one face — Inter — in every style, the code
    face stays per style; six sizes instead of 21, plus a seventh (28 px) only for the figures of the Z overview tiles; line height by size — the smaller the text, the tighter the lines,
