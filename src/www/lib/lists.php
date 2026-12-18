@@ -199,3 +199,51 @@ function listFind(string $q, int $cap = 5): array
   }
   return ['q' => $h, 'domain' => $dom, 'lists' => $out];
 }
+
+// Keep both lists under the same lock. Only remove entries after the destination is saved.
+function listMove(string $from, string $toPath, array $items, bool $copy): int
+{
+  if (!is_file($from) || !is_file($toPath)) {
+    fail('Файл не найден', 404);
+  }
+  $from === $toPath && fail('Это тот же список');
+  $lock = configWriteLock();
+  if (!$lock) {
+    fail('Не удалось заблокировать списки для записи', 500);
+  }
+  // One selected item must not add extra lines.
+  $items = array_values(array_filter($items, fn($x) => is_string($x) && !preg_match('/[\r\n]/', $x)));
+  $want = array_flip(array_map(fn($x) => strtolower(trim($x)), $items));
+  $toText = @file_get_contents($toPath);
+  $fromText = $copy ? '' : @file_get_contents($from);
+  if ($toText === false || $fromText === false) {
+    fail('Не удалось прочитать список', 500);
+  }
+  $expected = md5($toText);
+  $toText = rtrim($toText, "\n");
+  $toLines = $toText === '' ? [] : explode("\n", $toText);
+  $have = array_flip(array_map(fn($l) => strtolower(trim($l)), $toLines));
+  foreach ($items as $it) {
+    $key = strtolower(trim($it));
+    if (!isset($have[$key])) {
+      $toLines[] = trim($it);
+      $have[$key] = true;
+    }
+  }
+  $what = implode(', ', array_slice($items, 0, 5)) . (count($items) > 5 ? ' и ещё ' . (count($items) - 5) : '');
+  $new = normalizeText(implode("\n", $toLines));
+  unset($toText, $toLines, $have);
+  if (!writeLocked($toPath, $new, ($copy ? 'скопировано из ' : 'перенесено из ') . basename($from) . ": $what", $expected)) {
+    fail('Список назначения изменился или не удалось его записать', 500);
+  }
+  if (!$copy) {
+    $fromLines = array_filter(explode("\n", rtrim($fromText, "\n")), fn($l) => !isset($want[strtolower(trim($l))]));
+    if (@md5_file($toPath) !== md5($new)) {
+      fail('Список назначения изменился. Исходный список оставлен без изменений.', 500);
+    }
+    if (!writeLocked($from, implode("\n", $fromLines), 'перенесено в ' . basename($toPath) . ": $what", md5($fromText))) {
+      fail('Записи добавлены в новый список. Удалить их из исходного списка не удалось.', 500);
+    }
+  }
+  return count($items);
+}

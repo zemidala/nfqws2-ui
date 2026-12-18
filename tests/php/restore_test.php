@@ -12,6 +12,7 @@ define('UI_SETTINGS', UI_CONF_DIR . '/settings.json');
 const REQUEST_BATCH = 'test';
 function ldate(string $fmt): string { return date($fmt); }
 function currentProfiles(): array { return []; }
+function normalizeText(string $text): string { return $text; }
 function fail(string $msg, int $code = 400): void { throw new RuntimeException($msg, $code); }
 require __DIR__ . '/../../src/www/lib/snapshots.php';
 
@@ -104,7 +105,20 @@ try {
     || file_get_contents(UI_CONF_DIR . '/pending-restart.json') !== '{"id":"current"}') {
     throw new RuntimeException('Restore must leave the current DNS and restart jobs intact');
   }
-  historyScan('auto');
+  $expected = md5_file(CONF_FILE);
+  $fromJob = "TCP_PORTS=1234\n";
+  if (!writeWithBackup(CONF_FILE, $fromJob, 'тест', $expected)) {
+    throw new RuntimeException('Could not apply the proposed change');
+  }
+  $manual = "TCP_PORTS=8443\n";
+  if (!writeWithBackup(CONF_FILE, $manual, 'тест') || writeWithBackup(CONF_FILE, "TCP_PORTS=443\n", 'откат', md5($fromJob))
+    || file_get_contents(CONF_FILE) !== $manual) {
+    throw new RuntimeException('Rollback overwrote a later edit');
+  }
+  if (!writeWithBackup(CONF_FILE, $fromJob, 'тест', md5($manual))
+    || !writeWithBackup(CONF_FILE, $manual, 'откат', md5($fromJob)) || file_get_contents(CONF_FILE) !== $manual) {
+    throw new RuntimeException('Rollback failed without an intervening edit');
+  }
   $history = HIST_DIR . '/state.json';
   $mtime = time() - 300;
   touch($history, $mtime);

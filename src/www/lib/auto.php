@@ -208,7 +208,7 @@ function autoFinish(): void
     if (uiSettings()['auto']['apply']) {
       $r = $list ? autoApplyList($h, $best['steps'], $list, 'автоподбор') : ['ok' => false];
       $viaList = $r['ok'];
-      if (!$r['ok']) {
+      if (!$r['ok'] && empty($r['stop'])) {
         // запись в списке не помогла или не подходит — отдельный профиль
         $r = autoApply($h, $best['steps'], 'автоподбор');
       }
@@ -272,10 +272,14 @@ function autoApplyList(string $host, array $steps, array $list, string $who): ar
   if (!$now || $now['name'] !== basename($path)) {
     return $done(false, 'fail', "В список не добавлено: профилю #$n уже мало записи в {$list['name']} — конфиг или списки изменились. Можно применить отдельным профилем.");
   }
-  $old = (string)file_get_contents($path);
+  $old = @file_get_contents($path);
+  if ($old === false) {
+    return $done(false, 'fail', 'В список не добавлено: не удалось прочитать файл.') + ['stop' => true];
+  }
+  $new = normalizeText(ltrim(rtrim($old, "\n") . "\n$host", "\n"));
   set_time_limit(120);
-  if (!writeWithBackup($path, ltrim(rtrim($old, "\n") . "\n$host", "\n"), "$who: $host в список профиля #$n")) {
-    return $done(false, 'fail', 'В список не добавлено: не удалось записать файл.');
+  if (!writeWithBackup($path, $new, "$who: $host в список профиля #$n", md5($old))) {
+    return $done(false, 'fail', 'В список не добавлено: файл изменился или не удалось его записать.') + ['stop' => true];
   }
   // nfqws2 замечает новый список при следующем соединении; первая попытка может уйти ещё по-старому
   sleep(2);
@@ -284,7 +288,9 @@ function autoApplyList(string $host, array $steps, array $list, string $who): ar
     sleep(2);
   }
   if (!$ok) {
-    writeWithBackup($path, $old, "откат ($who, $host): сайт не открылся");
+    if (!writeWithBackup($path, $old, "откат ($who, $host): сайт не открылся", md5($new))) {
+      return $done(false, 'fail', 'Не удалось убрать запись: список изменился или запись на диск не удалась.') + ['stop' => true];
+    }
     return $done(false, 'rolled', "Добавлен в {$list['name']} и убран обратно: $host так и не открылся. Можно применить отдельным профилем.");
   }
   $items = picksLoad();
@@ -317,7 +323,10 @@ function autoApply(string $host, array $steps, string $who): array
   if ($p && in_array($p['state'], ['checking', 'waiting'], true)) {
     return $done(false, 'fail', 'Не применено: идёт перезапуск с проверкой — дождитесь его конца.');
   }
-  $old = (string)file_get_contents(CONF_FILE);
+  $old = @file_get_contents(CONF_FILE);
+  if ($old === false) {
+    return $done(false, 'fail', 'Не применено: не удалось прочитать конфиг.');
+  }
   $custom = confRawVars($old)['NFQWS_ARGS_CUSTOM'] ?? '';
   if (preg_match('/["`$\\\\]/', $custom)) {
     return $done(false, 'fail', 'Не применено: в «своих профилях» есть подстановки оболочки — такой конфиг правится только вручную.');
@@ -335,7 +344,7 @@ function autoApply(string $host, array $steps, string $who): array
   if (!$found) {
     array_unshift($parts, $part);
   }
-  $new = confSetVar($old, 'NFQWS_ARGS_CUSTOM', implode("\n--new\n", array_map(fn($pt) => implode("\n", $pt), $parts)));
+  $new = normalizeText(confSetVar($old, 'NFQWS_ARGS_CUSTOM', implode("\n--new\n", array_map(fn($pt) => implode("\n", $pt), $parts))));
   $lint = lintConf(confRawVars($new), $new);
   if (!$lint['dry_run'] || !$lint['dry_run']['ok']) {
     return $done(false, 'fail', 'Не применено: nfqws2 не принимает такой конфиг — ' . ($lint['dry_run']['message'] ?? 'проверка не прошла'));
@@ -349,8 +358,8 @@ function autoApply(string $host, array $steps, string $who): array
     }
   }
   set_time_limit(300);
-  if (!writeWithBackup(CONF_FILE, $new, "$who: профиль только для $host")) {
-    return $done(false, 'fail', 'Не применено: не удалось записать конфиг.');
+  if (!writeWithBackup(CONF_FILE, $new, "$who: профиль только для $host", md5($old))) {
+    return $done(false, 'fail', 'Не применено: конфиг изменился или не удалось его записать.');
   }
   serviceRun('restart');
   sleep(5);
@@ -373,7 +382,9 @@ function autoApply(string $host, array $steps, string $who): array
     }
   }
   if ($why !== null) {
-    writeWithBackup(CONF_FILE, $old, "откат ($who, $host): $why");
+    if (!writeWithBackup(CONF_FILE, $old, "откат ($who, $host): $why", md5($new))) {
+      return $done(false, 'fail', 'Откат не выполнен: конфиг изменился или запись на диск не удалась.');
+    }
     // после отката сервис обязан работать: ждём запуска, при неудаче пробуем ещё раз
     $up = false;
     for ($try = 0; $try < 2 && !$up; $try++) {

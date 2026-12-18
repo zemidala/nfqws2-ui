@@ -608,31 +608,8 @@ switch ($cmd) {
 
   case 'list_move':
     // Перенос или копирование записей в другой список
-    $from = listPath($str('name'));
-    $toPath = listPath($str('to'));
-    if (!is_file($from) || !is_file($toPath)) {
-      fail('Файл не найден', 404);
-    }
-    $from === $toPath && fail('Это тот же список');   // a move would add the lines and then take them out again
-    // one entry — one line: an item with a line break inside would add lines nobody chose
-    $items = array_values(array_filter(is_array($in['items'] ?? null) ? $in['items'] : [], fn($x) => is_string($x) && !preg_match('/[\r\n]/', $x)));
-    $want = array_flip(array_map(fn($x) => strtolower(trim($x)), $items));
-    $toText = rtrim(file_get_contents($toPath), "\n");
-    $toLines = $toText === '' ? [] : explode("\n", $toText);
-    $have = array_flip(array_map(fn($l) => strtolower(trim($l)), $toLines));
-    foreach ($items as $it) {
-      if (!isset($have[strtolower(trim($it))])) {
-        $toLines[] = trim($it);
-      }
-    }
-    $copy = !empty($in['copy']);
-    $what = implode(', ', array_slice($items, 0, 5)) . (count($items) > 5 ? ' и ещё ' . (count($items) - 5) : '');
-    writeWithBackup($toPath, implode("\n", $toLines), ($copy ? 'скопировано из ' : 'перенесено из ') . basename($from) . ": $what");
-    if (!$copy) {
-      $fromLines = array_filter(explode("\n", rtrim(file_get_contents($from), "\n")), fn($l) => !isset($want[strtolower(trim($l))]));
-      writeWithBackup($from, implode("\n", $fromLines), 'перенесено в ' . basename($toPath) . ": $what");
-    }
-    respond(['moved' => count($items)]);
+    $items = is_array($in['items'] ?? null) ? $in['items'] : [];
+    respond(['moved' => listMove(listPath($str('name')), listPath($str('to')), $items, !empty($in['copy']))]);
 
   case 'list_delete':
     $name = $str('name');

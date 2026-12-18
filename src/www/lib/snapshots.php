@@ -1102,14 +1102,36 @@ function histLog(bool $newestFirst = false): Generator
   }
 }
 
-// Запись файла через интерфейс: сначала фиксируем чужие правки и делаем снимок, потом пишем
-function writeWithBackup(string $path, string $content, string $note = ''): bool
+// putSafe replaces the file, so lock the directory shared by all writers, not the old inode.
+function configWriteLock()
+{
+  $lock = @fopen(CONF_DIR, 're');
+  return $lock && flock($lock, LOCK_EX) ? $lock : false;
+}
+
+function writeWithBackup(string $path, string $content, string $note = '', ?string $expected = null): bool
+{
+  $lock = configWriteLock();
+  return $lock && writeLocked($path, $content, $note, $expected);
+}
+
+// The caller holds configWriteLock() until all writes in the operation are complete.
+function writeLocked(string $path, string $content, string $note, ?string $expected): bool
 {
   $content = normalizeText($content);
-  if (is_file($path) && file_get_contents($path) === $content) {
+  $old = @file_get_contents($path);
+  if ($expected !== null && ($old === false || md5($old) !== $expected)) {
+    return false;
+  }
+  if ($old === $content) {
     return true;
   }
+  unset($old);
   beforeChange($note);
+  // An external editor can change the file while the snapshot is being made.
+  if ($expected !== null && @md5_file($path) !== $expected) {
+    return false;
+  }
   // auto.list can belong to nobody and must remain writable by it.
   if (!putSafe($path, $content, true)) {
     return false;
