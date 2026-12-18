@@ -49,7 +49,7 @@ for (const run of RUNS) {
           }
           await page.waitForFunction(() => S.shownHash === location.hash, null, { timeout: 30_000 });
           await page.evaluate(() => { scrollTo(0, 0); const m = document.querySelector('main'); if (m) m.scrollTop = 0; });
-          await page.waitForTimeout(1200);
+          await app.settle();
         } catch (e) {
           for (const name of Object.keys(found)) found[name].push(`${hash} страница не открылась: ${String(e.message).split('\n')[0].slice(0, 120)}`);
           continue;
