@@ -26,6 +26,7 @@
 :root[data-variant="k"] .nav-h > svg { display: inline-block; width: var(--ic-lg); height: var(--ic-lg); stroke-width: 2.2; }
 :root[data-variant="k"] .mnav a { border-radius: 0; padding: 8px 20px 8px 52px; min-height: 40px; font-size: var(--fs-md); }
 :root[data-variant="k"] .nav button.ni { min-height: 36px; padding-block: 7px; }
+@media (min-width: 760px) { :root[data-variant="k"] .panel-h:has(> .btn) > h2 + .sm { position: relative; top: 1.5px; } }
 :root[data-variant="k"] .mnav .mtop > a { padding-left: 20px; gap: 12px; }
 :root[data-variant="k"] .mnav .k-ic { display: inline-flex; color: var(--accent-ink); }
 :root[data-variant="k"] .mnav .k-ic svg { width: var(--ic-lg); height: var(--ic-lg); }

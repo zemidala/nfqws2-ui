@@ -273,7 +273,7 @@ export async function even(page) {
 }
 
 export const RULES_OPTS = {
-  root: 'main', iconSlot: 16, ctlVars: ['--ctl-h', '--ctl-hs', '--pf-ch', '--ctl-h-s', '--ctl-h-xs', '--ctl-h-2xs'], emptyOk: '.dg-k .cf-tc', bleed: '.cfg-body, .mon-box',
+  root: 'main', iconSlot: 16, ctlVars: ['--ctl-h', '--ctl-hs', '--pf-ch', '--ctl-h-s', '--ctl-h-xs', '--ctl-h-2xs', '--bar-h'], emptyOk: '.dg-k .cf-tc', bleed: '.cfg-body, .mon-box',
   kindGroups: ['.problem', '.param', '.chip', '.params', '.c-par', '.tbl'], decor: '.thumb, .th-z, .th-k', tipAttrs: ['data-tip', 'title'],
   ctlAllow: [{ sel: '.mini-sel, .chip, .chip.add', h: [30, 26, 22, 40] }, { sel: '.k, .x, input.v', h: [22, 24, 26, 30] }, { sel: '.sw' }, { sel: '.iface' },
     { sel: '.chips > .btn, .chips > .input', h: [30] }, { sel: '.btn.small.ghost.icon', h: [24] }, { sel: '.zmon-row, .mon-row, .st-opt' },

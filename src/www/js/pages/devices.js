@@ -126,8 +126,9 @@ async function viewDevices(main) {
     cnt.replaceChildren('С обходом ', h('b', { text: String(on) }), ' из ', h('b', { text: String(items.length) }));
   };
   const toggle = (on, label, onchange) => {
-    const b = h('button', { class: 'sw', type: 'button', role: 'switch', 'aria-checked': String(on), 'aria-label': label,
-      onclick: () => { const v = b.getAttribute('aria-checked') !== 'true'; b.setAttribute('aria-checked', String(v)); onchange(v); } });
+    const tip = (v) => v ? 'Обход включён, нажмите, чтобы выключить' : 'Обход выключен, нажмите, чтобы включить';
+    const b = h('button', { class: 'sw', type: 'button', role: 'switch', 'aria-checked': String(on), 'aria-label': label, title: tip(on),
+      onclick: () => { const v = b.getAttribute('aria-checked') !== 'true'; b.setAttribute('aria-checked', String(v)); b.title = tip(v); onchange(v); } });
     return b;
   };
   // sorting by a column header; the choice is a per-browser convenience
@@ -392,7 +393,7 @@ function zViewDevices(main, data) {
     oninput: (e) => { q = e.target.value; drawTable(); } });
   const filter = h('select', { class: 'select', 'aria-label': 'Показать', title: 'Показать', onchange: (e) => { filt = e.target.value; drawTable(); } },
     [['all', 'Все'], ['on', 'С обходом'], ['off', 'Напрямую'], ['online', 'В сети']].map(([v, t]) => h('option', { value: v, text: t })));
-  const mac = h('input', { class: 'input', placeholder: 'MAC, например 3c:22:fb:00:10:9e', autocapitalize: 'off', spellcheck: 'false', 'aria-label': 'MAC-адрес' });
+  const mac = h('input', { class: 'input mono', placeholder: 'MAC, например 3c:22:fb:00:10:9e', autocapitalize: 'off', spellcheck: 'false', 'aria-label': 'MAC-адрес' });
   const add = () => {
     const v = mac.value.trim().toLowerCase().replace(/-/g, ':');
     if (!/^([0-9a-f]{2}:){5}[0-9a-f]{2}$/.test(v)) { toast('Не похоже на MAC-адрес: шесть пар цифр 0–9 и букв a–f через двоеточие', { err: true }); return; }

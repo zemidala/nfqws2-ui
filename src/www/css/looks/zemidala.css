@@ -855,6 +855,7 @@
 .ph-cells > i { width: 8px; height: 12px; border-radius: 2px; box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--fg) 30%, transparent); }
 .ph-cells > i.ok { background: var(--ok-fill); box-shadow: none; }
 .ph-lamp { display: inline-grid; place-items: center; width: 24px; height: 24px; cursor: default; }
+p > .ph-lamp:first-child { width: 16px; justify-items: start; }
 .ph-chip { display: inline-block; margin-left: 6px; padding: 0 6px; border-radius: 4px; background: var(--soft); color: var(--muted); font-size: var(--fs-xs); line-height: 18px; vertical-align: top; margin-top: 1px; }
 .ph-tools { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; padding: 12px var(--sp-3); border-bottom: 1px solid var(--line); }
 .ph-tools .input { max-width: 260px; }
@@ -998,6 +999,7 @@
 .cf-item button:hover { background: color-mix(in oklab, var(--fg) 8%, transparent); color: var(--fg); }
 .cf-lbl { flex: none; width: 96px; color: var(--muted); font-size: var(--fs-sm); line-height: 20px; }
 .cf-line { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.cf-line > .sm { line-height: 20px; }
 .cf-line > .grow { flex: 1 1 280px; min-width: 0; }
 .cf-sw { display: inline-flex; align-items: center; gap: 12px; font-size: var(--fs-sm); }
 .cf-tc { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 8px; }
@@ -1139,6 +1141,7 @@
 .pf-help code { font-family: var(--mono); font-size: var(--fs-xs); }
 .pf-cards .zf-form .chips { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; min-width: 0; }
 .pf-cards { --pf-ch: 32px; }
+.pf-cards .tbl { --pf-ch: var(--ctl-h); }
 @media (max-width: 759px) { .pf-cards { --pf-ch: 40px; } }
 .pf-cards :is(.zf-form .chip, .zf-form .chips > .input, .zf-form .chips > .btn, .zf-form .chips > .mini-sel, .cond-t > .chip, .cond-t > .mini-sel, .cond-t > .input) { height: var(--pf-ch); min-height: var(--pf-ch); box-sizing: border-box; padding-top: 0; padding-bottom: 0; }
 .pf-cards .zf-form .chips > .btn.icon { width: var(--pf-ch); }
@@ -1387,7 +1390,7 @@
 .ls-it.drop-after { box-shadow: inset 0 -2px 0 var(--accent); }
 .ls-pg b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ls-pn { font-family: var(--mono); color: var(--muted); flex: none; }
-button.ls-navh { width: 100%; border: 0; border-top: 1px solid var(--line); font: inherit; font-size: var(--fs-xs); line-height: 16px; color: var(--muted); text-align: left; cursor: pointer; }
+button.ls-navh { width: 100%; min-height: var(--ctl-h); box-sizing: border-box; border: 0; border-top: 1px solid var(--line); font: inherit; font-size: var(--fs-xs); line-height: 16px; color: var(--muted); text-align: left; cursor: pointer; }
 button.ls-navh:hover b { text-decoration: underline; }
 button.ls-navh svg { width: 16px; height: 16px; transition: transform .15s; }
 button.ls-navh[aria-expanded="true"] svg { transform: rotate(90deg); }

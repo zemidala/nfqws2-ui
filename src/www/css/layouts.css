@@ -299,6 +299,7 @@ details.dns-more-panel > summary { cursor: pointer; color: var(--accent-ink); }
   :root:root:root:root .dnsx-tbl tr { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)) auto; gap: 2px 8px; padding: 8px 0; border-bottom: 1px solid var(--line); }
   :root:root:root:root .dnsx-tbl tr.best { padding: 8px; border-radius: var(--radius); background: var(--accent-soft); }
   :root:root:root:root .dnsx-tbl tr.own { padding: 8px; margin-bottom: 4px; border-radius: var(--radius); background: var(--soft); border: 0; }
+  :root:root:root:root .dnsx-tbl tr.own:last-child { margin-bottom: 0; }
   :root:root:root:root .dnsx-tbl tr.sep { display: block; padding: 8px 0 2px; border: 0; }
   :root:root:root:root .dnsx-tbl tr.sep td { display: block; }
   :root:root:root:root .dnsx-tbl td { display: block; padding: 0; border: 0; background: none; text-align: left; }

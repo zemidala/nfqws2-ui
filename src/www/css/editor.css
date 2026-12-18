@@ -6,6 +6,7 @@
 .group { display: grid; gap: 8px; }
 .group + .group { border-top: 1px solid var(--line); padding-top: 16px; }
 .group-h { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+.group-h:has(> .row) { align-items: center; }
 .seq { display: grid; gap: var(--pad-card); }
 .step { display: grid; grid-template-columns: 16px 26px minmax(0, 1fr) auto; gap: 8px; align-items: start; padding: calc(var(--pad-card) - 1px); border: 1px solid var(--line); border-radius: calc(var(--radius) * .8 + 2px); background: var(--bg); }
 .step.error { border-color: var(--bad); box-shadow: 0 0 0 1px var(--bad) inset; background: var(--surface); }
@@ -101,7 +102,7 @@
 .cfg-tools { grid-column: 1 / -1; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 8px 12px; border-bottom: 1px solid var(--line); }
 .cfg-tools .input { width: 220px; }
 /* one height for everything in the toolbar: search field, buttons and status chips */
-.cfg-tools { --bar-h: 30px; }
+.cfg-tools { --bar-h: 32px; }
 .cfg-tools > .input, .cfg-tools .btn { min-height: var(--bar-h); height: var(--bar-h); padding-block: 0; }
 /* an icon button (full screen) is square at the bar's height: above the styles' own small-icon size */
 :root .cfg-tools .btn.small.icon { width: var(--bar-h); min-height: var(--bar-h); }

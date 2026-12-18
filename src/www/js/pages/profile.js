@@ -366,7 +366,7 @@ async function viewProfile(content, index, r) {
     const portRow = (key, label) => {
       const arr = model[key];
       if (arr === null) return row(label, h('div', {}, h('button', { class: 'chip add', type: 'button', text: '+ добавить фильтр ' + label, onclick: () => { model[key] = []; touch(); draw(); } })));
-      const inp = h('input', { class: 'input mono', style: 'width:170px;padding-inline:8px', placeholder: '443 или 5000-5010', 'data-fk': 'port-' + key, 'aria-label': 'Добавить порт ' + label });
+      const inp = h('input', { class: 'input mono', style: 'width:170px', placeholder: '443 или 5000-5010', 'data-fk': 'port-' + key, 'aria-label': 'Добавить порт ' + label });
       const addPort = () => {
         const val = inp.value.trim();
         if (!val) return;
@@ -505,7 +505,7 @@ async function viewProfile(content, index, r) {
       if (it.type === 'range') {
         return tr(i, it, 'cond', {}, h('td', {}, h('span', { class: 'sn o', title: 'Условие: диапазон пакетов', text: 'R' })),
           h('td', { class: 'c-cond', colspan: 2 }, h('div', { class: 'cond-t' }, h('b', { text: it.opt === 'out-range' ? 'Исходящие пакеты' : 'Входящие пакеты' }),
-            h('input', { class: 'input mono', style: 'width:120px;padding-inline:8px', value: it.val, 'data-fk': 'range-' + i, 'aria-label': 'Диапазон', oninput: (e) => { it.val = e.target.value; touch(); } }),
+            h('input', { class: 'input mono', style: 'width:120px', value: it.val, 'data-fk': 'range-' + i, 'aria-label': 'Диапазон', oninput: (e) => { it.val = e.target.value; touch(); } }),
             h('span', { class: 'sm muted', text: it.val === 'x' ? 'x — ни одного: входящие дальше не трогаются' : 'например <n2 — первые 2 пакета' })), issueLinesOf(oi, it)));
       }
       if (it.type === 'raw') {
@@ -577,7 +577,7 @@ async function viewProfile(content, index, r) {
       if (it.type === 'range') {
         return wrapStep(i, it, 'orch', h('span', { class: 'sn o', text: 'R' }), h('div', { class: 'step-main' },
           h('div', { class: 'step-t' }, h('b', { text: it.opt === 'out-range' ? 'Исходящие пакеты' : 'Входящие пакеты' }),
-            h('input', { class: 'input mono', style: 'width:120px;min-height:26px;padding-inline:8px', value: it.val, 'data-fk': 'range-' + i, 'aria-label': 'Диапазон', oninput: (e) => { it.val = e.target.value; touch(); } }),
+            h('input', { class: 'input mono', style: 'width:120px', value: it.val, 'data-fk': 'range-' + i, 'aria-label': 'Диапазон', oninput: (e) => { it.val = e.target.value; touch(); } }),
             h('span', { class: 'sm muted', text: 'например <n2 — первые 2 пакета' })), issueLines(it)));
       }
       if (it.type === 'raw') {

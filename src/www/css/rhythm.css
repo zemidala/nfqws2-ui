@@ -116,6 +116,7 @@
   :root:root:root .mon-viewrow:has(+ * .mon-tbl) > .mon-chartseg + .tag { display: none; }
   /* table rows as cards: lines 2 px apart, cards 8 px apart */
   :root:root:root:root .tbl.cardy tr { padding: calc(var(--pad-card) - 1px); margin-bottom: var(--pad-card); }
+  :root:root:root:root .tbl.cardy tr:last-child { margin-bottom: 0; }
   :root:root:root:root .tbl.cardy td { padding: 2px 0; }
   :root:root:root:root .tbl.cardy td:first-child { padding-bottom: 2px; }
   :root:root:root:root .tbl.cardy td:not([data-th]) { padding-top: 8px; }
