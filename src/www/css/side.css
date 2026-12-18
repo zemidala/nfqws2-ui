@@ -34,6 +34,7 @@
 .nav a:hover, .nav button.ni:hover { background: var(--soft); }
 .nav a.on, .nav button.ni.on { background: var(--accent-soft); color: var(--accent-ink); font-weight: 500; }
 .nav .tail { margin-left: auto; color: var(--faint); font-size: var(--fs-xs); display: inline-flex; gap: 8px; align-items: center; font-weight: 400; flex: none; }
+.nav a:has(> .nm + .tail):not(:has(> .tail :is(.errdot, .warndot, .chip))) > :is(.nm, .tail) { align-self: baseline; }
 /* the pin star on a menu item: on hover (always, faint, on touch screens); a pinned one — filled, in the brand orange */
 .mnav .mpin { flex: none; margin: -4px -8px -4px auto; padding: 4px 8px; --lh: 1; font-size: var(--fs-sm); color: var(--faint); cursor: pointer; visibility: hidden; }
 .mnav .tail + .mpin { margin-left: 0; }

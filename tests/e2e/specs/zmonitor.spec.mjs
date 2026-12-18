@@ -47,7 +47,7 @@ for (const [w, hgt] of [[390, 844], [1366, 900]]) {
     await expect(box.locator('.zm-h h2')).toHaveText('Сайты, 4');
     await expect(box.locator('.zm-h #mon-on')).toBeVisible();
     await expect(box.locator('.zm-bar .seg')).toHaveCount(2);
-    await expect(box.locator('table.zmon tbody tr')).toHaveCount(4);
+    await expect(box.locator('table.zmon tbody tr:not(.ev-tr)')).toHaveCount(4);
     await expect(box.locator('table.zmon tbody tr.mon-down')).toHaveCount(3);
     if (w > 600) await expect(box.locator('.zm-addbar #mon-add')).toBeInViewport();
     else await expect(box.locator('.zm-addbar #mon-add')).toBeVisible();
