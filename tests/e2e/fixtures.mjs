@@ -132,6 +132,7 @@ export const test = base.extend({
           if (i > best) { best = i; hit = r; }
         }
       }
+      if (!hit && k.startsWith('POST api.php {"cmd":"seen_mark",')) return { s: 200, t: 'application/json', b: Buffer.from('{"ok":true}').toString('base64') };
       if (!hit) missing.push(k.slice(0, 200));
       return hit || { s: 200, t: 'application/json', b: Buffer.from(JSON.stringify({ error: 'e2e: no recorded answer' })).toString('base64') };
     };

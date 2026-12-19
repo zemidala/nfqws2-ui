@@ -103,7 +103,9 @@ const FEATURES = [
 const vcmp = (a, b) => { const x = a.split('.').map(Number), y = b.split('.').map(Number); for (let i = 0; i < 3; i++) if (x[i] !== y[i]) return x[i] - y[i]; return 0; };
 // на сколько минорных версий функция старше текущей (у сборки до выпуска — меньше нуля)
 const vage = (v) => { const [a, b] = (S.state?.ui?.version || v).split('.').map(Number), [c, d] = v.split('.').map(Number); return (a - c) * 100 + (b - d); };
+const MARKS_ON = false;
 function isNewF(id) {
+  if (!MARKS_ON) return false;
   const seen = S.state?.ui?.seen;
   const f = FEATURES.find((x) => x[0] === id);
   return !!(seen && f && !seen.open.includes(id) && vcmp(f[1], seen.since) > 0 && vage(f[1]) <= 1);
