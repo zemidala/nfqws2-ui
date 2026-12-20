@@ -296,14 +296,14 @@ pre.box { background: var(--code, var(--bg)); border: 1px solid var(--line); bor
 :root:root:root .tbl tr:last-child td { border-bottom: 0; }
 @media (min-width: 600px) {
   .tbl > thead > tr > :is(th.num, th.fit, th.chk, th:empty) { width: 1%; white-space: nowrap; }
-  .tbl:has(> thead > tr > :is(th.num, th.fit, th.chk, th:empty):nth-child(1)) > tbody > tr > td:nth-child(1),
-  .tbl:has(> thead > tr > :is(th.num, th.fit, th.chk, th:empty):nth-child(2)) > tbody > tr > td:nth-child(2),
-  .tbl:has(> thead > tr > :is(th.num, th.fit, th.chk, th:empty):nth-child(3)) > tbody > tr > td:nth-child(3),
-  .tbl:has(> thead > tr > :is(th.num, th.fit, th.chk, th:empty):nth-child(4)) > tbody > tr > td:nth-child(4),
-  .tbl:has(> thead > tr > :is(th.num, th.fit, th.chk, th:empty):nth-child(5)) > tbody > tr > td:nth-child(5),
-  .tbl:has(> thead > tr > :is(th.num, th.fit, th.chk, th:empty):nth-child(6)) > tbody > tr > td:nth-child(6),
-  .tbl:has(> thead > tr > :is(th.num, th.fit, th.chk, th:empty):nth-child(7)) > tbody > tr > td:nth-child(7),
-  .tbl:has(> thead > tr > :is(th.num, th.fit, th.chk, th:empty):nth-child(8)) > tbody > tr > td:nth-child(8) { white-space: nowrap; }
+  .tbl[data-fit~="1"] > tbody > tr > td:nth-child(1),
+  .tbl[data-fit~="2"] > tbody > tr > td:nth-child(2),
+  .tbl[data-fit~="3"] > tbody > tr > td:nth-child(3),
+  .tbl[data-fit~="4"] > tbody > tr > td:nth-child(4),
+  .tbl[data-fit~="5"] > tbody > tr > td:nth-child(5),
+  .tbl[data-fit~="6"] > tbody > tr > td:nth-child(6),
+  .tbl[data-fit~="7"] > tbody > tr > td:nth-child(7),
+  .tbl[data-fit~="8"] > tbody > tr > td:nth-child(8) { white-space: nowrap; }
 }
 /* a box and a confidence bar in a cell: on the line's top, not its middle — middle put them on 0.56 px */
 :root:root:root .tbl td > input[type="checkbox"] { vertical-align: top; }

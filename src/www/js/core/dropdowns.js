@@ -70,39 +70,53 @@ function cardTable(t) {
 // Measured without the class each time, so a wider window brings the row back to one line.
 const WRAP_ROWS = '.panel-h, .blk-h, .vh, main .row, .conn-sum';
 function markWraps() {
-  for (const row of document.querySelectorAll(WRAP_ROWS)) {
-    if (!row.firstElementChild || row.children.length < 2 || !row.offsetParent) continue;
+  const rows = [...document.querySelectorAll(WRAP_ROWS)].filter((row) => row.firstElementChild && row.children.length >= 2 && row.offsetParent);
+  for (const row of rows) {
     row.classList.remove('wrapped');
+    for (const k of row.children) k.classList.remove('ml');
+  }
+  const wraps = rows.map((row) => {
     const first = row.firstElementChild;
     const fr = first.getBoundingClientRect();
     // something starts below the first item (not just sits lower in the same line), or the heading broke in two
     const lh = parseFloat(getComputedStyle(first).lineHeight) || 0;
-    const wrapped = [...row.children].some((k) => k.offsetParent && k.getBoundingClientRect().top >= fr.bottom - 2)
+    return [...row.children].some((k) => k.offsetParent && k.getBoundingClientRect().top >= fr.bottom - 2)
       || (lh > 0 && /^H[1-3]$/.test(first.tagName) && first.getBoundingClientRect().height > lh * 1.5);
-    row.classList.toggle('wrapped', wrapped);
-    // text trimmed to its capitals (centred on a button) is only right on one line: over two lines or alone on a line
-    // of its own its height turns fractional (10.5, 54.5 px) and everything below blurs — such text keeps whole lines
-    for (const k of row.children) {
-      k.classList.remove('ml');
-      const klh = parseFloat(getComputedStyle(k).lineHeight) || 0;
-      if (klh && k.getBoundingClientRect().height > klh * 1.5) k.classList.add('ml');
-    }
-  }
+  });
+  rows.forEach((row, i) => { if (wraps[i]) row.classList.add('wrapped'); });
+  // text trimmed to its capitals (centred on a button) is only right on one line: over two lines or alone on a line
+  // of its own its height turns fractional (10.5, 54.5 px) and everything below blurs — such text keeps whole lines
+  const multi = rows.flatMap((row) => [...row.children].filter((k) => {
+    const klh = parseFloat(getComputedStyle(k).lineHeight) || 0;
+    return klh && k.getBoundingClientRect().height > klh * 1.5;
+  }));
+  for (const k of multi) k.classList.add('ml');
 }
 const theadSeen = new WeakSet();
 const theadObs = new ResizeObserver(() => requestAnimationFrame(markTheads));
 function markTheads() {
-  for (const t of document.querySelectorAll('main table')) {
+  const found = [...document.querySelectorAll('main table')].map((t) => {
     const sc = t.parentElement, th = t.querySelector(':scope > thead > tr > th');
-    if (!sc) continue;
+    if (!sc) return null;
     const on = !!th && !!t.offsetParent && /(auto|scroll)/.test(getComputedStyle(sc).overflowY) && getComputedStyle(th).position === 'sticky';
+    const hh = on ? Math.round(t.tHead.getBoundingClientRect().height) + 'px' : '';
+    const bg = on ? getComputedStyle(th).backgroundColor : '';
+    return { t, sc, on, hh, bg };
+  });
+  for (const x of found) {
+    if (!x) continue;
+    const { t, sc, on, hh, bg } = x;
     if (on && !theadSeen.has(t.tHead)) { theadSeen.add(t.tHead); theadObs.observe(t.tHead); }
     if (sc.classList.contains('thd') !== on) sc.classList.toggle('thd', on);
-    const hh = on ? Math.round(t.tHead.getBoundingClientRect().height) + 'px' : '';
     if (sc.style.getPropertyValue('--thead-h') !== hh) hh ? sc.style.setProperty('--thead-h', hh) : sc.style.removeProperty('--thead-h');
-    const bg = on ? getComputedStyle(th).backgroundColor : '';
     if (sc.style.getPropertyValue('--thead-bg') !== bg) bg ? sc.style.setProperty('--thead-bg', bg) : sc.style.removeProperty('--thead-bg');
   }
+}
+const FIT_TH = 'th.num, th.fit, th.chk, th:empty';
+function markFitCols(t) {
+  const cells = t.tHead?.rows[0]?.cells;
+  const v = cells ? [...cells].map((th, i) => th.matches(FIT_TH) ? i + 1 : 0).filter(Boolean).join(' ') : '';
+  if ((t.dataset.fit || '') !== v) { if (v) t.dataset.fit = v; else delete t.dataset.fit; }
 }
 function fitBoxes() {
   if (!document.querySelector('main .z-fit')) return;
@@ -115,6 +129,7 @@ function fitBoxes() {
 }
 let cardQueued = false;
 new MutationObserver(() => {
+  document.querySelectorAll('table.tbl').forEach(markFitCols);
   if (cardQueued) return;
   cardQueued = true;
   requestAnimationFrame(() => { cardQueued = false; document.querySelectorAll('table.tbl').forEach(cardTable); fitBoxes(); markWraps(); markTheads(); });
