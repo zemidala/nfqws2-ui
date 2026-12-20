@@ -269,7 +269,7 @@ generate() {
 
 restart_lighttpd() {
 	svc lighttpd enable 2>/dev/null
-	svc lighttpd restart >/dev/null 2>&1 || { say "Не удалось перезапустить lighttpd" >&2; return 1; }
+	svc lighttpd restart >/dev/null 2>&1
 	sleep 1
 	[ -z "$NFQWS_UI_TEST" ] || return 0
 	pidof lighttpd >/dev/null || { say "lighttpd не запустился" >&2; return 1; }
@@ -312,7 +312,7 @@ apply_web() {
 	if [ -z "$old" ]; then
 		rm -f "$LCONF" || die "не удалось удалить новый конфиг lighttpd"
 		if [ "$attempted" = true ] && [ "$shared" = true ]; then
-			svc lighttpd restart >/dev/null 2>&1 || die "не удалось перезапустить lighttpd без панели"
+			svc lighttpd restart >/dev/null 2>&1
 		fi
 		die "не удалось применить конфиг lighttpd, проверьте: lighttpd -tt -f $LMAIN"
 	fi

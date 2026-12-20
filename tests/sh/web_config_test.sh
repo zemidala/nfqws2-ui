@@ -18,7 +18,12 @@ cp "$WEB_JSON" "$work/settings"
 
 sleep() { :; }
 lighttpd() { [ "$mode" != syntax ]; }
-pidof() { [ "$mode" != missing ] || [ "$PORT" = 8100 ]; }
+pidof() {
+	case "$mode" in
+		missing) [ "$PORT" = 8100 ] ;;
+		both) return 1 ;;
+	esac
+}
 have() { [ "$1" = netstat ]; }
 netstat() {
 	echo 'tcp 0 0 0.0.0.0:8100'
@@ -28,13 +33,13 @@ netstat() {
 }
 svc() {
 	[ "$2" = restart ] || return 0
-	if [ ! -f "$LCONF" ]; then echo shared >>"$work/calls"; return 0; fi
+	if [ ! -f "$LCONF" ]; then echo shared >>"$work/calls"; return 255; fi
 	echo "$PORT $HTTPS_PORT" >>"$work/calls"
-	[ "$mode" != both ] && { [ "$mode" != restart ] || [ "$PORT" = 8100 ]; }
+	return 255
 }
 
 PORT=8101 HTTPS_PORT=8444
-for mode in syntax restart missing silent both; do
+for mode in syntax missing silent both; do
 	: >"$work/calls"
 	if (apply_web; save) >"$work/log" 2>&1; then
 		echo "unexpected success: $mode" >&2
@@ -55,7 +60,7 @@ done
 
 # Older installations may only have the include. A manual one is replaced only on adopt.
 rm "$WEB_JSON"
-mode=restart
+mode=silent
 for kind in generated manual; do
 	if [ "$kind" = manual ]; then
 		sed '1d' "$work/old" >"$LCONF"
@@ -72,7 +77,7 @@ done
 # The first install must leave other sites running without the failed include.
 rm "$LCONF"
 echo 'server.port = 8080' >"$LMAIN"
-mode=restart
+mode=silent
 : >"$work/calls"
 if (apply_web) >"$work/log" 2>&1; then exit 1; fi
 test ! -f "$LCONF"
