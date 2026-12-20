@@ -286,7 +286,7 @@ apply_web() {
 	old=
 	shared=false
 	if [ -f "$LCONF" ]; then
-		old=$(mktemp /tmp/nfqws-ui-lighttpd.XXXXXX) || die "не удалось сохранить конфиг lighttpd"
+		old=/tmp/nfqws-ui-lighttpd.conf.prev.$$
 		cp -p "$LCONF" "$old" || { rm -f "$old"; die "не удалось сохранить конфиг lighttpd"; }
 	elif foreign_main_port && pidof lighttpd >/dev/null; then
 		shared=true
