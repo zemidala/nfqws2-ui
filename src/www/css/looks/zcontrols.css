@@ -43,7 +43,7 @@
   :root:root:root[data-palette="zd"] .ph-tbl tbody tr:has(+ tr.lmore:hover) > td, :root:root:root[data-palette="zd"] .ph-tbl tbody tr:hover + tr.lmore > td { box-shadow: inset 0 0 0 100vmax var(--z-veil); }
 }
 
-.zy-foot:has(> [class*="legend"]) > p { flex-basis: 100%; }
+.zy-foot:has(> :is(.au-legend, .cf-legend, .dnsx-legend, .ev-legend, .mtl-legend, .ph-legend, .pk-legend)) > p { flex-basis: 100%; }
 .st-day .pill { height: 24px; padding-block: 0; }
 :root:root:root:root[data-palette="zd"] .st-t > tbody > tr:not(.st-day) > td { padding-top: 6px; padding-bottom: 6px; }
 :root:root:root:root:root[data-palette="zd"] .st-t tr.has-btn > td:not(.c-act) { padding-top: calc(6px + (var(--ctl-hs) - 20px) / 2); line-height: 20px; }
@@ -166,7 +166,7 @@
 :root:root:root[data-variant="k"] .tbl td .sm { font-size: var(--fs-sm); line-height: 20px; }
 :root:root:root[data-palette="zd"] :is(.zmon > .blk-h, .zy-h):has(> :is(.btn, button, .chip, .pill, .tag, .seg, .dd-btn, .sw, input, select)) { align-items: center; }
 :root:root:root[data-palette="zd"] .zy-h > :is(h2, h2 + span:not([class])) { align-self: baseline; }
-:root:root:root:root[data-palette="zd"] .zy-h:has(> h2 + span:not([class]) > .tag.new) > :is(h2, span) { align-self: center; }
+:root:root:root:root[data-palette="zd"] .zy-h:has(> h2 + span > .tag.new) > :is(h2, span) { align-self: center; }
 :root:root:root[data-palette="zd"] .ls-t td .ls-sub { display: inline-block; vertical-align: top; line-height: 20px; }
 :root:root:root[data-palette="zd"] .cm-marks .cm-cells { margin-top: 4px; }
 :root:root:root[data-variant="k"] :is(pre.logv, pre.logv .lg) { line-height: 18px; }
