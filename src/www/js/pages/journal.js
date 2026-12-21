@@ -75,7 +75,7 @@ async function viewLog(main) {
   if (getLook().variant === 'z') return zViewLog(main, data);
   const st = S.state;
   let q = '';
-  const pre = h('pre', { class: 'box', style: 'max-height:65vh' });
+  const pre = h('pre', { class: 'box', style: 'max-height:65vh;max-height:round(down,65vh,2px)' });
   const draw = () => {
     const lines = (data.syslog || []).slice().reverse().filter((l) => !q || l.toLowerCase().includes(q));
     drawLog(pre, lines, q ? 'Ничего не найдено' : 'Журнал пуст');

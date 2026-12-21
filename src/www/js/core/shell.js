@@ -199,7 +199,7 @@ function pageTail(id) {
   else if (id === 'base') tail = dot(worst(issues.filter((x) => x.var === 'NFQWS_BASE_ARGS')) && 'warning');
   else if (id === 'raw') tail = dot(worst(issues) === 'error' ? 'error' : null);
   else if (id === 'backup') tail = st.snap?.count ? h('span', { class: 'num', text: st.snap.count }) : null;
-  else if (id === 'about') tail = st.ui?.update?.available ? h('span', { class: 'chip ok', text: 'обновление' }) : null;
+  else if (id === 'about') tail = st.ui?.update?.available ? h('span', { class: 'chip ok num', title: 'Вышло обновление интерфейса', text: st.ui.update.latest || 'обновление' }) : null;
   else if (id === 'auto') tail = st.auto?.offers?.length ? h('span', { class: 'chip warn num', title: 'Найдены стратегии — ждут применения', text: st.auto.offers.length }) : null;
   else if (id === 'mon') {
     const down = (st.monitor?.sites || []).filter((x) => x.last && !x.last[1]).length;
