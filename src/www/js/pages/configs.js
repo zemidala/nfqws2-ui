@@ -273,7 +273,7 @@ async function viewCfg(main) {
     const baseCell = (x) => h('td', { class: 'c' }, h('span', { title: !x.baseline ? 'Ещё не проверен' : x.baseline.ok ? 'Открывается и без обхода' : 'Без обхода: ' + (x.baseline.reason || 'нет данных') },
       h('i', { class: !x.baseline ? 'wait' : x.baseline.ok ? 'ok' : 'bad' }),
       h('small', { text: !x.baseline ? '—' : x.baseline.ok ? (x.dns_pin ? 'открывается по настоящему адресу' : 'открывается') : x.baseline.reason || '—' })));
-    const table = h('section', { class: 'zy-box cf-box' }, h('div', { class: 'zy-h' }, h('h2', { text: 'Сайты и конфиги' })),
+    const table = h('section', { class: 'zy-box cf-box z-fit' }, h('div', { class: 'zy-h' }, h('h2', { text: 'Сайты и конфиги' })),
       h('div', { class: 'cf-scr' }, h('div', { class: 'scroll' }, h('table', { class: 'cf-mx' },
         h('thead', {}, h('tr', {}, h('th', { text: 'Сайт' }), h('th', { text: 'без обхода' }), cols.map(head))),
         h('tbody', {}, siteRows.map((x) => h('tr', {}, h('td', { class: 'site' }, x.host, x.dns_pin ? h('span', { class: 'ph-chip', title: 'DNS роутера подменяет адрес сайта: проверка шла по настоящему адресу', text: 'DNS подменяет адрес' }) : null),

@@ -506,7 +506,7 @@ async function viewProfile(content, index, r) {
       if (it.type === 'range') {
         return tr(i, it, 'cond', {}, h('td', {}, h('span', { class: 'sn o', title: 'Условие: диапазон пакетов', text: 'R' })),
           h('td', { class: 'c-cond', colspan: 2 }, h('div', { class: 'cond-t' }, h('b', { text: it.opt === 'out-range' ? 'Исходящие пакеты' : 'Входящие пакеты' }),
-            h('input', { class: 'input mono', style: 'width:120px', value: it.val, 'data-fk': 'range-' + i, 'aria-label': 'Диапазон', oninput: (e) => { it.val = e.target.value; touch(); } }),
+            h('input', { class: 'input mono', value: it.val, 'data-fk': 'range-' + i, 'aria-label': 'Диапазон', oninput: (e) => { it.val = e.target.value; touch(); } }),
             h('span', { class: 'sm muted', text: it.val === 'x' ? 'x — ни одного: входящие дальше не трогаются' : 'например <n2 — первые 2 пакета' })), issueLinesOf(oi, it)));
       }
       if (it.type === 'raw') {
