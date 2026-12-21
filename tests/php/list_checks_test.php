@@ -13,6 +13,9 @@ try {
   $asn = ['asn' => 64500, 'list' => 'ipset_as64500.list', 'auto' => true, 'holder' => 'Example', 'count' => 6, 'last' => 100, 'error' => 'old'];
   $legacy = json_encode(['subs' => [$sub], 'asn' => [$asn]]);
   file_put_contents(UI_SETTINGS, $legacy);
+  // The directory timestamp also catches a temporary file created and removed next to settings.
+  mkdir(CACHE_DIR, 0700);
+  touch(UI_CONF_DIR, 1000000000);
   touch(UI_SETTINGS, 1000000000);
   $ok = ['last' => 200, 'error' => null, 'holder' => 'Example', 'count' => 6];
   asnSaveResults([$asn['list'] => $ok]);
@@ -20,15 +23,26 @@ try {
   if ($items[0]['last'] !== 200 || $items[0]['error'] !== null) {
     throw new RuntimeException('An old error must disappear after a successful check');
   }
-  asnSaveResults([$asn['list'] => ['last' => 300, 'error' => 'timeout']]);
+  asnSaveResults([$asn['list'] => ['last' => 250] + $ok]);
+  foreach ([300, 400] as $last) {
+    asnSaveResults([$asn['list'] => ['last' => $last, 'error' => 'timeout']]);
+  }
   $failure = ['last' => 200, 'status' => 'error', 'error' => 'timeout'] + $sub;
   listChecks('subs', [$sub], [$sub['list'] => $failure]);
   $replaced = ['url' => 'https://example.org/other'] + $sub;
+  $result = listChecks('asn', [$asn])[0];
   clearstatcache();
-  if (filemtime(UI_SETTINGS) !== 1000000000 || file_get_contents(UI_SETTINGS) !== $legacy
-      || listChecks('asn', [$asn])[0]['error'] !== 'timeout' || listChecks('subs', [$sub])[0]['last'] !== 200
+  if (filemtime(UI_CONF_DIR) !== 1000000000 || filemtime(UI_SETTINGS) !== 1000000000 || file_get_contents(UI_SETTINGS) !== $legacy) {
+    throw new RuntimeException('Repeated checks must leave settings and their directory untouched');
+  }
+  if ($result['error'] !== 'timeout' || $result['last'] !== 400
+      || listChecks('subs', [$sub])[0]['last'] !== 200
       || listChecks('subs', [$replaced], [$sub['list'] => $failure])[0]['last'] !== null) {
-    throw new RuntimeException('Check results belong to the same subscription and must not rewrite settings');
+    throw new RuntimeException('Keep the latest check for the same list or subscription only');
+  }
+  asnSaveResults([$asn['list'] => ['count' => 8] + $ok]);
+  if (uiSettings()['asn'][0]['count'] !== 8) {
+    throw new RuntimeException('Persist a changed prefix count even when the holder stays the same');
   }
   asnSaveResults([$asn['list'] => ['count' => 8, 'holder' => 'Other'] + $ok]);
   $s = uiSettings();
