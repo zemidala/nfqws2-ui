@@ -34,7 +34,7 @@
 :root:root:root:root[data-palette="zd"] .tbl.zmon tr:not(:has(> td .btn)) > td { padding-top: var(--pad-cell-y); }
 :root:root:root:root[data-palette="zd"] .tbl.zmon td.mon-actcol { padding-top: var(--pad-cell-y); }
 :root:root:root:root[data-palette="zd"] .tbl.zmon tr:not(:has(> td .btn)) > td.ev-host { padding-top: calc(var(--pad-cell-y) - 1px); }
-@media (min-width: 600px) { :root:root:root[data-variant="k"]:not([data-palette="zd"]) .mon-tbl td .mst { margin-block: -2px; } }
+@media (min-width: 600px) { :root:root:root[data-variant="k"]:not([data-palette="zd"]) .mon-tbl td .mst { margin-block: -2px; } :root:root:root[data-variant="k"]:not([data-palette="zd"]) .mon-tbl td.mon-now { width: 1%; white-space: nowrap; } }
 :root:root:root:root[data-palette="zd"] .ph-tbl td > .ph-out:has(> .ph-best:first-child) { padding-top: 2px; }
 :root:root:root:root[data-palette="zd"] .cm-tbl td > .cm-where { margin-top: 1px; }
 :root:root:root[data-variant="k"] .mon-tbl td.mon-hcell > .ch-wrap { margin-top: 2px; }
