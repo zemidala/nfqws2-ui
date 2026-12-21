@@ -28,7 +28,7 @@ async function viewMonitor(main) {
   const enabled = h('button', { class: 'sw', type: 'button', id: 'mon-on', role: 'switch', 'aria-checked': String(on), 'aria-label': 'Проверять по расписанию',
     onclick: () => { on = !on; enabled.setAttribute('aria-checked', String(on)); save(); draw(); } });
   const listBox = h('div', { class: 'mon-box' });
-  let evLoaded = false, evItems = [], ev = { runs: [], groups: [] }, evCard = h('section', { hidden: true });
+  let evLoaded = false, evItems = [], ev = { runs: [], groups: [] }, evCard = h('section', { hidden: true }), evList = h('section', { hidden: true });
   const evSt = { sel: null, guides: null, redraw: () => draw() };
   const checking = new Set();
   const save = async (extra = {}) => guarded(() => api('monitor_set', { sites, interval: ivl(), enabled: on, ...extra }));
@@ -323,8 +323,13 @@ async function viewMonitor(main) {
     box._fit = fit;
     return box;
   };
+  const syncEvList = () => { evList.hidden = !ev.groups.length || !sites.length || !!listBox.querySelector('.ev-lane')?.checkVisibility(); };
   const showEvCard = (keep) => {
     const was = keep && evCard.isConnected && !evCard.hidden ? evCard.offsetHeight + (parseFloat(evCard.style.marginBottom) || 0) : 0;
+    const list = monEvList(ev.groups, evSt.sel, (g) => { evSt.sel = g; evSt.select(); });
+    evList.replaceWith(list);
+    evList = list;
+    syncEvList();
     const next = evSt.sel && sites.length ? monEvCard(evSt.sel) : h('section', { hidden: true });
     evCard.replaceWith(next);
     evCard = next;
@@ -389,7 +394,8 @@ async function viewMonitor(main) {
       h('div', { class: 'zm-addbar' }, h('div', { class: 'zm-add' }, add, btn('Добавить', addSite, 'primary', 'plus')), addNote),
       h('div', { class: 'row zm-bar mon-viewrow' }, viewSeg, newTag('mon:view'), chartSeg, newTag('mon:chart')),
       listBox,
-      h('div', { class: 'zm-foot' }, h('p', { text: hint }))), evCard);
+      h('div', { class: 'zm-foot' }, h('p', { text: hint }))), evList, evCard);
+  if (z) { const evRo = new ResizeObserver(() => { if (!listBox.isConnected) { evRo.disconnect(); return; } syncEvList(); }); evRo.observe(listBox); }
   else main.append(
     policyNote(), policyProbeHint(),
     panel('Сайты', h('div', { class: 'row mon-ctrls' }, sw, interval, ownBox,

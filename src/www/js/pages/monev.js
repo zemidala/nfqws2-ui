@@ -137,6 +137,15 @@ function monEvGuides(grid, st, laneSel = ':scope > .ev-lane', rowSel = ':scope >
 
 const monEvLegend = () => h('div', { class: 'ev-legend' }, MEV_KINDS.map(([k, t]) => h('span', { class: 'ev-' + k }, h('i'), t)), newTag('mon:ev'));
 
+function monEvList(groups, sel, pick) {
+  const items = groups.slice().reverse();
+  const lamp = (g) => g.broke.length ? 'bad' : g.kind === 'back' ? 'warn' : g.kind === 'in' ? 'info' : '';
+  return h('section', { class: 'zy-box ev-list' }, h('div', { class: 'zy-h' }, h('h2', { text: 'Правки, ' + items.length })),
+    items.map((g) => h('button', { type: 'button', class: 'ev-row' + (monEvIs(g, sel) ? ' on' : ''), 'aria-pressed': String(monEvIs(g, sel)), 'aria-label': 'Правки ' + monEvWhen(g), title: monEvTitle(g), onclick: () => pick(g) },
+      h('time', { text: monEvWhen(g) }), h('i', { class: ('zlamp ' + lamp(g)).trim() }),
+      h('div', {}, h('b', { text: monEvTitle(g) }), g.broke.length ? h('small', { text: 'После них перестали открываться: ' + [...new Set(g.broke.map((r) => r.site))].join(', ') }) : null))));
+}
+
 function monEvCard(g) {
   const lampOf = (e) => MEV_BACK.test(e.note || '') ? 'warn' : e.source === 'интерфейс' ? 'info' : '';
   const row = (when, lamp, title, sub) => h('div', { class: 'ev-row' }, h('time', { text: when }), h('i', { class: ('zlamp ' + lamp).trim() }), h('div', {}, h('b', { text: title }), sub));

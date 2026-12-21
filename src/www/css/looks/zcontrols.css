@@ -116,6 +116,11 @@
 .mtl > .ev-legend { grid-column: 1 / -1; }
 .mon-legs { display: grid; gap: 8px; padding: 12px var(--sp-3); }
 .ev-box { display: grid; }
+.ev-list { display: grid; }
+.ev-list > .ev-row { width: 100%; margin: 0; background: none; border: 0; border-radius: 0; text-align: left; font: inherit; color: var(--fg); cursor: pointer; }
+.ev-list > .ev-row + .ev-row { box-shadow: inset 0 1px var(--line); }
+.ev-list > .ev-row:hover:not(.on) { background: color-mix(in oklab, var(--fg) 8%, transparent); }
+.ev-list > .ev-row.on { background: var(--soft); }
 .ev-row { display: grid; grid-template-columns: 112px 16px minmax(0, 1fr); gap: 0 12px; align-items: start; padding: 8px var(--sp-3); border-top: 1px solid var(--line); font-size: var(--fs-sm); line-height: 20px; }
 .zy-h + .ev-row { border-top: 0; }
 .ev-row > time { font-family: var(--mono); font-size: var(--fs-xs); color: var(--muted); white-space: nowrap; }
