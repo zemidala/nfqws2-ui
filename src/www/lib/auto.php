@@ -102,7 +102,10 @@ function autoTick(): void
     }
   }
   if ($again) {
-    $mon = monitorRun(true, $again) ?? $mon;
+    $mon = monitorRun(true, $again);
+    if (!$mon) {
+      return;
+    }
   }
   $d = autoData();
   $down = [];
@@ -112,9 +115,12 @@ function autoTick(): void
       $down[] = $h;
     }
   }
-  $d['queue'] = array_values(array_intersect($d['queue'], $down));   // пока ждал очереди — поднялся
+  $queue = array_values(array_intersect($d['queue'], $down));
+  $changed = $d['queue'] !== $queue;
+  $d['queue'] = $queue;   // пока ждал очереди — поднялся
   $massive = count($s['monitor']['sites']) >= 3 && count($down) * 2 > count($s['monitor']['sites']);
-  $changed = false;
+  // At most 30 monitored sites and 60 log entries. Compare each site with its own last event.
+  $lastEvent = array_column(array_reverse($d['log']), null, 'host');
   foreach ($down as $h) {
     [$n, $was] = autoStreak($mon['sites'][$h]);
     if ($n < $a['fails'] || !$was || in_array($h, $d['queue'], true) || time() - ($d['sites'][$h]['last'] ?? 0) < $a['pause'] * 3600) {
@@ -130,8 +136,11 @@ function autoTick(): void
       : (str_contains($last, REASON_OTHER_SERVER) ? 'по другому адресу сайт открывается, а по адресу от DNS роутера — нет: этот сервер, похоже, закрыт по IP, стратегия тут не поможет' : null))));
     if ($skip !== null) {
       // связь или сервис вернутся — попробуем на следующем проходе; в журнал пишем один раз
-      if (($d['log'][0]['host'] ?? '') !== $h || ($d['log'][0]['kind'] ?? '') !== 'skip') {
-        autoLog($d, $h, 'skip', 'Пропущен: ' . $skip . '.');
+      $prev = $lastEvent[$h] ?? [];
+      $text = 'Пропущен: ' . $skip . '.';
+      $hist = $mon['sites'][$h];
+      if (($prev['kind'] ?? '') !== 'skip' || $prev['text'] !== $text || $prev['ts'] < $hist[count($hist) - $n][0]) {
+        autoLog($d, $h, 'skip', $text);
         $changed = true;
       }
       continue;

@@ -359,7 +359,7 @@ async function drawList(content, name, opts = {}) {
     return h('div', { class: 'row sm lfs-hide' },
       levelIcon(sub.status === 'ok' ? 'ok' : sub.status === 'error' ? 'error' : 'info'),
       h('span', { class: 'muted', text: 'Обновляется по ссылке:' }), h('a', { class: 'mono ellipsis', style: 'max-width:40ch', href: sub.url, target: '_blank', rel: 'noopener', text: sub.url }),
-      h('span', { class: sub.status === 'error' ? 'status-bad' : 'muted', text: sub.last ? `${fmtDate(sub.last)} · ` + (sub.status === 'ok' ? `${plural(sub.count || 0, 'запись', 'записи', 'записей')}` + (sub.changed ? ` (+${sub.changed.added} −${sub.changed.removed})` : ', без изменений') : sub.error || '') : 'ещё не обновлялся' }),
+      h('span', { class: sub.status === 'error' ? 'status-bad' : 'muted', text: sub.last ? `${fmtDate(sub.last)} · ` + (sub.status === 'ok' ? `${plural(sub.count || 0, 'запись', 'записи', 'записей')}` + (sub.changed ? ` (+${sub.changed.added} −${sub.changed.removed})` : ', без изменений') : sub.error || '') : 'после запуска ещё не проверялся' }),
       btn('Обновить сейчас', runSub, 'small', 'refresh'),
       btn('Изменить', async () => { const url = await askText('Ссылка на список', { value: sub.url, ok: 'Сохранить', hint: 'Список обновляется по ней раз в сутки, в 04:05.' }); if (url && url !== sub.url && await setUrl(url)) route(); }, 'small ghost'),
       btn('Отключить', async () => { if (await ask('Больше не обновлять список по ссылке? Сами записи останутся.', 'Отключить') && await setUrl('')) route(); }, 'small ghost'));
@@ -396,7 +396,7 @@ async function drawList(content, name, opts = {}) {
     const subCard = h('section', { class: 'zy-box' }, h('div', { class: 'zy-h' }, h('h2', { text: 'Обновление' }), h('span', { text: sub ? 'по ссылке, раз в сутки' : 'вручную' })),
       h('div', { class: 'ls-x' }, sub
         ? [h('p', {}, h('a', { class: 'mono', href: sub.url, target: '_blank', rel: 'noopener', text: sub.url })),
-          h('p', { class: sub.status === 'error' ? 'bad-t' : null, text: sub.last ? `${fmtDate(sub.last)}: ` + (sub.status === 'ok' ? plural(sub.count || 0, 'запись', 'записи', 'записей') + (sub.changed ? ` (+${sub.changed.added} −${sub.changed.removed})` : ', без изменений') : sub.error || '') : 'Ещё не обновлялся.' })]
+          h('p', { class: sub.status === 'error' ? 'bad-t' : null, text: sub.last ? `${fmtDate(sub.last)}: ` + (sub.status === 'ok' ? plural(sub.count || 0, 'запись', 'записи', 'записей') + (sub.changed ? ` (+${sub.changed.added} −${sub.changed.removed})` : ', без изменений') : sub.error || '') : 'После запуска ещё не проверялся.' })]
         : h('p', { text: 'Список правится только здесь. Можно подключить ссылку: роутер будет скачивать список по ней раз в сутки, в 04:05.' })),
       h('div', { class: 'zy-foot' }, sub
         ? [btn('Обновить сейчас', runSub, 'small', 'refresh'),

@@ -148,7 +148,10 @@ function shareState(): array
 
 function shareStateSave(array $s): void
 {
-  putSafe(SHARE_STATE, json_encode($s, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
+  $json = json_encode($s, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+  if ($json !== false && @file_get_contents(SHARE_STATE) !== $json) {
+    putSafe(SHARE_STATE, $json);
+  }
 }
 
 function shareForgetQueue(): void
@@ -168,13 +171,16 @@ function shareQueueWorks(array $status): void
   }
   $proto = ($status['proto'] ?? '') === 'http' ? 'http' : 'tls';
   $st = shareState();
+  $before = $st['queue'];
   foreach ($status['results'] ?? [] as $x) {
     if (!empty($x['community']) && ($x['ok'] ?? 0) > 0 && $x['ok'] === ($x['tries'] ?? $x['ok']) && !empty($x['steps'])) {
       $st['queue'][] = ['kind' => 'works', 'steps' => $x['steps'], 'proto' => $proto, 'host' => (string)($status['host'] ?? '')];
     }
   }
   $st['queue'] = array_slice($st['queue'], -SHARE_DAILY_MAX);
-  shareStateSave($st);
+  if ($st['queue'] !== $before) {
+    shareStateSave($st);
+  }
 }
 
 // Learned well enough to share: 5+ successes, 80 %+ sure, on two different days (first seen so on an earlier day).
@@ -232,6 +238,7 @@ function shareDaily(): void
     return;
   }
   $st = shareState();
+  $seen = $st['seen'];
   $st['sent'] ??= [];
   $learned = shareLearned($st);
   $items = [];
@@ -249,7 +256,9 @@ function shareDaily(): void
     }
   }
   if (!$items) {
-    shareStateSave($st);
+    if ($st['seen'] !== $seen) {
+      shareStateSave($st);
+    }
     return;
   }
   $r = shareSendRaw($items);

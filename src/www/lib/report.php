@@ -498,9 +498,15 @@ function asnWrite(array $a, bool $auto): array
     fail('Не удалось записать список', 500);
   }
   $s = uiSettings();
-  $s['asn'] = array_values(array_filter($s['asn'], fn($x) => $x['asn'] !== $a['asn']));
-  $s['asn'][] = ['asn' => $a['asn'], 'holder' => $a['holder'], 'list' => $list['name'], 'auto' => $auto, 'last' => time(), 'count' => $list['count'], 'error' => null];
-  saveUiSettings($s);
+  $item = ['asn' => $a['asn'], 'holder' => $a['holder'], 'list' => $list['name'], 'auto' => $auto, 'count' => $list['count']];
+  $i = array_search($a['asn'], array_column($s['asn'], 'asn'), true);
+  if ($i === false || array_intersect_key($s['asn'][$i], $item) != $item) {
+    $s['asn'][$i === false ? count($s['asn']) : $i] = $item;
+    if (!saveUiSettings($s)) {
+      fail('Не удалось сохранить настройки списка', 500);
+    }
+  }
+  listChecks('asn', $s['asn'], [$list['name'] => ['last' => time(), 'error' => null]]);
   return $list;
 }
 
@@ -532,12 +538,28 @@ function asnRun(): void
   if (!$results) {
     return;
   }
-  // Save once, keeping any settings edited during the downloads.
+  asnSaveResults($results);
+}
+
+function asnSaveResults(array $results): void
+{
+  // Only a new holder or prefix count changes the settings. Keep the count for the next size check.
   $s = uiSettings();
+  $changed = [];
   foreach ($s['asn'] as $i => $x) {
-    if (isset($results[$x['list']]) && !empty($x['auto'])) {
-      $s['asn'][$i] = $results[$x['list']] + $x;
+    $r = $results[$x['list']] ?? null;
+    if (empty($x['auto'])) {
+      unset($results[$x['list']]);
+    } elseif (isset($r['count']) && ($r['count'] !== $x['count'] || $r['holder'] !== ($x['holder'] ?? ''))) {
+      $s['asn'][$i]['holder'] = $r['holder'];
+      $s['asn'][$i]['count'] = $r['count'];
+      $changed[] = $x['list'];
     }
   }
-  saveUiSettings($s);
+  if ($changed && !saveUiSettings($s)) {
+    foreach ($changed as $name) {
+      $results[$name]['error'] = 'Не удалось сохранить настройки списка';
+    }
+  }
+  listChecks('asn', $s['asn'], $results);
 }

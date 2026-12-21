@@ -20,6 +20,7 @@ function subsRun(?string $only = null): array
     $out = [];   // exec appends: the next failing subscription would show this one's output too
     exec('curl -fsSL -m 60 --max-filesize 10485760 -o ' . escapeshellarg($tmp) . ' ' . escapeshellarg($sub['url']) . ' 2>&1', $out, $rc);
     $sub['last'] = time();
+    $sub['count'] = $sub['changed'] = null;
     if ($rc !== 0) {
       $sub['status'] = 'error';
       $sub['error'] = 'не скачалось: ' . (trim(implode(' ', $out)) ?: "curl $rc");
@@ -32,29 +33,28 @@ function subsRun(?string $only = null): array
         $sub['error'] = $lines === 0 ? 'пустой список' : "слишком много ошибок ($errors из $lines строк) — это не похоже на список";
       } else {
         $old = is_file($path) ? file_get_contents($path) : '';
-        [$added, $removed] = lineDelta($old, $text);
-        if ($old !== $text) {
-          writeWithBackup($path, $text, 'обновлено по подписке: +' . count($added) . ' −' . count($removed));
-        }
         $sub['status'] = 'ok';
         $sub['error'] = null;
         $sub['count'] = $lines;
-        $sub['changed'] = $old !== $text ? ['added' => count($added), 'removed' => count($removed)] : null;
+        if ($old !== $text) {
+          [$added, $removed] = lineDelta($old, $text);
+          if (writeWithBackup($path, $text, 'обновлено по подписке: +' . count($added) . ' −' . count($removed))) {
+            $sub['changed'] = ['added' => count($added), 'removed' => count($removed)];
+          } else {
+            $sub['status'] = 'error';
+            $sub['error'] = 'Не удалось записать список';
+            $sub['count'] = null;
+          }
+        }
       }
     }
     @unlink($tmp);
     $report[] = $sub;
   }
-  // the downloads take up to a minute each: what the page saved meanwhile (token, sites, other subscriptions) stays —
-  // only the results of these subscriptions go into the settings read now
-  $s = uiSettings();
-  $byList = array_column($report, null, 'list');
-  foreach ($s['subs'] as $i => $sub) {
-    if (isset($byList[$sub['list']]) && $byList[$sub['list']]['url'] === $sub['url']) {
-      $s['subs'][$i] = $byList[$sub['list']];
-    }
+  // A download can take a minute. Only use results for subscriptions still configured.
+  if ($report) {
+    listChecks('subs', uiSettings()['subs'], array_column($report, null, 'list'));
   }
-  saveUiSettings($s);
   return $report;
 }
 

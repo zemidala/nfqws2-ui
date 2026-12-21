@@ -15,7 +15,7 @@ function uiSettings(): array
   $defaults = [
     // remote — копии снимков на другом устройстве (NAS) по ssh; keep_local — сколько последних оставлять на роутере
     'snapshots' => ['max_count' => 50, 'max_days' => 30, 'remote' => ['enabled' => false, 'host' => '', 'port' => 22, 'user' => '', 'dir' => '', 'keep_local' => 5]],
-    'monitor' => ['enabled' => true, 'interval' => 30, 'sites' => ['rutracker.org', 'youtube.com', 'discord.com', 'x.com']],
+    'monitor' => ['enabled' => true, 'interval' => 30, 'persistent' => false, 'sites' => ['rutracker.org', 'youtube.com', 'discord.com', 'x.com']],
     // via — каким путём слать в Telegram: '' — как обычно, iface — через интерфейс (туннель), proxy — через прокси
     'notify' => ['tg_token' => '', 'tg_chat' => '', 'via' => '', 'iface' => '', 'proxy' => ''],
     'auto' => ['enabled' => false, 'apply' => false, 'fails' => 2, 'pause' => 12],
@@ -110,10 +110,61 @@ function putSafe(string $path, string $data, bool $preserve = false): bool
   return false;
 }
 
-function saveUiSettings(array $s): void
+// Release metadata includes package checksums. Only use the panel's private cache directory.
+function checkCacheDir(): bool
+{
+  $st = @lstat(CACHE_DIR);
+  return $st && ($st['mode'] & 0170777) === 0040700 && $st['uid'] === getmyuid();
+}
+
+function checkCache(string $name): array
+{
+  if (!checkCacheDir()) {
+    return [];
+  }
+  $d = json_decode((string)@file_get_contents(CACHE_DIR . "/$name.json"), true);
+  return is_array($d) ? $d : [];
+}
+
+function saveCheckCache(string $name, array $data): bool
+{
+  @mkdir(CACHE_DIR, 0700, true);
+  return checkCacheDir() && putSafe(CACHE_DIR . "/$name.json", json_encode($data, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
+}
+
+// Merge check results only for display. Other settings saves must never copy them back to disk.
+// An empty batch drops removed subscriptions. A new URL must not inherit the previous result.
+function listChecks(string $kind, array $items, ?array $results = null): array
+{
+  $fields = ['last' => null, 'error' => null];
+  if ($kind === 'subs') {
+    $fields += ['count' => null, 'status' => null, 'changed' => null];
+  }
+  $cache = checkCache($kind);
+  $keep = [];
+  foreach ($items as $i => $item) {
+    $list = $item['list'];
+    $key = $kind === 'subs' ? md5($list . "\n" . $item['url']) : $list;
+    $row = $results[$list] ?? null;
+    if ($row && ($row['url'] ?? null) === ($item['url'] ?? null)) {
+      $cache[$key] = $row;
+    }
+    if (isset($cache[$key]) && is_array($cache[$key])) {
+      $keep[$key] = array_intersect_key($cache[$key], $fields);
+    }
+    $items[$i] = ($keep[$key] ?? []) + $fields + $item;
+  }
+  if ($results !== null) {
+    saveCheckCache($kind, $keep);
+  }
+  return $items;
+}
+
+function saveUiSettings(array $s): bool
 {
   @mkdir(UI_CONF_DIR, 0755, true);
-  putSafe(UI_SETTINGS, json_encode($s, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_PRETTY_PRINT));
+  $json = json_encode($s, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_PRETTY_PRINT);
+  return $json !== false && (@file_get_contents(UI_SETTINGS) === $json || putSafe(UI_SETTINGS, $json));
 }
 
 // Файлы, версии которых ведёт история: конфиг и списки (кроме огромных)
@@ -155,25 +206,40 @@ function snapConfigPaths(): array
   return [UI_SETTINGS, UI_CONF_DIR . '/web.json', UI_CONF_DIR . '/https.crt', UI_CONF_DIR . '/https.key'];
 }
 
-function snapHashes(): array
+// Preserve the raw file hashes for older indexes and readers. Badge views alone need no new archive.
+function snapHashes(?string &$settingsHash = null): array
 {
+  $settingsHash = null;
   $h = [];
   $paths = array_merge([CONF_FILE], glob(LISTS_DIR . '/*') ?: [], glob(CONF_DIR . '/blobs/*') ?: [], snapConfigPaths());
   foreach ($paths as $f) {
     if (is_file($f) && !is_link($f) && !str_contains($f, '.restore-ui-') && !str_contains($f, '.tmp')) {
-      $h[substr($f, 1)] = md5_file($f);
+      if ($f === UI_SETTINGS && ($raw = @file_get_contents($f)) !== false) {
+        $h[substr($f, 1)] = md5($raw);
+        $settings = json_decode($raw);
+        if (is_object($settings)) {
+          unset($settings->seen);
+          $settingsHash = md5(json_encode($settings));
+        }
+      } else {
+        $h[substr($f, 1)] = md5_file($f);
+      }
     }
   }
   ksort($h);
   return $h;
 }
 
-function snapDiff(array $entry, array $cur): ?array
+function snapDiff(array $entry, array $cur, ?string $settingsHash = null): ?array
 {
   if (!isset($entry['files'])) {
     return null;
   }
   $files = $entry['files'];
+  if ($settingsHash !== null && ($entry['settings_hash'] ?? null) === $settingsHash) {
+    $key = substr(UI_SETTINGS, 1);
+    unset($files[$key], $cur[$key]);
+  }
   $full = ($entry['hash_version'] ?? 0) === SNAP_HASH_VERSION;
   $names = $full ? array_unique(array_merge(array_keys($files), array_keys($cur))) : array_keys($files);
   $diff = [];
@@ -209,9 +275,9 @@ function snapshotCreate(string $reason, bool $ifChanged = true, string $note = '
   $part = null;
   try {
     $idx = snapIndex();
-    $hashes = snapHashes();
+    $hashes = snapHashes($settingsHash);
     // Legacy indexes do not cover every file that can trigger a snapshot.
-    if ($ifChanged && $idx && (end($idx)['hash_version'] ?? 0) === SNAP_HASH_VERSION && end($idx)['files'] === $hashes) {
+    if ($ifChanged && $idx && snapDiff(end($idx), $hashes, $settingsHash) === []) {
       return null;
     }
     if (!is_file(CONF_FILE)) {
@@ -243,6 +309,9 @@ function snapshotCreate(string $reason, bool $ifChanged = true, string $note = '
     }
     $part = null;
     $entry = ['id' => $id, 'ts' => time(), 'reason' => $reason, 'note' => $note, 'size' => $size, 'files' => $hashes, 'full' => true, 'hash_version' => SNAP_HASH_VERSION];
+    if ($settingsHash !== null) {
+      $entry['settings_hash'] = $settingsHash;
+    }
     $idx[] = $entry;
     if (!snapSaveIndex($idx)) {
       @unlink($file);
@@ -305,7 +374,7 @@ function snapPrune(array &$idx): void
         continue;
       }
       $e['local'] = false;
-      unset($e['files']);   // хеши файлов нужны только для «отличается от текущего», а список на NAS растёт без конца
+      unset($e['files'], $e['settings_hash']);   // хеши файлов нужны только для «отличается от текущего», а список на NAS растёт без конца
       $keep[] = $e;
     } elseif ($i >= $n - max(5, (int)$cfg['max_count']) && $e['ts'] >= $minTs) {
       $keep[] = $e;
@@ -317,7 +386,7 @@ function snapPrune(array &$idx): void
       }
       if (snapHasNas($e)) {
         $e['local'] = false;
-        unset($e['files']);
+        unset($e['files'], $e['settings_hash']);
         $keep[] = $e;
       }
     }
@@ -331,7 +400,6 @@ function snapPrune(array &$idx): void
 // снимки в одной папке — ни оболочки, ни удаления, ни перезаписи. Скрипт той стороны — remoteScript().
 
 define('REMOTE_KEY', UI_CONF_DIR . '/remote_key');
-define('REMOTE_STATE', UI_CONF_DIR . '/remote.json');
 
 function remoteCfg(): array
 {
@@ -569,11 +637,10 @@ function remoteCheck(array $c): ?string
 
 function remoteState(array $patch = []): array
 {
-  $s = json_decode((string)@file_get_contents(REMOTE_STATE), true);
-  $s = is_array($s) ? $s : [];
+  $s = checkCache('remote');
   if ($patch) {
     $s = array_merge(($s['dest'] ?? null) === ($patch['dest'] ?? null) ? $s : [], $patch);
-    @file_put_contents(REMOTE_STATE, json_encode($s, JSON_UNESCAPED_UNICODE));
+    saveCheckCache('remote', $s);
   }
   return ($s['dest'] ?? null) === remoteDest(remoteCfg()) ? $s : [];
 }

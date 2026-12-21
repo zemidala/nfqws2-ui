@@ -7,6 +7,7 @@ define('CONF_FILE', CONF_DIR . '/nfqws2.conf');
 define('LISTS_DIR', CONF_DIR . '/lists');
 define('SNAP_DIR', CONF_DIR . '/.snapshots');
 define('UI_CONF_DIR', ROOT . '/etc/nfqws-ui');
+define('CACHE_DIR', ROOT . '/cache');
 define('UI_SETTINGS', UI_CONF_DIR . '/settings.json');
 define('JOB_PATH', ROOT . '/bin:/opt/bin:/opt/sbin:/usr/bin:/bin');
 function ldate(string $fmt): string { return date($fmt); }
@@ -150,6 +151,9 @@ SH);
     throw new RuntimeException('A listed archive must never authorize pruning a local copy');
   }
   remotePush();
+  if (is_file(UI_CONF_DIR . '/remote.json') || !is_file(CACHE_DIR . '/remote.json')) {
+    throw new RuntimeException('NAS check times must stay off the configuration volume');
+  }
   if (count(file(ROOT . '/lists')) !== 3) {
     throw new RuntimeException('List once per push and stop listing after migration');
   }

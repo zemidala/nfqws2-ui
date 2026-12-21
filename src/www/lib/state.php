@@ -271,7 +271,7 @@ function state(): array
     'conf_tokens' => array_map('tokens', array_intersect_key(confRawVars(file_get_contents(CONF_FILE)), array_flip(ARG_VARS))),
     // Профили по конфигу (для редактора) — могут отличаться от запущенных до перезапуска
     'conf_profiles' => $pid === null ? $profiles : loadProfiles(null, $expected, $globals),
-    'subs' => uiSettings()['subs'],
+    'subs' => listChecks('subs', uiSettings()['subs']),
     'problems_hide' => (object)uiSettings()['problems_hide'],
     'list_order' => uiSettings()['list_order'],
     'ui' => (function () use ($seen) {
@@ -299,7 +299,7 @@ function state(): array
     })(),
     'monitor' => (function () {
       $cfg = uiSettings()['monitor'];
-      $d = monitorData();
+      $d = monitorData($cfg);
       $sites = [];
       foreach ($cfg['sites'] as $h) {
         $hist = $d['sites'][$h] ?? [];

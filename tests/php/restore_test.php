@@ -71,6 +71,20 @@ try {
     throw new RuntimeException('A legacy snapshot should report only known differences');
   }
   $snapshot = snapshotCreate('тест', false);
+  $seen = ['provider' => 'first', 'seen' => ['open' => ['monitor']]];
+  saveUiSettings($seen);
+  touch(UI_SETTINGS, 1000000000);
+  saveUiSettings($seen);
+  clearstatcache();
+  if (filemtime(UI_SETTINGS) !== 1000000000 || snapshotCreate('тест') !== null) {
+    throw new RuntimeException('An identical save or a page badge should not cause extra writes');
+  }
+  $oldIndex = $snapshot;
+  unset($oldIndex['settings_hash']);
+  $cur = snapHashes($settingsHash);
+  if (snapDiff($oldIndex, $cur, $settingsHash) !== [substr(UI_SETTINGS, 1)]) {
+    throw new RuntimeException('Earlier indexes must still compare raw settings');
+  }
   file_put_contents(UI_SETTINGS, '{"provider":"second"}');
   $settingsChanged = snapshotCreate('тест');
   file_put_contents($large, "extra.example\n", FILE_APPEND);

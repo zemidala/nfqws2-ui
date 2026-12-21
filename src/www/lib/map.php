@@ -479,6 +479,7 @@ return array (
       11 => 'share',
     ),
     'monitor_set' => array (
+      0 => 'monitor',
     ),
     'multi_start' => array (
       0 => 'check',

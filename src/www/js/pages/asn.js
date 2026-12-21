@@ -39,9 +39,9 @@ async function viewAsn(main) {
       h('div', { class: 'recent' }, ASN_PRESETS.map(([n, t]) => h('button', { class: 'chip', type: 'button', text: t, title: 'AS' + n, onclick: () => look('AS' + n) }))),
       h('p', { class: 'sm faint', text: 'Можно ввести имя сайта — роутер найдёт, в чьей сети он живёт. Готовый список подключается к профилю на странице «Профили» (поле «Списки IP»).' })),
     out,
-    saved.length ? panel('Собранные списки', null, saved.map((x) => h('div', { class: 'act' }, levelIcon(x.error ? 'warning' : 'ok'),
+    saved.length ? panel('Собранные списки', null, saved.map((x) => h('div', { class: 'act' }, levelIcon(!x.last ? 'info' : x.error ? 'warning' : 'ok'),
       h('div', { class: 'item-main' }, h('span', {}, h('a', { class: 'mono', href: '#/sites/' + encodeURIComponent(x.list), text: x.list }), h('span', { class: 'sm faint', text: ` · AS${x.asn} ${x.holder}` })),
-        h('span', { class: 'sm muted', text: `${plural(x.count, 'префикс', 'префикса', 'префиксов')} · ${x.auto ? 'обновляется раз в сутки' : 'не обновляется'} · ${fmtDate(x.last)}` + (x.error ? ` · ${x.error}` : '') })),
+        h('span', { class: 'sm muted', text: `${plural(x.count, 'префикс', 'префикса', 'префиксов')} · ${x.auto ? 'обновляется раз в сутки' : 'не обновляется'} · ${x.last ? fmtDate(x.last) : 'после запуска ещё не проверялся'}` + (x.error ? ` · ${x.error}` : '') })),
       btn('Обновить', () => look('AS' + x.asn), 'small ghost', 'refresh'),
       btn(x.auto ? 'Не обновлять' : 'Обновлять', async () => { if (await guarded(() => api('asn_set', { asn: x.asn, auto: !x.auto }))) route(true); }, 'small ghost')))) : null);
 }
@@ -76,11 +76,11 @@ function zViewAsn(main, saved) {
   };
   const tiles = () => {
     if (!items.length) return null;
-    const sum = items.reduce((a, x) => a + x.count, 0), bad = items.filter((x) => x.error);
+    const sum = items.reduce((a, x) => a + x.count, 0), bad = items.filter((x) => x.error), checked = items.filter((x) => x.last);
     return h('div', { class: 'dg-kpi' },
       h('div', { class: 'dg-k' }, h('small', { text: 'Списков по сетям' }), h('b', { text: String(items.length) }), h('span', { text: `${plural(sum, 'префикс', 'префикса', 'префиксов')} в них` }), asCells(items.map((x) => ['info', `${x.list}: ${x.count}`]))),
       h('div', { class: 'dg-k' }, h('small', { text: 'Обновляются сами' }), h('b', { text: `${items.filter((x) => x.auto).length} из ${items.length}` }), h('span', { text: 'раз в сутки' }), asCells(items.map((x) => [x.auto ? 'ok' : 'skip', `${x.list}: ${x.auto ? 'раз в сутки' : 'вручную'}`]))),
-      h('div', { class: 'dg-k' + (bad.length ? ' bad' : '') }, h('small', { text: 'Последнее обновление' }), h('b', { text: bad.length ? 'с ошибкой' : 'без ошибок' }), h('span', { text: plural(bad.length, 'ошибка', 'ошибки', 'ошибок') }), asCells(items.map((x) => [x.error ? 'bad' : 'ok', `${x.list}: ${x.error || 'обновлён ' + fmtDate(x.last)}`]))),
+      h('div', { class: 'dg-k' + (bad.length ? ' bad' : '') }, h('small', { text: 'Проверка после запуска' }), h('b', { text: bad.length ? 'с ошибкой' : checked.length ? 'без ошибок' : 'ещё не было' }), h('span', { text: `Проверено: ${checked.length} из ${items.length}` }), asCells(items.map((x) => [!x.last ? 'skip' : x.error ? 'bad' : 'ok', `${x.list}: ${x.error || (x.last ? fmtDate(x.last) : 'ещё не проверялся')}`]))),
       h('div', { class: 'dg-k' }, h('small', { text: 'Подключены к профилям' }), h('b', { text: `${items.filter((x) => x.used.length).length} из ${items.length}` }), h('span', { text: 'без профиля список не действует' }), asCells(items.map((x) => [x.used.length ? 'ok' : 'skip', `${x.list}: ${x.used.length ? x.used.map((n) => '#' + n).join(', ') : 'не подключён'}`]))));
   };
   const result = () => {
@@ -118,14 +118,14 @@ function zViewAsn(main, saved) {
       h('div', { class: 'scroll' }, h('table', { class: 'tbl as-t' },
         h('thead', {}, h('tr', {}, h('th'), h('th', { text: 'Список и сеть' }), h('th', { class: 'c-num', text: 'Префиксов' }), h('th', { class: 'c-upd', text: 'Обновление' }), h('th', { class: 'c-prof', text: 'Профили' }), h('th', { class: 'c-act' }))),
         h('tbody', {}, items.map((x) => h('tr', { 'data-key': x.list },
-          h('td', { class: 'c-lamp' }, asLamp(x.error ? 'warn' : 'ok', x.error ? 'не обновился' : 'обновлён')),
+          h('td', { class: 'c-lamp' }, !x.last ? asLamp('none', 'после запуска ещё не проверялся') : asLamp(x.error ? 'warn' : 'ok', x.error ? 'не обновился' : 'обновлён')),
           h('td', {}, h('div', { class: 'as-nm' }, link(x), h('span', { text: `AS${x.asn} · ${x.holder}` }),
-            h('span', { class: 'ph', text: `${plural(x.count, 'префикс', 'префикса', 'префиксов')}, обновлён ${fmtDate(x.last)}` }),
+            h('span', { class: 'ph', text: `${plural(x.count, 'префикс', 'префикса', 'префиксов')}, ${x.last ? 'проверен ' + fmtDate(x.last) : 'после запуска ещё не проверялся'}` }),
             h('span', { class: 'ph' }, x.used.length ? ['профили ', ...prof(x)] : 'не подключён к профилю'),
             x.error ? h('span', { class: 'err', text: x.error }) : null,
             h('div', { class: 'as-acts ph' }, acts(x), autoSw(x, 'раз в сутки')))),
           h('td', { class: 'num c-num', text: String(x.count) }),
-          h('td', { class: 'mut c-upd' }, autoSw(x, x.auto ? 'раз в сутки' : 'вручную'), h('small', { text: fmtDate(x.last) })),
+          h('td', { class: 'mut c-upd' }, autoSw(x, x.auto ? 'раз в сутки' : 'вручную'), h('small', { text: x.last ? fmtDate(x.last) : 'ещё не проверялся' })),
           h('td', { class: 'c-prof' }, prof(x)),
           h('td', { class: 'c-act' }, h('div', { class: 'as-acts' }, acts(x)))))))));
   };
