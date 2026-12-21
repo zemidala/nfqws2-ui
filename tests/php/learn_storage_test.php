@@ -1,0 +1,87 @@
+<?php
+// The full file remains readable by older Lua modules. Statistics alone must not trigger a write.
+define('API_FILE', __FILE__);
+define('CONF_DIR', sys_get_temp_dir() . '/nfqws-ui-learn-' . bin2hex(random_bytes(6)));
+define('UI_CONF_DIR', CONF_DIR);
+define('UI_SETTINGS', UI_CONF_DIR . '/settings.json');
+require __DIR__ . '/../../src/www/lib/snapshots.php';
+require __DIR__ . '/../../src/www/lib/learn.php';
+
+function fail(string $msg, int $code): void { throw new RuntimeException($msg, $code); }
+
+mkdir(CONF_DIR, 0700);
+try {
+  $tmp = CONF_DIR . '/current';
+  $a = "s12345678\ta.test\t12345678\t1\t2\t1,5,0,100\n";
+  $b = "k\tb.test\tsig\t1\t1\t1,1,0,100\n";
+  file_put_contents($tmp, $a);
+  learnKeep($tmp);
+  if (file_exists(LEARN_KEEP) || file_exists(UI_SETTINGS)) {
+    throw new RuntimeException('Learning is temporary by default');
+  }
+  file_put_contents(UI_SETTINGS, '{"provider":"old"}');
+  file_put_contents(LEARN_KEEP, $b);
+  touch(LEARN_KEEP, 1000000000);
+  learnKeep($tmp);
+  learnForgetFile(LEARN_KEEP, 'k', 'other.test');
+  clearstatcache();
+  if (filemtime(LEARN_KEEP) !== 1000000000 || file_get_contents(LEARN_KEEP) !== $b) {
+    throw new RuntimeException('Do not overwrite a saved pre-upgrade file in RAM mode');
+  }
+  $s = uiSettings();
+  $s['learn_persistent'] = true;
+  saveUiSettings($s);
+  unlink(LEARN_KEEP);
+  file_put_contents($tmp, '');
+  learnKeep($tmp);
+  if (file_exists(LEARN_KEEP)) {
+    throw new RuntimeException('An empty first copy has nothing to save');
+  }
+  file_put_contents($tmp, "one\n");
+  learnKeep($tmp);
+  if (file_get_contents(LEARN_KEEP) !== "one\n") {
+    throw new RuntimeException('Missing first copy');
+  }
+  foreach ([["one\n", 1, "one\n"], ["two\n", -1, "one\n"], ["two\n", 1, "two\n"], ['', 1, '']] as [$data, $delta, $expected]) {
+    touch(LEARN_KEEP, 1000000000);
+    file_put_contents($tmp, $data);
+    touch($tmp, 1000000000 + $delta);
+    clearstatcache();
+    learnKeep($tmp);
+    clearstatcache();
+    if (file_get_contents(LEARN_KEEP) !== $expected || ($expected === "one\n" && filemtime(LEARN_KEEP) !== 1000000000)) {
+      throw new RuntimeException('Only a newer, different copy should be saved, including an empty one');
+    }
+  }
+
+  $counts = str_replace('1,5,0,100', '1,17,3,200;2,1,4,201', $a);
+  $switch = str_replace("\t1\t2\t", "\t2\t2\t", $counts);
+  $newSet = str_replace('12345678', '87654321', $switch);
+  file_put_contents(LEARN_KEEP, $a);
+  foreach ([[$counts, $a], [$switch, $switch], [$newSet, $newSet], [$newSet . $b, $newSet . $b], [$newSet, $newSet]] as [$input, $want]) {
+    touch(LEARN_KEEP, 1000000000);
+    file_put_contents($tmp, $input);
+    touch($tmp, 1000000001);
+    clearstatcache();
+    learnKeep($tmp);
+    clearstatcache();
+    if (file_get_contents(LEARN_KEEP) !== $want || ($input === $counts && filemtime(LEARN_KEEP) !== 1000000000)) {
+      throw new RuntimeException('Save changes of strategy, signature or membership only');
+    }
+  }
+  file_put_contents(LEARN_KEEP, str_replace('s12345678', 'learn_2_1', $a) . $b);
+  learnForgetFile(LEARN_KEEP, 's12345678', 'a.test');
+  if (file_get_contents(LEARN_KEEP) !== $b) {
+    throw new RuntimeException('An older key must not restore a forgotten strategy after reboot');
+  }
+  learnForgetFile(LEARN_KEEP, null, null);
+  if (file_get_contents(LEARN_KEEP) !== '') {
+    throw new RuntimeException('Forget all must clear the saved copy');
+  }
+} finally {
+  foreach (glob(CONF_DIR . '/*') as $f) {
+    unlink($f);
+  }
+  rmdir(CONF_DIR);
+}
+echo "ok: keep learning in RAM and save changes of strategy on request\n";

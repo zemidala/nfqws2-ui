@@ -2,7 +2,6 @@
 define('API_FILE', __FILE__);
 define('CONF_DIR', sys_get_temp_dir() . '/nfqws-ui-refresh-test-' . bin2hex(random_bytes(6)));
 define('LISTS_DIR', CONF_DIR);
-require __DIR__ . '/../../src/www/lib/learn.php';
 require __DIR__ . '/../../src/www/lib/report.php';
 
 function ldate(string $fmt): string { return '2026-02-01'; }
@@ -17,24 +16,6 @@ function writeWithBackup(string $path, string $text, string $note): bool
 
 mkdir(CONF_DIR, 0700);
 try {
-  $tmp = CONF_DIR . '/current';
-  file_put_contents($tmp, "one\n");
-  learnKeep($tmp);
-  if (file_get_contents(LEARN_KEEP) !== "one\n") {
-    throw new RuntimeException('Missing first copy');
-  }
-  foreach ([["one\n", 1, "one\n"], ["two\n", -1, "one\n"], ["two\n", 1, "two\n"], ['', 1, '']] as [$data, $delta, $expected]) {
-    touch(LEARN_KEEP, 1000000000);
-    file_put_contents($tmp, $data);
-    touch($tmp, 1000000000 + $delta);
-    clearstatcache();
-    learnKeep($tmp);
-    clearstatcache();
-    if (file_get_contents(LEARN_KEEP) !== $expected || ($expected === "one\n" && filemtime(LEARN_KEEP) !== 1000000000)) {
-      throw new RuntimeException('Only a newer, different copy should be saved, including an empty one');
-    }
-  }
-
   $settings = ['asn' => []];
   $writes = 0;
   $a = ['asn' => 64500, 'holder' => 'Example (A/B)', 'prefixes' => ['192.0.2.0/24']];
@@ -64,4 +45,4 @@ try {
   }
   rmdir(CONF_DIR);
 }
-echo "ok: unchanged learn data and ASN lists\n";
+echo "ok: unchanged ASN lists\n";

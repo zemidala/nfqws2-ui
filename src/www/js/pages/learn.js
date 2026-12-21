@@ -53,11 +53,27 @@ function learnPartial() {
 }
 const learnPartialNotes = () => learnPartial().map((x) => keyed(notice('warn', x.title, x.text), 'partial:' + x.p.index));
 
+function learnStorage() {
+  const hint = 'По умолчанию новые данные остаются в /tmp до перезагрузки. Если включить, фоновая задача сохранит изменения в списке сайтов и выборе стратегий. Одни только счётчики не вызывают запись на диск. Прежняя копия сохраняется в обоих режимах.';
+  const keep = h('button', { type: 'button', class: 'sw', id: 'learn-keep', role: 'switch', disabled: true,
+    'aria-checked': 'false', 'aria-label': 'Хранить выбор стратегий после перезагрузки',
+    onclick: async () => {
+      const persistent = keep.getAttribute('aria-checked') !== 'true';
+      keep.disabled = true;
+      const saved = await guarded(() => api('learn_set', { persistent }));
+      if (saved) keep.setAttribute('aria-checked', String(persistent));
+      keep.disabled = false;
+    } });
+  const label = h('label', { class: 'mon-sw', for: 'learn-keep', 'data-tip': hint }, keep, h('span', { text: 'Хранить после перезагрузки' }));
+  return { label, sync(on) { keep.setAttribute('aria-checked', String(!!on)); keep.disabled = false; } };
+}
+
 async function viewLearn(main) {
   if (getLook().variant === 'z') return zViewLearn(main);
+  const storage = learnStorage();
   const out = h('div', { class: 'stack' }, skel(1, 4));
   main.append(
-    h('div', { class: 'vh' }, h('h1', { text: 'Что выучил роутер' })),
+    h('div', { class: 'vh' }, h('h1', { class: 'grow', text: 'Что выучил роутер' }), storage.label),
     h('p', { class: 'muted dns-lead', text: 'Профили с обучением сами выбирают стратегию для каждого сайта: запоминают, какая открывала его, и после неудач переходят на следующую по успеху. Старые результаты со временем весят меньше. Обновляется раз в минуту.' }),
     out);
   const open = LEARN_OPEN;
@@ -135,7 +151,7 @@ async function viewLearn(main) {
 
   async function load() {
     const r = await api('learn_get').catch((e) => { morphKids(out, [keyed(notice('bad', 'Не удалось получить', e.message), 'err')]); return null; });
-    if (r) { data = r; draw(); }
+    if (r) { storage.sync(r.persistent); data = r; draw(); }
   }
   await load();
   // the module writes once a minute: refresh while the page is open
@@ -179,6 +195,7 @@ const lnSlot = () => {
 };
 
 async function zViewLearn(main) {
+  const storage = learnStorage();
   const vdBox = lnSlot(), sharesBox = lnSlot(), tilesBox = lnSlot(), howBox = lnSlot(), emptyBox = lnSlot();
   const search = h('input', { class: 'input', type: 'search', placeholder: 'Найти сайт', 'aria-label': 'Найти сайт', oninput: () => drawRows() });
   const body = h('tbody');
@@ -193,7 +210,7 @@ async function zViewLearn(main) {
       h('div', { class: 'ph-legend' }, h('span', { text: 'Стратегии профиля по номеру:' }),
         ['ok', 'warn', 'bad', 'skip'].map((k) => h('span', {}, h('span', { class: 'ph-runs' }, h('i', { class: k })), LN_RUN[k]))),
       h('p', { class: 'sm', text: 'Обновляется раз в минуту. «Закрепить» — отдельный профиль только для этого сайта с текущей стратегией, как «Применить» в подборе.' })));
-  main.append(h('div', { class: 'vh' }, h('h1', { text: 'Что выучил роутер' })), vdBox.a, sharesBox.a, tilesBox.a, emptyBox.a, zSnap(tableBox, '.ph-runs, .lbar, .ln-site'), howBox.a);
+  main.append(h('div', { class: 'vh' }, h('h1', { class: 'grow', text: 'Что выучил роутер' }), storage.label), vdBox.a, sharesBox.a, tilesBox.a, emptyBox.a, zSnap(tableBox, '.ph-runs, .lbar, .ln-site'), howBox.a);
   tableBox.hidden = true;
   vdBox.replaceChildren(skel(1, 3));
 
@@ -364,12 +381,12 @@ async function zViewLearn(main) {
         line('Что считается сайтом', nld ? `Домен ${nld}-го уровня: www.rutracker.org и rutracker.org — одна запись` : 'Имя сайта целиком: www.rutracker.org и rutracker.org — разные записи',
           [code(nld ? `nld=${nld}` : 'nld не задан'), '. Соединения по IP без имени записываются адресом.']),
         line('Старые результаты', 'Весят вдвое меньше каждые 7 дней', 'Стратегия, которая перестала работать, не держится на старых удачах.'),
-        h('div', { class: 'zf-foot' }, h('span', { text: 'Роутер записывает выученное раз в минуту и копирует рядом с конфигом nfqws2, так что оно переживает перезагрузку. Если профиль изменить, записи со старыми стратегиями не используются.' })))) : '');
+        h('div', { class: 'zf-foot' }, h('span', { text: 'Раз в минуту роутер обновляет данные в /tmp. После перезагрузки обучение начнётся с последней сохранённой копии, если она есть. Если профиль изменить, записи со старыми стратегиями не используются.' })))) : '');
   }
 
   async function load() {
     const r = await api('learn_get').catch((e) => { vdBox.replaceChildren(notice('bad', 'Не удалось получить', e.message)); return null; });
-    if (r) { data = r; draw(); }
+    if (r) { storage.sync(r.persistent); data = r; draw(); }
   }
   await load();
   const t = setInterval(() => { if (!main.isConnected || !vdBox.isConnected) { clearInterval(t); return; } load(); }, 60000);

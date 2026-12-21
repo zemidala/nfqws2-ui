@@ -355,6 +355,8 @@ return array (
       6 => 'state',
       7 => 'learn',
     ),
+    'learn_set' => array (
+    ),
     'leftovers' => array (
     ),
     'leftovers_delete' => array (

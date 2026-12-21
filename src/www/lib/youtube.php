@@ -13,7 +13,6 @@ const YT_GOOD = 3;
 const YT_PROFILE = 'YouTube-узлы';
 const YT_CONTROL = ['77.88.8.8', '77.88.8.1', '8.8.8.8', '1.1.1.1'];
 const YT_TCP_BATCH = 12;
-define('YT_FILE', UI_CONF_DIR . '/youtube.json');
 define('YT_LIST', LISTS_DIR . '/youtube-nodes.list');
 
 function ytCandidates(): array
@@ -237,8 +236,7 @@ function ytJob(array $job, array &$status, ?array &$nfq, string $iface, array $b
     $status['state'] = $stopped ? 'stopped' : 'done';
     $status['finished'] = time();
     $status['current'] = null;
-    testSaveStatus($status);
-    putSafe(YT_FILE, json_encode(array_intersect_key($status, array_flip(['state', 'started', 'finished', 'verdict', 'targets', 'speed', 'results', 'best', 'blocked', 'missed', 'stale', 'unreach', 'foreign', 'profile', 'harm', 'pick', 'unstable'])), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
+    testSaveResult('youtube', $status, ['state', 'started', 'finished', 'verdict', 'targets', 'speed', 'results', 'best', 'blocked', 'missed', 'stale', 'unreach', 'foreign', 'profile', 'harm', 'pick', 'unstable']);
   };
 
   $status['phase'] = 'targets';
@@ -511,14 +509,14 @@ function ytJob(array $job, array &$status, ?array &$nfq, string $iface, array $b
 function ytLast(): array
 {
   $s = testStatus();
-  $f = json_decode((string)@file_get_contents(YT_FILE), true);
+  $f = testLastResult('youtube');
   $extra = ['recorded' => ytRecorded(), 'listed' => ytListIps(), 'foreign' => ytForeign(), 'manual' => ytProfile()['manual'] ?? null];
   if (($s['type'] ?? '') === 'youtube') {
     if (($s['state'] ?? '') === 'starting' && !testRunning()) {
       return ['state' => 'error', 'error' => 'Проверка не запустилась. Повторите; если не выходит — пришлите «Отчёт для помощи».', 'type' => 'youtube'] + $extra;
     }
     if (in_array($s['state'] ?? '', ['running', 'starting'], true)
-      || (($s['state'] ?? '') === 'error' && (int)($s['started'] ?? 0) > (int)($f['started'] ?? 0))) {
+      || (($s['state'] ?? '') === 'error' && (int)($s['started'] ?? 0) >= (int)($f['started'] ?? 0))) {
       return $s + $extra;
     }
   }

@@ -195,7 +195,7 @@ if ($cli !== false && !isset($_SERVER['REQUEST_METHOD'])) {
   policyProbeEnsure(null, true);
   dnsSetExpire();
   learnTmpOk();        // /tmp back to 1777 after an nfqws2 package install made it 0755 (the module could not write)
-  learnKeep();         // what «learn» learned: the /tmp copy next to nfqws2.conf, so it survives a reboot
+  learnKeep();
   historyScan('auto');
   nfqLogsTrim();
   if ($cli === 'daily') {
@@ -1117,10 +1117,10 @@ switch ($cmd) {
   case 'freeze_get':
     // идёт проба — её состояние, иначе итог прошлой
     $s = testStatus();
-    if (($s['type'] ?? '') === 'freeze' && in_array($s['state'] ?? '', ['running', 'starting'], true)) {
+    if (($s['type'] ?? '') === 'freeze' && in_array($s['state'] ?? '', ['running', 'starting', 'error'], true)) {
       respond($s);
     }
-    $f = json_decode((string)@file_get_contents(FREEZE_FILE), true);
+    $f = testLastResult('freeze');
     if (is_array($f) && !empty($f['nets'])) {
       $f['nets'] = freezeInConf($f['nets']);
     }
@@ -1696,6 +1696,18 @@ switch ($cmd) {
 
   case 'learn_get':
     respond(learnInfo());
+
+  case 'learn_set':
+    if (!is_bool($in['persistent'] ?? null)) {
+      fail('Укажите, сохранять ли результаты обучения');
+    }
+    $lock = configWriteLock();
+    $s = uiSettings();
+    $s['learn_persistent'] = $in['persistent'];
+    if (!$lock || !saveUiSettings($s)) {
+      fail('Не удалось сохранить настройки обучения', 500);
+    }
+    respond(['ok' => true]);
 
   case 'learn_forget':
     // one host of one key, or everything when no key

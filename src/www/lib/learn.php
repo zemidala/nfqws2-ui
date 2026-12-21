@@ -3,19 +3,16 @@
 // Loaded by api.php (see LIB there), never opened directly.
 defined('API_FILE') || exit;
 
-// nfqws2 (user nobody) writes the file to /tmp every minute; a cron pass copies it next to nfqws2.conf, so it survives
-// a reboot (the module reads /tmp first, then this copy). «Forget» goes through a command file the module applies.
+// The Lua module writes the working copy every minute. A saved file is also a seed for the next boot.
 const LEARN_TMP = '/tmp/nfqws2-learn.txt';
 const LEARN_FORGET = '/tmp/nfqws2-learn.forget';
 define('LEARN_KEEP', CONF_DIR . '/learn.txt');
 const LEARN_HALF_PHP = 604800;   // = LEARN_HALF in the module: what the page shows decays the same way
 
-// the fresher of the two copies
+// Match the Lua loader: the working copy wins, even after a clock adjustment.
 function learnFile(): ?string
 {
-  $t = @filemtime(LEARN_TMP) ?: 0;
-  $k = @filemtime(LEARN_KEEP) ?: 0;
-  return $t || $k ? ($t >= $k ? LEARN_TMP : LEARN_KEEP) : null;
+  return is_file(LEARN_TMP) ? LEARN_TMP : (is_file(LEARN_KEEP) ? LEARN_KEEP : null);
 }
 
 // the module's line format: key, host, signature, current, count, «i,ok,fail,time;…»
@@ -130,7 +127,7 @@ function learnInfo(): array
   }
   usort($items, fn($a, $b) => strcmp($a['host'], $b['host']));
   $file = learnFile();
-  return ['items' => $items, 'updated' => $file ? filemtime($file) : null, 'module' => is_file(LUA_DIR . '/nfqws-ui.lua') || is_file(learnShipped())];
+  return ['items' => $items, 'persistent' => uiSettings()['learn_persistent'], 'updated' => $file ? filemtime($file) : null, 'module' => is_file(LUA_DIR . '/nfqws-ui.lua') || is_file(learnShipped())];
 }
 
 // Forget one host of one key, or everything: the module drops it from memory on its next minute; both files lose
@@ -141,14 +138,43 @@ function learnForget(?string $key, ?string $host): void
   if (!$all && (!preg_match('/^[\w.-]{1,64}$/', $key) || !preg_match('/^[\w.:-]{1,253}$/', (string)$host))) {
     fail('Неверная запись');
   }
-  file_put_contents(LEARN_FORGET, ($all ? '*' : "$key\t$host") . "\n", FILE_APPEND);
+  $lock = configWriteLock();
+  if (!$lock) {
+    fail('Не удалось заблокировать данные обучения', 500);
+  }
+  if (is_link(LEARN_FORGET) || is_link(LEARN_TMP)
+    || @file_put_contents(LEARN_FORGET, ($all ? '*' : "$key\t$host") . "\n", FILE_APPEND | LOCK_EX) === false) {
+    fail('Не удалось передать команду обучения', 500);
+  }
   @chmod(LEARN_FORGET, 0666);   // the module (user nobody) empties it after applying
-  foreach ([LEARN_TMP, LEARN_KEEP] as $f) {
-    if (!is_file($f)) {
-      continue;
+  learnForgetFile(LEARN_KEEP, $key, $host);
+  learnForgetFile(LEARN_TMP, $key, $host);
+}
+
+function learnForgetFile(string $f, ?string $key, ?string $host): void
+{
+  if (!is_file($f)) {
+    return;
+  }
+  $lines = @file($f, FILE_IGNORE_NEW_LINES);
+  if ($lines === false) {
+    fail('Не удалось прочитать данные обучения', 500);
+  }
+  $keep = $key === null ? [] : array_filter($lines, function ($line) use ($key, $host) {
+    $p = explode("\t", $line, 4);
+    if (($p[1] ?? null) !== $host) {
+      return true;
     }
-    $keep = $all ? [] : array_filter(file($f, FILE_IGNORE_NEW_LINES) ?: [], fn($l) => !str_starts_with($l, "$key\t$host\t"));
-    file_put_contents($f, $keep ? implode("\n", $keep) . "\n" : '');
+    // Lua can also load the same strategy set under its former profile number.
+    return $p[0] !== $key && !(preg_match('/^learn_\d+_\d+$/', $p[0]) && $key === 's' . ($p[2] ?? ''));
+  });
+  if (count($keep) === count($lines)) {
+    return;
+  }
+  $text = $keep ? implode("\n", $keep) . "\n" : '';
+  // A previous installation can still seed learning after reboot. Only an explicit Forget edits that seed.
+  if ($f === LEARN_KEEP ? !putSafe($f, $text, true) : @file_put_contents($f, $text) !== strlen($text)) {
+    fail('Не удалось удалить запись обучения', 500);
   }
 }
 
@@ -256,7 +282,6 @@ function tokenIndent(string $text, string $var, int $i): ?string
   return $lead !== null && trim($lead) === '' ? $lead : null;
 }
 
-// cron pass: the fresh /tmp copy goes next to nfqws2.conf (survives a reboot); readable by nfqws2 (user nobody)
 // nfqws2 runs as nobody and writes LEARN_TMP into /tmp. The nfqws2-keenetic package for opkg carries ./tmp (its
 // binaries go to /tmp/nfqws2_binary), and installing it leaves /tmp 0755 root: the module then writes nothing and
 // learns nothing that lasts. Put the usual 1777 back; false when /tmp still is not writable for everyone.
@@ -271,14 +296,46 @@ function learnTmpOk(): bool
   return ((@fileperms('/tmp') ?: 0) & 0777) === 0777;
 }
 
+// Lua sorts the file by key and host. Compare one pair of lines at a time.
+// The last field contains only counters and timestamps. Keep it in the next real save.
+function learnChoicesChanged(string $tmp): bool
+{
+  if (!is_file(LEARN_KEEP)) {
+    return @filesize($tmp) > 0;
+  }
+  $current = @fopen($tmp, 'r');
+  $saved = @fopen(LEARN_KEEP, 'r');
+  if (!$current || !$saved) {
+    return false;
+  }
+  while (($a = fgets($current)) !== false) {
+    $b = fgets($saved);
+    if ($a === $b) {
+      continue;
+    }
+    if ($b === false) {
+      return feof($saved);
+    }
+    if (substr_count($a, "\t") !== 5 || substr_count($b, "\t") !== 5
+      || substr($a, 0, strrpos($a, "\t")) !== substr($b, 0, strrpos($b, "\t"))) {
+      return true;
+    }
+  }
+  return feof($current) && fgets($saved) !== false;
+}
+
 function learnKeep(string $tmp = LEARN_TMP): void
 {
-  if (!is_file($tmp) || @filemtime($tmp) <= (@filemtime(LEARN_KEEP) ?: 0)) {
+  if (!is_file($tmp) || is_link($tmp)) {
     return;
   }
-  // The Lua timer replaces the file even when no records changed.
-  if (@filesize($tmp) === @filesize(LEARN_KEEP) && @md5_file($tmp) === @md5_file(LEARN_KEEP)) {
+  $lock = configWriteLock();
+  if (!$lock || uiSettings()['learn_persistent'] !== true || @filemtime($tmp) < (@filemtime(LEARN_KEEP) ?: 0)
+    || !learnChoicesChanged($tmp)) {
     return;
   }
-  @copy($tmp, LEARN_KEEP . '.new') && @chmod(LEARN_KEEP . '.new', 0644) && @rename(LEARN_KEEP . '.new', LEARN_KEEP);
+  $new = LEARN_KEEP . '.new';
+  if (!@copy($tmp, $new) || !@chmod($new, 0644) || !@rename($new, LEARN_KEEP)) {
+    @unlink($new);
+  }
 }
