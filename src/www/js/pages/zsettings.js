@@ -36,7 +36,7 @@ async function zPaneBasic(content) {
     const cur = tokensOf(vals.ISP_INTERFACE);
     const a = auto();
     const missing = cur.filter((n) => !ifaces.some((x) => x.name === n));
-    const same = a.length && a.join(' ') === cur.join(' ');
+    const same = a.length && a.every((n) => cur.includes(n));
     const errs = Object.keys(vals).flatMap((k) => iss(k)).filter((x) => x.level === 'error');
     const after = changed().length ? ' Изменения здесь вступают в силу после сохранения и перезапуска nfqws2.' : ' Изменения здесь вступают в силу после перезапуска nfqws2.';
     const modeDesc = { $MODE_LIST: 'обход — для сайтов из списков', $MODE_ALL: 'обход — для всех сайтов, кроме исключений', $MODE_AUTO: 'обход — для сайтов из списков и найденных автоматически' }[vals.NFQWS_EXTRA_ARGS] || 'режим основного профиля задан вручную';
