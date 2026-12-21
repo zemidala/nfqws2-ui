@@ -189,7 +189,7 @@
 :root:root[data-palette="zd"] .notice.tip { border-color: color-mix(in oklab, var(--al-warn) 45%, var(--tip-soft)); }
 /* overview tiles: the figure in the heading face and, where the data is there, one mark per site or profile */
 :root[data-palette="zd"] .tile small { display: flex; align-items: center; gap: var(--sp-2); font-size: var(--fs-sm); text-transform: none; letter-spacing: 0; }
-:root[data-palette="zd"] .tile b { font-family: var(--head); font-weight: 700; font-variant-numeric: tabular-nums; font-size: var(--fs-3xl); line-height: 36px; }
+:root[data-palette="zd"] .tile b { font-family: var(--head); font-weight: 700; font-variant-numeric: tabular-nums; font-size: var(--fs-2xl); line-height: 32px; }
 :root[data-palette="zd"] .tile:is(.ok, .bad, .warn) { --tone: var(--ok-fill); border-color: color-mix(in oklab, var(--tone) 45%, var(--line));
   background: linear-gradient(180deg, color-mix(in oklab, var(--tone) 20%, var(--surface)) 0%, color-mix(in oklab, var(--tone) 9%, var(--surface)) 100%); }
 :root[data-palette="zd"] .tile.bad { --tone: var(--bad-fill); }
@@ -887,6 +887,7 @@ p > .ph-lamp:first-child { width: 16px; justify-items: start; }
 :root:root:root .zy-box.z-fit > .scroll { flex: 0 1 auto; min-height: 0; max-height: none; overflow-y: auto; }
 .dg-k > span:has(> .ph-runs) { display: flex; }
 .ph-tbl .ph-lamp { margin-top: -2px; vertical-align: top; }
+.ph-tbl td:first-child > .ph-lamp { justify-items: start; }
 .ph-tbl .ph-site { font-family: var(--mono); font-size: var(--fs-sm); }
 .ph-tbl .ph-best { font-family: var(--mono); font-size: var(--fs-xs); line-height: 16px; font-weight: 500; }
 .ph-tbl .ph-out { display: grid; gap: 2px; }
@@ -1713,9 +1714,10 @@ pre.st-log { margin: 0; padding: 12px 0; max-height: 360px; overflow: auto; back
 .st-links a { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 12px; padding: 8px var(--sp-3); border-top: 1px solid var(--line); color: var(--fg); text-decoration: none; font-size: var(--fs-sm); line-height: 20px; }
 .st-links a:first-child { border-top: 0; }
 .st-links a:hover { background: var(--soft); }
+.st-links a > :is(b, em) { align-self: baseline; }
 .st-links a b { font-weight: 500; color: var(--accent-ink); }
 .st-links a span { grid-column: 1; color: var(--muted); font-size: var(--fs-xs); line-height: 16px; }
-.st-links a em { grid-row: 1; grid-column: 2; font-style: normal; color: var(--muted); font-size: var(--fs-xs); line-height: 20px; }
+.st-links a em { grid-row: 1; grid-column: 2; font-style: normal; color: var(--muted); font-size: var(--fs-xs); line-height: 18px; }
 .st-brand { display: grid; grid-template-columns: 48px minmax(0, 1fr); gap: 4px 16px; align-items: center; padding: 16px var(--sp-3); }
 .st-brand .zd { grid-row: span 2; width: 48px; height: 48px; display: block; }
 .st-brand b { font: 700 17px/24px var(--head, var(--sans)); }

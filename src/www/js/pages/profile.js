@@ -463,7 +463,7 @@ async function viewProfile(content, index, r) {
     model.lists.forEach((l, i) => rows.push(listRow(model, l, i, oi)));
     if (model.lists.length || !s.with) adds.push(addListSelect(model, ['hostlist', 'hostlist-exclude', 'ipset', 'ipset-exclude']));
     const sub = s.with === 'NFQWS_ARGS_IPSET' ? 'списки общие с «QUIC по IP» (NFQWS_ARGS_IPSET)' : s.with ? 'списки общие с «QUIC по сайтам» (MODE_LIST / MODE_ALL)' : rows.length ? profScope(p) : 'весь трафик на этих портах';
-    return h('section', { class: 'zy-box ph-box' }, h('div', { class: 'zy-h' }, h('h2', { text: 'Для кого' }), h('span', { text: sub })),
+    return h('section', { class: 'zy-box ph-box pf-box z-fit' }, h('div', { class: 'zy-h' }, h('h2', { text: 'Для кого' }), h('span', { text: sub })),
       mode !== null ? h('div', { class: 'zf-form' }, row('Режим', h('select', { class: 'select', 'aria-label': 'Режим', onchange: (e) => { mode = e.target.value; touch(); draw(); } }, MODES.map(([val, t]) => h('option', { value: val, text: t, selected: mode === val }))))) : null,
       rows.length ? h('div', { class: 'scroll' }, h('table', { class: 'tbl pf-t pf-lists' }, h('tbody', {}, rows))) : null,
       h('div', { class: 'zy-foot' }, adds));
@@ -533,7 +533,7 @@ async function viewProfile(content, index, r) {
         h('td', { class: 'c-par' }, params, issueLinesOf(oi, it)));
     });
     const sub = o === 'learn' ? 'learn запоминает для каждого сайта стратегию, которая его открывает' : o ? 'circular перебирает стратегии 1, 2, … при сбоях' : 'шаги выполняются сверху вниз';
-    return h('section', { class: 'zy-box ph-box' },
+    return h('section', { class: 'zy-box ph-box pf-box z-fit' },
       h('div', { class: 'zy-h' }, h('h2', { text: 'Что делает' }), h('span', { text: sub }),
         o === 'circular' ? [btn('Перевести на обучение', () => toLearn(), 'small', null, changed() ? { disabled: true, title: 'Сначала сохраните или отмените свои правки' } : {}), newTag('learn:convert')] : null),
       rows.length ? h('div', { class: 'scroll' }, h('table', { class: 'tbl pf-t pf-steps' }, h('tbody', {}, rows))) : null,
