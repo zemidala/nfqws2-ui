@@ -100,6 +100,7 @@ function chWords(items) {
   const text = !runs.length ? h('b', { class: 'ok', text: 'без сбоев' })
     : down ? h('b', { class: 'bad', text: 'не открывается' + (runs.at(-1).end - runs.at(-1).start ? `, ${runs.at(-1).end - runs.at(-1).start + 1} проверок подряд` : '') })
     : h('span', {}, h('b', { class: 'bad', text: plural(runs.length, 'сбой', 'сбоя', 'сбоев') }), h('span', { class: 'muted', text: ' · последний ' + (items[runs.at(-1).end]?.when || '') }));
+  text.title = text.textContent;
   return h('div', { class: 'ch-words' }, text, h('div', { class: 'ch-blocks' }, chBuckets(items, Math.ceil(items.length / 12)).map((x) => h('i', { class: chKind(x), title: x?.tip || null, 'data-t': x?.t ?? null }))));
 }
 // the column's recent checks: response time in ms, 0 — failed (a server before 1.27 sends true/false)

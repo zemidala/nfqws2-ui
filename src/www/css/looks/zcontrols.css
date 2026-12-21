@@ -202,3 +202,19 @@
 :root:root:root[data-variant="k"] .tbl tr .chip.ok { color: var(--ink-ok); }
 :root:root:root[data-variant="k"] .dnsx-tbl .bad-t { color: var(--ink-bad); }
 :root:root:root[data-variant="k"] .lg-err-line .lg-ip { color: var(--ink-ip); }
+:root:root:root[data-variant="k"]:not([data-palette="zd"]) .dev-act { margin-block: -2px; }
+:root:root:root[data-variant="k"]:not([data-palette="zd"]) .tbl.devs td:not(:has(> .dev-act)) { padding-block: var(--pad-card); }
+:root:root:root[data-variant="k"]:not([data-palette="zd"]) main .panel:has(> .scroll > .devs) { row-gap: 0; }
+:root:root:root[data-variant="k"]:not([data-palette="zd"]) .scroll:has(> .devs) + form.row { margin-top: var(--sp-3); }
+:root:root:root[data-variant="k"]:not([data-palette="zd"]) .nav a.lrow.own .grip { margin-bottom: var(--sp-1); }
+:root:root:root[data-variant="k"]:not([data-palette="zd"]) .conn-form + div:has(> .notice) { margin-inline: var(--pad-card); }
+:root:root:root[data-variant="k"]:not([data-palette="zd"]) .logv .lg:hover { background: var(--k-active); }
+:root[data-palette="zd"] .ls-it:hover:not(.on) { background: var(--line); }
+@container monbox (max-width: 1100px) {
+  :root:root:root[data-variant="k"]:not([data-palette="zd"]) .mon-hcell .ch-words { contain: inline-size; }
+  :root:root:root[data-variant="k"]:not([data-palette="zd"]) .mon-hcell .ch-words > :first-child { overflow: hidden; text-overflow: ellipsis; }
+}
+@container monbox (max-width: 820px) {
+  :root:root:root[data-variant="k"]:not([data-palette="zd"]) .mon-tbl th.num .mon-wide { display: none; }
+  :root:root:root[data-variant="k"]:not([data-palette="zd"]) .mon-tbl th.num .mon-narrow { display: inline; }
+}

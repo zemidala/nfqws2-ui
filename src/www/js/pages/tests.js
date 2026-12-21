@@ -246,7 +246,7 @@ async function viewMonitor(main) {
           z ? h('td', { class: 'mono mon-host' }, h('button', { class: 'linkish mon-name', type: 'button', title: host + ' — подробно: какой профиль обрабатывает сайт', onclick: () => checkHost(host), text: host }), down ? h('div', { class: 'mon-why', text: x[3], title: x[3] }) : null, acts(host, ' mon-under'))
           : h('td', { class: 'mono mon-host' }, h('button', { class: 'linkish', type: 'button', title: 'Подробно: какой профиль обрабатывает сайт', onclick: () => checkHost(host) },
             host.split('.').flatMap((p, j) => j ? [h('wbr'), '.' + p] : [p])), down ? h('div', { class: 'mon-why', text: x[3], title: x[3] }) : null, acts(host, ' mon-under')),
-          h('td', {}, statusChip(host, x)),
+          h('td', { class: z ? 'num' : '' }, statusChip(host, x)),
           h('td', { class: 'mon-wide mon-hcell' }, histBar(hist)),
           h('td', { class: 'num', text: p === null ? '—' : p + '%' }),
           h('td', { class: 'num sm muted mon-wide mon-when', text: x ? fmtAgo(nowS() - x[0]) : '—' }),
