@@ -18,7 +18,7 @@ function uiSettings(): array
     'monitor' => ['enabled' => true, 'interval' => 30, 'persistent' => false, 'sites' => ['rutracker.org', 'youtube.com', 'discord.com', 'x.com']],
     // via — каким путём слать в Telegram: '' — как обычно, iface — через интерфейс (туннель), proxy — через прокси
     'notify' => ['tg_token' => '', 'tg_chat' => '', 'via' => '', 'iface' => '', 'proxy' => ''],
-    'learn_persistent' => false,
+    'learn_persistent' => true,
     'auto' => ['enabled' => false, 'apply' => false, 'fails' => 2, 'pause' => 12],
     'session' => 604800,   // сколько не выходить из интерфейса без действий, секунды: см. SESSION_LIVES
     'restart_check' => true,   // «Перезапустить» checks the sites and rolls back on failure; off — a plain restart

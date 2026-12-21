@@ -14,12 +14,16 @@ try {
   $tmp = CONF_DIR . '/current';
   $a = "s12345678\ta.test\t12345678\t1\t2\t1,5,0,100\n";
   $b = "k\tb.test\tsig\t1\t1\t1,1,0,100\n";
+  if (uiSettings()['learn_persistent'] !== true) {
+    throw new RuntimeException('Learning survives a reboot by default, upgrades included');
+  }
+  file_put_contents(UI_SETTINGS, '{"learn_persistent":false}');
   file_put_contents($tmp, $a);
   learnKeep($tmp);
-  if (file_exists(LEARN_KEEP) || file_exists(UI_SETTINGS)) {
-    throw new RuntimeException('Learning is temporary by default');
+  if (file_exists(LEARN_KEEP)) {
+    throw new RuntimeException('Switched off, learning stays in RAM');
   }
-  file_put_contents(UI_SETTINGS, '{"provider":"old"}');
+  file_put_contents(UI_SETTINGS, '{"provider":"old","learn_persistent":false}');
   file_put_contents(LEARN_KEEP, $b);
   touch(LEARN_KEEP, 1000000000);
   learnKeep($tmp);
