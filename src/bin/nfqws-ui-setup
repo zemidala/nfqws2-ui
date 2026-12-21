@@ -68,6 +68,11 @@ DEF_LEGACY_PORT=91
 
 say() { printf '%s\n' "$*"; }
 die() { printf 'Ошибка: %s\n' "$*" >&2; exit 1; }
+fix_procs() {
+	f=$R/etc/init.d/S80lighttpd
+	grep -q '^PROCS=lighttpd$' "$f" 2>/dev/null || return 0
+	sed -i "s#^PROCS=lighttpd\$#PROCS=$R/sbin/lighttpd#" "$f" && say "$f: PROCS=$R/sbin/lighttpd"
+}
 # В режиме проверки (NFQWS_UI_TEST=1) службы не трогаются
 svc() {
 	[ -n "$NFQWS_UI_TEST" ] && return 0
@@ -75,10 +80,21 @@ svc() {
 	# В Entware службы — файлы S??имя, включать и выключать их не нужно
 	case "$2" in enable | disable) return 0 ;; esac
 	name=$1; shift
+	[ "$name" = lighttpd ] && fix_procs
 	for f in /opt/etc/init.d/S[0-9][0-9]"$name"; do
 		[ -x "$f" ] && { "$f" "$@"; return; }
 	done
-	return 1
+	[ "$name" = lighttpd ] || return 1
+	case "$1" in stop | restart) ;; *) return 1 ;; esac
+	for p in $(pidof "$R/sbin/lighttpd"); do kill "$p"; done
+	i=0
+	while pidof "$R/sbin/lighttpd" >/dev/null && [ "$i" -lt 10 ]; do sleep 1; i=$((i + 1)); done
+	[ "$1" = stop ] || "$R/sbin/lighttpd" -f "$LMAIN"
+}
+no_lighttpd_init() {
+	[ -n "$R" ] || return 1
+	for f in "$R"/etc/init.d/S[0-9][0-9]lighttpd; do [ -x "$f" ] && return 1; done
+	return 0
 }
 
 # ---------- настройки ----------
@@ -268,6 +284,8 @@ generate() {
 }
 
 restart_lighttpd() {
+	[ -z "$NFQWS_UI_TEST" ] && no_lighttpd_init &&
+		say "Нет скрипта запуска $R/etc/init.d/S80lighttpd: lighttpd перезапущен напрямую, после перезагрузки роутера он сам не поднимется. Вернуть скрипт: opkg install --force-reinstall lighttpd" >&2
 	svc lighttpd enable 2>/dev/null
 	svc lighttpd restart >/dev/null 2>&1
 	sleep 1

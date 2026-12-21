@@ -90,4 +90,22 @@ save
 grep -q ':8101"' "$LCONF"
 test "$(jget port)" = 8101
 test "$(cat "$work/calls")" = "8101 8444"
+
+# Entware's lighttpd package resets PROCS=lighttpd; then a restart sees Keenetic's own lighttpd as ours.
+R=$work/opt
+mkdir -p "$R/etc/init.d"
+fix_procs
+printf '#!/bin/sh\nENABLED=yes\nPROCS=lighttpd\nARGS="-f x"\n' >"$R/etc/init.d/S80lighttpd"
+fix_procs >/dev/null
+grep -qx "PROCS=$R/sbin/lighttpd" "$R/etc/init.d/S80lighttpd"
+grep -qx 'ARGS="-f x"' "$R/etc/init.d/S80lighttpd"
+printf 'PROCS=/opt/sbin/lighttpd\n' >"$R/etc/init.d/S80lighttpd"
+fix_procs
+grep -qx 'PROCS=/opt/sbin/lighttpd' "$R/etc/init.d/S80lighttpd"
+printf '#!/bin/sh\n' >"$R/etc/init.d/S80lighttpd"
+chmod +x "$R/etc/init.d/S80lighttpd"
+no_lighttpd_init && exit 1
+rm "$R/etc/init.d/S80lighttpd"
+no_lighttpd_init
+(R=; no_lighttpd_init) && exit 1
 echo 'ok: restore the previous lighttpd config and check the original ports'
