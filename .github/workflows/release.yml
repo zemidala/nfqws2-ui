@@ -17,13 +17,21 @@ jobs:
           fetch-depth: 0
 
       - name: Check scripts
+        shell: bash
         run: |
-          sh -n src/bin/nfqws-ui-setup
-          sh -n install.sh
-          for f in src/bin/nfqws-ui packaging/openwrt/postinst packaging/openwrt/prerm packaging/openwrt/postrm \
-            packaging/entware/postinst packaging/entware/prerm packaging/entware/postrm             packaging/apk/post-install packaging/apk/post-upgrade packaging/apk/pre-deinstall packaging/apk/post-deinstall             scripts/mkapk.sh; do sh -n "$f"; done
-          php -l src/www/api.php
-          node --check src/www/app.js
+          git ls-files -z '*.sh' 'src/bin/*' 'packaging/*/pre*' 'packaging/*/post*' | xargs -0 -n1 sh -n
+          git ls-files -z '*.php' | xargs -0 -n1 php -l
+          git ls-files -z '*.js' '*.mjs' | xargs -0 -n1 node --check
+
+      - name: Run offline tests
+        run: |
+          for f in tests/php/*_test.php; do php "$f"; done
+          for f in tests/sh/*_test.sh; do sh "$f"; done
+          if ! command -v luajit >/dev/null; then
+            sudo apt-get update
+            sudo apt-get install -y --no-install-recommends luajit
+          fi
+          luajit tests/lua/learn_test.lua src/lua/nfqws-ui.lua
 
       - name: Tag matches VERSION
         if: startsWith(github.ref, 'refs/tags/')
