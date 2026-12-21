@@ -298,6 +298,17 @@ restart_lighttpd() {
 	[ -z "$d" ] || { say "lighttpd запущен, но порт $d не слушает" >&2; return 1; }
 }
 
+FAILED_CONF=${NFQWS_UI_FAILED_CONF:-$R/tmp/nfqws-ui-lighttpd.conf.failed}
+failed_report() {
+	cp "$LCONF" "$FAILED_CONF" 2>/dev/null && say "Отклонённый конфиг сохранён: $FAILED_CONF" >&2
+	[ "$attempted" = true ] || return 0
+	say "Процессы lighttpd:" >&2
+	ps w 2>/dev/null | grep '[l]ighttpd' | sed 's/^/  /' >&2
+	say "Журнал lighttpd:" >&2
+	if [ -n "$R" ]; then tail -n 5 "$R/var/log/lighttpd/error.log" 2>/dev/null; else logread 2>/dev/null | grep lighttpd | tail -n 5; fi | sed 's/^/  /' >&2
+	return 0
+}
+
 apply_web() {
 	need_managed
 	mkdir -p "$CONF_DIR"
@@ -319,20 +330,22 @@ apply_web() {
 	attempted=false
 	if out=$(lighttpd -tt -f "$LMAIN" 2>&1); then
 		if restart_lighttpd; then
-			rm -f "$old"
+			rm -f "$old" "$FAILED_CONF"
 			return 0
 		fi
 		attempted=true
 	else
 		say "$out" >&2
 	fi
+	failed_report
 
 	if [ -z "$old" ]; then
 		rm -f "$LCONF" || die "не удалось удалить новый конфиг lighttpd"
 		if [ "$attempted" = true ] && [ "$shared" = true ]; then
 			svc lighttpd restart >/dev/null 2>&1
 		fi
-		die "не удалось применить конфиг lighttpd, проверьте: lighttpd -tt -f $LMAIN"
+		[ "$attempted" = true ] && die "не удалось применить конфиг lighttpd: после перезапуска lighttpd не слушает новые порты"
+		die "lighttpd отклонил конфиг nfqws2-ui"
 	fi
 	# /tmp may be on another filesystem. Replace the active file by rename in its own directory.
 	if ! cp -p "$old" "$tmp" || ! mv "$tmp" "$LCONF"; then
@@ -434,7 +447,10 @@ status() {
 	urls
 	say "Вход по паролю root: $([ "$AUTH" = true ] && echo включён || echo ВЫКЛЮЧЕН)"
 	say "Задания cron:        $([ "$CRON" = true ] && echo включены || echo выключены)"
-	if [ "$MANAGED" = true ]; then
+	if [ "$MANAGED" = true ] && [ ! -f "$LCONF" ]; then
+		say "Конфиг lighttpd:     НЕТ ($LCONF) — собрать заново: nfqws-ui-setup apply"
+		[ -f "$FAILED_CONF" ] && say "  последний отклонённый: $FAILED_CONF"
+	elif [ "$MANAGED" = true ]; then
 		say "Конфиг lighttpd:     $LCONF (собирается nfqws-ui-setup)"
 	else
 		say "Конфиг lighttpd:     $LCONF (написан вручную, не меняется)"

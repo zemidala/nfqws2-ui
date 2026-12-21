@@ -4,7 +4,7 @@ set -eu
 cd "$(dirname "$0")/../.."
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
-export NFQWS_UI_CONF_DIR="$work/ui" NFQWS_UI_LIGHTTPD="$work/lighttpd" NFQWS_UI_TEST=
+export NFQWS_UI_CONF_DIR="$work/ui" NFQWS_UI_LIGHTTPD="$work/lighttpd" NFQWS_UI_TEST= NFQWS_UI_FAILED_CONF="$work/failed.conf"
 mkdir -p "$NFQWS_UI_LIGHTTPD/conf.d"
 sed '/^# uid, not the user name/,$d' src/bin/nfqws-ui-setup >"$work/setup-functions"
 . "$work/setup-functions"
@@ -82,6 +82,11 @@ mode=silent
 if (apply_web) >"$work/log" 2>&1; then exit 1; fi
 test ! -f "$LCONF"
 printf '8101 8444\nshared\n' | cmp - "$work/calls"
+grep -q ':8101"' "$NFQWS_UI_FAILED_CONF"
+grep -q "Отклонённый конфиг сохранён: $NFQWS_UI_FAILED_CONF" "$work/log"
+grep -q 'не слушает новые порты' "$work/log"
+(status) 2>/dev/null | grep -q "Конфиг lighttpd:     НЕТ"
+(status) 2>/dev/null | grep -q "последний отклонённый: $NFQWS_UI_FAILED_CONF"
 
 mode=ok
 : >"$work/calls"
@@ -90,6 +95,8 @@ save
 grep -q ':8101"' "$LCONF"
 test "$(jget port)" = 8101
 test "$(cat "$work/calls")" = "8101 8444"
+test ! -f "$NFQWS_UI_FAILED_CONF"
+(status) 2>/dev/null | grep -q "Конфиг lighttpd:     $LCONF (собирается"
 
 # Entware's lighttpd package resets PROCS=lighttpd; then a restart sees Keenetic's own lighttpd as ours.
 R=$work/opt
