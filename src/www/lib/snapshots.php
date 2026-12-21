@@ -18,6 +18,7 @@ function uiSettings(): array
     'monitor' => ['enabled' => true, 'interval' => 30, 'persistent' => false, 'sites' => ['rutracker.org', 'youtube.com', 'discord.com', 'x.com']],
     // via — каким путём слать в Telegram: '' — как обычно, iface — через интерфейс (туннель), proxy — через прокси
     'notify' => ['tg_token' => '', 'tg_chat' => '', 'via' => '', 'iface' => '', 'proxy' => ''],
+    'learn_persistent' => false,
     'auto' => ['enabled' => false, 'apply' => false, 'fails' => 2, 'pause' => 12],
     'session' => 604800,   // сколько не выходить из интерфейса без действий, секунды: см. SESSION_LIVES
     'restart_check' => true,   // «Перезапустить» checks the sites and rolls back on failure; off — a plain restart
@@ -129,7 +130,19 @@ function checkCache(string $name): array
 function saveCheckCache(string $name, array $data): bool
 {
   @mkdir(CACHE_DIR, 0700, true);
-  return checkCacheDir() && putSafe(CACHE_DIR . "/$name.json", json_encode($data, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
+  $json = json_encode($data, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+  return $json !== false && checkCacheDir() && putSafe(CACHE_DIR . "/$name.json", $json);
+}
+
+// Until the first new result of this kind, show the one saved before the upgrade.
+function testLastResult(string $name): ?array
+{
+  $cached = checkCache($name);
+  if ($cached) {
+    return $cached;
+  }
+  $old = json_decode((string)@file_get_contents(UI_CONF_DIR . "/$name.json"), true);
+  return is_array($old) ? $old : null;
 }
 
 // Merge check results only for display. Other settings saves must never copy them back to disk.

@@ -50,7 +50,6 @@ const FREEZE_TEMPLATES = [
 ];
 const FREEZE_LIMIT = 900;   // секунд на подбор имён всех сетей
 const FREEZE_NET_LIMIT = 150;   // и на одну сеть
-define('FREEZE_FILE', UI_CONF_DIR . '/freeze.json');
 
 function freezeJob(array $job, array &$status, ?array &$nfq, string $iface, array $baseArgs): void
 {
@@ -188,8 +187,7 @@ function freezeJob(array $job, array &$status, ?array &$nfq, string $iface, arra
   $status['state'] = in_array($status['state'], ['stopped', 'time'], true) ? $status['state'] : 'done';
   $status['finished'] = time();
   $status['current'] = null;
-  testSaveStatus($status);
-  putSafe(FREEZE_FILE, json_encode(array_intersect_key($status, array_flip(['state', 'started', 'finished', 'nets'])), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
+  testSaveResult('freeze', $status, ['state', 'started', 'finished', 'nets']);
 }
 
 // Шаг без порядка параметров и без strategy=N: «hostfakesplit:tcp_md5:repeats=4» и «hostfakesplit:repeats=4:tcp_md5» — одно и то же
@@ -262,7 +260,7 @@ function freezeJoinable(array $profiles, array $in, array $route, array $n, List
 // Влить сеть в профиль: список адресов AS (обновляется сам) + строка --ipset в профиле; перезапуск — со страницы
 function freezeJoin(int $asn, int $index): array
 {
-  $f = json_decode((string)@file_get_contents(FREEZE_FILE), true);
+  $f = testLastResult('freeze');
   $nets = array_values(array_filter($f['nets'] ?? [], fn($x) => (int)($x['asn'] ?? 0) === $asn && !empty($x['found']['steps']) && empty($x['found']['via'])));
   // конфиг могли поменять, пока страница была открыта, — условия проверяются заново
   if (!$nets || (freezeInConf([$nets[0]])[0]['in_conf']['join'] ?? null) !== $index) {
@@ -288,7 +286,7 @@ function freezeJoin(int $asn, int $index): array
 // Находки последней пробы для подбора: сначала найденное в сети этого сайта, затем в остальных сетях
 function freezeCandidates(string $host): array
 {
-  $f = json_decode((string)@file_get_contents(FREEZE_FILE), true);
+  $f = testLastResult('freeze');
   $nets = array_filter($f['nets'] ?? [], fn($n) => !empty($n['found']['steps']));
   if (!$nets) {
     return [];

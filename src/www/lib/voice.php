@@ -13,7 +13,6 @@ const VOICE_TCP_HOST = 'discord.media';
 const VOICE_TCP_SNI = 'frankfurt1.discord.media';
 const VOICE_TCP_PORTS = [443, 2053, 2083, 2087, 2096, 8443];
 const VOICE_QUIC_NAMES = ['rutube.ru', 'lemana.pro', 'vk.com', 'ya.ru'];
-define('VOICE_FILE', UI_CONF_DIR . '/voice.json');
 
 function voiceFilter(int $port): array
 {
@@ -173,8 +172,7 @@ function voiceJob(array $job, array &$status, ?array &$nfq, string $iface, array
     $status['state'] = $stopped ? 'stopped' : 'done';
     $status['finished'] = time();
     $status['current'] = null;
-    testSaveStatus($status);
-    putSafe(VOICE_FILE, json_encode(array_intersect_key($status, array_flip(['state', 'started', 'finished', 'server', 'verdict', 'harm', 'baseline', 'config', 'results', 'tcp', 'udp_need', 'tcp_need'])), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
+    testSaveResult('voice', $status, ['state', 'started', 'finished', 'server', 'verdict', 'harm', 'baseline', 'config', 'results', 'tcp', 'udp_need', 'tcp_need']);
   };
 
   $tcpIp = voiceTcpIp();
@@ -374,13 +372,13 @@ function voiceTcpPick(array &$status, ?array &$nfq, array $baseArgs, string $ip,
 function voiceLast(): array
 {
   $s = testStatus();
-  $f = json_decode((string)@file_get_contents(VOICE_FILE), true);
+  $f = testLastResult('voice');
   if (($s['type'] ?? '') === 'voice') {
     if (($s['state'] ?? '') === 'starting' && !testRunning()) {
       return ['state' => 'error', 'error' => 'Проверка не запустилась. Повторите; если не выходит — пришлите «Отчёт для помощи».', 'type' => 'voice', 'default_server' => VOICE_SERVER];
     }
     if (in_array($s['state'] ?? '', ['running', 'starting'], true)
-      || (($s['state'] ?? '') === 'error' && (int)($s['started'] ?? 0) > (int)($f['started'] ?? 0))) {
+      || (($s['state'] ?? '') === 'error' && (int)($s['started'] ?? 0) >= (int)($f['started'] ?? 0))) {
       return $s + ['default_server' => VOICE_SERVER];
     }
   }

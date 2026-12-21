@@ -272,6 +272,20 @@ function testSaveStatus(array $s): void
   rename($tmp, TEST_DIR . '/status.json');
 }
 
+// Drop an older disk result only after its replacement is in RAM, so it cannot reappear on reboot.
+function testSaveResult(string $name, array &$status, array $fields): void
+{
+  $old = UI_CONF_DIR . "/$name.json";
+  if (!saveCheckCache($name, array_intersect_key($status, array_flip($fields)))) {
+    $status['state'] = 'error';
+    $status['error'] = 'Не удалось сохранить результат проверки в /tmp.';
+  } elseif (is_file($old) && !@unlink($old)) {
+    $status['state'] = 'error';
+    $status['error'] = 'Не удалось удалить прежний результат проверки. После перезагрузки он появится снова.';
+  }
+  testSaveStatus($status);
+}
+
 // «starting» counts too: until php-cgi of the job is up (about a second, longer on a busy router) the status has no
 // pid, and a second click, another tab or the auto-pick from cron would start a second job on the same test queue
 const TEST_START_WAIT = 20;

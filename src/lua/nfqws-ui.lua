@@ -101,8 +101,8 @@ local function learn_strategies(desync)
 end
 
 -- ---------- memory on disk ----------
--- nfqws2 runs as nobody: it writes only to /tmp. The interface (root) copies the file next to nfqws2.conf on every
--- cron pass, so what was learned survives a reboot; at start the fresher /tmp copy wins.
+-- nfqws2 runs as nobody and writes only to /tmp. The panel can save changed choices next to nfqws2.conf.
+-- Start with /tmp if available, otherwise use the saved copy from an earlier boot.
 -- A line: key <TAB> host <TAB> signature <TAB> current <TAB> count <TAB> i,ok,fail,time;i,ok,fail,time…
 LEARN_FILE = "/tmp/nfqws2-learn.txt"
 LEARN_KEEP = { "/tmp/nfqws2-learn.txt", "/etc/nfqws2/learn.txt", "/opt/etc/nfqws2/learn.txt" }
