@@ -436,10 +436,10 @@ function asnNet(string $ip): array
   return ['asn' => (int)$ni['asns'][0], 'prefix' => (string)($ni['prefix'] ?? '')];
 }
 
-function asnFetch(int $asn): array
+function asnFetch(int $asn, ?array $pf = null): array
 {
   $ov = ripe('as-overview', "AS$asn");
-  $pf = ripe('announced-prefixes', "AS$asn");
+  $pf ??= ripe('announced-prefixes', "AS$asn");
   if ($pf === null) {
     fail('RIPEstat не ответил — попробуйте позже');
   }
@@ -470,49 +470,74 @@ function asnFetch(int $asn): array
   return ['asn' => $asn, 'holder' => trim(preg_replace('/[\x00-\x1f]+/', ' ', (string)($ov['holder'] ?? ''))), 'prefixes' => array_merge($out, array_keys($six)), 'v6' => $v6];
 }
 
-function asnWrite(array $a, bool $auto): array
+function asnWriteList(array $a): ?array
 {
   $name = "ipset_as{$a['asn']}.list";
   $path = LISTS_DIR . '/' . $name;
-  $text = "# AS{$a['asn']} {$a['holder']} — префиксы по данным RIPEstat, " . ldate('Y-m-d') . "\n" . implode("\n", $a['prefixes']) . "\n";
-  if (!writeWithBackup($path, $text, "список по AS{$a['asn']}: " . count($a['prefixes']) . ' префиксов')) {
+  $header = "# AS{$a['asn']} {$a['holder']} — префиксы по данным RIPEstat, ";
+  $body = implode("\n", $a['prefixes']) . "\n";
+  // A new date alone must not create another list version, history entry and snapshot.
+  $old = @fopen($path, 'r');
+  $same = false;
+  if ($old) {
+    $line = fgets($old, strlen($header . "YYYY-MM-DD\n") + 1);
+    $same = preg_match('/^' . preg_quote($header, '/') . '\d{4}-\d{2}-\d{2}\n$/D', (string)$line)
+      && stream_get_contents($old, strlen($body) + 1) === $body;
+    fclose($old);
+  }
+  if (!$same && !writeWithBackup($path, $header . ldate('Y-m-d') . "\n" . $body, "список по AS{$a['asn']}: " . count($a['prefixes']) . ' префиксов')) {
+    return null;
+  }
+  return ['name' => $name, 'path' => $path, 'count' => count($a['prefixes'])];
+}
+
+function asnWrite(array $a, bool $auto): array
+{
+  $list = asnWriteList($a);
+  if (!$list) {
     fail('Не удалось записать список', 500);
   }
   $s = uiSettings();
   $s['asn'] = array_values(array_filter($s['asn'], fn($x) => $x['asn'] !== $a['asn']));
-  $s['asn'][] = ['asn' => $a['asn'], 'holder' => $a['holder'], 'list' => $name, 'auto' => $auto, 'last' => time(), 'count' => count($a['prefixes']), 'error' => null];
+  $s['asn'][] = ['asn' => $a['asn'], 'holder' => $a['holder'], 'list' => $list['name'], 'auto' => $auto, 'last' => time(), 'count' => $list['count'], 'error' => null];
   saveUiSettings($s);
-  return ['name' => $name, 'path' => $path, 'count' => count($a['prefixes'])];
+  return $list;
 }
 
 // Раз в сутки: обновить списки по ASN. Пустой или резко похудевший ответ не принимаем.
 function asnRun(): void
 {
-  $s = uiSettings();
-  foreach ($s['asn'] as $i => $x) {
+  $results = [];
+  foreach (uiSettings()['asn'] as $x) {
     if (empty($x['auto']) || !is_file(LISTS_DIR . '/' . $x['list'])) {
       continue;
     }
     $pf = ripe('announced-prefixes', "AS{$x['asn']}");
-    $err = null;
+    $result = ['error' => null];
     if ($pf === null) {
-      $err = 'RIPEstat не ответил';
+      $result['error'] = 'RIPEstat не ответил';
     } else {
-      $a = asnFetch((int)$x['asn']);
+      $a = asnFetch((int)$x['asn'], $pf);
       if (!$a['prefixes'] || count($a['prefixes']) * 3 < (int)$x['count']) {
-        $err = 'ответ подозрительно мал (' . count($a['prefixes']) . ' вместо ' . $x['count'] . ') — список не тронут';
+        $result['error'] = 'ответ подозрительно мал (' . count($a['prefixes']) . ' вместо ' . $x['count'] . ') — список не тронут';
+      } elseif ($list = asnWriteList($a)) {
+        $result['holder'] = $a['holder'];
+        $result['count'] = $list['count'];
       } else {
-        asnWrite($a, true);
-        continue;
+        $result['error'] = 'Не удалось записать список';
       }
     }
-    $s = uiSettings();
-    foreach ($s['asn'] as $k => $y) {
-      if ($y['asn'] === $x['asn']) {
-        $s['asn'][$k]['error'] = $err;
-        $s['asn'][$k]['last'] = time();
-      }
-    }
-    saveUiSettings($s);
+    $results[$x['list']] = $result + ['last' => time()];
   }
+  if (!$results) {
+    return;
+  }
+  // Save once, keeping any settings edited during the downloads.
+  $s = uiSettings();
+  foreach ($s['asn'] as $i => $x) {
+    if (isset($results[$x['list']]) && !empty($x['auto'])) {
+      $s['asn'][$i] = $results[$x['list']] + $x;
+    }
+  }
+  saveUiSettings($s);
 }

@@ -271,9 +271,14 @@ function learnTmpOk(): bool
   return ((@fileperms('/tmp') ?: 0) & 0777) === 0777;
 }
 
-function learnKeep(): void
+function learnKeep(string $tmp = LEARN_TMP): void
 {
-  if (is_file(LEARN_TMP) && (@filemtime(LEARN_TMP) > (@filemtime(LEARN_KEEP) ?: 0))) {
-    @copy(LEARN_TMP, LEARN_KEEP . '.new') && @chmod(LEARN_KEEP . '.new', 0644) && @rename(LEARN_KEEP . '.new', LEARN_KEEP);
+  if (!is_file($tmp) || @filemtime($tmp) <= (@filemtime(LEARN_KEEP) ?: 0)) {
+    return;
   }
+  // The Lua timer replaces the file even when no records changed.
+  if (@filesize($tmp) === @filesize(LEARN_KEEP) && @md5_file($tmp) === @md5_file(LEARN_KEEP)) {
+    return;
+  }
+  @copy($tmp, LEARN_KEEP . '.new') && @chmod(LEARN_KEEP . '.new', 0644) && @rename(LEARN_KEEP . '.new', LEARN_KEEP);
 }
