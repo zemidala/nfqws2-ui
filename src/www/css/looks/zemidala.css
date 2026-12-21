@@ -1432,6 +1432,7 @@ button.ls-navh[aria-expanded="true"] svg { transform: rotate(90deg); }
 :root:root:root .lpanel.full.ls-box > :is(.scroll, .ls-ed) { flex: 1 1 auto; min-height: 0; max-height: none; overflow: auto; }
 .ls-split.c { grid-template-columns: 280px minmax(0, 1fr); }
 @container main (max-width: 1099px) { .ls-split.c { grid-template-columns: 240px minmax(0, 1fr); } .ls-wide { grid-template-columns: minmax(0, 1fr); } }
+@container main (min-width: 761px) { .ls-split.c > .ls-nav.z-fit { position: sticky; top: calc(var(--top-h) + 1px + 16px); } }
 @container main (max-width: 760px) {
   .ls-t thead { display: none; }
   :root .scroll > .tbl:is(.ls-t, .ls-ent, .ls-who) { min-width: 0; width: 100%; }
