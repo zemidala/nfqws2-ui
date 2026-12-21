@@ -385,33 +385,30 @@ async function viewMonitor(main) {
   add.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); addSite(); } });
   add.addEventListener('input', () => { if (!addNote.childElementCount && !dupHosts.size) return; addNote.replaceChildren(); dupHosts = new Set(); draw(); });
   draw();
-  const hint = 'Сайты открываются с самого роутера через основной nfqws2. История — последние 96 проверок: красное — сайт не открылся, жёлтое — ответ дольше 5 секунд. При смене «открывается ↔ нет» может прийти сообщение в Telegram — см. «Уведомления».';
-  const keepLabel = 'Сохранять историю после перезагрузки';
-  const storageHint = 'По умолчанию история хранится в /tmp до перезагрузки. Если включить, каждая проверка будет записываться на диск.';
-  const keep = h('button', { class: 'sw', type: 'button', id: 'mon-keep', role: 'switch', 'aria-checked': String(!!cfg.persistent), 'aria-label': keepLabel, 'aria-describedby': 'mon-keep-hint',
+  const hint = 'Сайты открываются с самого роутера через основной nfqws2. История — последние 96 проверок: красное — сайт не открылся, жёлтое — ответ дольше 5 секунд. Без «Хранить после перезагрузки» история пропадает при перезагрузке роутера, зато проверки не изнашивают его память. При смене «открывается ↔ нет» может прийти сообщение в Telegram — см. «Уведомления».';
+  let keepOn = !!cfg.persistent;
+  const keep = h('button', { class: 'sw', type: 'button', id: 'mon-keep', role: 'switch', 'aria-checked': String(keepOn), 'aria-label': 'Хранить историю после перезагрузки',
     onclick: async () => {
       keep.disabled = true;
-      const saved = await guarded(() => api('monitor_set', { persistent: !cfg.persistent }));
+      const saved = await guarded(() => api('monitor_set', { persistent: !keepOn }));
       keep.disabled = false;
-      if (saved && main.isConnected) route(true);
+      if (saved) { keepOn = !keepOn; keep.setAttribute('aria-checked', String(keepOn)); }
     } });
-  const storage = h('label', { class: 'mon-sw', for: 'mon-keep', 'data-tip': 'При переключении текущие замеры переносятся. Временное хранение экономит ресурс флеш-памяти.' }, keep, h('span', { text: keepLabel }));
-  const keepHint = h('p', { class: 'sm muted', id: 'mon-keep-hint', text: storageHint });
+  const storage = h('label', { class: 'mon-sw', for: 'mon-keep', 'data-tip': 'Выключено: история проверок пропадает при перезагрузке роутера, зато его память не изнашивается. Включено: каждая проверка записывается в постоянную память.' }, keep, h('span', { text: 'Хранить после перезагрузки' }));
   const sw = h('label', { class: 'mon-sw', for: 'mon-on' }, enabled, h('span', { text: 'Проверять' }));
   if (z) main.append(
     policyNote(), policyProbeHint(), sumBox,
     h('section', { class: 'zy-box zm-box' },
-      h('div', { class: 'zy-h zm-h' }, sitesH, h('div', { class: 'row zm-sched' }, sw, interval, ownBox)),
+      h('div', { class: 'zy-h zm-h' }, sitesH, h('div', { class: 'row zm-sched' }, sw, interval, storage, ownBox)),
       h('div', { class: 'zm-addbar' }, h('div', { class: 'zm-add' }, add, btn('Добавить', addSite, 'primary', 'plus')), addNote),
       h('div', { class: 'row zm-bar mon-viewrow' }, viewSeg, newTag('mon:view'), chartSeg, newTag('mon:chart')),
       listBox,
-      h('div', { class: 'zm-foot' }, storage, keepHint, h('p', { text: hint }))), evList, evCard);
+      h('div', { class: 'zm-foot' }, h('p', { text: hint }))), evList, evCard);
   if (z) { const evRo = new ResizeObserver(() => { if (!listBox.isConnected) { evRo.disconnect(); return; } syncEvList(); }); evRo.observe(listBox); }
   else main.append(
     policyNote(), policyProbeHint(),
-    panel('Сайты', h('div', { class: 'row mon-ctrls' }, sw, interval, ownBox,
+    panel('Сайты', h('div', { class: 'row mon-ctrls' }, sw, interval, storage, ownBox,
       btn('Проверить все', checkAll, 'small', 'refresh')),
-      storage, keepHint,
       h('p', { class: 'sm muted', text: hint }),
       sumBox,
       h('div', { class: 'row' }, add, btn('Добавить', addSite, 'primary', 'plus')), addNote,
