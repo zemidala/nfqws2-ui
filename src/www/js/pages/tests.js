@@ -386,6 +386,17 @@ async function viewMonitor(main) {
   add.addEventListener('input', () => { if (!addNote.childElementCount && !dupHosts.size) return; addNote.replaceChildren(); dupHosts = new Set(); draw(); });
   draw();
   const hint = 'Сайты открываются с самого роутера через основной nfqws2. История — последние 96 проверок: красное — сайт не открылся, жёлтое — ответ дольше 5 секунд. При смене «открывается ↔ нет» может прийти сообщение в Telegram — см. «Уведомления».';
+  const keepLabel = 'Сохранять историю после перезагрузки';
+  const storageHint = 'По умолчанию история хранится в /tmp до перезагрузки. Если включить, каждая проверка будет записываться на диск.';
+  const keep = h('button', { class: 'sw', type: 'button', id: 'mon-keep', role: 'switch', 'aria-checked': String(!!cfg.persistent), 'aria-label': keepLabel, 'aria-describedby': 'mon-keep-hint',
+    onclick: async () => {
+      keep.disabled = true;
+      const saved = await guarded(() => api('monitor_set', { persistent: !cfg.persistent }));
+      keep.disabled = false;
+      if (saved && main.isConnected) route(true);
+    } });
+  const storage = h('label', { class: 'mon-sw', for: 'mon-keep', 'data-tip': 'При переключении текущие замеры переносятся. Временное хранение экономит ресурс флеш-памяти.' }, keep, h('span', { text: keepLabel }));
+  const keepHint = h('p', { class: 'sm muted', id: 'mon-keep-hint', text: storageHint });
   const sw = h('label', { class: 'mon-sw', for: 'mon-on' }, enabled, h('span', { text: 'Проверять' }));
   if (z) main.append(
     policyNote(), policyProbeHint(), sumBox,
@@ -394,12 +405,13 @@ async function viewMonitor(main) {
       h('div', { class: 'zm-addbar' }, h('div', { class: 'zm-add' }, add, btn('Добавить', addSite, 'primary', 'plus')), addNote),
       h('div', { class: 'row zm-bar mon-viewrow' }, viewSeg, newTag('mon:view'), chartSeg, newTag('mon:chart')),
       listBox,
-      h('div', { class: 'zm-foot' }, h('p', { text: hint }))), evList, evCard);
+      h('div', { class: 'zm-foot' }, storage, keepHint, h('p', { text: hint }))), evList, evCard);
   if (z) { const evRo = new ResizeObserver(() => { if (!listBox.isConnected) { evRo.disconnect(); return; } syncEvList(); }); evRo.observe(listBox); }
   else main.append(
     policyNote(), policyProbeHint(),
     panel('Сайты', h('div', { class: 'row mon-ctrls' }, sw, interval, ownBox,
       btn('Проверить все', checkAll, 'small', 'refresh')),
+      storage, keepHint,
       h('p', { class: 'sm muted', text: hint }),
       sumBox,
       h('div', { class: 'row' }, add, btn('Добавить', addSite, 'primary', 'plus')), addNote,

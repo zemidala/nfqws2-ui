@@ -7,7 +7,8 @@ require __DIR__ . '/../../src/www/lib/report.php';
 
 function ldate(string $fmt): string { return '2026-02-01'; }
 function uiSettings(): array { return $GLOBALS['settings']; }
-function saveUiSettings(array $s): void { $GLOBALS['settings'] = $s; }
+function saveUiSettings(array $s): bool { $GLOBALS['settings'] = $s; return true; }
+function listChecks(string $kind, array $items, array $results): void { $GLOBALS['checks'] = $results; }
 function writeWithBackup(string $path, string $text, string $note): bool
 {
   $GLOBALS['writes']++;
@@ -42,7 +43,7 @@ try {
   file_put_contents($path, $old);
   $list = asnWrite($a, true);
   if ($writes || file_get_contents($path) !== $old || $list !== ['name' => basename($path), 'path' => $path, 'count' => 1]
-      || !$settings['asn'][0]['auto'] || !$settings['asn'][0]['last']) {
+      || !$settings['asn'][0]['auto'] || !$checks[basename($path)]['last']) {
     throw new RuntimeException('A date change alone must only refresh the status');
   }
   $a['prefixes'] = ['192.0.2.0/25'];

@@ -7,18 +7,77 @@ defined('API_FILE') || exit;
 // Раз в interval минут (по cron-сканированию) открывает сайты с роутера и хранит последние 96 результатов.
 // При смене состояния отправляет сообщение в Telegram, если задан бот.
 
-define('MONITOR_FILE', UI_CONF_DIR . '/monitor.json');
-
-function monitorData(): array
+function monitorFile(bool $persistent): string
 {
-  $d = json_decode((string)@file_get_contents(MONITOR_FILE), true);
+  return ($persistent ? UI_CONF_DIR : CACHE_DIR) . '/monitor.json';
+}
+
+// The files can be on different filesystems. Keep the source until both the copy and the setting are safe.
+function monitorStorage(bool $persistent, ?array $settings = null): bool
+{
+  $lock = configWriteLock();
+  if (!$lock) {
+    return false;
+  }
+  $from = monitorFile(!$persistent);
+  $to = monitorFile($persistent);
+  $before = uiSettings();
+  if ($settings === null && $before['monitor']['persistent']) {
+    return true;   // another request finished the upgrade or enabled disk storage
+  }
+  // Unreadable settings must not be mistaken for an upgrade from the old format.
+  if ($settings === null && is_file(UI_SETTINGS) && !is_array(json_decode((string)@file_get_contents(UI_SETTINGS), true))) {
+    return false;
+  }
+  $copy = is_file($from);
+  $alreadyCopied = $settings === null && is_file($to);
+  if ($copy) {
+    $text = @file_get_contents($from);
+    if ($text === false || !is_array(json_decode($text, true)['sites'] ?? null)) {
+      return false;
+    }
+    @mkdir(dirname($to), $persistent ? 0755 : 0700, true);
+    if ((!$alreadyCopied && !putSafe($to, $text)) || @file_get_contents($to) !== $text) {
+      return false;
+    }
+  }
+  if ($settings !== null && !saveUiSettings($settings)) {
+    if ($copy) {
+      @unlink($to);
+    }
+    return false;
+  }
+  // Do not advance the RAM copy while a reboot could still bring back the old file.
+  if ($copy && (@file_get_contents($from) !== $text || !@unlink($from))) {
+    if (!$alreadyCopied && ($settings === null || saveUiSettings($before))) {
+      @unlink($to);
+    }
+    return false;
+  }
+  return true;
+}
+
+function monitorData(?array $cfg = null, ?bool &$ready = null): array
+{
+  $cfg ??= uiSettings()['monitor'];
+  $file = monitorFile($cfg['persistent']);
+  // First access after an upgrade. No settings rewrite, and no new disk writes if /tmp is full.
+  $ready = $cfg['persistent'] || !is_file(monitorFile(true)) || monitorStorage(false);
+  if (!$ready && !is_file($file)) {
+    $file = monitorFile(true);
+  }
+  $d = json_decode((string)@file_get_contents($file), true);
   return is_array($d) ? $d : ['last' => 0, 'sites' => []];
 }
 
-function monitorRun(bool $force, ?array $only = null): ?array
+// null means the next check is not due. false means the result could not be committed.
+function monitorRun(bool $force, ?array $only = null): array|false|null
 {
   $cfg = uiSettings()['monitor'];
-  $data = monitorData();
+  $data = monitorData($cfg, $ready);
+  if (!$ready) {
+    return false;
+  }
   if (!$force && (!$cfg['enabled'] || time() - ($data['last'] ?? 0) < $cfg['interval'] * 60 - 30)) {
     return null;
   }
@@ -41,8 +100,23 @@ function monitorRun(bool $force, ?array $only = null): ?array
   if ($only === null) {
     $data['last'] = time();   // ручная проверка отдельных сайтов не сдвигает расписание
   }
-  @mkdir(UI_CONF_DIR, 0755, true);
-  putSafe(MONITOR_FILE, json_encode($data, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
+  // A slow probe can finish after the user has switched storage.
+  $lock = configWriteLock();
+  if (!$lock) {
+    return false;
+  }
+  $current = uiSettings()['monitor'];
+  if ($cfg['persistent'] !== $current['persistent']) {
+    unset($lock);
+    return monitorData($current);
+  }
+  $file = monitorFile($cfg['persistent']);
+  @mkdir(dirname($file), $cfg['persistent'] ? 0755 : 0700, true);
+  $json = json_encode($data, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+  if ($json === false || !putSafe($file, $json)) {
+    return false;
+  }
+  unset($lock);
   if ($changes) {
     notifyTelegram("nfqws2 на роутере:\n" . implode("\n", $changes));
   }
@@ -57,7 +131,16 @@ define('NOTIFY_KEEP', 86400);
 function notifyData(): array
 {
   $d = json_decode((string)@file_get_contents(NOTIFY_FILE), true);
-  return (is_array($d) ? $d : []) + ['queue' => [], 'log' => []];
+  $d = (is_array($d) ? $d : []) + ['queue' => [], 'log' => []];
+  // Only the first pending message is retried. Keep its display counters off flash.
+  if ($d['queue']) {
+    $m = $d['queue'][0];
+    $retry = checkCache('notify-retry');
+    if (($retry['ts'] ?? null) === $m['ts'] && ($retry['hash'] ?? '') === md5($m['text'])) {
+      $d['queue'][0] = array_intersect_key($retry, ['tries' => true, 'error' => true]) + $m;
+    }
+  }
+  return $d;
 }
 
 // $queue = false — только сейчас и без журнала (проверочное сообщение: ошибку сразу видит человек)
@@ -80,7 +163,8 @@ function notifyTelegram(string $text, bool $queue = true): ?string
 // отказ самого Telegram (неверный токен, чат) повтором не лечится — такое сообщение снимается
 function notifyFlush(?array $d = null): ?string
 {
-  $d = $d ?? notifyData();
+  $changed = $d !== null;   // a new message from notifyTelegram
+  $d ??= notifyData();
   if (!$d['queue']) {
     return null;
   }
@@ -89,6 +173,7 @@ function notifyFlush(?array $d = null): ?string
   while ($d['queue']) {
     $m = $d['queue'][0];
     if (time() - $m['ts'] > NOTIFY_KEEP) {
+      $changed = true;
       array_shift($d['queue']);
       $d['log'][] = ['ts' => time(), 'at' => $m['ts'], 'text' => $m['text'], 'ok' => false, 'error' => 'не ушло за сутки: ' . ($m['error'] ?? 'нет связи')];
       continue;
@@ -102,19 +187,28 @@ function notifyFlush(?array $d = null): ?string
     $r = tgCall($t, 'sendMessage', ['chat_id' => $t['tg_chat'], 'text' => $text]);
     if (!$r['ok'] && ($r['code'] === null || $r['code'] === 429)) {
       $err = $r['error'];
-      $d['queue'][0]['error'] = $err;
-      $d['queue'][0]['tries'] = ($m['tries'] ?? 0) + 1;
+      saveCheckCache('notify-retry', ['ts' => $m['ts'], 'hash' => md5($m['text']),
+        'error' => $err, 'tries' => ($m['tries'] ?? 0) + 1]);
       break;
     }
+    $changed = true;
     array_shift($d['queue']);
     $d['log'][] = ['ts' => time(), 'at' => $m['ts'], 'text' => $m['text'], 'ok' => $r['ok']] + ($r['ok'] ? [] : ['error' => $r['error']]);
     if (!$r['ok']) {
       $err = $r['error'];
     }
   }
+  if (!$changed) {
+    return $err;
+  }
+  if ($d['queue']) {
+    unset($d['queue'][0]['tries'], $d['queue'][0]['error']);
+  }
   $d['log'] = array_slice($d['log'], -30);
   @mkdir(UI_CONF_DIR, 0755, true);
-  putSafe(NOTIFY_FILE, json_encode($d, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
+  if (!putSafe(NOTIFY_FILE, json_encode($d, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES))) {
+    return 'Не удалось сохранить очередь уведомлений';
+  }
   return $err;
 }
 

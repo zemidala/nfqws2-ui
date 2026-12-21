@@ -205,8 +205,9 @@ if ($cli !== false && !isset($_SERVER['REQUEST_METHOD'])) {
   if (cronYield($cli === 'daily') !== null) {
     exit(0);
   }
-  monitorRun(false);
-  autoTick();
+  if (monitorRun(false) !== false) {
+    autoTick();
+  }
   notifyFlush();   // то, что не ушло в прошлые проходы
   // новая версия nfqws2: в сети не чаще раза в 6 ч (после ошибки — 10 мин); в каждом проходе, а не раз в сутки,
   // иначе после обновления интерфейса метка «↑» появлялась только наутро
@@ -1201,7 +1202,7 @@ switch ($cmd) {
   case 'snapshots':
     historyScan('auto');
     $idx = array_reverse(snapIndex());
-    $cur = snapHashes();
+    $cur = snapHashes($settingsHash);
     $dest = remoteDest(remoteCfg());
     $on = remoteOn();
     $rbSnap = nfqUpdData()['result']['snap'] ?? null;
@@ -1217,11 +1218,11 @@ switch ($cmd) {
       $e['partial'] = ROOT && empty($e['full']);   // Keenetic, до 1.15.4: без конфига и списков
       $e['rollback'] = $e['id'] === $rbSnap;   // nfqws2 rollback restores config and lists from it
       unset($e['full']);
-      $e['differs'] = snapDiff($e, $cur);
+      $e['differs'] = snapDiff($e, $cur, $settingsHash);
       if (($e['hash_version'] ?? 0) === SNAP_HASH_VERSION && isset($e['files'])) {
         $e['extra'] = snapExtra($e['files'], $cur);
       }
-      unset($e['files']);
+      unset($e['files'], $e['settings_hash']);
     }
     unset($e);
     $loc = array_filter($idx, fn($e) => $e['local']);
@@ -1357,7 +1358,7 @@ switch ($cmd) {
 
   case 'monitor_get':
     $s = uiSettings();
-    respond(['settings' => $s['monitor'], 'data' => monitorData(), 'tg' => ['token_set' => $s['notify']['tg_token'] !== '', 'chat' => $s['notify']['tg_chat'],
+    respond(['settings' => $s['monitor'], 'data' => monitorData($s['monitor']), 'tg' => ['token_set' => $s['notify']['tg_token'] !== '', 'chat' => $s['notify']['tg_chat'],
       'via' => $s['notify']['via'], 'iface' => $s['notify']['iface'], 'proxy' => maskProxy($s['notify']['proxy'])],
       'sent' => (function () { $d = notifyData(); return ['queue' => $d['queue'], 'log' => array_reverse($d['log'])]; })()]
       // список интерфейсов нужен только странице «Уведомления»
@@ -1411,12 +1412,23 @@ switch ($cmd) {
         fail('Укажите адрес прокси');
       }
     }
-    saveUiSettings($s);
+    if (is_bool($in['persistent'] ?? null) && $in['persistent'] !== $s['monitor']['persistent']) {
+      $s['monitor']['persistent'] = $in['persistent'];
+      if (!monitorStorage($in['persistent'], $s)) {
+        fail('Не удалось перенести историю мониторинга или сохранить настройки', 500);
+      }
+    } elseif (!saveUiSettings($s)) {
+      fail('Не удалось сохранить настройки мониторинга и уведомлений', 500);
+    }
     respond(['ok' => true]);
 
   case 'monitor_run':
     $only = is_array($in['hosts'] ?? null) ? array_values(array_filter($in['hosts'], 'is_string')) : null;
-    respond(['data' => monitorRun(true, $only)]);
+    $data = monitorRun(true, $only);
+    if ($data === false) {
+      fail('Не удалось сохранить историю мониторинга. Проверьте свободное место и права на запись.', 500);
+    }
+    respond(['data' => $data]);
 
   case 'auto_get':
     $s = uiSettings();
@@ -1628,7 +1640,7 @@ switch ($cmd) {
       $s['asn'] = $keep;
       saveUiSettings($s);
     }
-    respond(['items' => $keep]);
+    respond(['items' => listChecks('asn', $keep)]);
 
   case 'asn_lookup':
     session_write_close();
@@ -1665,7 +1677,7 @@ switch ($cmd) {
     }
     $s['asn'] = array_values($s['asn']);
     saveUiSettings($s);
-    respond(['items' => $s['asn']]);
+    respond(['items' => listChecks('asn', $s['asn'], [])]);
 
   case 'conns_devices':
     respond(['items' => connDevices(), 'noacct' => connNoAcct(), 'tcpdump' => tcpdumpBin() !== null]);
@@ -1800,7 +1812,10 @@ switch ($cmd) {
       }
       $s['subs'][] = ['list' => $list, 'url' => $url, 'last' => null, 'status' => null, 'error' => null, 'count' => null];
     }
-    saveUiSettings($s);
+    if (!saveUiSettings($s)) {
+      fail('Не удалось сохранить подписку', 500);
+    }
+    listChecks('subs', $s['subs'], []);
     respond(['ok' => true]);
 
   case 'sub_run':

@@ -15,7 +15,7 @@ function picksLoad(): array
   if (is_file($f)) {
     $raw = (string)@file_get_contents($f);
     $d = json_decode($raw, true);
-    if (!is_array($d) && strlen($raw) > 2) {
+    if (!is_array($d) && strlen($raw) > 2 && !is_file("$f.bad")) {
       @copy($f, "$f.bad");   // файл испорчен (обрыв питания при записи) — не затираем молча, оставляем для разбора
     }
     return is_array($d) ? $d : [];
@@ -29,10 +29,9 @@ function picksSave(array $items): void
   @mkdir(UI_CONF_DIR, 0755, true);
   $f = UI_CONF_DIR . '/picks.json';
   $json = json_encode(array_values($items), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
-  if ($json === false) {
-    return;
+  if ($json !== false && @file_get_contents($f) !== $json) {
+    putSafe($f, $json);
   }
-  putSafe($f, $json);
 }
 
 function picksAdd(array $status, int $repeats): void
