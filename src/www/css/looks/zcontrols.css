@@ -1,6 +1,6 @@
 :root[data-palette="zd"] { --z-veil: color-mix(in oklab, var(--fg) 6%, transparent); --z-press: color-mix(in oklab, var(--accent) 24%, var(--surface)); }
 
-:root:not([data-noanim])[data-variant="k"] :is(a, .btn, .input, .textarea, .select, .dd-btn, .dd-o, .dd-q, .seg button, .chip, input[type="checkbox"], input[type="radio"], .zn-row, .mnav a, .zv-fact, .tile, .zmon-row, .mon-row, .nav-mini, .outline button, .tbl > tbody > tr, .icon-link, .ed, .th-sort, .st-opt, .ls-navh, .ls-act, .lex, .ev-in, .ev-back, .ni, button.x, .linkish) {
+:root:not([data-noanim])[data-variant="k"] :is(a, .btn, .input, .textarea, .select, .dd-btn, .dd-o, .dd-q, .seg button, .chip, input[type="checkbox"], input[type="radio"], .zn-row, .mnav a, .zv-fact, .tile, .zmon-row, .mon-row, .nav-mini, .outline button, .tbl > tbody > tr, .icon-link, .ed, .th-sort, .st-opt, .ls-navh, .ls-act, .lex, .ev-in, .ev-back, .ni, button.x, .linkish, .param .v, .param .k, .lsec-h, .lsub, button.t, .iss-item, .tint, .dg-k, .ed-ta, .st-outline button, button.ls-navh b) {
   transition: background-color .14s ease-out, border-color .14s ease-out, color .14s ease-out, box-shadow .14s ease-out;
 }
 :root:not([data-noanim])[data-variant="k"] .sw { transition: background-color .14s ease-out, box-shadow .14s ease-out; }
@@ -73,7 +73,7 @@
 :root:root:root:root:root[data-palette="zd"] .pf-steps > tbody > tr.cond > td { padding-top: 8px; padding-bottom: 8px; }
 @container main (max-width: 759px) { :root[data-palette="zd"] .st-tools > .st-sub { flex-basis: 100%; } }
 :root[data-palette="zd"] .hint > .btn { display: flex; width: fit-content; margin-top: 8px; }
-@container main (min-width: 561px) {
+@container main (min-width: 760px) {
   :root[data-palette="zd"] .pf-tbl td.c-ports, :root[data-palette="zd"] .pf-tbl td.c-lists { min-width: 140px; }
   :root[data-palette="zd"] .pf-tbl td.c-strat { min-width: 180px; }
 }
@@ -194,6 +194,7 @@
 @container main (min-width: 561px) { :root:root:root[data-variant="k"] .tbl > tbody > tr:has(> td .btn) > td.mon-host { padding-top: calc(var(--pad-cell-y) + (var(--ctl-hs) - 20px) / 2); } }
 :root:root:root[data-variant="k"] .frow.kv:has(.dd-btn, .select, .input, .btn) { align-items: center; }
 :root:root:root[data-variant="k"] .icon-link:hover { color: var(--accent-ink); }
+:root:root:root[data-variant="k"]:not([data-palette]) .icon-link:hover { text-decoration: underline; }
 :root:root:root[data-variant="k"] main a.mono:hover { text-decoration: underline; }
 :root:root:root:root:root[data-palette="zd"] main a.mono:hover { color: var(--fg); }
 :root:root:root[data-variant="k"] :is(input[type="checkbox"], input[type="radio"]):not(:checked):hover:not(:disabled) { background-color: color-mix(in srgb, var(--accent) 14%, var(--surface)); }
@@ -215,6 +216,8 @@
 :root:root:root[data-variant="k"]:not([data-palette="zd"]) .conn-form + div:has(> .notice) { margin-inline: var(--pad-card); }
 :root:root:root[data-variant="k"]:not([data-palette="zd"]) .logv .lg:hover { background: var(--k-active); }
 :root[data-palette="zd"] .ls-it:hover:not(.on) { background: var(--line); }
+:root:root:root:root[data-palette="zd"] .param button.k:hover { box-shadow: inset 0 0 0 100vmax var(--z-veil); }
+:root:root:root:root[data-palette="zd"] button.ls-navh:hover b { color: var(--accent-ink); }
 @container monbox (max-width: 1100px) {
   :root:root:root[data-variant="k"]:not([data-palette="zd"]) .mon-hcell .ch-words { contain: inline-size; }
   :root:root:root[data-variant="k"]:not([data-palette="zd"]) .mon-hcell .ch-words > :first-child { overflow: hidden; text-overflow: ellipsis; }

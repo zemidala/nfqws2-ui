@@ -103,6 +103,7 @@
 :root[data-variant="k"] .seg button:last-child { border-radius: 0 3px 3px 0; }
 :root[data-variant="k"] .seg button.on { border-color: var(--sel); background: var(--sel); color: var(--sel-fg); box-shadow: none; position: relative; z-index: 1; }   /* the chosen part filled, see components.css */
 :root[data-variant="k"] .seg button:not(.on) { color: var(--track-fg); }
+:root:root[data-variant="k"] .seg button:not(.on):hover { color: var(--fg); background: var(--accent-soft); }
 /* вкладки страницы — как сегменты Keenetic: крупный текст, выбранная — чёрная с синей чертой */
 :root[data-variant="k"] .subtabs a { font-size: var(--fs-lg); font-weight: 400; padding: 12px 16px; border-bottom-width: 3px; }
 :root[data-variant="k"] .subtabs a.on { font-weight: 400; }

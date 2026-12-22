@@ -1137,7 +1137,7 @@ p > .ph-lamp:first-child { width: 16px; justify-items: start; }
 .pf-tbl tr.off td:not(:last-child) { opacity: .6; }
 .pf-tbl tr.pf-row-hit:hover td { background: var(--soft); cursor: pointer; }
 .pf-tbl td.c-grip { width: 16px; padding-right: 0; }
-@container main (min-width: 561px) { .pf-tbl td.c-ports { min-width: 160px; } }
+@container main (min-width: 760px) { .pf-tbl td.c-ports { min-width: 160px; } }
 .pf-grip { display: inline-flex; width: 16px; height: 20px; align-items: center; justify-content: center; color: var(--muted); cursor: grab; }
 .pf-grip svg { width: 16px; height: 16px; }
 :is(.pf-grip, .ls-ent .grip) svg circle { stroke-width: 1; }
@@ -1160,7 +1160,7 @@ p > .ph-lamp:first-child { width: 16px; justify-items: start; }
 .pf-cards :is(.zf-form .chips, .cond-t) > .sm { font-size: var(--fs-xs); line-height: 18px; }
 .pf-lists { width: 100%; }
 .pf-lists td { vertical-align: top; }
-@container main (min-width: 561px) { :root:root:root .ph-box .pf-tbl td:not(.c-act) { padding-top: calc(var(--pad-cell-y) + (var(--ctl-hs) - 20px) / 2); } }
+@container main (min-width: 760px) { :root:root:root .ph-box .pf-tbl td:not(.c-act) { padding-top: calc(var(--pad-cell-y) + (var(--ctl-hs) - 20px) / 2); } }
 @container pfc (min-width: 761px) {
   :root:root:root .ph-box .pf-lists td:not(.c-x) { padding-top: calc(var(--pad-cell-y) + (var(--ctl-hs) - 20px) / 2); }
   .pf-steps td.c-par > :first-child { margin-top: calc((var(--ctl-h) - 24px) / 2); }
@@ -1265,7 +1265,7 @@ p > .ph-lamp:first-child { width: 16px; justify-items: start; }
 .pf-lg i { width: 10px; height: 10px; border-radius: 2px; background: var(--rc); }
 .ph-box > .zy-foot:has(.pf-lg) { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
 @media (max-width: 1399px) { .pf-wide { grid-template-columns: minmax(0, 1fr); } }
-@container main (max-width: 560px) {
+@container main (max-width: 759px) {
   .zy-box.pf-box.z-fit { max-height: none; }
   :root:root:root .pf-box.z-fit > .scroll:has(> .pf-tbl) { overflow: visible; }
   :root:root:root .scroll > .pf-tbl, :root:root:root .pf-tbl tbody { display: block; width: auto; min-width: 0; }

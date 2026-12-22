@@ -292,7 +292,7 @@ details.dns-more-panel > summary { cursor: pointer; color: var(--accent-ink); }
 .tbl.dnsx-tbl td.num, .tbl.dnsx-tbl th.num { text-align: right; }
 @container main (max-width: 760px) { .dnsx-best { grid-template-columns: minmax(0, 1fr); gap: 8px; }
   .dnsx-tile { grid-template-columns: minmax(0, 1fr) auto; column-gap: 8px; row-gap: 0; padding: 8px 12px; }
-  .dnsx-tile b { grid-column: 1; } .dnsx-tile .big { grid-column: 2; grid-row: 1 / span 2; align-self: center; font-size: var(--fs-lg); } .dnsx-tile .sm { grid-column: 1; } }
+  .dnsx-tile b { grid-column: 1; grid-row: 1; align-self: baseline; min-width: 0; overflow-wrap: anywhere; } .dnsx-tile .big { grid-column: 2; grid-row: 1; align-self: baseline; font-size: var(--fs-lg); } .dnsx-tile .sm { grid-column: 1; } }
 /* phone: a server is a two-line card — name and stubs on top; DoH · DoT · UDP; who answered */
 @media (max-width: 599px) {
   :root:root:root:root .dnsx-tbl thead { display: none; }
