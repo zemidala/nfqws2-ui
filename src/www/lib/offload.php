@@ -4,6 +4,8 @@ defined('API_FILE') || exit;
 const OFFLOAD_RULE = '/usr/share/nftables.d/ruleset-post/90-nfqws2-ui-offload.nft';
 const OFFLOAD_TAG = 'nfqws2-ui: first packets go to nfqws2, not to the flowtable';
 define('OFFLOAD_SAVED', UI_CONF_DIR . '/offload.json');
+const OFFLOAD_FAIL = '/tmp/nfqws-ui-offload-fail';
+const OFFLOAD_LOCK = '/tmp/nfqws-ui-offload.lock';
 
 function offloadUci(string $opt, bool $fresh = false): ?string
 {
@@ -27,15 +29,74 @@ function offloadFw(): ?string
   return is_file('/sbin/fw4') ? 'fw4' : (is_file('/sbin/fw3') ? 'fw3' : null);
 }
 
-function offloadPackets(): int
+function offloadQueued(array $rules): int
 {
   $n = 0;
-  foreach (mangleRules() as $line) {
+  foreach ($rules as $line) {
     if (preg_match('/^-A nfqws_(post|pre) .*--connbytes \d+:(\d+).*-j NFQUEUE\b/', $line, $m)) {
       $n = max($n, (int)$m[2]);
     }
   }
-  return ($n ?: 15) + 1;
+  return $n;
+}
+
+function offloadPackets(): int
+{
+  return (offloadQueued(mangleRules()) ?: 15) + 1;
+}
+
+function offloadRuleText(int $n): string
+{
+  return 'insert rule inet fw4 forward meta l4proto { tcp, udp } ct state established ct original packets < ' . $n . ' accept comment "' . OFFLOAD_TAG . '"' . "\n";
+}
+
+function offloadRuleStale(string $rule, array $rules): ?int
+{
+  if (!preg_grep('/^-A nfqws_post .*-p tcp .*--connbytes \d+:\d+.*-j NFQUEUE\b/', $rules)
+      || !str_contains($rule, OFFLOAD_TAG) || !preg_match('/ct original packets < (\d+) accept /', $rule, $m)) {
+    return null;
+  }
+  $n = offloadQueued($rules) + 1;
+  return (int)$m[1] === $n ? null : $n;
+}
+
+function offloadLock(bool $wait = true)
+{
+  $l = @fopen(OFFLOAD_LOCK, 'c');
+  return $l && flock($l, LOCK_EX | ($wait ? 0 : LOCK_NB)) ? $l : null;
+}
+
+function offloadSync(): void
+{
+  if (offloadFw() !== 'fw4' || !is_file(OFFLOAD_RULE) || offloadUci('flow_offloading_hw') === '1' || !findPid()
+      || !($lock = offloadLock(false))) {
+    return;
+  }
+  clearstatcache();
+  if (!is_file(OFFLOAD_RULE)) {
+    return;
+  }
+  $old = (string)@file_get_contents(OFFLOAD_RULE);
+  $n = offloadRuleStale($old, mangleRules(true));
+  if ($n === null || (trim((string)@file_get_contents(OFFLOAD_FAIL)) === (string)$n && time() - (int)@filemtime(OFFLOAD_FAIL) < 21600)) {
+    return;
+  }
+  if (!putSafe(OFFLOAD_RULE, offloadRuleText($n))) {
+    @file_put_contents(OFFLOAD_FAIL, (string)$n);
+    offloadLog('offload: nfqws2 now queues ' . ($n - 1) . ' packets, could not write ' . OFFLOAD_RULE . ', kept the old rule');
+    return;
+  }
+  [$rc, $out] = offloadReload();
+  if ($rc === 0 && offloadPlaced($n)) {
+    @unlink(OFFLOAD_FAIL);
+    offloadLog('offload: nfqws2 now queues ' . ($n - 1) . ' packets, rule updated to match');
+    return;
+  }
+  @file_put_contents(OFFLOAD_FAIL, (string)$n);
+  preg_match('/ct original packets < (\d+) accept /', $old, $m);
+  $back = putSafe(OFFLOAD_RULE, $old) && offloadReload()[0] === 0 && offloadPlaced((int)$m[1]);
+  offloadLog('offload: nfqws2 now queues ' . ($n - 1) . ' packets, the firewall did not take the new rule, '
+    . ($back ? 'kept the old one' : 'and the old one could not be put back') . (trim($out) !== '' ? ': ' . offloadTail($out) : ''));
 }
 
 function offloadSaved(): ?array
@@ -89,22 +150,23 @@ function offloadReload(): array
   return runTimeout(['fw4', 'reload'], 60);
 }
 
-function offloadPlaced(): bool
+function offloadPlaced(?int $n = null): bool
 {
   [$rc, $out] = runTimeout(['nft', 'list', 'chain', 'inet', 'fw4', 'forward'], 10);
-  return $rc === 0 && str_contains($out, OFFLOAD_TAG);
+  return $rc === 0 && str_contains($out, ($n === null ? '' : "packets < $n accept comment \"") . OFFLOAD_TAG);
 }
 
 function offloadOn(): array
 {
   offloadFw() === 'fw4' || fail('Своё правило ставится только на OpenWrt с межсетевым экраном fw4 (OpenWrt 22.03 и новее)');
   offloadUci('flow_offloading_hw') !== '1' || fail('С аппаратной разгрузкой правило ещё не проверено — выключите разгрузку');
+  ($lock = offloadLock()) || fail('Не удалось открыть ' . OFFLOAD_LOCK);
+  @unlink(OFFLOAD_FAIL);
   $n = offloadPackets();
   @mkdir(dirname(OFFLOAD_RULE), 0755, true);
-  $rule = 'insert rule inet fw4 forward meta l4proto { tcp, udp } ct state established ct original packets < ' . $n . ' accept comment "' . OFFLOAD_TAG . '"' . "\n";
-  putSafe(OFFLOAD_RULE, $rule) || fail('Не удалось записать ' . OFFLOAD_RULE);
+  putSafe(OFFLOAD_RULE, offloadRuleText($n)) || fail('Не удалось записать ' . OFFLOAD_RULE);
   [$rc, $out] = offloadReload();
-  if ($rc !== 0 || !offloadPlaced()) {
+  if ($rc !== 0 || !offloadPlaced($n)) {
     @unlink(OFFLOAD_RULE);
     offloadReload();
     fail('Межсетевой экран не принял правило' . (trim($out) !== '' ? ': ' . offloadTail($out) : ''));
@@ -116,6 +178,8 @@ function offloadOn(): array
 
 function offloadOff(): array
 {
+  ($lock = offloadLock()) || fail('Не удалось открыть ' . OFFLOAD_LOCK);
+  @unlink(OFFLOAD_FAIL);
   if (is_file(OFFLOAD_RULE)) {
     @unlink(OFFLOAD_RULE) || fail('Не удалось удалить ' . OFFLOAD_RULE);
     [$rc, $out] = offloadReload();
