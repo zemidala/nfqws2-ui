@@ -73,9 +73,29 @@ fix_procs() {
 	grep -q '^PROCS=lighttpd$' "$f" 2>/dev/null || return 0
 	sed -i "s#^PROCS=lighttpd\$#PROCS=$R/sbin/lighttpd#" "$f" && say "$f: PROCS=$R/sbin/lighttpd"
 }
+PROC_DIR=${NFQWS_UI_PROC:-/proc}
+stale_lighttpd() {
+	for p in $(pidof lighttpd); do
+		case "$(readlink "$PROC_DIR/$p/exe" 2>/dev/null)" in
+			"$R"/*"/lighttpd (deleted)") echo "$p" ;;
+		esac
+	done
+	return 0
+}
+stop_stale_lighttpd() {
+	s=$(stale_lighttpd)
+	[ -n "$s" ] || return 0
+	kill $s 2>/dev/null
+	n=0
+	while [ -n "$(stale_lighttpd)" ] && [ "$n" -lt 5 ]; do sleep 1; n=$((n + 1)); done
+	s=$(stale_lighttpd)
+	[ -z "$s" ] || kill -9 $s 2>/dev/null
+	return 0
+}
 # В режиме проверки (NFQWS_UI_TEST=1) службы не трогаются
 svc() {
 	[ -n "$NFQWS_UI_TEST" ] && return 0
+	case "$1 $2" in "lighttpd stop" | "lighttpd restart") stop_stale_lighttpd ;; esac
 	if [ -z "$R" ]; then /etc/init.d/"$@"; return; fi
 	# В Entware службы — файлы S??имя, включать и выключать их не нужно
 	case "$2" in enable | disable) return 0 ;; esac
@@ -461,7 +481,12 @@ status() {
 		return 0
 	fi
 	deaf=$(deaf_ports)
-	if [ -z "$deaf" ]; then
+	stale=$(stale_lighttpd)
+	if [ -n "$stale" ]; then
+		say "lighttpd:            работает старая копия (pid $(echo $stale)), её файл заменило обновление пакета lighttpd"
+		[ -z "$deaf" ] || say "  Порт $deaf она не слушает."
+		say "  Перезапустите: nfqws-ui-setup apply"
+	elif [ -z "$deaf" ]; then
 		say "lighttpd:            работает"
 	else
 		say "lighttpd:            процесс есть, но порт $deaf не слушает"

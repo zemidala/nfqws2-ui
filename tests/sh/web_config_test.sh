@@ -115,4 +115,26 @@ no_lighttpd_init && exit 1
 rm "$R/etc/init.d/S80lighttpd"
 no_lighttpd_init
 (R=; no_lighttpd_init) && exit 1
+
+# A lighttpd package update leaves the running copy on a deleted file: pidof /opt/sbin/lighttpd misses it.
+PROC_DIR=$work/proc R=/opt
+mkdir -p "$PROC_DIR"
+echo '/opt/sbin/lighttpd (deleted)' >"$PROC_DIR/11"
+echo /usr/sbin/lighttpd >"$PROC_DIR/12"
+echo /opt/sbin/lighttpd >"$PROC_DIR/13"
+echo '/opt/tmp/lighttpd (deleted)' >"$PROC_DIR/14"
+echo '/usr/sbin/lighttpd (deleted)' >"$PROC_DIR/15"
+(
+	pidof() { echo 11 12 13 14 15; }
+	readlink() { f=${1%/exe}; cat "$f" 2>/dev/null; }
+	test "$(echo $(stale_lighttpd))" = '11 14'
+	kill() { echo "$*" >>"$work/kills"; rm -f "$PROC_DIR/11" "$PROC_DIR/14"; }
+	: >"$work/kills"
+	stop_stale_lighttpd
+	test "$(cat "$work/kills")" = '11 14'
+	test -z "$(stale_lighttpd)"
+	: >"$work/kills"
+	stop_stale_lighttpd
+	test ! -s "$work/kills"
+)
 echo 'ok: restore the previous lighttpd config and check the original ports'
