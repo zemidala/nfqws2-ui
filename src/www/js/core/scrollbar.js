@@ -5,7 +5,7 @@
   const HOVER = '#side, .rail';
   const T = 10, PAD = 2, MIN = 24;
   const list = new Set();
-  let queued = false;
+  let queued = false, rescan = true;
 
   const sched = () => { if (queued) return; queued = true; requestAnimationFrame(run); };
 
@@ -67,7 +67,7 @@
   function paint(s) {
     const el = s.el, root = el === document.documentElement;
     if (!el.isConnected) { drop(s); list.delete(s); delete el._sbar; return; }
-    if (el.matches(NONE)) { drop(s); return; }
+    if (el.hidden || el.matches(NONE)) { drop(s); return; }
     const cs = getComputedStyle(el);
     const canY = root || /auto|scroll/.test(cs.overflowY), canX = !root && /auto|scroll/.test(cs.overflowX);
     const sh = el.scrollHeight, ch = el.clientHeight, sw = el.scrollWidth, cw = el.clientWidth;
@@ -130,7 +130,7 @@
 
   function run() {
     queued = false;
-    for (const el of document.querySelectorAll(SEL)) if (!el._sbar) attach(el);
+    if (rescan) { rescan = false; for (const el of document.querySelectorAll(SEL)) if (!el._sbar && !el.hidden) attach(el); }
     for (const s of [...list]) paint(s);
   }
 
@@ -138,7 +138,12 @@
   addEventListener('resize', sched);
   document.addEventListener('input', sched, true);
   document.addEventListener('transitionend', sched, true);
-  new MutationObserver((recs) => { if (recs.some((r) => !(r.target.classList?.contains('sbar') || [...r.addedNodes, ...r.removedNodes].every((n) => n.classList?.contains('sbar')) && r.type === 'childList'))) sched(); }).observe(document.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ['class', 'style', 'hidden', 'open', 'data-mode', 'data-variant', 'data-palette', 'data-layout'] });
+  new MutationObserver((recs) => {
+    const ext = recs.filter((r) => !(r.target.classList?.contains('sbar') || [...r.addedNodes, ...r.removedNodes].every((n) => n.classList?.contains('sbar')) && r.type === 'childList'));
+    if (!ext.length) return;
+    if (ext.some((r) => r.attributeName !== 'style')) rescan = true;
+    sched();
+  }).observe(document.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ['id', 'class', 'style', 'hidden', 'open', 'data-mode', 'data-variant', 'data-palette', 'data-layout'] });
   document.fonts?.ready.then(sched);
   setInterval(sched, 1000);
   sched();
