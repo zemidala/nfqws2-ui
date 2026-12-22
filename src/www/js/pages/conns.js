@@ -141,12 +141,14 @@ async function viewConns(main) {
     const voiceRow = (f) => !s.running && f.proto === 'udp' && !f.podkop && bad(f) && (f.l7 === 'discord' || /^(CLOUDFLARENET|DISCORD)/.test(f.as_name || '') && ((f.dport >= 19294 && f.dport <= 19344) || f.dport >= 50000));
     const ytRow = (f) => !s.running && f.proto === 'tcp' && f.dport === 443 && !f.podkop && /(^|\.)(googlevideo\.com|youtube\.com|ytimg\.com|ggpht\.com)$/.test(name(f) || '');
     const pickLink = (f) => { const u = pickHref(name(f)); return f.dport === 80 ? u + (u.includes('?') ? '&' : '?') + 'proto=http' : u; };
+    const noName = (f) => !s.running && !name(f) && f.proto === 'tcp' && [80, 443].includes(f.dport) && bad(f) && !f.podkop
+      ? h('span', { class: 'sm muted zc-noname', tabindex: 0, title: 'Имя сайта определить не удалось, а подбор стратегии ищет по имени. Откройте сайт на устройстве ещё раз и запишите снова.', text: 'нет имени сайта' }) : null;
     // the full capture: for the experienced, folded away
     const pcapBox = !s.running && s.pcap ? h('details', { class: 'conn-x' }, h('summary', {}, icon('chev'), 'Для опытных'),
       h('div', { class: 'conn-xb' }, `Все пакеты устройства за эту запись (${fmtBytes(s.pcap)}${s.pcap_cut ? ', запись пакетов остановлена на 4 МБ' : ''}). Файл открывается в Wireshark: видно рукопожатие, сбросы и что именно отвечал сервер. Пропадёт со следующей записью.`,
         h('div', {}, h('a', { class: 'c-btn', href: 'api.php?download=conns-pcap' }, icon('download'), 'Скачать .pcap')))) : null;
     if (z) {
-      zDraw(s, { flows, nores, stalled, unseen, udpBad, tabs, name, pickable, voiceRow, ytRow, pickLink, pcapBox });
+      zDraw(s, { flows, nores, stalled, unseen, udpBad, tabs, name, pickable, voiceRow, ytRow, pickLink, pcapBox, noName });
       return;
     }
     const sum =h('div', { class: 'conn-tabs', role: 'group', 'aria-label': 'Показать' }, tabs.map(([k, t, l]) => k === 'all' || l.length
@@ -177,7 +179,7 @@ async function viewConns(main) {
           h('td', { title: s.running ? null : 'nfqws2: ' + nfqText(f)[0] }, h('span', { class: 'c-st ' + vc, text: vt })),
           h('td', {}, ytRow(f) ? h('a', { class: 'c-btn', href: PAGES.yt[0], title: 'Проверить адреса YouTube, в том числе этот', text: 'Проверить YouTube' })
             : pickable(f) ? h('a', { class: 'c-btn', href: pickLink(f), title: `Подбор стратегии для ${name(f)}`, text: 'Подобрать' })
-            : voiceRow(f) ? h('a', { class: 'c-btn', href: `${PAGES.voice[0]}?server=${f.dst}:${f.dport}`, title: 'Проверить голос Discord через этот сервер', text: 'Проверить голос' }) : '—'));
+            : voiceRow(f) ? h('a', { class: 'c-btn', href: `${PAGES.voice[0]}?server=${f.dst}:${f.dport}`, title: 'Проверить голос Discord через этот сервер', text: 'Проверить голос' }) : noName(f) || '—'));
       }))));
     // brought up to date in place (morph): the table grows while recording, rows keep their place, nothing blinks
     morphKids(out, [
@@ -190,7 +192,7 @@ async function viewConns(main) {
   }
 
   function zDraw(s, c) {
-    const { flows, nores, stalled, unseen, udpBad, tabs, name, pickable, voiceRow, ytRow, pickLink, pcapBox } = c;
+    const { flows, nores, stalled, unseen, udpBad, tabs, name, pickable, voiceRow, ytRow, pickLink, pcapBox, noName } = c;
     const dev = devices.find((d) => d.ip === s.ip)?.name || '';
     const nfl = (n) => plural(n, 'направление', 'направления', 'направлений');
     const froze = (n) => n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? 'замерли' : 'замерло';
@@ -255,7 +257,7 @@ async function viewConns(main) {
     const go2 = (label, href, title) => h('a', { class: 'btn small', href, title }, h('btn-l', { text: label }));
     const act = (f) => ytRow(f) ? go2('Проверить YouTube', PAGES.yt[0], 'Проверить адреса YouTube, в том числе этот')
       : pickable(f) ? go2('Подобрать', pickLink(f), `Подбор стратегии для ${name(f)}`)
-        : voiceRow(f) ? go2('Проверить голос', `${PAGES.voice[0]}?server=${f.dst}:${f.dport}`, 'Проверить голос Discord через этот сервер') : '';
+        : voiceRow(f) ? go2('Проверить голос', `${PAGES.voice[0]}?server=${f.dst}:${f.dport}`, 'Проверить голос Discord через этот сервер') : noName(f) || '';
     const tbl = h('div', { class: 'scroll zc-scroll' }, h('table', { class: 'zc-tbl' },
       h('thead', {}, h('tr', {}, ...['Куда / IP', 'Порт', 'Отправлено / получено', 'Статус', ''].map((t, i) => h('th', { class: i === 2 ? 'n' : null, text: t })))),
       h('tbody', {}, shown.map((f) => h('tr', { class: pc(f) || null, 'data-key': key(f) },
