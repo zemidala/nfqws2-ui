@@ -1,0 +1,7 @@
+{
+ "root": "..",
+ "dirs": ["src/www/css"],
+ "tokenFiles": ["src/www/css/rhythm.css"],
+ "baseline": "css-tokens.baseline.json",
+ "exceptions": []
+}
