@@ -10,9 +10,9 @@ defined('API_FILE') || exit;
 // История — журнал изменений отдельных файлов с их версиями (сжатыми), включая правки вне интерфейса:
 // их находит сканирование по cron и при каждом открытии интерфейса.
 
-function uiSettings(): array
+function uiSettingsDefaults(): array
 {
-  $defaults = [
+  return [
     // remote — копии снимков на другом устройстве (NAS) по ssh; keep_local — сколько последних оставлять на роутере
     'snapshots' => ['max_count' => 50, 'max_days' => 30, 'remote' => ['enabled' => false, 'host' => '', 'port' => 22, 'user' => '', 'dir' => '', 'keep_local' => 5]],
     'monitor' => ['enabled' => true, 'interval' => 30, 'persistent' => false, 'sites' => ['rutracker.org', 'youtube.com', 'discord.com', 'x.com']],
@@ -36,6 +36,11 @@ function uiSettings(): array
     // the base, id — this installation's random number (never leaves the relay), me — its public hash for the counter
     'share' => ['auto' => false, 'name' => '', 'id' => '', 'me' => ''],
   ];
+}
+
+function uiSettings(): array
+{
+  $defaults = uiSettingsDefaults();
   $s = json_decode((string)@file_get_contents(UI_SETTINGS), true);
   $s = is_array($s) ? $s : [];
   $r = array_replace_recursive($defaults, $s);
@@ -873,7 +878,15 @@ function remoteSetupCmd(string $dir, string $pub): string
 function snapReadFile(string $id, string $rel): ?string
 {
   $file = snapArchive($id);
-  if (!is_file($file) || !preg_match('#^(opt/)?etc/nfqws2/(nfqws2\.conf|lists/[A-Za-z0-9_.-]+|blobs/[A-Za-z0-9_.-]+)$#', $rel)) {
+  if (!preg_match('#^(opt/)?etc/nfqws2/(nfqws2\.conf|lists/[A-Za-z0-9_.-]+|blobs/[A-Za-z0-9_.-]+)$#', $rel)) {
+    return null;
+  }
+  return snapTarRead($file, $rel);
+}
+
+function snapTarRead(string $file, string $rel): ?string
+{
+  if (!is_file($file)) {
     return null;
   }
   $p = popen('tar -xzOf ' . escapeshellarg($file) . ' ' . escapeshellarg($rel) . ' 2>/dev/null', 'r');
@@ -886,6 +899,54 @@ function snapReadFile(string $id, string $rel): ?string
     fail('Файл слишком большой для сравнения', 413);
   }
   return $rc === 0 && $out !== false ? $out : null;
+}
+
+function snapJsonCanon($v): string
+{
+  if ($v instanceof stdClass) {
+    $v = get_object_vars($v);
+    ksort($v, SORT_STRING);
+    return '{' . implode(',', array_map(fn($k) => json_encode((string)$k) . ':' . snapJsonCanon($v[$k]), array_keys($v))) . '}';
+  }
+  if (is_array($v)) {
+    return '[' . implode(',', array_map('snapJsonCanon', $v)) . ']';
+  }
+  return json_encode($v);
+}
+
+function snapSettingsSections(string $old, ?string $cur): ?array
+{
+  $a = json_decode($old);
+  $b = $cur === null ? new stdClass() : json_decode($cur);
+  if (!$a instanceof stdClass || !$b instanceof stdClass) {
+    return null;
+  }
+  $a = get_object_vars($a);
+  $b = get_object_vars($b);
+  $known = array_keys(uiSettingsDefaults());
+  $out = [];
+  foreach (array_unique(array_merge(array_keys($a), array_keys($b))) as $k) {
+    if (!array_key_exists($k, $a) || !array_key_exists($k, $b) || snapJsonCanon($a[$k]) !== snapJsonCanon($b[$k])) {
+      $out[] = in_array((string)$k, $known, true) ? (string)$k : '*';
+    }
+  }
+  $out = array_values(array_unique($out));
+  sort($out, SORT_STRING);
+  return $out;
+}
+
+function snapSettingsDiff(string $id, string $rel): array
+{
+  preg_match('#^(opt/)?etc/nfqws-ui/settings\.json$#', $rel) || fail('Разделы показываются только для settings.json');
+  $old = snapTarRead(snapArchive($id), $rel);
+  $old !== null || fail('Файла нет в снимке', 404);
+  $cur = null;
+  if (is_file(UI_SETTINGS)) {
+    $cur = @file_get_contents(UI_SETTINGS, false, null, 0, SNAP_DIFF_MAX + 1);
+    $cur !== false || fail('Не удалось прочитать ' . UI_SETTINGS, 500);
+    strlen($cur) <= SNAP_DIFF_MAX || fail('Файл слишком большой для сравнения', 413);
+  }
+  return ['sections' => snapSettingsSections($old, $cur), 'current' => $cur !== null];
 }
 
 // Проверяет архив и раскладывает его поверх текущих файлов (файлы, которых нет в архиве, не трогает).

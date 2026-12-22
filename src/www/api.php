@@ -1296,6 +1296,9 @@ switch ($cmd) {
     }
     respond(['content' => $c, 'current' => $cur === false ? null : $cur]);
 
+  case 'snapshot_sections':
+    respond(snapSettingsDiff($str('id'), $str('file')));
+
   case 'snapshot_restore':
     $file = snapArchive($str('id'));
     respond(restoreArchive($file, 'из снимка ' . $str('id'), false, [], true) + ['lint' => lintCurrent()]);

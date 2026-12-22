@@ -190,6 +190,25 @@ function remotePanel(data) {
           h('span', { class: 'sm muted', text: 'Нужен, только чтобы отправлять снимки на NAS. Войти по нему на роутер нельзя.' }))));
 }
 
+const SETTINGS_SECTIONS = {
+  snapshots: 'Снимки и копии на NAS', monitor: 'Мониторинг', notify: 'Уведомления в Telegram', learn_persistent: 'Сохранение обучения',
+  auto: 'Автоподбор', session: 'Срок входа без действий', restart_check: 'Проверка после перезапуска', provider: 'Провайдер', provider_asn: 'Провайдер',
+  seen: 'Служебные отметки', asn: 'Списки по ASN', subs: 'Подписки на списки', lint_hide: 'Скрытые замечания к конфигу',
+  problems_hide: 'Скрытые проблемы', list_order: 'Порядок списков', dns_own: 'Свои DNS-серверы', dns_only: 'Проверка только своих DNS-серверов',
+  share: 'Помощь базе стратегий', '*': 'Другие настройки',
+};
+
+async function settingsSections(id, f) {
+  const hidden = h('p', { class: 'sm muted', text: 'Значения не показываются: в настройках есть токены и ключи.' });
+  if (!/settings\.json$/.test(f)) return [h('p', { class: 'sm muted', text: 'Изменился служебный файл интерфейса. Его содержимое не показывается.' })];
+  const r = await api('snapshot_sections', { id, file: f }).catch(() => null);
+  if (!r || r.error || !r.sections) return [h('p', { class: 'sm muted', text: 'Изменились настройки интерфейса. Значения не показываются: в них есть токены и ключи.' })];
+  if (!r.current) return [h('p', { class: 'sm', text: 'Сейчас файла настроек нет.' }), hidden];
+  const names = [...new Set(r.sections.map((k) => SETTINGS_SECTIONS[k] || k))];
+  if (!names.length) return [h('p', { class: 'sm', text: 'Разделы настроек те же, изменилось только оформление файла.' }), hidden];
+  return [h('p', { class: 'sm', text: `${names.length === 1 ? 'Изменился раздел' : 'Изменились разделы'}: ${names.join(', ')}.` }), hidden];
+}
+
 async function compareSnapshot(e) {
   const files = e.differs;
   const body = h('div', { class: 'modal-b' });
@@ -197,13 +216,18 @@ async function compareSnapshot(e) {
   const pick = h('select', { class: 'select', 'aria-label': 'Файл', onchange: () => show(pick.value) }, files.map((f) => h('option', { value: f, text: base(f) })));
   const box = h('div', { class: 'stack' });
   body.replaceChildren(h('div', { class: 'stack' }, h('div', { class: 'row' }, h('span', { class: 'sm muted', text: 'Файл:' }), pick), box));
+  let turn = 0;
   async function show(f) {
+    const my = ++turn;
     if (/^(opt\/)?etc\/nfqws-ui\//.test(f)) {
-      box.replaceChildren(h('p', { class: 'sm muted', text: 'Изменились настройки интерфейса. Они могут содержать пароли и ключи.' }));
+      box.replaceChildren(skel(1, 2));
+      const nodes = await settingsSections(e.id, f);
+      if (my === turn) box.replaceChildren(...nodes);
       return;
     }
     box.replaceChildren(skel(1, 4));
     const r = await api('snapshot_file', { id: e.id, file: f }).catch((x) => ({ error: x.message }));
+    if (my !== turn) return;
     if (r.error) { box.replaceChildren(notice('warn', r.error, r.error === 'Файла нет в снимке' ? 'Он появился позже, чем сделан снимок.' : '')); return; }
     box.replaceChildren(h('p', { class: 'sm muted', text: r.current === null ? 'Сейчас этого файла нет.' : 'Красным — как было в снимке, зелёным — как сейчас.' }), renderDiff(diffLines(r.content, r.current ?? '')));
   }

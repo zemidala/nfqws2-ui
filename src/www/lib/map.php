@@ -714,6 +714,8 @@ return array (
       6 => 'tests',
       7 => 'state',
     ),
+    'snapshot_sections' => array (
+    ),
     'snapshots' => array (
       0 => 'service',
       1 => 'conf',
