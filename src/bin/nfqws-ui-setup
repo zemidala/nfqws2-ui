@@ -520,12 +520,12 @@ ver_gt() {
 }
 
 update() {
-	check= force= want=
+	check= force= want= explicit=
 	for a; do
 		case "$a" in
 		--check | -c) check=1 ;;
 		--force | -f) force=1 ;;
-		v[0-9]* | [0-9]*) want=${a#v} ;;
+		v[0-9]* | [0-9]*) want=${a#v} explicit=1 ;;
 		*) die "неизвестный параметр: $a (nfqws-ui-setup update [--check] [--force] [vX.Y.Z])" ;;
 		esac
 	done
@@ -548,12 +548,14 @@ update() {
 	[ "$want" = "$VERSION" ] && [ -z "$force" ] && { say "Версия $want уже установлена (--force — поставить заново)."; return 0; }
 	say "Обновляю до $want…"
 	tmp=/tmp/nfqws-ui-update.$$.sh
-	fetch "https://github.com/$REPO/releases/download/v$want/install.sh" "$tmp" || { rm -f "$tmp"; die "не удалось скачать установщик v$want"; }
+	installer=$want
+	if ver_gt "$VERSION" "$want"; then installer=$VERSION; fi
+	fetch "https://github.com/$REPO/releases/download/v$installer/install.sh" "$tmp" || { rm -f "$tmp"; die "не удалось скачать установщик v$installer"; }
 	# Если нас запустил lighttpd (кнопка в интерфейсе), выходим из его cgroup: при перезапуске
 	# lighttpd procd может убить её целиком, а с ней и opkg посреди установки.
 	# На Keenetic cgroup нет — без проверки shell сам пишет «can't create», и 2>/dev/null это не глушит.
 	[ -w /sys/fs/cgroup/cgroup.procs ] && echo $$ > /sys/fs/cgroup/cgroup.procs 2>/dev/null
-	NFQWS_UI_FORCE=$force sh "$tmp" "v$want"
+	NFQWS_UI_FORCE=$force NFQWS_UI_EXPLICIT=$explicit sh "$tmp" "v$want"
 	rc=$?
 	rm -f "$tmp"
 	[ $rc = 0 ] && say "Готово: nfqws2-ui $want."

@@ -8,9 +8,39 @@ set -e
 REPO=zemidala/nfqws2-ui
 VERSION=latest
 [ -n "$1" ] && VERSION=$1
+explicit=
+if [ -n "$1" ] && [ "$1" != latest ]; then explicit=${NFQWS_UI_EXPLICIT-1}; fi
 
 say() { printf '%s\n' "$*"; }
 die() { printf '\nОшибка: %s\n' "$*" >&2; exit 1; }
+
+installed_version() {
+	case "$PM" in
+	opkg)
+		opkg status nfqws2-ui 2>/dev/null | awk '
+			/^Version:/ { split($2, v, "-") }
+			/^Status:.* installed$/ { installed = 1 }
+			END { if (installed) print v[1] }' ;;
+	apk)
+		apk list -I nfqws2-ui 2>/dev/null | sed -n 's/^nfqws2-ui-\([0-9.]*\)-r[0-9].*/\1/p' ;;
+	files)
+		sed -n 's/^VERSION=//p' /usr/sbin/nfqws-ui-setup ;;
+	esac
+}
+
+ver_gt() {
+	awk -v a="$1" -v b="$2" 'BEGIN {
+		if (split(a, x, ".") != 3 || split(b, y, ".") != 3) exit 1
+		for (i = 1; i <= 3; i++) { if (x[i] + 0 > y[i] + 0) exit 0; if (x[i] + 0 < y[i] + 0) exit 1 }
+		exit 1
+	}'
+}
+
+check_version() {
+	actual=$(installed_version) || actual=
+	[ -n "$actual" ] || die "не удалось определить установленную версию nfqws2-ui после установки $V"
+	[ "$actual" = "$V" ] || die "запрошена версия nfqws2-ui $V, но установлена $actual"
+}
 
 # Is a program on PATH. Not «command -v»: some firmwares' shells (Asuswrt-Merlin) lack «command»
 have() {
@@ -199,9 +229,13 @@ if [ "$PM" = opkg ]; then
 		NODEPS=--nodeps
 	fi
 	say "Ставлю nfqws2-ui и зависимости (lighttpd, php8)…"
+	downgrade=
+	if [ -n "$explicit" ] && ver_gt "$(installed_version)" "$V"; then
+		downgrade=--force-downgrade
+	fi
 	# NFQWS_UI_FORCE=1 (nfqws-ui update --force) — поставить заново ту же версию
 	rc=0
-	pm_limited 600 - install $ADD_ARCH $NODEPS ${NFQWS_UI_FORCE:+--force-reinstall} "$TMP/$FILE" || rc=$?
+	pm_limited 600 - install $ADD_ARCH $NODEPS $downgrade ${NFQWS_UI_FORCE:+--force-reinstall} "$TMP/$FILE" || rc=$?
 	case $rc in
 	0) ;;
 	124)
@@ -237,7 +271,7 @@ elif [ "$PM" = apk ]; then
 	# Та же версия заново (nfqws-ui update --force): apk add её пропустит, а apk fix --reinstall без репозитория
 	# пакет не найдёт — раскладываем файлы пакета поверх установленных. apk extract не перезаписывает файлы,
 	# поэтому сначала во временную папку: если распаковка сорвётся, установленное останется целым
-	if [ -n "$NFQWS_UI_FORCE" ] && apk list -I nfqws2-ui 2>/dev/null | grep -q "^nfqws2-ui-$V-r"; then
+	if [ -n "$NFQWS_UI_FORCE" ] && [ "$(installed_version)" = "$V" ]; then
 		mkdir "$TMP/x"
 		apk extract --allow-untrusted --destination "$TMP/x" "$TMP/$FILE" >/dev/null || die "не удалось распаковать $FILE"
 		cp -a "$TMP/x/www" "$TMP/x/usr" / || die "не удалось разложить файлы пакета"
@@ -259,6 +293,9 @@ else
 	mkdir -p /etc/nfqws-ui && chmod 700 /etc/nfqws-ui
 	touch /etc/nfqws-ui/.manual
 	/usr/sbin/nfqws-ui-setup apply
+fi
+check_version
+if [ "$PM" = files ]; then
 	say ""
 	say "nfqws2-ui установлен. Вход — логин root и его пароль. Удаление: nfqws-ui-setup uninstall"
 fi
