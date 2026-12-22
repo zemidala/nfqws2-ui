@@ -81,6 +81,7 @@
 @media (max-width: 1099px) { .ov-panel { grid-template-columns: repeat(2, minmax(0, 1fr)); } .ov-panel > :last-child:nth-child(odd) { grid-column: 1 / -1; } }
 @media (max-width: 759px) { .ov-panel { grid-template-columns: minmax(0, 1fr); } }
 .over-rows { display: grid; gap: 1px; margin-inline: -8px; }
+.over-rows > span { padding-inline: 8px; }
 /* a whole-pixel line: with the text's own 1.45 each row was 29.75 px high, every next row stood on a fraction of a
    pixel, and its text and number boxes came out blurred */
 .over-row { display: flex; align-items: center; gap: 8px; padding: 4px 8px; border-radius: 7px; color: inherit; min-width: 0; font-size: var(--fs-sm); line-height: 20px; }

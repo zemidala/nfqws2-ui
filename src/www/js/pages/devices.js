@@ -13,6 +13,10 @@ async function rerouteHere() {
   window.scrollTo(0, y);
 }
 
+function ipParts(ip) {
+  return ip.includes(':') ? ip.split(':').flatMap((p, i, a) => i < a.length - 1 ? [p + ':', h('wbr', {})] : [p]) : [ip];
+}
+
 function offloadState(o) {
   if (!o) return null;
   const k = o.n - 1;
@@ -154,18 +158,19 @@ async function viewDevices(main) {
       drawHead(); draw();
     } }, t, sort.key === k ? icon(sort.dir > 0 ? 'up' : 'down') : null)))));
   const draw = () => {
+    const gone = items.some((x) => x.manual || !x.online);
     tbody.replaceChildren(...sorted().map((x) => {
       const tr = h('tr', { class: x.on ? '' : 'off' },
         h('td', {}, h('div', { class: 'dev-name' }, h('span', { class: 'dev-dot' + (x.online ? '' : ' gone'), title: x.online ? 'в сети' : 'сейчас не в сети' }),
           h('span', { class: 'dev-n', text: x.name || x.mac, title: x.name || x.mac }), x.manual ? h('span', { class: 'dev-tag', text: 'вписан вручную' }) : null)),
         h('td', { class: 'mono sm hide-narrow', text: x.mac }),
-        h('td', { class: 'mono sm hide-narrow ' + (x.ip ? '' : 'muted'), text: x.ip || '—' }),
+        h('td', { class: 'mono sm hide-narrow ' + (x.ip ? '' : 'muted') + (x.ip?.includes(':') ? ' ip6' : '') }, ...ipParts(x.ip || '—')),
         h('td', { class: 'sm muted hide-narrow', text: x.online ? 'в сети' : 'нет' }),
         // the remove button keeps its place empty in other rows, so the switches stay in one column
         h('td', {}, h('div', { class: 'dev-act' }, toggle(x.on, 'Обход для ' + (x.name || x.mac), (v) => { x.on = v; tr.classList.toggle('off', !v); sync(); }),
           // any device not online now can be forgotten (phones change MACs; the list must not only grow);
           // it comes back on its own when it shows up again
-          x.manual || !x.online ? btn('', () => { items.splice(items.indexOf(x), 1); draw(); sync(); }, 'small ghost icon slot', 'x', { title: x.manual ? 'Убрать из списка' : 'Забыть: устройство снова появится в списке, когда будет в сети', 'aria-label': 'Убрать ' + x.mac }) : h('span', { class: 'slot' }))));
+          x.manual || !x.online ? btn('', () => { items.splice(items.indexOf(x), 1); draw(); sync(); }, 'small ghost icon slot', 'x', { title: x.manual ? 'Убрать из списка' : 'Забыть: устройство снова появится в списке, когда будет в сети', 'aria-label': 'Убрать ' + x.mac }) : gone ? h('span', { class: 'slot' }) : null)));
       return tr;
     }));
   };
@@ -357,7 +362,7 @@ function zViewDevices(main, data) {
         x.manual ? h('span', { class: 'dv-tag', text: 'вписан вручную' }) : null,
         chg ? h('span', { class: 'dv-chg', text: `изменено: было ${x.on ? 'напрямую' : 'с обходом'}` }) : null)),
       h('td', { class: 'mono c-mac', text: x.mac }),
-      h('td', { class: 'mono c-ip', text: x.ip || '—' }),
+      h('td', { class: 'mono c-ip' + (x.ip?.includes(':') ? ' ip6' : '') }, ...ipParts(x.ip || '—')),
       h('td', { class: 'mut c-now', text: x.online ? 'в сети' : 'нет' }),
       h('td', { class: 'c-sw' }, h('div', { class: 'dv-sw' },
         zdSw(x.on, 'Обход для ' + label(x), () => { x.on = !x.on; redraw(x.mac); }),
