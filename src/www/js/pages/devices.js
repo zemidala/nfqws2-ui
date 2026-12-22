@@ -16,6 +16,22 @@ async function rerouteHere() {
 function ipParts(ip) {
   return ip.includes(':') ? ip.split(':').flatMap((p, i, a) => i < a.length - 1 ? [p + ':', h('wbr', {})] : [p]) : [ip];
 }
+function ipKey(ip) {
+  if (!ip) return '2';
+  ip = ip.split('%')[0].toLowerCase();
+  const v4 = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/;
+  if (!ip.includes(':')) return v4.test(ip) ? '0' + ip.split('.').map((n) => n.padStart(3, '0')).join('.') : '2';
+  const t = ip.match(/:(\d{1,3}(?:\.\d{1,3}){3})$/);
+  if (t) { const o = t[1].split('.').map(Number); ip = ip.slice(0, -t[1].length) + ((o[0] << 8) | o[1]).toString(16) + ':' + ((o[2] << 8) | o[3]).toString(16); }
+  const [l, r] = ip.split('::');
+  const a = l ? l.split(':') : [], b = r ? r.split(':') : [];
+  const g = r === undefined ? a : [...a, ...Array(Math.max(0, 8 - a.length - b.length)).fill('0'), ...b];
+  return '1' + g.map((x) => x.padStart(4, '0')).join(':');
+}
+function ipCmp(a, b) {
+  const x = ipKey(a), y = ipKey(b);
+  return x < y ? -1 : x > y ? 1 : 0;
+}
 
 function offloadState(o) {
   if (!o) return null;
@@ -140,11 +156,10 @@ async function viewDevices(main) {
   let sort = { key: 'name', dir: 1 };
   try { sort = { ...sort, ...JSON.parse(localStorage.getItem(SORT_KEY) || '{}') }; } catch { /* no storage */ }
   const label = (x) => (x.name || x.mac).toLowerCase();
-  const ipNum = (ip) => ip ? ip.split('.').reduce((a, n) => a * 256 + Number(n), 0) : Infinity;
   const CMP = {
     name: (a, b) => label(a).localeCompare(label(b), 'ru'),
     mac: (a, b) => a.mac.localeCompare(b.mac),
-    ip: (a, b) => ipNum(a.ip) - ipNum(b.ip),
+    ip: (a, b) => ipCmp(a.ip, b.ip),
     online: (a, b) => b.online - a.online,
     on: (a, b) => b.on - a.on,
   };
@@ -287,11 +302,10 @@ function zViewDevices(main, data) {
   try { sort = { ...sort, ...JSON.parse(localStorage.getItem(SORT_KEY) || '{}') }; } catch { /* no storage */ }
   let q = '', filt = 'all';
   const label = (x) => x.name || x.mac;
-  const ipNum = (ip) => (ip ? ip.split('.').reduce((a, n) => a * 256 + Number(n), 0) : Infinity);
   const CMP = {
     name: (a, b) => label(a).toLowerCase().localeCompare(label(b).toLowerCase(), 'ru'),
     mac: (a, b) => a.mac.localeCompare(b.mac),
-    ip: (a, b) => ipNum(a.ip) - ipNum(b.ip),
+    ip: (a, b) => ipCmp(a.ip, b.ip),
     online: (a, b) => b.online - a.online,
     on: (a, b) => b.on - a.on,
   };

@@ -155,7 +155,8 @@ button.chip:focus-visible { outline: 2px solid var(--accent); outline-offset: 2p
   :root:root .tbl.devs td:last-child, :root:root .tbl.devs th:last-child { width: 96px; }
 }
 /* hidden columns still count for the narrow-screen «min-width: 600px» of wide tables — drop it here */
-@media (max-width: 599px) { .tbl.devs .hide-narrow { display: none; } .scroll > table.tbl.devs:has(th) { min-width: 0; } }
+@media (max-width: 599px) { .tbl.devs .hide-narrow { display: none; } }
+@media (max-width: 759px) { .scroll > table.tbl.devs:has(th) { min-width: 0; } }
 .blob-row { display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: center; min-width: 0; }
 .blob-row .chip { max-width: 100%; overflow-wrap: anywhere; }
 .lvl { display: inline-flex; flex: none; margin-top: 2px; }
