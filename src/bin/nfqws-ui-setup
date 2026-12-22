@@ -116,6 +116,26 @@ no_lighttpd_init() {
 	for f in "$R"/etc/init.d/S[0-9][0-9]lighttpd; do [ -x "$f" ] && return 1; done
 	return 0
 }
+BOOT_INIT=${NFQWS_UI_BOOT_INIT:-$R/etc/init.d/S81nfqws-ui}
+boot_init_apply() {
+	[ -n "$R" ] || return 0
+	cat > "$BOOT_INIT" <<-EOF
+	#!/bin/sh
+	$MARK
+	case "\$1" in start) [ ! -x $SBIN/nfqws-ui-setup ] || $SBIN/nfqws-ui-setup boot ;; esac
+	EOF
+	chmod 755 "$BOOT_INIT"
+}
+boot_lighttpd() {
+	[ -n "$R" ] && [ "$MANAGED" = true ] && [ -f "$LCONF" ] || return 0
+	pidof "$R/sbin/lighttpd" >/dev/null && return 0
+	fix_procs
+	if no_lighttpd_init; then
+		"$R/sbin/lighttpd" -f "$LMAIN"
+	else
+		svc lighttpd start
+	fi
+}
 
 # ---------- настройки ----------
 
@@ -305,7 +325,7 @@ generate() {
 
 restart_lighttpd() {
 	[ -z "$NFQWS_UI_TEST" ] && no_lighttpd_init &&
-		say "Нет скрипта запуска $R/etc/init.d/S80lighttpd: lighttpd перезапущен напрямую, после перезагрузки роутера он сам не поднимется. Вернуть скрипт: opkg install --force-reinstall lighttpd" >&2
+		say "Нет скрипта запуска $R/etc/init.d/S80lighttpd: lighttpd перезапущен напрямую$([ -x "$BOOT_INIT" ] && echo ", после перезагрузки роутера его запустит $BOOT_INIT" || echo ", после перезагрузки роутера он сам не поднимется"). Вернуть скрипт: opkg install --force-reinstall lighttpd" >&2
 	svc lighttpd enable 2>/dev/null
 	svc lighttpd restart >/dev/null 2>&1
 	sleep 1
@@ -726,9 +746,13 @@ apply)
 	fi
 	# cron first: a web server that fails to start must not leave the monitoring and the copies without their schedule
 	cron_apply
+	boot_init_apply
 	[ "$MANAGED" = true ] && apply_web
 	save
 	status
+	;;
+boot)
+	boot_lighttpd
 	;;
 adopt)
 	if [ "$MANAGED" = false ]; then
@@ -793,6 +817,7 @@ remove)
 	fi
 	CRON=false
 	cron_apply
+	[ -z "$R" ] || rm -f "$BOOT_INIT"
 	;;
 uninstall)
 	# Для установки без пакета (файлами из архива); пакет удаляется менеджером пакетов

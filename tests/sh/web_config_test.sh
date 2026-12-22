@@ -116,6 +116,46 @@ rm "$R/etc/init.d/S80lighttpd"
 no_lighttpd_init
 (R=; no_lighttpd_init) && exit 1
 
+# At boot Entware may leave lighttpd down: no S80lighttpd, or PROCS=lighttpd while the firmware's lighttpd runs.
+(
+	BOOT_INIT=$R/etc/init.d/S81nfqws-ui SBIN=$R/sbin
+	boot_init_apply
+	test -x "$BOOT_INIT"
+	grep -qx "case \"\$1\" in start) \[ ! -x $R/sbin/nfqws-ui-setup \] || $R/sbin/nfqws-ui-setup boot ;; esac" "$BOOT_INIT"
+	sh "$BOOT_INIT" start
+	MANAGED=true
+	(R=; BOOT_INIT=$work/none; boot_init_apply; test ! -e "$work/none")
+	mkdir -p "$R/sbin"
+	printf '#!/bin/sh\necho "direct $*" >>"%s"\n' "$work/boot" >"$R/sbin/lighttpd"
+	chmod +x "$R/sbin/lighttpd"
+	svc() { echo "svc $*" >>"$work/boot"; }
+	running=
+	pidof() { [ "$1" = "$R/sbin/lighttpd" ] && [ -n "$running" ] && echo 7; }
+	: >"$work/boot"
+	boot_lighttpd
+	test "$(cat "$work/boot")" = "direct -f $LMAIN"
+	printf '#!/bin/sh\nPROCS=lighttpd\n' >"$R/etc/init.d/S80lighttpd"
+	chmod +x "$R/etc/init.d/S80lighttpd"
+	: >"$work/boot"
+	boot_lighttpd >/dev/null
+	test "$(cat "$work/boot")" = 'svc lighttpd start'
+	grep -qx "PROCS=$R/sbin/lighttpd" "$R/etc/init.d/S80lighttpd"
+	running=1
+	: >"$work/boot"
+	boot_lighttpd
+	test ! -s "$work/boot"
+	running=
+	MANAGED=false
+	boot_lighttpd
+	test ! -s "$work/boot"
+	MANAGED=true
+	mv "$LCONF" "$work/lconf"
+	boot_lighttpd
+	test ! -s "$work/boot"
+	mv "$work/lconf" "$LCONF"
+	rm -f "$R/etc/init.d/S80lighttpd" "$BOOT_INIT" "$R/sbin/lighttpd"
+)
+
 # A lighttpd package update leaves the running copy on a deleted file: pidof /opt/sbin/lighttpd misses it.
 PROC_DIR=$work/proc R=/opt
 mkdir -p "$PROC_DIR"
