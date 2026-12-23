@@ -1,6 +1,6 @@
 :root[data-palette="zd"] { --z-veil: color-mix(in oklab, var(--fg) 6%, transparent); --z-press: color-mix(in oklab, var(--accent) 24%, var(--surface)); }
 
-:root:not([data-noanim])[data-variant="k"] :is(a, .btn, .input, .textarea, .select, .dd-btn, .dd-o, .dd-q, .seg button, .chip, input[type="checkbox"], input[type="radio"], .zn-row, .mnav a, .zv-fact, .tile, .zmon-row, .mon-row, .nav-mini, .outline button, .tbl > tbody > tr, .icon-link, .ed, .th-sort, .st-opt, .ls-navh, .ls-act, .lex, .ev-in, .ev-back, .ni, button.x, .linkish, .param .v, .param .k, .lsec-h, .lsub, button.t, .iss-item, .tint, .dg-k, .ed-ta, .st-outline button, button.ls-navh b) {
+:root:not([data-noanim])[data-variant="k"] :is(a, .btn, .input, .textarea, .select, .dd-btn, .dd-o, .dd-q, .seg button, .chip, input[type="checkbox"], input[type="radio"], .zn-row, .mnav a, .zv-fact, .tile, .zmon-row, .mon-row, .nav-mini, .outline button, .tbl > tbody > tr, .icon-link, .ed, .th-sort, .st-opt, .ls-navh, .ls-act, .lex, .ev-in, .ev-back, .ni, button.x, .linkish, .param .v, .param .k, .lsec-h, .lsub, button.t, .iss-item, .tint, .dg-k, .ed-ta, .st-outline button, button.ls-navh b, .bottom > button) {
   transition: background-color .14s ease-out, border-color .14s ease-out, color .14s ease-out, box-shadow .14s ease-out;
 }
 :root:not([data-noanim])[data-variant="k"] .sw { transition: background-color .14s ease-out, box-shadow .14s ease-out; }
