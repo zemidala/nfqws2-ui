@@ -109,23 +109,43 @@ function picksApplied(string $host, array $applied): void
 {
   $saved = picksSaved();
   $recent = checkCache('picks');
-  $i = array_search($host, array_column($saved, 'host'), true);
-  $j = array_search($host, array_column($recent, 'host'), true);
+  $find = function (array $list) use ($host, $applied) {
+    foreach ($list as $k => $e) {
+      if ($e['host'] === $host && in_array($applied['steps'], array_column($e['results'] ?? [], 'steps'), true)) {
+        return $k;
+      }
+    }
+    return false;
+  };
+  $i = $find($saved);
+  if ($i === false) {
+    $i = array_search($host, array_column($saved, 'host'), true);
+  }
+  $j = $find($recent);
   if ($i !== false) {
     $old = $saved[$i]['applied'] ?? [];
-    if (($old['steps'] ?? null) === $applied['steps'] && ($old['target'] ?? null) === $applied['target']) {
+    $last = max(array_map(fn($e) => $e['host'] === $host ? ($e['applied']['ts'] ?? 0) : 0, $saved));
+    if (($old['steps'] ?? null) === $applied['steps'] && ($old['target'] ?? null) === $applied['target']
+      && ($old['ts'] ?? 0) === $last) {
       return;
     }
   }
   // Even a partial result can be applied manually. Promote just that run.
-  if ($j !== false && ($i === false || $recent[$j]['ts'] >= ($saved[$i]['ts'] ?? 0))
-    && in_array($applied['steps'], array_column($recent[$j]['results'], 'steps'), true)) {
+  if ($j !== false && ($i === false || $recent[$j]['ts'] >= ($saved[$i]['ts'] ?? 0)
+    || !in_array($applied['steps'], array_column($saved[$i]['results'] ?? [], 'steps'), true))) {
     $recent[$j]['applied'] = $applied;
-    if (picksSave(picksLimit(array_merge([$recent[$j]], $saved)))) {
-      unset($recent[$j]);
-      saveCheckCache('picks', array_values($recent));
+    $items = array_merge([$recent[$j]], $saved);
+    usort($items, fn($a, $b) => ($b['ts'] ?? 0) <=> ($a['ts'] ?? 0));
+    $items = picksLimit($items);
+    if (in_array($recent[$j], $items, true)) {
+      if (picksSave($items)) {
+        unset($recent[$j]);
+        saveCheckCache('picks', array_values($recent));
+      }
+      return;
     }
-  } elseif ($i !== false) {
+  }
+  if ($i !== false) {
     $saved[$i]['applied'] = $applied;
     picksSave($saved);
   }

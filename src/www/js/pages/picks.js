@@ -24,7 +24,7 @@ async function viewPickHist(main, r, bare = false) {
     const g = sites.get(x.host);
     g.runs++;
     g.works += x.works || 0;
-    if (!g.applied && x.applied) g.applied = x.applied;
+    if (x.applied && (!g.applied || (x.applied.ts || 0) > (g.applied.ts || 0))) g.applied = x.applied;
   }
   const body = h('tbody');
   const search = h('input', { class: 'input', type: 'search', placeholder: 'Найти сайт', 'aria-label': 'Найти сайт', style: 'max-width:260px', oninput: () => draw() });
@@ -71,7 +71,7 @@ async function viewPickHistSite(main, host, bare) {
     }
   }
   const list = [...strat.values()].sort((a, b) => (b.last || 0) - (a.last || 0) || b.full - a.full);
-  const applied = runs.find((e) => e.applied)?.applied;
+  const applied = runs.reduce((m, e) => e.applied && (!m || (e.applied.ts || 0) > (m.ts || 0)) ? e.applied : m, null);
   const proto = runs[0]?.proto || 'https';
   main.append(
     bare ? null : h('div', { class: 'vh' }, h('a', { class: 'btn ghost small', href: PAGES.phist[0] }, icon('back'), h('btn-l', {}, 'Вся история')), h('h1', { class: 'site-name', text: host })),
@@ -129,7 +129,7 @@ function zPickHist(main, all, bare) {
     const g = map.get(x.host);
     g.runs.unshift(x);
     g.works += x.works || 0;
-    if (!g.applied && x.applied) g.applied = x.applied;
+    if (x.applied && (!g.applied || (x.applied.ts || 0) > (g.applied.ts || 0))) g.applied = x.applied;
   }
   const sites = [...map.values()];
   const head = bare ? null : h('div', { class: 'vh' }, h('h1', { text: 'История подборов' }));
@@ -227,7 +227,7 @@ function zPickHistSite(main, host, runs, bare) {
   }
   const list = [...strat.values()].filter((g) => g.full).sort((a, b) => (b.last || 0) - (a.last || 0) || b.full - a.full);
   const never = strat.size - list.length;
-  const applied = runs.find((e) => e.applied)?.applied;
+  const applied = runs.reduce((m, e) => e.applied && (!m || (e.applied.ts || 0) > (m.ts || 0)) ? e.applied : m, null);
   const proto = runs[0]?.proto || 'https';
   const last = runs[0], k = phKind(last);
   const fastest = list.filter((g) => g.ms).sort((a, b) => a.ms - b.ms)[0];

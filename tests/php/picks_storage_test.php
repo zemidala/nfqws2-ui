@@ -101,6 +101,48 @@ try {
     throw new RuntimeException('Remember an explicit application without upgrading partial results');
   }
   picksDelete('partial.test');
+  picksAdd(['host' => 'tab.test', 'results' => [$a]] + $job, 2);
+  picksAdd(['host' => 'tab.test'] + $empty, 1);
+  picksApplied('tab.test', $mark);
+  if (picksSaved()[0]['host'] !== 'tab.test' || picksSaved()[0]['applied'] !== $mark
+    || !in_array(['a'], array_column(picksSaved()[0]['results'], 'steps'), true)) {
+    throw new RuntimeException('Mark the run that holds the applied strategy, not the latest one');
+  }
+  picksDelete('tab.test');
+  picksAdd(['host' => 'aba.test', 'results' => [$a]] + $job, 1);
+  picksAdd(['host' => 'aba.test', 'results' => [$b]] + $job, 1);
+  picksApplied('aba.test', ['ts' => 10] + $mark);
+  picksApplied('aba.test', ['ts' => 11, 'name' => 'B', 'steps' => ['b']] + $mark);
+  picksApplied('aba.test', ['ts' => 12] + $mark);
+  $marks = array_column(array_column(array_filter(picksSaved(), fn($e) => $e['host'] === 'aba.test'), 'applied'), 'ts', 'name');
+  if (($marks['A'] ?? 0) !== 12) {
+    throw new RuntimeException('Re-applying A after B must refresh the mark of A');
+  }
+  picksDelete('aba.test');
+  picksAdd(['host' => 'old.test', 'results' => [$a]] + $job, 2);
+  $c = checkCache('picks');
+  $c[array_search('old.test', array_column($c, 'host'), true)]['ts'] -= 100;
+  saveCheckCache('picks', $c);
+  picksAdd(['host' => 'old.test', 'results' => [$b]] + $job, 1);
+  picksApplied('old.test', $mark);
+  $first = picksSaved()[0];
+  if ($first['host'] !== 'old.test' || !in_array(['b'], array_column($first['results'], 'steps'), true)) {
+    throw new RuntimeException('A promoted older run must not jump ahead of newer saved runs');
+  }
+  picksDelete('old.test');
+  picksAdd(['host' => 'lim.test', 'results' => [$a]] + $job, 2);
+  $c = checkCache('picks');
+  $c[array_search('lim.test', array_column($c, 'host'), true)]['ts'] -= 100;
+  saveCheckCache('picks', $c);
+  for ($k = 0; $k < PICKS_PER_HOST; $k++) {
+    picksAdd(['host' => 'lim.test', 'results' => [['name' => "S$k", 'steps' => ["s$k"]] + $b]] + $job, 1);
+  }
+  picksApplied('lim.test', $mark);
+  if (!in_array($mark, array_column(array_filter(picksSaved(), fn($e) => $e['host'] === 'lim.test'), 'applied'), true)
+    || !in_array('lim.test', array_column(checkCache('picks'), 'host'), true)) {
+    throw new RuntimeException('Keep the mark when the older run does not fit the per-site limit');
+  }
+  picksDelete('lim.test');
   picksAdd($empty, 1);
   picksDelete('other.test');
   if (in_array('other.test', array_column(picksLoad(), 'host'), true) || count(picksSaved()) !== 4) {
