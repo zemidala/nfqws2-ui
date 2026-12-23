@@ -5,7 +5,7 @@ mkdir -p /opt/etc/nfqws-ui
 chmod 700 /opt/etc/nfqws-ui
 # Служба lighttpd из Entware иначе принимает за свой процесс WebDAV-сервер прошивки Keenetic
 # (он тоже lighttpd) и останавливает его
-[ -f /opt/etc/init.d/S80lighttpd ] && sed -i 's#^PROCS=lighttpd$#PROCS=/opt/sbin/lighttpd#' /opt/etc/init.d/S80lighttpd
+grep -q '^PROCS=lighttpd$' /opt/etc/init.d/S80lighttpd 2>/dev/null && sed -i 's#^PROCS=lighttpd$#PROCS=/opt/sbin/lighttpd#' /opt/etc/init.d/S80lighttpd
 if /opt/sbin/nfqws-ui-setup apply; then
 	echo ""
 	echo "nfqws2-ui установлен. Вход — логин root и его пароль в Entware (тот же, что для SSH)."
