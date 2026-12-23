@@ -96,7 +96,12 @@ stop_stale_lighttpd() {
 svc() {
 	[ -n "$NFQWS_UI_TEST" ] && return 0
 	case "$1 $2" in "lighttpd stop" | "lighttpd restart") stop_stale_lighttpd ;; esac
-	if [ -z "$R" ]; then /etc/init.d/"$@"; return; fi
+	if [ -z "$R" ]; then
+		# Do not recreate the OpenWrt boot links on every apply.
+		[ "$2" = enable ] && /etc/init.d/"$1" enabled >/dev/null 2>&1 && return 0
+		/etc/init.d/"$@"
+		return
+	fi
 	# В Entware службы — файлы S??имя, включать и выключать их не нужно
 	case "$2" in enable | disable) return 0 ;; esac
 	name=$1; shift
@@ -116,15 +121,50 @@ no_lighttpd_init() {
 	for f in "$R"/etc/init.d/S[0-9][0-9]lighttpd; do [ -x "$f" ] && return 1; done
 	return 0
 }
+
+# Compare the generated text in memory before creating anything on flash.
+# The final dot keeps command substitution from stripping trailing newlines.
+write_config() (
+	dest=$1
+	perm=$2
+	shift 2
+	[ ! -d "$dest" ] || exit 1
+	text=$("$@" && printf .) || exit 1
+	if [ -f "$dest" ]; then
+		current=$(cat "$dest" && printf .) || exit 1
+		mode=$(ls -ld "$dest") || exit 1
+		# Keep the existing read permissions of a shared OpenWrt crontab.
+		if [ "$dest" = "$CRONTAB" ] && [ -z "$R" ]; then
+			[ "$current" != "$text" ] || exit 0
+			case "$mode" in
+			-rw-r--r--*) perm=644 ;;
+			-rw-r-----*) perm=640 ;;
+			esac
+		fi
+		if [ "$current" = "$text" ]; then
+			# Repair a wrong mode without replacing the file.
+			case "$perm:$mode" in
+			600:-rw-------* | 755:-rwxr-xr-x* | 644:-rw-r--r--*) exit 0 ;;
+			esac
+			chmod "$perm" "$dest"
+			exit $?
+		fi
+	fi
+	umask 077
+	stage=$dest.nfqws-ui.$$
+	(set -C; : > "$stage") || exit 1
+	trap 'rm -f "$stage"' EXIT
+	printf '%s' "${text%.}" > "$stage" && chmod "$perm" "$stage" && mv "$stage" "$dest"
+)
+
 BOOT_INIT=${NFQWS_UI_BOOT_INIT:-$R/etc/init.d/S81nfqws-ui}
 boot_init_apply() {
 	[ -n "$R" ] || return 0
-	cat > "$BOOT_INIT" <<-EOF
+	write_config "$BOOT_INIT" 755 cat <<-EOF
 	#!/bin/sh
 	$MARK
 	case "\$1" in start) [ ! -x $SBIN/nfqws-ui-setup ] || $SBIN/nfqws-ui-setup boot ;; esac
 	EOF
-	chmod 755 "$BOOT_INIT"
 }
 boot_lighttpd() {
 	[ -n "$R" ] && [ "$MANAGED" = true ] && [ -f "$LCONF" ] || return 0
@@ -164,8 +204,12 @@ load() {
 jnum() { [ -n "$1" ] && printf '%s' "$1" || printf 'null'; }
 
 save() {
-	mkdir -p "$CONF_DIR"
-	cat > "$WEB_JSON.tmp" <<-EOF
+	write_settings || die "не удалось сохранить настройки интерфейса"
+}
+
+write_settings() {
+	mkdir -p "$CONF_DIR" || return 1
+	write_config "$WEB_JSON" 600 cat <<-EOF
 	{
 	  "port": $(jnum "$PORT"),
 	  "https_port": $(jnum "$HTTPS_PORT"),
@@ -176,8 +220,6 @@ save() {
 	  "managed": $MANAGED
 	}
 	EOF
-	mv "$WEB_JSON.tmp" "$WEB_JSON"
-	chmod 600 "$WEB_JSON"
 }
 
 # Порты из написанного вручную 90-nfqws-ui.conf: блок с ssl.engine — HTTPS,
@@ -360,9 +402,8 @@ apply_web() {
 	elif foreign_main_port && pidof lighttpd >/dev/null; then
 		shared=true
 	fi
-	tmp=$LCONF.tmp.$$
-	if ! generate > "$tmp" || ! mv "$tmp" "$LCONF"; then
-		rm -f "$tmp" "$old"
+	if ! write_config "$LCONF" 644 generate; then
+		rm -f "$old"
 		die "не удалось записать конфиг lighttpd"
 	fi
 
@@ -388,9 +429,12 @@ apply_web() {
 		die "lighttpd отклонил конфиг nfqws2-ui"
 	fi
 	# /tmp may be on another filesystem. Replace the active file by rename in its own directory.
-	if ! cp -p "$old" "$tmp" || ! mv "$tmp" "$LCONF"; then
-		rm -f "$tmp"
-		die "не удалось вернуть конфиг lighttpd, копия: $old"
+	if ! cmp -s "$old" "$LCONF"; then
+		tmp=$LCONF.tmp.$$
+		if ! cp -p "$old" "$tmp" || ! mv "$tmp" "$LCONF"; then
+			rm -f "$tmp"
+			die "не удалось вернуть конфиг lighttpd, копия: $old"
+		fi
 	fi
 	rm -f "$old"
 	[ "$attempted" = true ] || die "lighttpd отклонил новый конфиг, прежний возвращён"
@@ -403,34 +447,57 @@ apply_web() {
 
 # ---------- cron ----------
 
-cron_apply() {
+PANEL_JOBS='NFQWS_UI_CLI=(scan|daily)[[:space:]].*/nfqws-ui/api[.]php'
+
+render_cron() {
 	if [ -n "$R" ]; then
-		# Формат cron.d: перед командой — пользователь
-		if [ "$CRON" = true ]; then
-			mkdir -p "${CRONTAB%/*}"
-			cat > "$CRONTAB" <<-EOF
-			$MARK
-			PATH=$JOB_PATH
-			*/10 * * * * root NFQWS_UI_CLI=scan $PHP -q -f $WWW/api.php >/dev/null 2>&1
-			5 4 * * * root NFQWS_UI_CLI=daily $PHP -q -f $WWW/api.php >/dev/null 2>&1
-			EOF
-			chmod 600 "$CRONTAB"
-		else
-			rm -f "$CRONTAB"
-		fi
-		svc cron restart >/dev/null 2>&1
-		return 0
+		cat <<-EOF
+		$MARK
+		PATH=$JOB_PATH
+		*/10 * * * * root NFQWS_UI_CLI=scan $PHP -q -f $WWW/api.php >/dev/null 2>&1
+		5 4 * * * root NFQWS_UI_CLI=daily $PHP -q -f $WWW/api.php >/dev/null 2>&1
+		EOF
+		return $?
 	fi
-	touch "$CRONTAB"
-	sed -i '/NFQWS_UI_CLI=.*nfqws-ui\/api\.php/d' "$CRONTAB"
+	# OpenWrt shares the root crontab with other jobs.
+	if [ -f "$CRONTAB" ]; then
+		awk -v jobs="$PANEL_JOBS" '$0 !~ jobs' "$CRONTAB" || return 1
+	fi
 	if [ "$CRON" = true ]; then
-		cat >> "$CRONTAB" <<-EOF
+		cat <<-EOF
 		*/10 * * * * NFQWS_UI_CLI=scan $PHP -q -f $WWW/api.php >/dev/null 2>&1
 		5 4 * * * NFQWS_UI_CLI=daily $PHP -q -f $WWW/api.php >/dev/null 2>&1
 		EOF
 	fi
-	svc cron enable 2>/dev/null
+}
+
+cron_apply() {
+	if [ -n "$R" ] && [ "$CRON" = false ]; then
+		rm -f "$CRONTAB" || return 1
+	else
+		if [ "$CRON" = false ]; then
+			[ -e "$CRONTAB" ] || return 0
+			# Only grep's "no match" means there is nothing to remove.
+			grep -qE "$PANEL_JOBS" "$CRONTAB" 2>/dev/null || {
+				[ "$?" = 1 ] && return 0
+				return 1
+			}
+		fi
+		mkdir -p "${CRONTAB%/*}" || return 1
+		write_config "$CRONTAB" 600 render_cron || return 1
+	fi
+	if [ -z "$R" ]; then
+		svc cron enable 2>/dev/null
+	fi
 	svc cron restart >/dev/null 2>&1
+}
+
+# On upgrade, try both the schedule and the web server even if one of them fails.
+apply_setup() {
+	cron_apply || say "ВНИМАНИЕ: не удалось применить задания cron" >&2
+	boot_init_apply || say "ВНИМАНИЕ: не удалось сохранить скрипт запуска lighttpd" >&2
+	[ "$MANAGED" = true ] && apply_web
+	write_settings || say "ВНИМАНИЕ: не удалось сохранить настройки интерфейса" >&2
 }
 
 # ---------- HTTPS ----------
@@ -697,7 +764,8 @@ auth)
 	;;
 cron)
 	CRON=$(onoff "$1")
-	cron_apply; save
+	cron_apply || die "не удалось изменить задания cron"
+	save
 	say "Задания cron $([ "$CRON" = true ] && echo включены || echo выключены)."
 	;;
 apply)
@@ -744,11 +812,7 @@ apply)
 		say "Поставьте его: $hint (или кнопкой «Установить модуль curl» в «Проблемах» на «Обзоре»)"
 		say ""
 	fi
-	# cron first: a web server that fails to start must not leave the monitoring and the copies without their schedule
-	cron_apply
-	boot_init_apply
-	[ "$MANAGED" = true ] && apply_web
-	save
+	apply_setup
 	status
 	;;
 boot)
@@ -816,7 +880,7 @@ remove)
 		fi
 	fi
 	CRON=false
-	cron_apply
+	cron_apply || die "не удалось удалить задания cron"
 	[ -z "$R" ] || rm -f "$BOOT_INIT"
 	;;
 uninstall)
