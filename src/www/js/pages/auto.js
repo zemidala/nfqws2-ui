@@ -60,12 +60,12 @@ async function viewAuto(main) {
       h('div', { class: 'frow' }, h('span', { class: 'lbl', text: 'Повторять не чаще' }), h('div', { class: 'row' }, h('span', { class: 'sm muted', text: 'раз в' }), pause, ownBox, h('span', { class: 'sm muted', text: 'для одного сайта' }))),
       h('p', { class: 'sm faint', text: 'Автоподбор не запускается, если не открывается больше половины сайтов мониторинга (похоже на обрыв связи), если nfqws2 остановлен или сайт идёт через podkop. За один проход — один сайт.' + (a.tg ? '' : ' Чтобы узнавать о находках сразу, настройте Telegram в «Уведомлениях».') })),
     panel('Журнал', a.log.length ? btn('Очистить', async () => { if (await guarded(() => api('auto_clear'))) route(true); }, 'small ghost') : null,
-      h('p', { class: 'sm muted', text: AUTO_LOG_NOTE }),
       a.queue.length ? h('p', { class: 'sm', text: 'В очереди: ' + a.queue.join(', ') }) : null,
       a.log.length ? h('div', { class: 'stack', style: 'gap:0' }, a.log.map((e) => h('div', { class: 'act' }, levelIcon(AUTO_KIND[e.kind] || 'info'),
         h('div', { class: 'item-main' }, h('span', {}, h('a', { class: 'mono', href: pickHistHref(e.host), text: e.host }), h('span', { class: 'sm faint', text: ' · ' + fmtDate(e.ts) })),
           h('span', { class: 'sm muted', text: e.text })))))
-        : h('p', { class: 'muted', text: cfg.enabled ? 'В журнале пока нет записей.' : 'Автоподбор выключен.' })));
+        : h('p', { class: 'muted', text: cfg.enabled ? 'В журнале пока нет записей.' : 'Автоподбор выключен.' }),
+      h('p', { class: 'sm faint', text: AUTO_LOG_NOTE })));
 }
 
 // Z: a verdict of what the auto-pick does now, tiles with cells, the offers, the journal, the settings card
@@ -159,7 +159,6 @@ function zViewAuto(main, a, c) {
   const journal = h('section', { class: 'zy-box au-box z-fit' },
     h('div', { class: 'zy-h' }, h('h2', { text: a.log.length ? `Журнал, ${a.log.length}` : 'Журнал' }),
       a.log.length ? btn('Очистить', async () => { if (await guarded(() => api('auto_clear'))) route(true); }, 'small ghost') : null),
-    h('div', { class: 'zy-foot' }, h('p', { class: 'sm', text: AUTO_LOG_NOTE })),
     a.queue.length ? h('div', { class: 'au-q' }, h('span', { text: 'В очереди' }), a.queue.map((q) => h('span', { class: 'mono', text: q }))) : null,
     a.log.length ? h('div', { class: 'scroll' }, h('table', { class: 'tbl au-tbl' },
       h('thead', {}, h('tr', {}, h('th', {}), h('th', { text: 'Когда' }), h('th', { text: 'Сайт' }), h('th', { text: 'Что произошло' }))),
@@ -168,7 +167,7 @@ function zViewAuto(main, a, c) {
           h('td', { class: 'site' }, h('a', { href: pickHistHref(e.host), text: e.host })),
           h('td', { class: 'what' }, h('b', { text: AU_HEAD[e.kind] || e.text }), r && AU_HEAD[e.kind] ? h('span', { text: r }) : null)); }))))
       : h('div', { class: 'zf-form' }, h('p', { class: 'muted', text: cfg.enabled ? 'В журнале пока нет записей.' : 'Автоподбор выключен — записей нет. Здесь появится, когда и для какого сайта он запускался и чем кончилось.' })),
-    a.log.length ? h('div', { class: 'zy-foot' }, legend) : null);
+    h('div', { class: 'zy-foot' }, a.log.length ? legend : null, h('p', { class: 'sm', text: AUTO_LOG_NOTE })));
   const line = (top, label, ...body) => h('div', { class: 'cf-line' + (top ? ' cf-top' : '') }, h('span', { class: 'cf-lbl au', text: label }), h('div', { class: 'au-set grow' }, ...body));
   const settings = h('section', { class: 'zy-box' }, h('div', { class: 'zy-h' }, h('h2', { text: 'Как работает' })), h('div', { class: 'zf-form' },
     line(true, 'Автоподбор', h('span', { class: 'cf-sw' }, c.enabled, 'подбирать стратегию, когда сайт из мониторинга перестаёт открываться'),

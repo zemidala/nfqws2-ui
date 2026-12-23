@@ -22,24 +22,26 @@ function autoData(): array
   return $d;
 }
 
-function autoSave(array $d): void
+function autoSave(array $d): bool
 {
   $saved = autoSaved();
   $log = array_slice($d['log'], 0, 60);
   // Keep the old log until the cache has accepted it. Never spill new events to flash.
   $cached = checkCache('auto-log')['log'] ?? [];
   $d['log'] = [];
-  if ($log !== $cached && !saveCheckCache('auto-log', ['log' => $log])) {
+  $ok = $log === $cached || saveCheckCache('auto-log', ['log' => $log]);
+  if (!$ok) {
     $d['log'] = $saved['log'];
   }
   if ($d === $saved) {
-    return;
+    return $ok;
   }
   $json = json_encode($d, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
   if ($json !== false) {
     @mkdir(UI_CONF_DIR, 0755, true);
     putSafe(AUTO_FILE, $json);
   }
+  return $ok;
 }
 
 function autoLog(array &$d, string $host, string $kind, string $text): void

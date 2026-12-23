@@ -124,8 +124,21 @@ try {
   if (count($d['log']) !== 60 || $d['log'][0]['text'] !== '60') {
     throw new RuntimeException('Keep the latest 60 events');
   }
+  rename($log, "$log.keep");
+  mkdir($log);
+  $lost = autoSaved();
+  $lost['log'] = [['ts' => 1, 'host' => $host, 'kind' => 'skip', 'text' => 'x']];
+  $stored = autoSave($lost);
+  clearstatcache();
+  rmdir($log);
+  rename("$log.keep", $log);
+  if ($stored || filemtime(UI_CONF_DIR) !== 1000000000) {
+    throw new RuntimeException('Report a log the cache did not accept, without writing flash');
+  }
   $d['log'] = [];
-  autoSave($d);
+  if (!autoSave($d)) {
+    throw new RuntimeException('Report a stored empty log as saved');
+  }
   clearstatcache();
   if (autoData()['log'] || filemtime(UI_CONF_DIR) !== 1000000000) {
     throw new RuntimeException('Clearing the log must leave the saved state alone');

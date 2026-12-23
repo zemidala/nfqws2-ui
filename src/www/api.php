@@ -1486,7 +1486,9 @@ switch ($cmd) {
   case 'auto_clear':
     $d = autoData();
     $d['log'] = [];
-    autoSave($d);
+    if (!autoSave($d)) {
+      fail('Журнал не очищен: не удалось записать в /tmp (возможно, там нет места)');
+    }
     respond(['ok' => true]);
 
   case 'provider_detect':
