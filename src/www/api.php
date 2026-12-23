@@ -1310,14 +1310,20 @@ switch ($cmd) {
     $idx = snapIndex();
     $keep = [];
     $deleted = $onNas = $freed = 0;
+    $failed = false;
     foreach ($idx as $e) {
       if (!in_array($e['id'], $ids, true) || !($e['local'] ?? true)) {
         $keep[] = $e;
         continue;
       }
       $f = SNAP_DIR . "/{$e['id']}.tar.gz";
-      $freed += is_file($f) ? filesize($f) : 0;
-      @unlink($f);
+      $size = is_file($f) ? filesize($f) : 0;
+      if (file_exists($f) && !@unlink($f)) {
+        $keep[] = $e;
+        $failed = true;
+        continue;
+      }
+      $freed += $size;
       $deleted++;
       if (snapHasNas($e)) {
         $e['local'] = false;
@@ -1326,26 +1332,17 @@ switch ($cmd) {
         $onNas++;
       }
     }
-    snapSaveIndex($keep);
-    fclose($lock);
-    respond(['deleted' => $deleted, 'on_nas' => $onNas, 'freed' => $freed]);
-
-  case 'snapshot_pin':
-    $lock = snapLock();
-    if (!$lock) {
-      fail('Не удалось открыть список снимков', 500);
-    }
-    $idx = snapIndex();
-    foreach ($idx as &$e) {
-      if ($e['id'] === $str('id')) {
-        $e['pinned'] = !empty($in['pinned']);
-      }
-    }
-    unset($e);
-    if (!snapSaveIndex($idx)) {
+    if ($deleted && !snapSaveIndex($keep)) {
       fail('Не удалось записать список снимков', 500);
     }
     fclose($lock);
+    if ($failed) {
+      fail('Не удалось удалить часть снимков', 500);
+    }
+    respond(['deleted' => $deleted, 'on_nas' => $onNas, 'freed' => $freed]);
+
+  case 'snapshot_pin':
+    snapPin($str('id'), !empty($in['pinned']));
     respond(['ok' => true]);
 
   case 'settings_get':
@@ -1590,10 +1587,17 @@ switch ($cmd) {
     if (shareRelay()) {
       // what the next daily send would take from learn — shown, so it is clear before ticking «help the base».
       // The first-seen days are kept: the «two different days» count starts with the first look
+      $seen = $st['seen'];
       foreach (shareLearned($st) as $x) {
         $ready[] = ['host' => $x['host'], 'known' => shareHostKnown($x['host']), 'proto' => $x['proto'], 'name' => strategyName($x['steps'])];
       }
-      shareStateSave($st);
+      if ($st['seen'] !== $seen) {
+        shareStateSave($st);
+      }
+    }
+    $error = checkCache('share-error');
+    if (($error['t'] ?? 0) > ($st['last']['t'] ?? 0)) {
+      $st['last'] = $error;
     }
     respond(['relay' => shareRelay(), 'auto' => uiSettings()['share']['auto'], 'name' => uiSettings()['share']['name'],
       'stats' => shareRelay() ? shareStats(!empty($in['force'])) : null, 'last' => $st['last'], 'queued' => count($st['queue']), 'ready' => $ready]);
@@ -1805,11 +1809,11 @@ switch ($cmd) {
 
   case 'notify_test':
     $err = notifyTelegram('Проверка уведомлений nfqws2: всё работает.', false);
-    if (!$err) {
-      notifyFlush();   // связь есть — заодно дослать то, что ждёт
-    }
     if ($err) {
       fail('Telegram: ' . $err);
+    }
+    if (($err = notifyFlush()) !== null) {
+      fail('Проверочное сообщение отправлено, но при обработке очереди возникла ошибка: ' . $err);
     }
     respond(['ok' => true, 'via' => notifyVia(uiSettings()['notify'])]);
 

@@ -503,6 +503,27 @@ apply_setup() {
 
 # ---------- HTTPS ----------
 
+# Stage only changed files. Both copies must succeed before either is installed.
+install_tls_files() (
+	umask 077
+	cert= key=
+	trap 'if [ -n "$cert" ]; then rm -f "$cert"; fi; if [ -n "$key" ]; then rm -f "$key"; fi' EXIT
+	if ! cmp -s "$CERT_FILE" "$CRT"; then
+		[ ! -d "$CRT" ] || exit 1
+		(set -C; : > "$CRT.new.$$") || exit 1
+		cert=$CRT.new.$$
+		cp "$CERT_FILE" "$cert" || exit 1
+	fi
+	if ! cmp -s "$KEY_FILE" "$KEY"; then
+		[ ! -d "$KEY" ] || exit 1
+		(set -C; : > "$KEY.new.$$") || exit 1
+		key=$KEY.new.$$
+		cp "$KEY_FILE" "$key" || exit 1
+	fi
+	[ -z "$cert" ] || mv "$cert" "$CRT" || exit 1
+	[ -z "$key" ] || mv "$key" "$KEY" || exit 1
+)
+
 https_on() {
 	port=${1:-${HTTPS_PORT:-$DEF_HTTPS_PORT}}
 	[ "$port" = "$HTTPS_PORT" ] || check_port "$port"
@@ -512,7 +533,7 @@ https_on() {
 	fi
 	if [ -n "$CERT_FILE" ]; then
 		[ -f "$CERT_FILE" ] && [ -f "$KEY_FILE" ] || die "нужны оба файла: --cert и --key"
-		cp "$CERT_FILE" "$CRT" && cp "$KEY_FILE" "$KEY"
+		install_tls_files || die "не удалось установить сертификат и ключ"
 	elif [ ! -s "$CRT" ] || [ ! -s "$KEY" ]; then
 		have px5g || have openssl || pkg_install $CERT_PKG || die "нечем выпустить сертификат: установите $CERT_PKG"
 		cn=$(uci -q get system.@system[0].hostname 2>/dev/null || hostname 2>/dev/null || echo router)
@@ -526,7 +547,10 @@ https_on() {
 		fi
 		[ -s "$CRT" ] || die "не удалось выпустить сертификат"
 	fi
-	chmod 600 "$KEY"
+	case $(ls -ld "$KEY") in
+	-rw-------*) ;;
+	*) chmod 600 "$KEY" || die "не удалось выставить права на ключ" ;;
+	esac
 	HTTPS_PORT=$port
 }
 

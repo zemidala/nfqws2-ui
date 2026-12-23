@@ -82,6 +82,40 @@ mark_files "$CRONTAB"
 cron_apply
 check_files "$CRONTAB"
 
+# Reinstalling an identical pair must not stage files or touch key metadata.
+(
+	tls_module() { return 0; }
+	HTTPS_PORT=8443
+	CERT_FILE=$work/source.crt KEY_FILE=$work/source.key
+	printf 'certificate A\n' >"$CERT_FILE"
+	printf 'key A\n' >"$KEY_FILE"
+	https_on 8443
+	mark_files "$CRT" "$KEY"
+	(chmod() { return 1; }; cp() { return 1; }; https_on 8443)
+	check_files "$CRT" "$KEY"
+	chmod 644 "$KEY"
+	https_on 8443
+	case $(ls -ld "$KEY") in -rw-------*) ;; *) exit 1 ;; esac
+	check_files "$CRT" "$KEY"
+	printf 'certificate B\n' >"$CERT_FILE"
+	https_on 8443
+	cmp "$CRT" "$CERT_FILE"
+	test ! "$KEY" -nt "$work/stamp"
+	mark_files "$CRT" "$KEY"
+	printf 'key B\n' >"$KEY_FILE"
+	https_on 8443
+	cmp "$KEY" "$KEY_FILE"
+	test ! "$CRT" -nt "$work/stamp"
+	printf 'certificate A\n' >"$CERT_FILE"
+	printf 'key A\n' >"$KEY_FILE"
+	if (cp() { [ "$1" != "$KEY_FILE" ] && command cp "$@"; }; https_on 8443) 2>/dev/null; then exit 1; fi
+	grep -qx 'certificate B' "$CRT"
+	grep -qx 'key B' "$KEY"
+	https_on 8443
+	cmp "$CRT" "$CERT_FILE"
+	cmp "$KEY" "$KEY_FILE"
+)
+
 # Entware has a separate cron.d file and an executable boot script.
 R=$work/opt
 SBIN=/opt/sbin PHP=/opt/bin/php-cgi WWW=/opt/share/www/nfqws-ui
