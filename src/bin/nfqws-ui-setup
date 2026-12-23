@@ -489,7 +489,8 @@ cron_apply() {
 	if [ -z "$R" ]; then
 		svc cron enable 2>/dev/null
 	fi
-	svc cron restart >/dev/null 2>&1
+	svc cron restart >/dev/null 2>&1 || say "ВНИМАНИЕ: не удалось перезапустить cron" >&2
+	return 0
 }
 
 # On upgrade, try both the schedule and the web server even if one of them fails.
@@ -880,8 +881,10 @@ remove)
 		fi
 	fi
 	CRON=false
-	cron_apply || die "не удалось удалить задания cron"
-	[ -z "$R" ] || rm -f "$BOOT_INIT"
+	err=
+	cron_apply || { say "ВНИМАНИЕ: не удалось удалить задания cron" >&2; err=1; }
+	[ -z "$R" ] || rm -f "$BOOT_INIT" || err=1
+	[ -z "$err" ]
 	;;
 uninstall)
 	# Для установки без пакета (файлами из архива); пакет удаляется менеджером пакетов
