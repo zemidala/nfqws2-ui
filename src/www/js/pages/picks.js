@@ -52,7 +52,7 @@ async function viewPickHist(main, r, bare = false) {
         btn('Очистить всё', async () => { if (await ask('Удалить всю историю подборов? На профили и конфиг это не влияет.', 'Удалить всё', 'danger', 'trash') && await guarded(() => api('picks_delete', {}), 'История очищена')) route(true); }, 'small danger', 'trash')),
       h('div', { class: 'scroll' }, h('table', { class: 'tbl' },
         h('thead', {}, h('tr', {}, h('th'), h('th', { text: 'Сайт' }), h('th', { class: 'fit', text: 'Последний подбор' }), h('th', { class: 'wide', text: 'Итог' }), h('th', { class: 'num', text: 'Запусков' }), h('th'))), body)),
-      h('p', { class: 'sm faint', text: 'Хранится до 100 подборов, не больше 10 на сайт. Работавшие стратегии подбор пробует первыми — галочка «что работало раньше».' })));
+      h('p', { class: 'sm faint', text: 'В истории до 100 подборов, не больше 10 на сайт. Неудачные попытки и повторы без новых стратегий видны до перезагрузки. Работавшие стратегии подбор пробует первыми — галочка «что работало раньше».' })));
 }
 
 async function viewPickHistSite(main, host, bare) {
@@ -203,7 +203,7 @@ function zPickHist(main, all, bare) {
 const phFoot = () => h('div', { class: 'zy-foot' },
   h('div', { class: 'ph-legend' }, h('span', { text: 'Подборы, старые слева:' }),
     ['ok', 'bad', 'info', 'skip'].map((k) => h('span', {}, h('span', { class: 'ph-runs' }, h('i', { class: k })), PH_RUN[k]))),
-  h('p', { class: 'sm', text: 'Хранится до 100 подборов, не больше 10 на сайт. Работавшие стратегии подбор пробует первыми — галочка «что работало раньше».' }));
+  h('p', { class: 'sm', text: 'В истории до 100 подборов, не больше 10 на сайт. Неудачные попытки и повторы без новых стратегий видны до перезагрузки. Работавшие стратегии подбор пробует первыми — галочка «что работало раньше».' }));
 
 function zPickHistSite(main, host, runs, bare) {
   const head = bare ? null : h('div', { class: 'vh' }, h('a', { class: 'btn ghost small', href: PAGES.phist[0] }, icon('back'), h('btn-l', {}, 'Вся история')), h('h1', { class: 'site-name', text: host }));
