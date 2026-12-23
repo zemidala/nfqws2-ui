@@ -331,7 +331,7 @@ function drawLoad() {
   el.replaceChildren(
     l.cpu != null ? chip('ЦП', l.cpu + ' %', l.cpu > 80) : null,
     memUsed != null ? chip('Память', memUsed + ' %', memUsed > 85) : null,
-    l.la ? chip('Нагрузка', String(l.la[0]).replace('.', ','), false, ' opt') : null,
+    l.la ? chip('Нагрузка', String(l.la[0]).replace('.', ','), false) : null,
     h('span', { class: 'lsep' }));
   if (elM) elM.replaceChildren(...[...el.children].map((c) => c.cloneNode(true)));
   el.dataset.tip = [l.mem_total ? `свободно ${Math.round(l.mem_free / 1024)} из ${Math.round(l.mem_total / 1024)} МБ` : '',
@@ -345,7 +345,9 @@ function fitLoad() {
   if (!top || el.hidden) return;
   el.classList.remove('nofit');
   const q = top.querySelector('.quick .input');
-  if (top.scrollWidth > top.clientWidth + 1 || (q?.offsetParent && q.clientWidth < 140)) el.classList.add('nofit');
+  if (getComputedStyle(document.documentElement).getPropertyValue('--load-top').trim() !== '1'
+    || top.scrollWidth > top.clientWidth + 1 || (q?.offsetParent && q.clientWidth < 140)) el.classList.add('nofit');
+  document.getElementById('load-m')?.classList.toggle('spill', el.classList.contains('nofit'));
 }
 addEventListener('resize', debounce(fitLoad, 150));
 // the bar fills after the numbers are drawn: the HTTPS lock, «Отменить», the service buttons come and go — each time the

@@ -26,6 +26,8 @@
 /* шапка не должна быть шире экрана: на промежуточных ширинах подписи остаются только у открытой вкладки */
 @media (min-width: 1100px) and (max-width: 1279px) { :root[data-layout="tabs"] .tabs a:not(.on) span { display: none; } }
 @media (min-width: 1100px) and (max-width: 1439px) { :root[data-layout="site"] .tabs a:not(.on) span { display: none; } :root[data-layout="site"] .quick .input { width: 150px; } }
+@media (min-width: 1440px) { :root:not([data-layout="site"]) { --load-top: 1; } }
+@media (min-width: 1920px) { :root[data-layout="site"] { --load-top: 1; } }
 @media (min-width: 760px) and (max-width: 1099px) { .repo-link { display: none; } .top-in { gap: 8px; } :root[data-layout="site"] .quick { display: none; } .quick .input { width: 130px; } }
 .mnav { padding: 12px 8px 20px; background: var(--surface); min-height: 100%; }
 .soon { display: flex; align-items: center; gap: 8px; padding: 8px 12px; min-height: 36px; font-size: var(--fs-sm); color: var(--faint); cursor: not-allowed; user-select: none; }
@@ -391,8 +393,9 @@ p > .tag.new { margin-left: var(--sp-2); }
 .lchip.warn, .lchip.warn b { color: var(--warn); }
 .lsep { width: 1px; height: 20px; background: var(--line); margin-left: 2px; }
 .top #svc { height: 24px; padding-block: 0; }   /* the state pill and the load chips — one height in the row */
-@media (max-width: 1365px) { .lchip.opt { display: none; } }
 .load-m { display: none; }
+.load-m.spill:not([hidden]) { display: flex; justify-content: center; gap: var(--sp-2); padding: var(--sp-1) var(--sp-3) var(--sp-2); }
+.load-m.spill .lsep { display: none; }
 @media (max-width: 767px) {
   .svc-box > .load { display: none; }
   .load-m:not([hidden]) { display: flex; justify-content: center; gap: 8px; padding: 4px 16px 8px; }
