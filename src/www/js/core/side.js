@@ -134,11 +134,11 @@ function zmonSite(s, now) {
   const kind = !s.last ? 'none' : down ? 'bad' : fails || slow ? 'slow' : 'ok';
   const res = !s.last ? 'ещё не проверялся' : down ? 'не открывается' + (s.down ? (s.down_more ? ' больше ' : ' ') + fmtSpan(Math.max(60, now - s.down)) : '')
     : fails ? plural(fails, 'сбой', 'сбоя', 'сбоев') : slow ? 'медленно ' + plural(slow, 'раз', 'раза', 'раз') : 'открывается';
-  return h('button', { type: 'button', class: 'zmon-row ' + kind, onclick: () => checkHost(s.host), title: 'Проверить сейчас (повторный клик — свернуть)', 'aria-label': `${s.host}: ${res}` },
+  return h('button', { type: 'button', class: 'zmon-row ' + kind, 'data-key': s.host, onclick: () => checkHost(s.host), title: 'Проверить сейчас (повторный клик — свернуть)', 'aria-label': `${s.host}: ${res}` },
     h('i', { class: 'zlamp ' + kind, 'aria-hidden': 'true' }), h('span', { class: 'zmon-host', text: s.host }),
     h('span', { class: 'zmon-cells', 'aria-hidden': 'true' }, cells.map((x) => h('i', { class: chKind(x) }))), h('span', { class: 'zmon-res', text: res }));
 }
-const zmonFit = new ResizeObserver((es) => es.forEach(({ target }) => {
+function zmonFitRows(target) {
   const c = target.querySelector('.zmon-cells');
   if (!c || !c.clientWidth) return;
   const g = c._g ??= parseFloat(getComputedStyle(c).columnGap) || 0;
@@ -146,7 +146,8 @@ const zmonFit = new ResizeObserver((es) => es.forEach(({ target }) => {
   target.style.setProperty('--zc', cw + 'px');
   target.style.setProperty('--za', c.clientWidth + 'px');
   target.querySelectorAll('.zmon-cells').forEach((x) => zvSpread(x));
-}));
+}
+const zmonFit = new ResizeObserver((es) => es.forEach(({ target }) => zmonFitRows(target)));
 function renderZMonitor(el, m) {
   const min = Number(m.interval) || 30;
   const rows = h('div', { class: 'zmon-rows' }, m.sites.map((s) => zmonSite(s, S.state.now)),
@@ -154,13 +155,17 @@ function renderZMonitor(el, m) {
       h('span', { text: fmtSpan(ZMON_N / 2 * min * 60) }), h('span', { text: 'сейчас' }))));
   const sub = `каждые ${fmtSpan(min * 60)}, последние ${fmtSpan(ZMON_N * min * 60)}` + (m.enabled ? '' : ', выключен');
   el.classList.add('zmon');
-  el.replaceChildren(
+  const had = el._zrows && el._zrows.parentNode === el ? el._zrows : null;
+  morphKids(el, [
     h('div', { class: 'blk-h' }, h('h2', { text: 'Мониторинг' }), h('span', { class: 'zmon-sub', text: sub }), linkBtn('#/tests/monitor')),
     h('p', { class: 'sm muted zmon-sub2', text: sub }),
-    rows);
-  if (el._zrows) zmonFit.unobserve(el._zrows);
-  el._zrows = rows;
-  zmonFit.observe(rows);
+    rows]);
+  const kept = el.lastElementChild;
+  if (kept !== had) {
+    if (el._zrows) zmonFit.unobserve(el._zrows);
+    el._zrows = kept;
+    zmonFit.observe(kept);
+  } else zmonFitRows(kept);
 }
 
 function renderSideMonitor(el) {
@@ -171,12 +176,12 @@ function renderSideMonitor(el) {
   el.classList.remove('zmon');
   if (el._zrows) { zmonFit.unobserve(el._zrows); el._zrows = null; }
   const okN = m.sites.filter((x) => x.last && x.last[1]).length;
-  el.replaceChildren(
+  morphKids(el, [
     h('div', { class: 'blk-h' }, h('h2', { text: 'Мониторинг' }), linkBtn('#/tests/monitor')),
     h('p', { class: 'sm' }, h('span', { class: okN === m.sites.length ? 'status-ok' : 'status-bad', text: `${okN} из ${m.sites.length} открываются` }),
       m.last ? h('span', { class: 'muted', text: ' · ' + fmtAgo(S.state.now - m.last) }) : null, m.enabled ? null : h('span', { class: 'muted', text: ' · выключен' })),
-    h('div', { class: 'mon-mini' }, m.sites.map((s) => h('button', { type: 'button', class: 'mon-row', onclick: () => checkHost(s.host), title: 'Проверить сейчас (повторный клик — свернуть)' },
-      levelIcon(!s.last ? 'info' : s.last[1] ? 'ok' : 'error'), h('span', { class: 'ellipsis mono sm', text: s.host }), uptimeBar(s.recent)))));
+    h('div', { class: 'mon-mini' }, m.sites.map((s) => h('button', { type: 'button', class: 'mon-row', 'data-key': s.host, onclick: () => checkHost(s.host), title: 'Проверить сейчас (повторный клик — свернуть)' },
+      levelIcon(!s.last ? 'info' : s.last[1] ? 'ok' : 'error'), h('span', { class: 'ellipsis mono sm', text: s.host }), uptimeBar(s.recent))))]);
 }
 
 // Z: three gauges of the router under the head of «Сервис». Load average has no fixed top, a full bar means one task per core
@@ -195,7 +200,7 @@ function renderSideService(el) {
   const need = restartNeed(st);
   const z = getLook().variant === 'z';
   const [stCls, stText] = svcState(st);
-  el.replaceChildren(
+  morphKids(el, [
     h('div', { class: 'blk-h' }, h('h2', { text: 'Сервис' }), z ? h('span', { class: 'pill ' + stCls, text: stText.toLowerCase() }) : null),
     z ? svcGauges(st.load) : h('div', { class: 'svc' }, h('div', { class: 'svc-state ' + stCls }, h('span', { class: 'dot' }), stText)),
     // restart / stop live in the top bar; here only where the bar has none of them — «Вкладки» on a wide screen
@@ -210,7 +215,7 @@ function renderSideService(el) {
       + (st.restart_why?.length ? ' Что отличается: ' + st.restart_why.join('; ') + '.' : ''), btn(restartLabel(), safeRestart, 'small warn')) : null,
     st.rollback?.files.length && !pendingActive() ? h('div', { class: 'row sm' },
       h('span', { class: 'muted', text: `С ${fmtDate(st.rollback.since)} изменено: ${st.rollback.files.join(', ')}` }),
-      btn('Вернуть рабочее состояние', rollbackToWorking, 'small ghost', 'history', { title: 'Вернуть файлы к моменту последнего запуска или подтверждения и перезапустить nfqws2' })) : null);
+      btn('Вернуть рабочее состояние', rollbackToWorking, 'small ghost', 'history', { title: 'Вернуть файлы к моменту последнего запуска или подтверждения и перезапустить nfqws2' })) : null]);
 }
 
 // Почему nfqws2 не работает и что с этим сделать
@@ -264,7 +269,7 @@ function curlInstallBtn(missing) {
     else toast(`curl не заработал: ${r.error}. ${r.log ? 'Последние строки: ' + r.log.split('\n').slice(-3).join(' · ') : ''}`, { err: true });
     loadState().then(() => route(true)).catch(() => {});
   }, 'small primary', 'download');
-  return h('span', { class: 'row' }, b, note);
+  return h('span', { class: 'row', 'data-whole': '1' }, b, note);
 }
 
 // Ставит модуль curl для PHP (php8-mod-curl): без него не работает всё, что ходит в сеть из интерфейса.
@@ -283,7 +288,7 @@ function phpCurlInstallBtn() {
     else toast(`Модуль curl не заработал: ${r.error}. ${r.log ? 'Последние строки: ' + r.log.split('\n').slice(-3).join(' · ') : ''}`, { err: true });
     loadState().then(() => route(true)).catch(() => {});
   }, 'small primary', 'download');
-  return h('span', { class: 'row' }, b, note);
+  return h('span', { class: 'row', 'data-whole': '1' }, b, note);
 }
 
 const OFFLOAD_TITLE = 'Ускорение потоков отключает обход для устройств';
@@ -328,7 +333,7 @@ function problemItems() {
     if (winTs && getLook().hideWinTs) continue;
     const tok = x.var && x.tok != null ? st.conf_tokens?.[x.var]?.[x.tok] : null;
     const p = st.conf_profiles.find((cp) => cp.source?.source === x.var && profIssues(cp).includes(x));
-    items.push({ level: x.level, title: p ? `Профиль #${p.index} · ${profName(p)}` : (VAR_INFO[x.var]?.[0] || 'Конфиг'), text: x.msg.replace(/^Профиль #\d+: /, ''), code: tok, href: issueTarget(x), fix: winTs ? winTsActions() : fixButton(x) });
+    items.push({ level: x.level, title: p ? `Профиль #${p.index} · ${profName(p)}` : (VAR_INFO[x.var]?.[0] || 'Конфиг'), text: x.msg.replace(/^Профиль #\d+: /, ''), code: tok, src: `${x.var}:${x.tok}`, href: issueTarget(x), fix: winTs ? winTsActions() : fixButton(x) });
   }
   if (st.php_curl && st.php_upgrade) {
     items.push({ level: 'error', title: 'PHP старее модуля curl',
@@ -451,37 +456,37 @@ function renderSideProblems(el) {
   const counts = { error: 0, warning: 0, info: 0 };
   items.forEach((x) => counts[x.level]++);
   const LIMIT = 6;
-  const row = (x, act) => h('div', { class: 'problem' }, levelIcon(x.level),
+  const row = (x, act) => h('div', { class: 'problem', 'data-key': [act, problemKey(x), x.src ?? ''].join(':') }, levelIcon(x.level),
     h('div', { class: 'item-main' },
       h('a', { href: x.href, class: 'problem-link' }, h('b', { text: x.title }), x.code ? h('code', { class: 'ellipsis', text: x.code }) : null, h('span', { class: 'sm', text: x.text, title: x.text })),
       h('div', { class: 'row' }, act === 'hide' ? x.fix : null, act === 'hide' ? btn('Скрыть', () => problemHide(x, true), 'small ghost') : btn('Вернуть', () => problemHide(x, false), 'small ghost', 'undo'))));
-  el.replaceChildren(
+  morphKids(el, [
     h('div', { class: 'blk-h' }, h('h2', { text: 'Проблемы' }),
       counts.error ? chip(counts.error, 'bad num') : null, counts.warning ? chip(counts.warning, 'warn num') : null, counts.info ? chip(counts.info, 'num') : null),
     items.length ? h('div', { class: 'problems' }, items.slice(0, el.dataset.all ? items.length : LIMIT).map((x) => row(x, 'hide'))) : h('div', { class: 'row sm' }, levelIcon('ok'), 'Проблем не найдено'),
     items.length > LIMIT && !el.dataset.all ? btn(`Показать все (${items.length})`, () => { el.dataset.all = '1'; renderSideProblems(el); }, 'small ghost') : null,
     hidden.length ? h('div', { class: 'row sm muted' }, h('span', { text: `Скрыто: ${hidden.length}` }),
       btn(el.dataset.hid ? 'Свернуть' : 'Показать', () => { if (el.dataset.hid) delete el.dataset.hid; else el.dataset.hid = '1'; renderSideProblems(el); }, 'small ghost')) : null,
-    hidden.length && el.dataset.hid ? h('div', { class: 'problems' }, hidden.map((x) => row(x, 'back'))) : null);
+    hidden.length && el.dataset.hid ? h('div', { class: 'problems' }, hidden.map((x) => row(x, 'back'))) : null]);
 }
 
 function renderSideBackup(el) {
   const s = S.state.snap || {};
-  el.replaceChildren(
+  morphKids(el, [
     h('div', { class: 'blk-h' }, h('h2', { text: 'Резервные копии' }), linkBtn('#/settings/backup')),
     s.count ? h('p', { class: 'sm' }, h('span', { class: 'status-ok', text: '✓ На роутере: ' }), `${plural(s.local ?? s.count, 'снимок', 'снимка', 'снимков')}` + (s.remote != null ? `, на NAS: ${s.remote}` : '') + `, последний ${fmtAgo(S.state.now - s.last)}`) : h('p', { class: 'sm muted', text: 'Снимков пока нет' }),
-    h('p', { class: 'sm' }, h('a', { class: 'icon-link', href: 'api.php?download=current' }, icon('download'), 'Скачать архив сейчас')));
+    h('p', { class: 'sm' }, h('a', { class: 'icon-link', href: 'api.php?download=current' }, icon('download'), 'Скачать архив сейчас'))]);
 }
 
 function renderSideTraffic(el) {
   const rows = S.state.iptables;
   const sum = (dir, proto) => rows.filter((x) => x.dir === dir && (!proto || x.proto === proto)).reduce((a, x) => a + x.pkts, 0);
-  el.replaceChildren(
+  morphKids(el, [
     h('div', { class: 'blk-h' }, h('h2', { text: 'Трафик в nfqws2' })),
     rows.length ? h('div', { class: 'row sm num', style: 'gap:14px' },
       h('span', {}, 'TCP ', h('b', { text: fmtNum(sum('out', 'TCP')) })), h('span', {}, 'UDP ', h('b', { text: fmtNum(sum('out', 'UDP')) })), h('span', {}, 'ответы ', h('b', { text: fmtNum(sum('in')) })))
       : h('p', { class: 'sm muted', text: 'Правил iptables нет — сервис остановлен?' }),
-    h('p', { class: 'sm faint', text: 'Пакетов с загрузки правил; в nfqws2 идут только первые пакеты соединений.' }));
+    h('p', { class: 'sm faint', text: 'Пакетов с загрузки правил; в nfqws2 идут только первые пакеты соединений.' })]);
 }
 
 // ---------- проверка сайта ----------

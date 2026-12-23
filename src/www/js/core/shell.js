@@ -726,15 +726,16 @@ function fixButton(x, disabledReason = null) {
     await loadState().catch(() => {});
     route();
   };
+  const whole = { 'data-whole': '1', 'data-fix': [x.var, x.tok, x.msg].join('|') };
   const attrs = disabledReason ? { disabled: true, title: disabledReason } : { title: (f.changes?.length ? 'Будет сделано:\n' + f.changes.join('\n') + '\n\n' : '') + 'Исправить автоматически. Отменить можно кнопкой «Отменить» или в истории изменений.' };
   if (f.choices?.length) {
     const sel = h('select', { class: 'mini-sel mono', 'aria-label': 'Значение' }, f.choices.map((c) => h('option', { value: c, text: c })));
     // на телефоне ряд сжимается до ширины блока, а уже список — кнопка остаётся целой
-    return h('span', { class: 'row', style: 'gap:4px;flex-wrap:nowrap;min-width:0;max-width:100%' }, sel, btn(f.label, () => run(sel.value), 'small primary', 'wand', attrs));
+    return h('span', { class: 'row', style: 'gap:4px;flex-wrap:nowrap;min-width:0;max-width:100%', ...whole }, sel, btn(f.label, () => run(sel.value), 'small primary', 'wand', attrs));
   }
   if (f.op === 'add_param') {
     const inp = h('input', { class: 'input mono', style: 'width:120px;min-height:26px;padding:1px 8px', placeholder: 'значение', 'aria-label': 'Значение ' + f.key });
-    return h('span', { class: 'row', style: 'gap:4px;flex-wrap:nowrap' }, inp, btn(f.label, () => run(inp.value), 'small primary', 'wand', attrs));
+    return h('span', { class: 'row', style: 'gap:4px;flex-wrap:nowrap', ...whole }, inp, btn(f.label, () => run(inp.value), 'small primary', 'wand', attrs));
   }
   return btn(f.label, () => run(), 'small', 'wand', attrs);
 }
