@@ -9,18 +9,35 @@ defined('API_FILE') || exit;
 
 define('AUTO_FILE', UI_CONF_DIR . '/auto.json');
 
-function autoData(): array
+function autoSaved(): array
 {
   $d = json_decode((string)@file_get_contents(AUTO_FILE), true);
   return (is_array($d) ? $d : []) + ['queue' => [], 'sites' => [], 'offers' => [], 'log' => []];
 }
 
+function autoData(): array
+{
+  $d = autoSaved();
+  $d['log'] = checkCache('auto-log')['log'] ?? $d['log'];
+  return $d;
+}
+
 function autoSave(array $d): void
 {
-  @mkdir(UI_CONF_DIR, 0755, true);
-  $d['log'] = array_slice($d['log'], 0, 60);
+  $saved = autoSaved();
+  $log = array_slice($d['log'], 0, 60);
+  // Keep the old log until the cache has accepted it. Never spill new events to flash.
+  $cached = checkCache('auto-log')['log'] ?? [];
+  $d['log'] = [];
+  if ($log !== $cached && !saveCheckCache('auto-log', ['log' => $log])) {
+    $d['log'] = $saved['log'];
+  }
+  if ($d === $saved) {
+    return;
+  }
   $json = json_encode($d, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
   if ($json !== false) {
+    @mkdir(UI_CONF_DIR, 0755, true);
     putSafe(AUTO_FILE, $json);
   }
 }
@@ -158,8 +175,8 @@ function autoTick(): void
   $p = pendingGet();
   if ($d['queue'] && !testRunning() && !diagBusy() && !($p && in_array($p['state'], ['checking', 'waiting'], true))) {
     $h = array_shift($d['queue']);
-    $d['sites'][$h]['last'] = time();
     if (($ce = curlCmdError()) !== null) {
+      $d['sites'][$h]['last'] = time();
       autoLog($d, $h, 'skip', 'Пропущен: не запускается программа curl (' . $ce . '), подбор не смог бы проверить ни одной стратегии.');
       autoSave($d);
       return;
@@ -169,6 +186,7 @@ function autoTick(): void
       autoSave($d);
       return;
     }
+    $d['sites'][$h]['last'] = time();
     autoLog($d, $h, 'start', 'Перестал открываться — запущен подбор стратегии.');
     autoSave($d);
     return;
@@ -211,9 +229,18 @@ function autoFinish(): void
         break;
       }
     }
-    $d['offers'][$h] = ['ts' => time(), 'name' => $best['name'], 'steps' => $best['steps'], 'from' => $best['from']] + ($list ? ['list' => $list] : []);
+    // Keep the first offer date. Later confirmations belong in the log.
+    $offer = ['name' => $best['name'], 'steps' => $best['steps'], 'from' => $best['from']] + ($list ? ['list' => $list] : []);
+    $prev = $d['offers'][$h] ?? [];
+    unset($prev['ts']);
+    if (!isset($d['offers'][$h]['ts']) || $offer !== $prev) {
+      $d['offers'][$h] = ['ts' => time()] + $offer;
+    }
     autoLog($d, $h, 'found', 'Найдена рабочая стратегия: ' . $best['name'] . ($list ? " — она уже стоит в профиле #{$list['profile']}, достаточно добавить сайт в {$list['name']}." : '.'));
-    autoSave($d);
+  }
+  autoSave($d);
+  // Apply reads the saved offer and commits its own result.
+  if (isset($best)) {
     if (uiSettings()['auto']['apply']) {
       $r = $list ? autoApplyList($h, $best['steps'], $list, 'автоподбор') : ['ok' => false];
       $viaList = $r['ok'];
@@ -221,14 +248,12 @@ function autoFinish(): void
         // запись в списке не помогла или не подходит — отдельный профиль
         $r = autoApply($h, $best['steps'], 'автоподбор');
       }
-      $d = autoData();
       $msg = $r['ok'] ? "🔧 $h: найдена и применена стратегия «{$best['name']}» — " . ($viaList ? "сайт добавлен в {$list['name']} (профиль #{$list['profile']})." : 'отдельный профиль только для этого сайта.')
         : "🔎 $h: найдена стратегия «{$best['name']}», но применить не удалось — {$r['text']}";
     } else {
       $msg = "🔎 $h: найдена рабочая стратегия «{$best['name']}». Применить можно в интерфейсе: «Автоподбор».";
     }
   }
-  autoSave($d);
   if ($msg !== null) {
     notifyTelegram("nfqws2 на роутере:\n" . $msg);
   }
