@@ -302,15 +302,7 @@ function autoApplyList(string $host, array $steps, array $list, string $who): ar
     }
     return $done(false, 'rolled', "Добавлен в {$list['name']} и убран обратно: $host так и не открылся. Можно применить отдельным профилем.");
   }
-  $items = picksLoad();
-  foreach ($items as &$e) {
-    if ($e['host'] === $host) {
-      $e['applied'] = ['ts' => time(), 'name' => strategyName($steps), 'steps' => $steps, 'target' => "список {$list['name']} профиля #$n ($who)"];
-      picksSave($items);
-      break;
-    }
-  }
-  unset($e);
+  picksApplied($host, ['ts' => time(), 'name' => strategyName($steps), 'steps' => $steps, 'target' => "список {$list['name']} профиля #$n ($who)"]);
   monitorRun(true, [$host]);
   return $done(true, 'applied', "Сайт добавлен в {$list['name']}: теперь идёт через профиль #$n со стратегией " . strategyName($steps) . '. Сайт открывается, перезапуск не понадобился.');
 }
@@ -407,15 +399,7 @@ function autoApply(string $host, array $steps, string $who): array
     return $done(false, 'rolled', "Применено и откачено: $why. Конфиг возвращён как был" . $state);
   }
   // отметка в истории подборов и свежая запись в мониторинге
-  $items = picksLoad();
-  foreach ($items as &$e) {
-    if ($e['host'] === $host) {
-      $e['applied'] = ['ts' => time(), 'name' => strategyName($steps), 'steps' => $steps, 'target' => "отдельный профиль для $host ($who)"];
-      picksSave($items);
-      break;
-    }
-  }
-  unset($e);
+  picksApplied($host, ['ts' => time(), 'name' => strategyName($steps), 'steps' => $steps, 'target' => "отдельный профиль для $host ($who)"]);
   monitorRun(true, [$host]);
   return $done(true, 'applied', ($found ? 'Стратегия профиля для этого сайта заменена' : 'Создан отдельный профиль только для этого сайта') . ': ' . strategyName($steps) . '. Сайт открывается, остальные не пострадали.');
 }

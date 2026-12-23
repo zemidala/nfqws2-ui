@@ -9,7 +9,7 @@ const PICKS_MAX = 100;       // запусков всего
 const PICKS_PER_HOST = 10;   // и на один сайт
 const PICKS_OTHER = 5;       // сколько чужих находок пробовать в подборе
 
-function picksLoad(): array
+function picksSaved(): array
 {
   $f = UI_CONF_DIR . '/picks.json';
   if (is_file($f)) {
@@ -24,13 +24,110 @@ function picksLoad(): array
   return json_decode((string)@file_get_contents(UI_CONF_DIR . '/tests.json'), true) ?: [];
 }
 
-function picksSave(array $items): void
+function picksSave(array $items): bool
 {
   @mkdir(UI_CONF_DIR, 0755, true);
   $f = UI_CONF_DIR . '/picks.json';
   $json = json_encode(array_values($items), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
-  if ($json !== false && @file_get_contents($f) !== $json) {
-    putSafe($f, $json);
+  return $json !== false && (@file_get_contents($f) === $json || putSafe($f, $json));
+}
+
+// Use the same definition of a reusable result for storage and the next pick.
+function picksWorking(array $e): array
+{
+  $out = [];
+  if (empty($e['baseline']['ok'])) {
+    foreach ($e['results'] ?? [] as $r) {
+      if (!empty($r['steps']) && $r['ok'] >= ($e['repeats'] ?? 1)) {
+        $out[implode(' ', $r['steps'])] ??= $r;
+      }
+    }
+  }
+  return $out;
+}
+
+// Keep the latest attempt and reserve a slot for a working result per site.
+// Both history pages use the visible results to offer "Check again".
+function picksLimit(array $items): array
+{
+  $priority = $working = $keep = $count = [];
+  foreach ($items as $i => $e) {
+    if (!isset($working[$e['host']]) && picksWorking($e)) {
+      $working[$e['host']] = true;
+      $priority[$i] = $e;
+    } elseif ($i === 0) {
+      $priority[$i] = $e;
+    }
+  }
+  foreach ($priority + $items as $i => $e) {
+    $host = $e['host'];
+    $count[$host] = ($count[$host] ?? 0) + 1;
+    if ($count[$host] <= PICKS_PER_HOST) {
+      $keep[$i] = $e;
+    }
+    if (count($keep) === PICKS_MAX) {
+      break;
+    }
+  }
+  ksort($keep);
+  return array_values($keep);
+}
+
+function picksHistory(): array
+{
+  $recent = checkCache('picks');
+  $saved = picksSaved();
+  if (!$recent) {
+    return $saved;
+  }
+  $items = array_merge($recent, $saved);
+  usort($items, fn($a, $b) => ($b['ts'] ?? 0) <=> ($a['ts'] ?? 0));
+  return $items;
+}
+
+function picksLoad(): array
+{
+  return picksLimit(picksHistory());
+}
+
+function picksDelete(string $host): void
+{
+  $keep = fn($e) => $host !== '' && $e['host'] !== $host;
+  $saved = picksSaved();
+  $recent = checkCache('picks');
+  $left = array_filter($saved, $keep);
+  if ($left !== $saved) {
+    picksSave($left);
+  }
+  $left = array_filter($recent, $keep);
+  if ($left !== $recent) {
+    saveCheckCache('picks', array_values($left));
+  }
+}
+
+function picksApplied(string $host, array $applied): void
+{
+  $saved = picksSaved();
+  $recent = checkCache('picks');
+  $i = array_search($host, array_column($saved, 'host'), true);
+  $j = array_search($host, array_column($recent, 'host'), true);
+  if ($i !== false) {
+    $old = $saved[$i]['applied'] ?? [];
+    if (($old['steps'] ?? null) === $applied['steps'] && ($old['target'] ?? null) === $applied['target']) {
+      return;
+    }
+  }
+  // Even a partial result can be applied manually. Promote just that run.
+  if ($j !== false && ($i === false || $recent[$j]['ts'] >= ($saved[$i]['ts'] ?? 0))
+    && in_array($applied['steps'], array_column($recent[$j]['results'], 'steps'), true)) {
+    $recent[$j]['applied'] = $applied;
+    if (picksSave(picksLimit(array_merge([$recent[$j]], $saved)))) {
+      unset($recent[$j]);
+      saveCheckCache('picks', array_values($recent));
+    }
+  } elseif ($i !== false) {
+    $saved[$i]['applied'] = $applied;
+    picksSave($saved);
   }
 }
 
@@ -47,15 +144,23 @@ function picksAdd(array $status, int $repeats): void
     'results' => array_map(fn($r) => array_filter(['name' => $r['name'], 'from' => $r['from'], 'ok' => $r['ok'], 'tries' => $r['tries'], 'ms' => $r['ms'],
       'reason' => $r['ok'] === $r['tries'] ? null : ($r['reason'] ?? null), 'steps' => $r['ok'] > 0 ? $r['steps'] : null, 'refined' => $r['refined'] ?? null],
       fn($v) => $v !== null), $status['results'])];
-  $out = [$rec];
-  $n = 1;
-  foreach (picksLoad() as $e) {
-    if ($e['host'] === $rec['host'] && ++$n > PICKS_PER_HOST) {
-      continue;
+  // A shorter run (e.g. auto-pick) can confirm just one of several known strategies.
+  $new = picksWorking($rec);
+  if ($new) {
+    $saved = picksSaved();
+    foreach ($saved as $e) {
+      if ($e['host'] === $rec['host'] && ($e['proto'] ?? 'https') === $rec['proto']) {
+        $new = array_diff_key($new, picksWorking($e));
+        if (!$new) {
+          break;
+        }
+      }
     }
-    $out[] = $e;
+    if ($new && picksSave(picksLimit(array_merge([$rec], $saved)))) {
+      return;
+    }
   }
-  picksSave(array_slice($out, 0, PICKS_MAX));
+  saveCheckCache('picks', picksLimit(array_merge([$rec], checkCache('picks'))));
 }
 
 // Стратегии из истории для подбора: работавшие для этого сайта (rank 0) и помогавшие другим (rank 1)
@@ -63,15 +168,12 @@ function picksCandidates(string $host, string $proto, bool $own, bool $other): a
 {
   $mine = [];
   $rest = [];
-  foreach (picksLoad() as $e) {
-    if (($e['proto'] ?? 'https') !== $proto || !empty($e['baseline']['ok'])) {
+  // The display limit must not hide saved strategies from the next pick.
+  foreach (picksHistory() as $e) {
+    if (($e['proto'] ?? 'https') !== $proto) {
       continue;
     }
-    foreach ($e['results'] ?? [] as $r) {
-      if (empty($r['steps']) || $r['ok'] < ($e['repeats'] ?? 1)) {
-        continue;
-      }
-      $key = implode(' ', $r['steps']);
+    foreach (picksWorking($e) as $key => $r) {
       if ($e['host'] === $host) {
         $mine[$key] ??= ['name' => $r['name'], 'from' => 'история подборов', 'steps' => $r['steps'], 'hist' => $e['ts'], 'rank' => 0];
       } else {

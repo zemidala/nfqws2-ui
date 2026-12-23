@@ -1182,22 +1182,16 @@ switch ($cmd) {
 
   case 'picks_delete':
     $host = cleanHost((string)($in['host'] ?? ''));
-    picksSave($host === '' ? [] : array_filter(picksLoad(), fn($e) => $e['host'] !== $host));
+    picksDelete($host);
     respond(['ok' => true]);
 
   case 'pick_applied':
     // отметка в последнем подборе сайта: что применено и куда
     $host = cleanHost($str('host'));
     $steps = array_values(array_filter(is_array($in['steps'] ?? null) ? $in['steps'] : [], fn($t) => is_string($t) && str_starts_with($t, '--lua-desync=')));
-    $items = picksLoad();
-    foreach ($items as &$e) {
-      if ($e['host'] === $host && $steps) {
-        $e['applied'] = ['ts' => time(), 'name' => strategyName($steps), 'steps' => $steps, 'target' => preg_match('/^.{0,80}/us', $str('target'), $tm) ? $tm[0] : ''];
-        picksSave($items);
-        break;
-      }
+    if ($steps) {
+      picksApplied($host, ['ts' => time(), 'name' => strategyName($steps), 'steps' => $steps, 'target' => preg_match('/^.{0,80}/us', $str('target'), $tm) ? $tm[0] : '']);
     }
-    unset($e);
     respond(['ok' => true]);
 
   case 'snapshots':
