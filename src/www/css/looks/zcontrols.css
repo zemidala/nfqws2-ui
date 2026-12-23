@@ -196,7 +196,7 @@
 :root:root:root[data-variant="k"] .icon-link:hover { color: var(--accent-ink); }
 :root:root:root[data-variant="k"]:not([data-palette]) .icon-link:hover { text-decoration: underline; }
 :root:root:root[data-variant="k"] main a.mono:hover { text-decoration: underline; }
-:root:root:root:root:root[data-palette="zd"] main a.mono:hover { color: var(--fg); }
+:root:root:root:root:root[data-palette="zd"] main a.mono:hover, :root:root:root:root:root[data-palette="zd"] .icon-link:hover { color: var(--fg); }
 :root:root:root[data-variant="k"] :is(input[type="checkbox"], input[type="radio"]):not(:checked):hover:not(:disabled) { background-color: color-mix(in srgb, var(--accent) 14%, var(--surface)); }
 :root:root:root[data-variant="k"] .ed:has(> .ed-ta:hover) { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 35%, transparent); }
 :root:root:root[data-variant="k"] .ed:has(> .ed-ta:focus-visible) { box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--accent) 60%, transparent); }
