@@ -163,8 +163,10 @@ const LN_CAT = {
   ok: ['ok', 'открывается'],
   fail: ['warn', 'были неудачи'],
   none: ['bad', 'ни одна не открывает'],
+  old: ['skip', 'давно не открывали'],
   new: ['skip', 'ещё не проверялся'],
 };
+const LN_OLD = 604800;
 const LN_LAMP = {
   ok: 'Текущая стратегия открывает сайт',
   warn: 'Были неудачи, но не у всех стратегий',
@@ -178,11 +180,11 @@ const lnNum = (x) => String(Math.round(x * 10) / 10).replace('.', ',');
 const lnPct = (x) => Math.round(x * 100);
 const lnDay = (t) => fmtDate(t).slice(0, 5);
 const lnIsIp = (host) => /^[0-9.]+$/.test(host) || (host.includes(':') && /^[0-9a-f:.]+$/i.test(host));
-function lnCat(it) {
+function lnCat(it, now) {
   const c = learnCur(it);
   if (!it.strategies.some(lnTried)) return 'new';
   if (c.ok > 0 && c.ok >= c.fail) return 'ok';
-  if (it.strategies.every((s) => lnTried(s) && s.ok === 0)) return 'none';
+  if (it.strategies.every((s) => lnTried(s) && s.ok === 0)) return it.lastT && now - it.lastT > LN_OLD ? 'old' : 'none';
   return 'fail';
 }
 const lnBar = (x) => h('span', { class: 'lbar' }, h('i', { class: x >= 0.7 ? '' : x >= 0.45 ? 'mid' : 'low', style: `width:${lnPct(x)}%` }));
@@ -256,7 +258,7 @@ async function zViewLearn(main) {
     const tip = (s) => `${s.n}. ${learnName(s)}: ${LN_RUN[lnKind(s)]}` + (lnTried(s) ? `\nудач ${lnNum(s.ok)}, неудач ${lnNum(s.fail)}` : '') + (s.last ? `\nпоследняя запись ${fmtDate(s.last)}` : '') + (s.n === it.cur ? '\nстоит сейчас' : '');
     const ex = h('button', { type: 'button', class: 'lex', 'data-host': it.host, 'aria-expanded': String(o), 'aria-label': (o ? 'Свернуть ' : 'Все стратегии ') + it.host, title: o ? 'Свернуть' : 'Все стратегии' }, icon(o ? 'down' : 'chev'));
     const tr = h('tr', {},
-      h('td', {}, phLamp(k, LN_LAMP[k])),
+      h('td', {}, phLamp(k, it.cat === 'old' ? `Ни одна стратегия не открыла сайт, но последняя попытка — ${fmtDate(it.lastT)}, больше недели назад` : LN_LAMP[k])),
       h('td', {}, h('span', { class: 'ln-site' }, ex, h('a', { class: 'ph-site', href: pickHistHref(it.host), text: it.host }))),
       h('td', {}, h('span', { class: 'ph-runs' }, it.strategies.map((s) => h('i', { class: lnKind(s), title: tip(s) })))),
       h('td', { class: 'date', text: it.lastT ? fmtDate(it.lastT) : '—' }),
@@ -265,7 +267,7 @@ async function zViewLearn(main) {
         h('span', { text: `удач ${lnNum(c.ok)}, неудач ${lnNum(c.fail)}` + (lf ? `, последняя неудача ${fmtDate(lf)}` : '') }),
         h('span', { text: `${opened} из ${it.strategies.length} стратегий открывали сайт` }))),
       h('td', {}, h('div', { class: 'ph-acts' },
-        it.cat === 'none' && !lnIsIp(it.host) ? h('a', { class: 'btn small', href: pickHref(it.host), title: `Подбор стратегии для ${it.host}` }, icon('play'), h('btn-l', {}, 'Подобрать')) : null,
+        (it.cat === 'none' || it.cat === 'old') && !lnIsIp(it.host) ? h('a', { class: 'btn small', href: pickHref(it.host), title: `Подбор стратегии для ${it.host}` }, icon('play'), h('btn-l', {}, 'Подобрать')) : null,
         btn('', () => learnPin(it), 'small', 'pin', { title: 'Закрепить: отдельный профиль только для этого сайта с текущей стратегией', 'aria-label': 'Закрепить ' + it.host, disabled: !c.steps.length }),
         btn('', () => forget(it), 'small ghost', 'trash', { title: 'Забыть сайт', 'aria-label': 'Забыть ' + it.host }))));
     ex.addEventListener('click', () => toggle(it, tr, ex));
@@ -274,7 +276,7 @@ async function zViewLearn(main) {
 
   function drawRows() {
     const q = search.value.trim().toLowerCase();
-    const order = { none: 0, fail: 1, ok: 2, new: 3 };
+    const order = { none: 0, fail: 1, ok: 2, old: 3, new: 4 };
     const list = items.filter((it) => !q || it.host.includes(q)).sort((a, b) => order[a.cat] - order[b.cat] || b.lastT - a.lastT || a.host.localeCompare(b.host));
     const f = document.activeElement, fHost = body.contains(f) ? f.closest('tr')?.querySelector('.lex')?.dataset.host : null;
     const fIdx = fHost ? [...f.closest('tr').querySelectorAll('button, a')].indexOf(f) : -1;
@@ -285,8 +287,8 @@ async function zViewLearn(main) {
 
   function draw() {
     items = data.items || [];
-    items.forEach((it) => { it.cat = lnCat(it); it.lastT = Math.max(0, ...it.strategies.map((s) => s.last || 0)); });
-    const T = data.updated || routerNow();
+    const T = routerNow();
+    items.forEach((it) => { it.lastT = Math.max(0, ...it.strategies.map((s) => s.last || 0)); it.cat = lnCat(it, T); });
     const starved = learnStarved();
     const cnt = new Map();
     items.forEach((it) => cnt.set(it.profile, (cnt.get(it.profile) || 0) + 1));
@@ -322,6 +324,8 @@ async function zViewLearn(main) {
     }
 
     const none = by('none').sort((a, b) => b.lastT - a.lastT);
+    const old = by('old');
+    const oldNote = old.length ? `${plural(old.length, 'сайт', 'сайта', 'сайтов')} ни одна стратегия не открыла, но больше недели назад: с тех пор через профиль ${old.length > 1 ? 'их' : 'его'} не открывали. Такие сайты не считаются неоткрывающимися, а обучение учитывает старые неудачи тем слабее, чем они старше.` : '';
     const lastT = Math.max(...items.map((x) => x.lastT));
     const quiet = lastT ? Math.floor((T - lastT) / 86400) : 0;
     const noneNs = new Set(none.map((x) => x.strategies.length));
@@ -335,7 +339,7 @@ async function zViewLearn(main) {
       : none.length ? zCheckVerdict('bad', eye, `${noneWho} не открывает ${noneBy}`,
         `Роутер перепробовал все стратегии профиля, удач нет. Обучение будет крутить их дальше, но сайту нужна другая стратегия — её найдёт подбор${none.length > 1 ? ': кнопка «Подобрать» — в строке каждого сайта' : ''}.${q}`,
         none.length === 1 && !lnIsIp(none[0].host) ? [h('a', { class: 'btn primary', href: pickHref(none[0].host) }, icon('play'), h('btn-l', {}, 'Подобрать'))] : [])
-      : zCheckVerdict(quiet >= 3 ? 'warn' : 'ok', pn ? `Профиль #${pn}` : nSites, quiet >= 3 ? `Обучение ${plural(quiet, 'день', 'дня', 'дней')} ничего не записывало` : 'Обучение работает', q.trim() || null, []);
+      : zCheckVerdict(quiet >= 3 ? 'warn' : 'ok', pn ? `Профиль #${pn}` : nSites, quiet >= 3 ? `Обучение ${plural(quiet, 'день', 'дня', 'дней')} ничего не записывало` : 'Обучение работает', [oldNote, q.trim()].filter(Boolean).join(' ') || null, []);
     vdBox.replaceChildren(vd, ...starved.filter((x) => x !== st).map((x) => notice('warn', x.title, x.text)), ...learnPartial().map((x) => notice('warn', x.title, x.text)));
 
     const tot = strats.map((s) => {
@@ -344,16 +348,16 @@ async function zViewLearn(main) {
       return { n: s.n, name: learnName(s), ok, fail, on, last };
     });
     sharesBox.replaceChildren(zShares([
-      { title: 'Сайты', sub: nSites, segs: ['ok', 'fail', 'none', 'new'].map((k) => [LN_CAT[k][0], LN_CAT[k][1], by(k).length]) },
+      { title: 'Сайты', sub: nSites, segs: ['ok', 'fail', 'none', 'old', 'new'].map((k) => [LN_CAT[k][0], LN_CAT[k][1], by(k).length]) },
       { title: 'На какой стратегии сейчас', sub: pn ? `профиль #${pn}` : null, segs: tot.map((s, i) => [['info', 'mid', 'skip'][i % 3], `стратегия ${s.n}`, s.on]) }]) || '');
 
     const tile = (lvl, label, value, sub, cells) => h('div', { class: 'dg-k ' + lvl }, h('small', { text: label }), h('b', { text: value }), h('span', { text: sub }), h('span', { class: 'ph-runs' }, cells));
     const wins = items.filter((it) => it.strategies.some((s) => s.ok > 0));
     const most = tot.length ? tot.reduce((a, b) => (b.on > a.on ? b : a)) : null;
     tilesBox.replaceChildren(zSnap(h('div', { class: 'dg-kpi' },
-      tile(none.length ? 'bad' : 'ok', 'Не открываются', String(none.length), none.length ? 'ни одна стратегия профиля' : 'таких сайтов нет',
+      tile(none.length ? 'bad' : 'ok', 'Не открываются', String(none.length), none.length ? 'ни одна стратегия профиля' : old.length ? 'за неделю таких нет' : 'таких сайтов нет',
         none.length ? none.map((it) => h('i', { class: 'bad', title: `${it.host}: ${it.strategies.map((s) => `${s.n} — неудач ${lnNum(s.fail)}`).join(', ')}` }))
-          : [h('i', { class: 'ok', title: 'Каждый проверенный сайт хоть одна стратегия открывала' })]),
+          : [h('i', { class: 'ok', title: old.length ? 'За последнюю неделю нет сайтов, где пробовали все стратегии и ни одна не открыла' : 'Нет сайтов, где пробовали все стратегии и ни одна не открыла' })]),
       tile(wins.length ? '' : 'warn', 'Удачи', plural(wins.length, 'сайт', 'сайта', 'сайтов'), `из ${items.length}, где хоть одна стратегия открывала`,
         wins.length ? wins.map((it) => h('i', { class: 'ok', title: `${it.host}: ${it.strategies.filter((s) => s.ok > 0).map((s) => `${s.n} — удач ${lnNum(s.ok)}`).join(', ')}` }))
           : [h('i', { class: 'skip', title: 'Ни одной удачи не записано' })]),
