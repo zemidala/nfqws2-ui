@@ -2,6 +2,7 @@
   const SEL = 'html, main, textarea, .scroll, pre.box, .modal-b, .release-notes, .versions, .cfg-extra, .outline, #side, .conn-box, .drawer-in, '
     + '.suggest, .dd-opts, .ac-opts, .st-outline, .st-rep, .ls-ed, .ls-navb, pre.st-log, .diff, .lpanel.full > .stack, .menu-list, .nav.scrollable, .lnav, .rail';
   const NONE = ':root[data-palette="zd"] #side:has(> .zk), .subtabs';
+  const LANE = '.scroll.thd';
   const PANES = '#side, .rail, .modal-b, .drawer-in, .dd-opts, .ac-opts, .suggest, .menu-list';
   const T = 10, PAD = 2, MIN = 24, HIDE_MS = 1000;
   const root = document.documentElement;
@@ -184,11 +185,20 @@
       all = true;
     }
     if (stale) { stale = false; for (const s of list) { s.cs = null; s.host = null; s.clips = null; } }
-    const todo = all ? [...list] : [...dirty];
+    const full = all, todo = all ? [...list] : [...dirty];
     all = false;
     dirty.clear();
     for (const s of todo) {
       if (!s.el.isConnected) { forget(s); continue; }
+      if (!s.el.matches(LANE)) s.lane = false;
+      else if (full) {
+        const el = s.el, c = styles(s), had = el.classList.contains('sb-lane'), top = el.scrollTop, left = el.scrollLeft;
+        s.lane = false;
+        if (had) el.classList.remove('sb-lane');
+        s.lane = c.y && el.scrollHeight > el.clientHeight + 1;
+        if (s.lane) el.classList.add('sb-lane');
+        if (had || s.lane) { mo.takeRecords(); if (el.scrollTop !== top) el.scrollTop = top; if (el.scrollLeft !== left) el.scrollLeft = left; }
+      }
       if (shown(s)) paint(s);
       else if (s.y || s.x) { if (!needs(s)) drop(s); }
     }
@@ -224,13 +234,15 @@
   document.addEventListener('sbar-show', () => { for (const s of list) if (needs(s)) show(s); });
   document.addEventListener('input', (e) => { const s = e.target?._sbar; if (s) touch(s); }, true);
   document.addEventListener('transitionend', (e) => { if (!e.target?.classList?.contains('sbar')) { all = true; sched(); } }, true);
-  new MutationObserver((recs) => {
+  const mo = new MutationObserver((recs) => {
+    for (const r of recs) if (r.attributeName === 'class' && r.target._sbar?.lane && !r.target.classList.contains('sb-lane')) r.target.classList.add('sb-lane');
     const ext = recs.filter((r) => !(r.target.classList?.contains('sbar') || [...r.addedNodes, ...r.removedNodes].every((n) => n.classList?.contains('sbar')) && r.type === 'childList'));
     if (!ext.length) return;
     if (ext.some((r) => r.attributeName !== 'style')) rescan = true;
     all = true;
     sched();
-  }).observe(root, { childList: true, subtree: true, attributes: true, attributeFilter: ['id', 'class', 'style', 'hidden', 'open', 'data-focus', 'data-mode', 'data-variant', 'data-palette', 'data-layout'] });
+  });
+  mo.observe(root, { childList: true, subtree: true, attributes: true, attributeFilter: ['id', 'class', 'style', 'hidden', 'open', 'data-focus', 'data-mode', 'data-variant', 'data-palette', 'data-layout'] });
   document.fonts?.ready.then(() => { all = true; sched(); });
   sched();
 })();

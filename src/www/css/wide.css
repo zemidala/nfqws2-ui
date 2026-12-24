@@ -80,6 +80,8 @@ main { container: main / inline-size; }   /* at every width: the narrow-table ru
   :root:not([data-palette="zd"]) #side { padding-inline-end: var(--sb-w); }
   :root:not([data-palette="zd"], [data-focus="1"]) .layout { grid-template-columns: calc(var(--side-w) + var(--sb-w)) minmax(0, 1fr); }
 }
+.ls-navb, .scroll.thd.sb-lane { padding-inline-end: var(--sb-w); }
+.lnav { padding-inline-end: calc(var(--sp-2) + var(--sb-w)); }
 @container main (min-width: 1360px) {
   .mwrap { grid-template-columns: minmax(0, 1fr) calc(340px + var(--sb-w)); }
   .rail { padding-inline-end: var(--sb-w); }
