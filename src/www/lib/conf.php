@@ -523,6 +523,11 @@ function cmdlineFill(array $run, array $exp): ?array
   return $exp;
 }
 
+function noName(array $tokens): array
+{
+  return array_values(array_filter($tokens, fn($t) => !str_starts_with($t, '--name=')));
+}
+
 function loadProfiles(?int $pid, array $expected, array &$globals, ?bool &$cut = null): array
 {
   $cut = false;
@@ -548,6 +553,19 @@ function loadProfiles(?int $pid, array $expected, array &$globals, ?bool &$cut =
   $profiles = [];
   $used = [];
   foreach ($argsList as $i => $args) {
+    $match = null;
+    foreach ($expected as $k => $e) {
+      if (!isset($used[$k]) && ($e['tokens'] === $args || noName($e['tokens']) === noName($args))) {
+        $match ??= $k;
+        if ($e['tokens'] === $args) {
+          $match = $k;
+          break;
+        }
+      }
+    }
+    if ($match !== null) {
+      $args = $expected[$match]['tokens'];
+    }
     $p = buildProfile($i + 1, $args);
     // По документации: если все файлы хостлистов профиля пусты, фильтра по хостам нет
     $p['empty_hostlists'] = false;
@@ -557,16 +575,14 @@ function loadProfiles(?int $pid, array $expected, array &$globals, ?bool &$cut =
       $p['empty_hostlists'] = true;
     }
     $p['source'] = null;
-    foreach ($expected as $k => $e) {
-      if (!isset($used[$k]) && $e['tokens'] === $args) {
-        if (isset($e['builtin'])) {
-          $p['builtin'] = $e['builtin'];
-        } else {
-          $p['source'] = array_diff_key($e, ['tokens' => 1]);
-        }
-        $used[$k] = true;
-        break;
+    if ($match !== null) {
+      $e = $expected[$match];
+      if (isset($e['builtin'])) {
+        $p['builtin'] = $e['builtin'];
+      } else {
+        $p['source'] = array_diff_key($e, ['tokens' => 1]);
       }
+      $used[$match] = true;
     }
     $profiles[] = $p;
   }

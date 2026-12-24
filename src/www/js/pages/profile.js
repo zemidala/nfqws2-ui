@@ -342,7 +342,7 @@ async function viewProfile(content, index, r) {
     const showHint = (val) => {
       const ok = NAME_RE.test(val);
       hint.className = 'hint' + (ok ? '' : ' error');
-      hint.replaceChildren(ok ? h('span', { class: 'sm muted', text: 'Необязательно. Видно в интерфейсе вместо стандартного названия и в журнале nfqws2. Буквы, цифры, «_», «-», «.» — без пробелов, до 32 знаков.' })
+      hint.replaceChildren(ok ? h('span', { class: 'sm muted', text: 'Необязательно. Видно в интерфейсе вместо стандартного названия и в журнале nfqws2. Буквы, цифры, «_», «-», «.» — без пробелов, до 32 знаков. Перезапуск ради нового имени не нужен: в журнал nfqws2 оно попадёт после следующего перезапуска.' })
         : [levelIcon('error'), ' Пробелы, кавычки и другие знаки в имени сломают запуск — только буквы, цифры, «_», «-», «.», до 32 знаков.']);
     };
     const inp = h('input', { class: 'input', style: 'max-width:260px', value: model.name, placeholder: VAR_INFO[s.source][0] + (isCustom ? ' ' + s.part : ''), maxlength: 32,

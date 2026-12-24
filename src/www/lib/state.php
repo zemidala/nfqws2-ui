@@ -180,11 +180,50 @@ function restartNeeded(?array $proc): bool
   }
   foreach (array_merge([CONF_FILE], array_values(luaFiles())) as $f) {
     // btime точен примерно до секунды
-    if (@filemtime($f) > $proc['started'] + 2) {
+    if (@filemtime($f) > $proc['started'] + 2 && !($f === CONF_FILE && confNamesOnly($proc))) {
       return true;
     }
   }
   return false;
+}
+
+function staleInit(array $expected, array $profiles): bool
+{
+  $base = array_values(array_filter($expected, fn($e) => !isset($e['builtin'])));
+  return count($base) < count($expected)
+    && array_map('noName', array_column($base, 'tokens')) === array_map('noName', array_column($profiles, 'args'));
+}
+
+function confSansNames(string $text): string
+{
+  $text = preg_replace(['/(?<!\S)--name=\S*/', '/(?<!\S)--new=\S*/'], ['', '--new'], $text);
+  return preg_replace('/\s+/', ' ', trim($text));
+}
+
+function confAtStart(array $proc): ?string
+{
+  $from = false;
+  foreach (histLog(true) as $e) {
+    if (($e['ts'] ?? 0) <= $proc['started'] + 2) {
+      return $from === false ? (string)@file_get_contents(CONF_FILE) : histObjGet($from);
+    }
+    if (($e['path'] ?? '') === CONF_FILE) {
+      $from = $e['from'] ?? null;
+    }
+  }
+  return null;
+}
+
+function confNamesOnly(array $proc): bool
+{
+  static $memo = [];
+  $key = $proc['started'] . ':' . @filemtime(CONF_FILE);
+  if (!isset($memo[$key])) {
+    $start = confAtStart($proc);
+    $now = @file_get_contents(CONF_FILE);
+    $memo[$key] = $start !== null && $now !== false && confSansNames($start) === confSansNames($now);
+  }
+  return $memo[$key];
 }
 
 // Почему «нужен перезапуск» — для отчёта и подсказки у плашки: какой файл новее процесса или какой профиль
@@ -240,7 +279,8 @@ function state(): array
     'process' => $proc,
     'version' => packageVersion('nfqws2-keenetic'),
     'globals' => $globals,
-    'in_sync' => array_column($expected, 'tokens') === array_column($profiles, 'args'),
+    'in_sync' => array_map('noName', array_column($expected, 'tokens')) === array_map('noName', array_column($profiles, 'args')),
+    'stale_init' => $pid !== null && staleInit($expected, $profiles),
     'restart_needed' => restartNeeded($proc),
     'restart_why' => $pid ? restartWhy($proc, $expected, $profiles) : [],
     'pid_lost' => pidLost($pid),

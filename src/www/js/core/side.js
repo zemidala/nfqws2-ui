@@ -297,7 +297,10 @@ const offloadKind = (o) => o && o.sw && !o.ours ? (o.hw ? 'программна�
 function problemItems() {
   const st = S.state;
   const items = [];
-  if (launchUnknown(st)) {
+  if (launchUnknown(st) && st.stale_init) {
+    items.push({ level: 'warning', title: 'nfqws2 запущен прежним скриптом запуска', text: 'В работе нет служебного профиля исключений, который ставит установленный скрипт запуска nfqws2. Так бывает, если пакет nfqws2 обновили, а процесс остался от прежней версии. Перезапустите nfqws2.',
+      href: PAGES.log[0], fix: btn(restartLabel(), safeRestart, 'small warn') });
+  } else if (launchUnknown(st)) {
     const why = (st.restart_why?.[0] || '').replace(/^(.{160}).+$/s, '$1…');
     items.push({ level: 'info', title: 'Интерфейс не узнаёт, как запущен nfqws2', text: `Конфиг не менялся с запуска, но запущенные профили отличаются от того, что интерфейс ждёт по конфигу${why ? ': ' + why : ''}. Обычно так бывает после обновления nfqws2, которое интерфейс ещё не знает. Обход при этом работает, перезапуск не нужен.`,
       href: '#/settings/report', fix: btn('Отчёт для помощи', () => go('#/settings/report'), 'small') });
