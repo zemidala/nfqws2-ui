@@ -1155,13 +1155,30 @@ function lineDelta(string $a, string $b): array
 
 // Сверяет файлы с последним известным состоянием и записывает изменения в журнал.
 // $source === 'auto' — изменение сделано вне интерфейса: различаем обновление пакета и всё остальное
-function historyScan(string $source, string $note = ''): int
+function historyScan(string $source, string $note = '', ?callable $profiles = null): int
 {
   @mkdir(HIST_DIR, 0700, true);
   $state = histState();
   $cur = [];
   foreach (trackedFiles() as $f) {
     $cur[$f] = md5_file($f);
+  }
+  // Frequent scans can batch appends to --hostlist-auto until the daily scan,
+  // a history request or the next edit. Keep the saved hash even if another file changed.
+  if ($profiles && $state && $state !== $cur) {
+    foreach ($cur as $f => $h) {
+      if ($f === CONF_FILE || !isset($state[$f]) || $state[$f] === $h) {
+        continue;
+      }
+      $auto ??= array_column($profiles(), 'autolist');
+      if (in_array($f, $auto, true)) {
+        $old = histObjGet($state[$f]);
+        if ($old !== null && ($old === '' || str_ends_with($old, "\n")) && filesize($f) > strlen($old)
+          && @file_get_contents($f, false, null, 0, strlen($old)) === $old) {
+          $cur[$f] = $state[$f];
+        }
+      }
+    }
   }
   if ($state === $cur) {
     return 0;

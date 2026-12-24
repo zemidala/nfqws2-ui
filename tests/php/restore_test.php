@@ -145,6 +145,49 @@ try {
   if (historyScan('auto') !== 1 || histState()[CONF_FILE] !== md5_file(CONF_FILE)) {
     throw new RuntimeException('A changed file was not recorded in history');
   }
+
+  // The profile chooses the autolist, not the file name.
+  $auto = LISTS_DIR . '/dynamic.list';
+  $plain = LISTS_DIR . '/auto.list';
+  $profiles = fn() => [['autolist' => $auto]];
+  file_put_contents($auto, "one.test\n");
+  file_put_contents($plain, "plain.test\n");
+  if (historyScan('auto', profiles: $profiles) !== 2) {
+    throw new RuntimeException('New lists must enter history immediately');
+  }
+  $first = md5_file($auto);
+  touch($history, $mtime);
+  touch(HIST_DIR, $mtime);
+  touch(HIST_DIR . '/obj', $mtime);
+  foreach (['two', 'three'] as $name) {
+    file_put_contents($auto, "$name.test\n", FILE_APPEND);
+    clearstatcache();
+    if (historyScan('auto', profiles: $profiles) !== 0 || filemtime($history) !== $mtime
+      || filemtime(HIST_DIR) !== $mtime || filemtime(HIST_DIR . '/obj') !== $mtime) {
+      throw new RuntimeException('A background append rewrote history');
+    }
+  }
+  file_put_contents($plain, "more.test\n", FILE_APPEND);
+  if (historyScan('auto', profiles: $profiles) !== 1 || histState()[$auto] !== $first || histState()[$plain] !== md5_file($plain)) {
+    throw new RuntimeException('A regular edit must keep the previous autolist version');
+  }
+  $full = file_get_contents($auto);
+  if (historyScan('auto') !== 1 || historyScan('auto') !== 0 || histObjGet(histState()[$auto]) !== $full
+    || histObjGet($first) !== "one.test\n") {
+    throw new RuntimeException('The daily scan must keep both versions and record the additions once');
+  }
+  file_put_contents($auto, "four.test\n", FILE_APPEND);
+  $before = file_get_contents($auto);
+  if (!writeWithBackup($auto, "manual.test\n") || histObjGet(md5($before)) !== $before) {
+    throw new RuntimeException('Manual edits must preserve pending additions for undo');
+  }
+  foreach (["other-longer.test\n", '', null] as $content) {
+    $content === null ? unlink($auto) : file_put_contents($auto, $content);
+    clearstatcache();
+    if (historyScan('auto', profiles: $profiles) !== 1) {
+      throw new RuntimeException('Record replacements, truncation and removal immediately');
+    }
+  }
 } finally {
   exec('rm -rf ' . escapeshellarg(ROOT));
 }

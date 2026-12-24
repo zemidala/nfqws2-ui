@@ -156,6 +156,29 @@ function offloadPlaced(?int $n = null): bool
   return $rc === 0 && str_contains($out, ($n === null ? '' : "packets < $n accept comment \"") . OFFLOAD_TAG);
 }
 
+// A matching file may still need a reload. Only undo changes made by this request.
+function offloadInstall(string $file, int $n): void
+{
+  $old = is_file($file) ? @file_get_contents($file) : null;
+  if ($old === false) {
+    fail('Не удалось прочитать ' . $file);
+  }
+  $rule = offloadRuleText($n);
+  if ($old !== $rule && !putSafe($file, $rule)) {
+    fail('Не удалось записать ' . $file);
+  }
+  [$rc, $out] = offloadReload();
+  if ($rc !== 0 || !offloadPlaced($n)) {
+    if ($old !== $rule) {
+      $restored = $old === null ? @unlink($file) : putSafe($file, $old);
+      if (!$restored || offloadReload()[0] !== 0) {
+        fail('Межсетевой экран не принял правило, не удалось вернуть прежнее состояние ' . $file);
+      }
+    }
+    fail('Межсетевой экран не принял правило' . (trim($out) !== '' ? ': ' . offloadTail($out) : ''));
+  }
+}
+
 function offloadOn(): array
 {
   offloadFw() === 'fw4' || fail('Своё правило ставится только на OpenWrt с межсетевым экраном fw4 (OpenWrt 22.03 и новее)');
@@ -164,13 +187,7 @@ function offloadOn(): array
   @unlink(OFFLOAD_FAIL);
   $n = offloadPackets();
   @mkdir(dirname(OFFLOAD_RULE), 0755, true);
-  putSafe(OFFLOAD_RULE, offloadRuleText($n)) || fail('Не удалось записать ' . OFFLOAD_RULE);
-  [$rc, $out] = offloadReload();
-  if ($rc !== 0 || !offloadPlaced($n)) {
-    @unlink(OFFLOAD_RULE);
-    offloadReload();
-    fail('Межсетевой экран не принял правило' . (trim($out) !== '' ? ': ' . offloadTail($out) : ''));
-  }
+  offloadInstall(OFFLOAD_RULE, $n);
   offloadLog('offload: rule added, the first ' . ($n - 1) . ' packets of every connection go to nfqws2 before the flowtable; offload settings unchanged (flow_offloading='
     . (offloadUci('flow_offloading') ?? 'unset') . ', flow_offloading_hw=' . (offloadUci('flow_offloading_hw') ?? 'unset') . ')');
   return offloadInfo();

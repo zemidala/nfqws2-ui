@@ -225,12 +225,12 @@ function restartWhy(?array $proc, array $expected, array $profiles): array
 function state(): array
 {
   $seen = seenInfo();   // первым: до того, как состояние само создаст файлы, по которым видно «уже пользовались»
-  historyScan('auto');
   $pid = findPid();
   $proc = $pid ? processInfo($pid) : null;
   $expected = expectedProfiles(confValues());
   $globals = [];
   $profiles = loadProfiles($pid, $expected, $globals, $cut);
+  historyScan('auto', profiles: fn() => $profiles);
   return [
     'cmdline_cut' => $cut,
     'now' => time(),
