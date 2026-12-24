@@ -467,6 +467,21 @@ function starvedPayloads(array $p, array $pp, array $remaining, array $takenR): 
   return $out;
 }
 
+function excludesCover(array $above, array $p): bool
+{
+  $ips = array_values(array_diff($p['ipset_ips'], ['0.0.0.0']));
+  $host = $p['has_host_filter'];
+  $ip = $p['ipsets'] || $ips;
+  if (!$host && !$ip) {
+    return false;
+  }
+  $hostOk = !$host || (!array_diff($p['hostlists'], $above['hostlist_excludes'])
+    && !array_diff($p['hostlist_domains'], $above['hostlist_exclude_domains'])
+    && ($p['autolist'] === null || in_array($p['autolist'], $above['hostlist_excludes'], true)));
+  $ipOk = !$ip || (!array_diff($p['ipsets'], $above['ipset_excludes']) && !array_diff($ips, $above['ipset_exclude_ips']));
+  return $hostOk && $ipOk;
+}
+
 // Какие порты профиля забирают более ранние профили без списков
 function analyzeShadowing(array &$profiles): void
 {
@@ -477,7 +492,7 @@ function analyzeShadowing(array &$profiles): void
     $takenR = [];
     for ($i = 0; $i < $j; $i++) {
       $pi = $profiles[$i];
-      if (!empty($pi['skip']) || $pi['has_host_filter'] || $pi['has_ip_filter']) {
+      if (!empty($pi['skip']) || $pi['has_host_filter'] || $pi['has_ip_filter'] || excludesCover($pi, $pj)) {
         continue;
       }
       if ($pi['l7'] !== null && ($pj['l7'] === null || array_diff($pj['l7'], $pi['l7']))) {
