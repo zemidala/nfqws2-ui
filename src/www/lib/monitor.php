@@ -128,10 +128,16 @@ function monitorRun(bool $force, ?array $only = null): array|false|null
 define('NOTIFY_FILE', UI_CONF_DIR . '/notify.json');
 define('NOTIFY_KEEP', 86400);
 
-function notifyData(): array
+function notifySaved(): array
 {
   $d = json_decode((string)@file_get_contents(NOTIFY_FILE), true);
-  $d = (is_array($d) ? $d : []) + ['queue' => [], 'log' => []];
+  return (is_array($d) ? $d : []) + ['queue' => [], 'log' => []];
+}
+
+function notifyData(): array
+{
+  $d = notifySaved();
+  $d['log'] = checkCache('notify-log')['log'] ?? $d['log'];
   // Only the first pending message is retried. Keep its display counters off flash.
   if ($d['queue']) {
     $m = $d['queue'][0];
@@ -154,17 +160,30 @@ function notifyTelegram(string $text, bool $queue = true): ?string
     $r = tgCall($t, 'sendMessage', ['chat_id' => $t['tg_chat'], 'text' => $text]);
     return $r['ok'] ? null : $r['error'];
   }
-  $d = notifyData();
-  $d['queue'][] = ['ts' => time(), 'text' => $text];
-  return notifyFlush($d);
+  return notifyFlush($text);
 }
 
 // Отправляет очередь по порядку. На сетевой ошибке останавливается — остальное ждёт следующего прохода;
 // отказ самого Telegram (неверный токен, чат) повтором не лечится — такое сообщение снимается
-function notifyFlush(?array $d = null): ?string
+function notifyFlush(?string $new = null): ?string
 {
-  $changed = $d !== null;   // a new message from notifyTelegram
-  $d ??= notifyData();
+  if ($new === null && !is_file(NOTIFY_FILE)) {
+    return null;
+  }
+  // Cron, a manual test and an auto-pick must not send the same pending message.
+  $dir = dirname(NOTIFY_FILE);
+  if (!is_dir($dir)) {
+    @mkdir($dir, 0755, true);
+  }
+  $lock = @fopen($dir, 're');
+  if (!$lock || !flock($lock, LOCK_EX)) {
+    return 'Не удалось открыть очередь уведомлений';
+  }
+  $d = notifyData();
+  $changed = $new !== null;
+  if ($changed) {
+    $d['queue'][] = ['ts' => time(), 'text' => $new];
+  }
   if (!$d['queue']) {
     return null;
   }
@@ -198,18 +217,26 @@ function notifyFlush(?array $d = null): ?string
       $err = $r['error'];
     }
   }
-  if (!$changed) {
-    return $err;
-  }
+  return $changed ? (notifySave($d) ?? $err) : $err;
+}
+
+function notifySave(array $d): ?string
+{
+  $saved = notifySaved();
   if ($d['queue']) {
     unset($d['queue'][0]['tries'], $d['queue'][0]['error']);
   }
-  $d['log'] = array_slice($d['log'], -30);
-  @mkdir(UI_CONF_DIR, 0755, true);
-  if (!putSafe(NOTIFY_FILE, json_encode($d, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES))) {
-    return 'Не удалось сохранить очередь уведомлений';
+  $log = array_slice($d['log'], -30);
+  $ok = $log === (checkCache('notify-log')['log'] ?? []) || saveCheckCache('notify-log', ['log' => $log]);
+  // Keep the legacy log on cache failure, but always retire delivered messages.
+  $d['log'] = $ok ? [] : $saved['log'];
+  if ($d !== $saved) {
+    $json = json_encode($d, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+    if ($json === false || !putSafe(NOTIFY_FILE, $json)) {
+      return 'Не удалось сохранить очередь уведомлений';
+    }
   }
-  return $err;
+  return $ok ? null : 'Не удалось сохранить журнал уведомлений в /tmp';
 }
 
 // Запрос к Bot API тем путём, что выбран в настройках. ok, result — ответ Telegram; иначе error словами

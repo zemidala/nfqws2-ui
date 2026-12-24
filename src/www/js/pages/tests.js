@@ -514,6 +514,8 @@ async function viewNotify(main) {
   if (m.tg.token_set) drawWho();
 }
 
+const NOTIFY_LOG_NOTE = 'Журнал хранится до перезагрузки. Если Telegram недоступен, очередь сохраняется на роутере до суток. После восстановления связи сообщение уйдёт с пометкой о времени события.';
+
 // Что ушло в Telegram и что ждёт: сообщение, которое не удалось отправить, повторяется в каждом проходе cron (до суток)
 function sentPanel(sent) {
   if (!sent || (!sent.queue.length && !sent.log.length)) return null;
@@ -530,7 +532,7 @@ function sentPanel(sent) {
         m.ok ? null : h('div', { class: 'sm', style: 'color:var(--bad)', text: m.error }))))];
   return panel('Последние сообщения', newTag('tg:log'),
     h('div', { class: 'scroll' }, h('table', { class: 'tbl' }, h('thead', {}, h('tr', {}, h('th', { class: 'fit', text: 'Когда' }), h('th'), h('th', { class: 'wide', text: 'Сообщение' }))), h('tbody', {}, rows))),
-    h('p', { class: 'sm muted', text: 'Если Telegram недоступен, сообщение не теряется: оно ждёт и уходит, как только связь появится, с пометкой о времени события.' }));
+    h('p', { class: 'sm muted', text: NOTIFY_LOG_NOTE }));
 }
 
 const TG_EV = { bad: 'сайт перестал открываться', ok: 'сайт снова открывается', info: 'автоподбор', warn: 'ждёт отправки' };
@@ -567,7 +569,7 @@ function zViewNotify(main, m, c) {
         [btn('Отправить проверочное', test)]);
     }
     if (!mon) return zCheckVerdict('warn', who, 'Сообщать не о чем: мониторинг выключен', 'Сообщения приходят, когда сайт из мониторинга перестаёт или снова начинает открываться. Пока мониторинг выключен, сайты никто не проверяет.', [h('a', { class: 'btn', href: PAGES.mon[0] }, icon('chev'), h('btn-l', { text: 'Мониторинг' }))]);
-    if (!log.length) return zCheckVerdict('ok', who, 'Уведомления настроены', 'Сообщений ещё не было: первое придёт, когда сайт из мониторинга перестанет или снова начнёт открываться.', [btn('Отправить проверочное', test)]);
+    if (!log.length) return zCheckVerdict('ok', who, 'Уведомления настроены', 'Журнал пока пуст. Уведомления приходят, когда сайт перестаёт или снова начинает открываться.', [btn('Отправить проверочное', test)]);
     const last = log.at(-1), e = tgEvents(last.text)[0], days = Math.max(1, Math.round((T - log[0].at) / 86400));
     const lost = log.filter((x) => !x.ok).length;
     return zCheckVerdict('ok', who, 'Уведомления доходят',
@@ -592,7 +594,7 @@ function zViewNotify(main, m, c) {
   const top = Object.entries(byHost).sort((a, b) => b[1] - a[1])[0];
   const tiles = h('div', { class: 'dg-kpi' },
     tile(lost ? 'bad' : log.length ? 'ok' : '', 'Отправлено', String(log.length),
-      log.length ? `за ${plural(days, 'день', 'дня', 'дней')}, ${lost ? `не ушло ${lost}` : nLate ? `с опозданием ${nLate}` : 'все дошли'}` : conf ? 'сообщений ещё не было' : 'Telegram не настроен',
+      log.length ? `за ${plural(days, 'день', 'дня', 'дней')}, ${lost ? `не ушло ${lost}` : nLate ? `с опозданием ${nLate}` : 'все дошли'}` : conf ? 'журнал пуст' : 'Telegram не настроен',
       log.length ? log.map((x) => h('i', { class: !x.ok ? 'bad' : late(x) ? 'warn' : 'ok',
         title: `${fmtDate(x.at)}: ${tgEvents(x.text).map((e) => `${e.host} — ${TG_EV[e.k] || e.head}`).join(', ')}\n${!x.ok ? 'не ушло: ' + x.error : late(x) ? `ушло ${fmtDate(x.ts)}, с опозданием` : 'дошло'}` }))
         : [wait(conf ? 'Сообщение уйдёт, когда сайт из мониторинга перестанет или снова начнёт открываться' : 'Сначала укажите бота и чат')]),
@@ -623,8 +625,8 @@ function zViewNotify(main, m, c) {
     h('div', { class: 'zy-h' }, h('h2', { text: n ? `Сообщения, ${n}` : 'Сообщения' })),
     n ? h('div', { class: 'scroll' }, h('table', { class: 'tbl au-tbl' },
       h('thead', {}, h('tr', {}, h('th', {}), h('th', { class: 'fit', text: 'Когда' }), h('th', { text: 'Сайт' }), h('th', { text: 'Что сообщил роутер' }))), h('tbody', {}, rows)))
-      : h('div', { class: 'zf-form' }, h('p', { class: 'muted', text: conf ? 'Сообщений ещё не было. Здесь появится, что и когда роутер отправил в Telegram и дошло ли.' : 'Telegram не настроен — сообщений нет.' })),
-    n ? h('div', { class: 'zy-foot' }, legend, h('p', { class: 'sm', text: 'Хранятся последние 30 сообщений. Если Telegram недоступен, сообщение не теряется: оно ждёт и уходит, как только связь появится, с пометкой о времени события.' })) : null);
+      : h('div', { class: 'zf-form' }, h('p', { class: 'muted', text: conf ? 'Журнал пока пуст. Здесь появится, что и когда роутер отправил в Telegram и дошло ли.' : 'Telegram не настроен — сообщений нет.' })),
+    n ? h('div', { class: 'zy-foot' }, legend, h('p', { class: 'sm', text: NOTIFY_LOG_NOTE })) : null);
 
   const botNote = h('small', { text: 'Токен выдаёт @BotFather, когда создаёте бота. Хранится только на роутере.' });
   const chatNote = h('small', { text: 'Напишите боту любое сообщение (в группе — /start) и нажмите «Найти»: роутер покажет, кто ему писал.' });

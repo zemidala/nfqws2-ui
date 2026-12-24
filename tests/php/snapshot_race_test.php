@@ -8,6 +8,7 @@ define('LISTS_DIR', CONF_DIR . '/lists');
 define('UI_CONF_DIR', ROOT . '/etc/nfqws-ui');
 define('UI_SETTINGS', UI_CONF_DIR . '/settings.json');
 define('SNAP_DIR', CONF_DIR . '/.snapshots');
+function fail(string $msg, int $code = 400): void { throw new RuntimeException($msg, $code); }
 function ldate(string $fmt): string { return '20261201-120000'; }
 require __DIR__ . '/../../src/www/lib/snapshots.php';
 
@@ -44,6 +45,31 @@ try {
   file_put_contents(CONF_FILE, "TCP_PORTS=8443\n");
   if (parallelSnapshots('auto') !== [0, 1] || count(snapIndex()) !== 3 || parallelSnapshots('auto') !== [1, 1]) {
     throw new RuntimeException('Automatic snapshots should record each changed state only once');
+  }
+  // An old tab may repeat a request after newer snapshots have been added.
+  $index = SNAP_DIR . '/index.json';
+  snapPin($ids[0], true);
+  $before = file_get_contents($index);
+  touch($index, 1000000000);
+  touch(SNAP_DIR, 1000000000);
+  snapPin($ids[0], true);
+  try {
+    snapPin('20250101-010203', true);
+    throw new RuntimeException('A missing snapshot must not report success');
+  } catch (RuntimeException $e) {
+    if ($e->getCode() !== 404) throw $e;
+  }
+  clearstatcache();
+  if (filemtime($index) !== 1000000000 || filemtime(SNAP_DIR) !== 1000000000 || file_get_contents($index) !== $before) {
+    throw new RuntimeException('Do not replace an unchanged snapshot index');
+  }
+  snapPin($ids[0], false);
+  if (!empty(snapIndex()[0]['pinned'])) {
+    throw new RuntimeException('Remove a pin');
+  }
+  snapPin($ids[0], true);
+  if (array_column(array_filter(snapIndex(), fn($e) => !empty($e['pinned'])), 'id') !== [$ids[0]]) {
+    throw new RuntimeException('Pin the intended snapshot again');
   }
   unlink(SNAP_DIR . '/.lock');
   mkdir(SNAP_DIR . '/.lock');

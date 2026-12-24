@@ -143,7 +143,10 @@ function shareStats(bool $force = false): ?array
 function shareState(): array
 {
   $s = json_decode((string)@file_get_contents(SHARE_STATE), true);
-  return (is_array($s) ? $s : []) + ['seen' => [], 'queue' => [], 'last' => null];
+  $s = (is_array($s) ? $s : []) + ['seen' => [], 'queue' => [], 'last' => null];
+  // Older queues can already contain repeated confirmations.
+  $s['queue'] = array_values(array_unique($s['queue'], SORT_REGULAR));
+  return $s;
 }
 
 function shareStateSave(array $s): void
@@ -174,7 +177,10 @@ function shareQueueWorks(array $status): void
   $before = $st['queue'];
   foreach ($status['results'] ?? [] as $x) {
     if (!empty($x['community']) && ($x['ok'] ?? 0) > 0 && $x['ok'] === ($x['tries'] ?? $x['ok']) && !empty($x['steps'])) {
-      $st['queue'][] = ['kind' => 'works', 'steps' => $x['steps'], 'proto' => $proto, 'host' => (string)($status['host'] ?? '')];
+      $item = ['kind' => 'works', 'steps' => $x['steps'], 'proto' => $proto, 'host' => (string)($status['host'] ?? '')];
+      if (!in_array($item, $st['queue'], true)) {
+        $st['queue'][] = $item;
+      }
     }
   }
   $st['queue'] = array_slice($st['queue'], -SHARE_DAILY_MAX);
@@ -239,10 +245,10 @@ function shareDaily(): void
   }
   $st = shareState();
   $seen = $st['seen'];
-  $st['sent'] ??= [];
   $learned = shareLearned($st);
   $items = [];
   $keys = [];
+  $works = [];
   foreach (array_merge(array_slice($learned, 0, SHARE_DAILY_MAX, true), $st['queue']) as $key => $x) {
     if (count($items) >= SHARE_DAILY_MAX) {
       break;
@@ -252,6 +258,8 @@ function shareDaily(): void
       $items[] = $it;
       if (is_string($key)) {
         $keys[] = $key;
+      } else {
+        $works[] = $x;
       }
     }
   }
@@ -262,14 +270,26 @@ function shareDaily(): void
     return;
   }
   $r = shareSendRaw($items);
-  if (isset($r['error'])) {
-    $st['last'] = ['t' => time(), 'error' => $r['error']];   // the queue stays for tomorrow
+  shareRecord($st['seen'], $keys, $works, $r);
+}
+
+// The daily batch can fill up with learned strategies. Retire only confirmations
+// in this batch, keeping any new ones queued while the relay was answering.
+function shareRecord(array $seen, array $keys, array $works, array $result): void
+{
+  $st = shareState();
+  if (isset($result['error'])) {
+    saveCheckCache('share-error', ['t' => time(), 'error' => $result['error']]);
+    if ($st['seen'] === $seen) {
+      return;
+    }
   } else {
     foreach ($keys as $k) {
       $st['sent'][$k] = ldate('Y-m-d');   // a learned strategy goes once; a new one for the same site — again
     }
-    $st['queue'] = [];
-    $st['last'] = ['t' => time(), 'learned' => count($keys), 'works' => count($items) - count($keys)];
+    $st['queue'] = array_values(array_filter($st['queue'], fn($x) => !in_array($x, $works, true)));
+    $st['last'] = ['t' => time(), 'learned' => count($keys), 'works' => count($works)];
   }
+  $st['seen'] = $seen;
   shareStateSave($st);
 }

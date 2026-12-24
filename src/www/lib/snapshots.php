@@ -208,6 +208,27 @@ function snapSaveIndex(array $idx): bool
   return putSafe(SNAP_DIR . '/index.json', json_encode(array_values($idx), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
 }
 
+function snapPin(string $id, bool $pin): void
+{
+  $lock = snapLock();
+  if (!$lock) {
+    fail('Не удалось открыть список снимков', 500);
+  }
+  $idx = snapIndex();
+  foreach ($idx as $i => $e) {
+    if ($e['id'] === $id && ($e['local'] ?? true)) {
+      if ((bool)($e['pinned'] ?? false) !== $pin) {
+        $idx[$i]['pinned'] = $pin;
+        if (!snapSaveIndex($idx)) {
+          fail('Не удалось записать список снимков', 500);
+        }
+      }
+      return;
+    }
+  }
+  fail('Снимка больше нет на роутере', 404);
+}
+
 function snapFileOf(string $id): string
 {
   if (!preg_match('/^\d{8}-\d{6}(-\d+)?$/', $id)) {
