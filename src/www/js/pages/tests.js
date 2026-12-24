@@ -703,6 +703,7 @@ const PICK_HINT = {
   repeats: 'Стратегия засчитывается, если сайт открылся каждый раз.',
   refine: 'Если рабочих стратегий нет, подбор сам пробует довести лучшую: меняет число фейков (до 20), способ их порчи и имя в фейке. Это ещё 2–5 минут.',
   safe: 'Работает отдельный процесс nfqws2 на очереди 301 только для проверочных соединений роутера. Ваш трафик и основной nfqws2 не затрагиваются.',
+  how: 'Перебирает стратегии на сайте, как blockcheck2, и показывает, какие его открыли. ',
 };
 
 async function viewTests(main, r, bare = false) {
@@ -953,8 +954,8 @@ async function viewTests(main, r, bare = false) {
     }
     const zIdle = () => put(...(zt ? [keyed(zCheckVerdict('skip', 'Итог', 'Трассировка ещё не запускалась', 'Впишите сайт и нажмите «Запустить трассировку». Здесь появится, открылся ли он через текущую конфигурацию, какой профиль его взял, что сделала стратегия и полный журнал nfqws2.', null), 'idle')] : []));
     if (s.state === 'idle') { zIdle(); return; }
-    if (s.type === 'freeze') { put(keyed(running ? notice('info', 'Идёт проба «Обрыв на 16 КБ»', 'Подбор можно запустить, когда она закончится.', h('a', { class: 'btn small', href: PAGES.frz[0] }, 'Открыть')) : null, 'other')); return; }
-    if (s.type === 'cfg') { put(keyed(running ? notice('info', 'Идёт проверка чужих конфигов', 'Подбор можно запустить, когда она закончится.', h('a', { class: 'btn small', href: PAGES.cfg[0] }, 'Открыть')) : null, 'other')); return; }
+    if (s.type === 'freeze') { put(keyed(running ? notice('info', 'Идёт проверка «DPI-детектор»', 'Подбор можно запустить, когда она закончится.', h('a', { class: 'btn small', href: PAGES.frz[0] }, 'Открыть')) : null, 'other')); return; }
+    if (s.type === 'cfg') { put(keyed(running ? notice('info', 'Идёт проверка готовых конфигов', 'Подбор можно запустить, когда она закончится.', h('a', { class: 'btn small', href: PAGES.cfg[0] }, 'Открыть')) : null, 'other')); return; }
     if (other) { put(keyed(running ? notice('info', s.type === 'youtube' ? 'Идёт проверка YouTube' : 'Идёт проверка голоса Discord', 'Подбор можно запустить, когда она закончится.', h('a', { class: 'btn small', href: PAGES[s.type === 'youtube' ? 'yt' : 'voice'][0] }, 'Открыть')) : null, 'other')); return; }
     if ((s.type === 'trace') !== (tab === 'trace') && !running) { zIdle(); return; }
     if (zt && running) {
@@ -1059,7 +1060,7 @@ async function viewTests(main, r, bare = false) {
     return notice('info', 'Скорость видео так не проверить', [(quic ? 'Подбор видит только ответ сервера на первый пакет QUIC' : 'Подбор видит только, что сервер отвечает и отдаёт первые 64 КБ')
       + ', а видео обычно замедляют, а не закрывают. После применения проверьте видео на устройстве.'
       + (quic ? ' Если QUIC не пройдёт, приложение YouTube уйдёт на обычный HTTPS: подберите стратегию и для него.' : '')
-      + ' Не помогло — проверьте готовый конфиг целиком в «', h('a', { href: '#/tests/configs', text: 'Чужом конфиге' }), '»: он сравнит его с вашим на тех же сайтах, ничего не ставя.']);
+      + ' Не помогло — проверьте готовый конфиг целиком в «', h('a', { href: '#/tests/configs', text: 'Готовых конфигах' }), '»: они сравнят его с вашим на тех же сайтах, ничего не ставя.']);
   }
 
   // Ход подбора: без обхода → перебор → уточнение → итог
@@ -1686,7 +1687,7 @@ async function viewTests(main, r, bare = false) {
     multiRow, dnsSrvRow, dnsRow, dnsNote, quicNote,
     h('div', { class: 'pk-line' }, zEst, zPrev, h('span', { class: 'grow' }), zParamsBtn),
     zParams,
-    h('div', { class: 'pk-safe' }, icon('shield'), h('span', { text: PICK_HINT.safe }))) : null;
+    h('div', { class: 'pk-safe' }, icon('shield'), h('span', { text: PICK_HINT.how + PICK_HINT.safe }))) : null;
   const zMiniT = h('div', { class: 'pk-mini-t' });
   const zMini = z ? h('section', { class: 'panel pk-mini', hidden: true }, h('div', { class: 'pk-mini-in' }, zMiniT, btn('Изменить', () => { zUser = true; zFold(false); }, 'small'))) : null;
   function zFold(fold) {
@@ -1755,7 +1756,7 @@ async function viewTests(main, r, bare = false) {
           h('label', { class: 'chk' }, refine, 'искать вариант полегче, даже если рабочая стратегия найдена'),
           h('span', { class: 'sm muted', text: PICK_HINT.refine }))))] :
         h('p', { class: 'sm muted', text: 'Трассировка открывает сайт через копию текущей конфигурации с подробным журналом nfqws2 — видно, какой профиль сработал и что сделали стратегии.' }),
-      h('div', { class: 'row' }, startBtn, h('span', { class: 'sm muted grow note-wide', text: PICK_HINT.safe }))),
+      h('div', { class: 'row' }, startBtn, h('span', { class: 'sm muted grow note-wide', text: (tab === 'pick' ? PICK_HINT.how : '') + PICK_HINT.safe }))),
     out,
     tab === 'pick' && !bare && hist.items.length ? panel('Последние подборы', linkBtn(PAGES.phist[0], 'Вся история'), h('div', { class: 'scroll' }, h('table', { class: 'tbl' },
       h('thead', {}, h('tr', {}, h('th', { class: 'fit', text: 'Когда' }), h('th', { text: 'Сайт' }), h('th', { text: 'Без обхода' }), h('th', { class: 'num', text: 'Сработало' }), h('th', { text: 'Лучшая' }))),

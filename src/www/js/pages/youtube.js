@@ -162,7 +162,7 @@ async function viewYoutube(main) {
     const again = btn('Проверить ещё раз', () => start(true), '', 'refresh');
     return k === 'idle' ? [btn('Проверить YouTube', () => start(true), 'primary', 'play')]
       : canEnable ? [k === 'slow' ? btn('Всё равно включить', () => enable(s), '', 'ok') : btn(listOnly(s) ? 'Добавить адреса в список' : 'Включить для YouTube', () => enable(s), 'primary', 'ok'), again]
-      : k === 'freeze' ? [btn('Подобрать на странице «Обрыв»', () => { location.hash = PAGES.frz[0]; }, 'primary', 'play'), again]
+      : k === 'freeze' ? [btn('Подобрать в «DPI-детекторе»', () => { location.hash = PAGES.frz[0]; }, 'primary', 'play'), again]
       : k === 'blocked' || k === 'harmb' ? [btn('Подобрать настройку', () => start(true), 'primary', 'play'), btn('Проверить ещё раз', () => start(false), '', 'refresh')]
       : k === 'works' && ownProf() && !s.manual ? [again, btn('Убрать профиль', () => remove(), 'danger', 'undo')]
       : [again];

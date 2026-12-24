@@ -15,7 +15,7 @@ const PAGES = {
   backup: ['#/settings/backup', 'Резервные копии'], hist: ['#/settings/hist', 'История изменений'], log: ['#/log', 'Журнал'],
   look: ['#/settings/look', 'Оформление'], about: ['#/settings/about', 'О программе'],
   // ещё не сделаны: в меню видны, но заблокированы и помечены «скоро»
-  diag: ['#/diag', 'Диагноз блокировки'], phist: ['#/tests/history', 'История подборов'], comm: ['#/tests/community', 'Стратегии сообщества'], frz: ['#/tests/freeze', 'Обрыв на 16 КБ'], dns: ['#/tests/dns', 'DNS-серверы'], conns: ['#/tests/conns', 'Соединения устройства'], voice: ['#/tests/voice', 'Голос Discord'], yt: ['#/tests/youtube', 'YouTube'], learn: ['#/tests/learn', 'Что выучил роутер'],cfg: ['#/tests/configs', 'Чужой конфиг'], auto: ['#/tests/auto', 'Автоподбор'], asn: ['#/asn', 'Список по ASN'], report: ['#/settings/report', 'Отчёт для помощи'],
+  diag: ['#/diag', 'Диагноз блокировки'], phist: ['#/tests/history', 'История подборов'], comm: ['#/tests/community', 'Стратегии сообщества'], frz: ['#/tests/freeze', 'DPI-детектор'], dns: ['#/tests/dns', 'DNS-серверы'], conns: ['#/tests/conns', 'Соединения устройства'], voice: ['#/tests/voice', 'Голос Discord'], yt: ['#/tests/youtube', 'YouTube'], learn: ['#/tests/learn', 'Обучение'],cfg: ['#/tests/configs', 'Готовые конфиги'], auto: ['#/tests/auto', 'Автоподбор'], asn: ['#/asn', 'IP-списки по ASN'], report: ['#/settings/report', 'Отчёт для помощи'],
 };
 // Новые функции — метка «новое». КАЖДАЯ новая функция интерфейса записывается сюда:
 // [страница из PAGES или «страница:функция», версия, в которой появилась, подпись для сообщения «Обновлено до…»].

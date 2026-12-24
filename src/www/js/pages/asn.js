@@ -32,7 +32,7 @@ async function viewAsn(main) {
         }, 'primary', 'ok')) : null));
   };
   main.append(
-    h('div', { class: 'vh' }, h('h1', { text: 'Список по ASN' })),
+    h('div', { class: 'vh' }, h('h1', { text: 'IP-списки по ASN' })),
     panel(null, null,
       h('p', { class: 'sm muted', text: 'Собирает список IP-адресов целой сети (хостинга, облака) по номеру её автономной системы. Нужен, когда блокировка идёт по адресам хостинга, а не по имени сайта. Данные — RIPEstat.' }),
       h('form', { class: 'row', onsubmit: (e) => { e.preventDefault(); look(); } }, q, h('button', { class: 'btn primary', type: 'submit' }, 'Найти', icon('arrow'))),
@@ -185,7 +185,7 @@ function zViewAsn(main, saved) {
       h('p', { text: 'Сеть хостинга или облака — это автономная система (AS) со своим номером. RIPEstat знает, какие диапазоны адресов она анонсирует, и роутер собирает их в список ipset_as<номер>.list.' }),
       h('p', { text: 'Список действует, только когда подключён к профилю: на странице списка, в блоке «Кто читает», или в профиле, поле «Списки IP».' }),
       h('p', { class: 'muted', text: 'С переключателем «Обновлять раз в сутки» роутер сам забирает свежие диапазоны. Если RIPEstat не ответил, в списке остаются прошлые адреса.' })));
-  main.append(h('div', { class: 'vh' }, h('h1', { text: 'Список по ASN' })), vdBox,
+  main.append(h('div', { class: 'vh' }, h('h1', { text: 'IP-списки по ASN' })), vdBox,
     h('div', { class: 'as-wide' }, h('div', { class: 'as-cards' }, search, resBox), h('div', { class: 'as-cards' }, how)));
   draw();
 }

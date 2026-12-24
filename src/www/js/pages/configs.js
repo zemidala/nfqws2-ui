@@ -76,7 +76,7 @@ async function viewCfg(main) {
 
   if (z) {
     sites.addEventListener('input', () => { if (!last || last.state === 'idle') zDraw(last); });
-    main.append(h('div', { class: 'vh' }, h('h1', { text: 'Чужой конфиг' })), vdBox,
+    main.append(h('div', { class: 'vh' }, h('h1', { text: 'Готовые конфиги' })), vdBox,
       h('section', { class: 'zy-box cf-box' }, h('div', { class: 'zy-h' }, h('h2', { text: 'Что проверить' })), h('div', { class: 'zf-form' },
         h('p', { class: 'muted', text: 'Роутер запустит каждый конфиг отдельным nfqws2 на проверочных соединениях, откроет одни и те же сайты и сравнит с вашим текущим. Ваш конфиг и трафик при этом не меняются.' }),
         h('div', { class: 'cf-line' }, h('span', { class: 'cf-lbl', text: 'Конфиги' }), chips, newTag('cfg:file'),
@@ -91,7 +91,7 @@ async function viewCfg(main) {
     return;
   }
   main.append(
-    h('div', { class: 'vh' }, h('h1', { text: 'Чужой конфиг' })),
+    h('div', { class: 'vh' }, h('h1', { text: 'Готовые конфиги' })),
     panel(null, null,
       h('p', { text: 'Проверьте конфиг из чата раньше, чем ставить его вместо своего. Роутер запустит каждый отдельным nfqws2 на проверочных соединениях, откроет одни и те же сайты и сравнит с вашим текущим конфигом (если галочка «Сравнение» стоит). Ваш конфиг и трафик при этом не меняются.' }),
       h('div', { class: 'row cfg-add' }, h('b', { class: 'grow', text: 'Конфиги для проверки' }), newTag('cfg:file'),
@@ -215,11 +215,11 @@ async function viewCfg(main) {
 
     // verdict
     const best = theirs.find((c) => !c.skip && doneN(c));
-    const when = s?.finished ? fmtDate(s.finished) : 'Чужой конфиг';
+    const when = s?.finished ? fmtDate(s.finished) : 'Готовые конфиги';
     let vd;
-    if (busy) vd = zCheckVerdict('info', 'Чужой конфиг', 'Сейчас идёт подбор или другая проверка', 'Проверку конфигов можно запустить, когда она закончится.', null);
-    else if (s?.state === 'error') vd = zCheckVerdict('bad', 'Чужой конфиг', 'Проверка не удалась', s.error || null, null);
-    else if (pre) vd = zCheckVerdict('skip', 'Чужой конфиг', 'Конфиги ещё не проверялись', 'Добавьте конфиг из чата текстом, ссылкой или файлом, проверьте и сравните с вашим, прежде чем ставить его вместо своего.', null);
+    if (busy) vd = zCheckVerdict('info', 'Готовые конфиги', 'Сейчас идёт подбор или другая проверка', 'Проверку конфигов можно запустить, когда она закончится.', null);
+    else if (s?.state === 'error') vd = zCheckVerdict('bad', 'Готовые конфиги', 'Проверка не удалась', s.error || null, null);
+    else if (pre) vd = zCheckVerdict('skip', 'Готовые конфиги', 'Конфиги ещё не проверялись', 'Добавьте конфиг из чата текстом, ссылкой или файлом, проверьте и сравните с вашим, прежде чем ставить его вместо своего.', null);
     else if (running) vd = zCheckVerdict('now', s.total ? `Проверка, ${s.done} из ${s.total}` : 'Запуск проверки', 'Проверяю конфиги',
       (s.current ? `Сейчас: ${s.current}. ` : '') + 'Итог по каждому конфигу появляется, как только он проверен.', [btn('Остановить', () => api('test_stop'), 'danger', 'stop')]);
     else if (!best) vd = zCheckVerdict('warn', when, 'Ни один конфиг не проверился', theirs.map((c) => `${c.name}: ${c.skip || 'нет данных'}`).join('. '), null);
@@ -294,7 +294,7 @@ async function viewCfg(main) {
 
   async function apply(c) {
     if (!await ask(`Поставить «${c.name}» вместо вашего конфига?\n\nПеред этим сохранится снимок. nfqws2 перезапустится с проверкой: если сайты мониторинга перестанут открываться или вы не подтвердите за 3 минуты, вернётся ваш конфиг. Вернуть вручную — «Отменить» в шапке или «История изменений».`, 'Поставить')) return;
-    if (!await guarded(() => api('conf_save_raw', { content: c.text, force: true, note: 'чужой конфиг: ' + c.name }))) return;
+    if (!await guarded(() => api('conf_save_raw', { content: c.text, force: true, note: 'готовый конфиг: ' + c.name }))) return;
     S.conf = null;
     await safeRestart();
     go(PAGES.raw[0]);

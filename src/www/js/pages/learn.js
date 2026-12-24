@@ -73,7 +73,7 @@ async function viewLearn(main) {
   const storage = learnStorage();
   const out = h('div', { class: 'stack' }, skel(1, 4));
   main.append(
-    h('div', { class: 'vh' }, h('h1', { class: 'grow', text: 'Что выучил роутер' }), storage.label),
+    h('div', { class: 'vh' }, h('h1', { class: 'grow', text: 'Обучение' }), storage.label),
     h('p', { class: 'muted dns-lead', text: 'Профили с обучением сами выбирают стратегию для каждого сайта: запоминают, какая открывала его, и после неудач переходят на следующую по успеху. Старые результаты со временем весят меньше. Обновляется раз в минуту.' }),
     out);
   const open = LEARN_OPEN;
@@ -210,7 +210,7 @@ async function zViewLearn(main) {
       h('div', { class: 'ph-legend' }, h('span', { text: 'Стратегии профиля по номеру:' }),
         ['ok', 'warn', 'bad', 'skip'].map((k) => h('span', {}, h('span', { class: 'ph-runs' }, h('i', { class: k })), LN_RUN[k]))),
       h('p', { class: 'sm', text: 'Обновляется раз в минуту. «Закрепить» — отдельный профиль только для этого сайта с текущей стратегией, как «Применить» в подборе.' })));
-  main.append(h('div', { class: 'vh' }, h('h1', { class: 'grow', text: 'Что выучил роутер' }), storage.label), vdBox.a, sharesBox.a, tilesBox.a, emptyBox.a, zSnap(tableBox, '.ph-runs, .lbar, .ln-site'), howBox.a);
+  main.append(h('div', { class: 'vh' }, h('h1', { class: 'grow', text: 'Обучение' }), storage.label), vdBox.a, sharesBox.a, tilesBox.a, emptyBox.a, zSnap(tableBox, '.ph-runs, .lbar, .ln-site'), howBox.a);
   tableBox.hidden = true;
   vdBox.replaceChildren(skel(1, 3));
 
