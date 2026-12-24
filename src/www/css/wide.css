@@ -76,12 +76,20 @@ main { container: main / inline-size; }   /* at every width: the narrow-table ru
 
 /* полосы прокрутки: тонкая дорожка в цвет темы, ползунок светлее, при наведении — акцент темы */
 :root { --sb-track: var(--soft); --sb-thumb: color-mix(in srgb, var(--fg) 24%, var(--soft)); }
+@media (min-width: 1100px) {
+  :root:not([data-palette="zd"]) #side { padding-inline-end: var(--sb-w); }
+  :root:not([data-palette="zd"], [data-focus="1"]) .layout { grid-template-columns: calc(var(--side-w) + var(--sb-w)) minmax(0, 1fr); }
+}
+@container main (min-width: 1360px) {
+  .mwrap { grid-template-columns: minmax(0, 1fr) calc(340px + var(--sb-w)); }
+  .rail { padding-inline-end: var(--sb-w); }
+}
 * { scrollbar-width: none; }
 ::-webkit-scrollbar { display: none; }
 .sbar { position: absolute; z-index: 5; box-sizing: border-box; border: 2px solid transparent; border-radius: 6px; background: var(--sb-thumb); background-clip: padding-box; touch-action: none; transition: background-color var(--dur, .15s), opacity var(--dur, .15s); }
 .sbar-fixed { position: fixed; z-index: 20; }
 .sbar:hover, .sbar.drag { background-color: var(--accent); }
-.sbar-off { opacity: 0; pointer-events: none; }
+.sbar-off { opacity: 0; pointer-events: none; transition-duration: var(--dur, .3s); }
 .sbar-gone:not(.drag) { pointer-events: none; }
 /* the menu scrolls on its own (it stays in place while the page scrolls), but its bar shows only under the pointer —
    otherwise two bars stand on screen at once */

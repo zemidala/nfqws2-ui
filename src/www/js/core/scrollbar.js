@@ -2,12 +2,15 @@
   const SEL = 'html, main, textarea, .scroll, pre.box, .modal-b, .release-notes, .versions, .cfg-extra, .outline, #side, .conn-box, .drawer-in, '
     + '.suggest, .dd-opts, .ac-opts, .st-outline, .st-rep, .ls-ed, .ls-navb, pre.st-log, .diff, .lpanel.full > .stack, .menu-list, .nav.scrollable, .lnav, .rail';
   const NONE = ':root[data-palette="zd"] #side:has(> .zk), .subtabs';
-  const HOVER = '#side, .rail';
-  const T = 10, PAD = 2, MIN = 24;
-  const list = new Set();
-  let queued = false, rescan = true;
+  const PANES = '#side, .rail, .modal-b, .drawer-in, .dd-opts, .ac-opts, .suggest, .menu-list';
+  const T = 10, PAD = 2, MIN = 24, HIDE_MS = 1000;
+  const root = document.documentElement;
+  const list = new Set(), dirty = new Set();
+  let queued = false, rescan = true, stale = false, all = true, ptr = null;
 
   const sched = () => { if (queued) return; queued = true; requestAnimationFrame(run); };
+  const touch = (s) => { dirty.add(s); sched(); };
+  const shown = (s) => s.on || s.over || s.drag;
 
   const hostOf = (el) => {
     for (let p = el.parentElement; p && p !== document.body; p = p.parentElement) if (getComputedStyle(p).position === 'fixed') return p;
@@ -23,15 +26,43 @@
     return { top, bottom };
   };
 
+  const vis = (s) => { const off = !shown(s); s.y?.classList.toggle('sbar-off', off); s.x?.classList.toggle('sbar-off', off); };
+
+  function hide(s) { clearTimeout(s.timer); s.on = false; vis(s); }
+
+  function show(s) {
+    clearTimeout(s.timer);
+    s.timer = setTimeout(() => { s.on = false; vis(s); }, HIDE_MS);
+    if (s.on) return;
+    s.on = true;
+    touch(s);
+  }
+
+  function styles(s) {
+    if (s.cs) return s.cs;
+    const cs = getComputedStyle(s.el), isRoot = s.el === root;
+    s.cs = { y: isRoot || /auto|scroll/.test(cs.overflowY), x: !isRoot && /auto|scroll/.test(cs.overflowX) };
+    return s.cs;
+  }
+
+  const needs = (s) => {
+    const el = s.el, c = styles(s);
+    if (!el.isConnected || el.hidden || el.matches(NONE)) return false;
+    return c.y && el.scrollHeight > el.clientHeight + 1 || c.x && el.scrollWidth > el.clientWidth + 1;
+  };
+
   function thumb(s, axis) {
     const d = document.createElement('i');
-    d.className = 'sbar sbar-' + axis;
+    d.className = 'sbar sbar-' + axis + ' sbar-off';
     d.setAttribute('aria-hidden', 'true');
+    d.addEventListener('pointerenter', () => { s.over = d; clearTimeout(s.timer); vis(s); });
+    d.addEventListener('pointerleave', () => { if (s.over === d) s.over = false; show(s); });
     d.addEventListener('pointerdown', (e) => {
       if (e.button !== 0) return;
       e.preventDefault(); e.stopPropagation();
       d.setPointerCapture(e.pointerId);
       d.classList.add('drag');
+      s.drag = true;
       const el = s.el, y = axis === 'y';
       const p0 = y ? e.clientY : e.clientX, s0 = y ? el.scrollTop : el.scrollLeft;
       const move = (ev) => {
@@ -40,43 +71,54 @@
         const v = s0 + ((y ? ev.clientY : ev.clientX) - p0) * g.range / g.free;
         if (y) el.scrollTop = v; else el.scrollLeft = v;
       };
-      const up = () => { d.classList.remove('drag'); d.removeEventListener('pointermove', move); d.removeEventListener('pointerup', up); d.removeEventListener('pointercancel', up); };
+      const up = () => {
+        d.classList.remove('drag');
+        s.drag = false;
+        show(s);
+        d.removeEventListener('pointermove', move); d.removeEventListener('pointerup', up);
+        d.removeEventListener('pointercancel', up); d.removeEventListener('lostpointercapture', up);
+      };
       d.addEventListener('pointermove', move);
       d.addEventListener('pointerup', up);
       d.addEventListener('pointercancel', up);
+      d.addEventListener('lostpointercapture', up);
     });
-    d.addEventListener('wheel', (e) => { e.preventDefault(); s.el.scrollBy(e.deltaX, e.deltaY); }, { passive: false });
+    d.addEventListener('wheel', (e) => {
+      e.preventDefault();
+      const el = s.el, k = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? (axis === 'y' ? el.clientHeight : el.clientWidth) : 1;
+      let dx = e.deltaX * k, dy = e.deltaY * k;
+      if (axis === 'x' && !dx) { dx = dy; dy = 0; }
+      (el === root ? window : el).scrollBy(dx, dy);
+    }, { passive: false });
     d.addEventListener('click', (e) => e.stopPropagation());
     return d;
   }
 
   function attach(el) {
-    const s = { el, y: null, x: null, yg: null, xg: null, hov: false };
-    if (el.matches(HOVER)) {
-      s.hoverOnly = true;
-      el.addEventListener('pointerenter', () => { s.hov = true; paint(s); });
-      el.addEventListener('pointerleave', () => { s.hov = false; paint(s); });
-    }
-    if (el !== document.documentElement) el.addEventListener('scroll', () => paint(s), { passive: true });
+    const s = { el, y: null, x: null, yg: null, xg: null, on: false, over: false, drag: false, timer: 0, cs: null, host: null, clips: null };
     el._sbar = s;
     list.add(s);
+    ro?.observe(el);
   }
 
-  const drop = (s) => { s.y?.remove(); s.x?.remove(); s.y = s.x = null; };
+  const drop = (s) => { s.y?.remove(); s.x?.remove(); s.y = s.x = null; s.over = s.drag = s.on = false; clearTimeout(s.timer); };
+
+  function forget(s) { drop(s); clearTimeout(s.timer); list.delete(s); dirty.delete(s); ro?.unobserve(s.el); if (ptr === s) ptr = null; delete s.el._sbar; }
 
   function paint(s) {
-    const el = s.el, root = el === document.documentElement;
-    if (!el.isConnected) { drop(s); list.delete(s); delete el._sbar; return; }
+    const el = s.el, isRoot = el === root;
+    if (!el.isConnected) { forget(s); return; }
     if (el.hidden || el.matches(NONE)) { drop(s); return; }
-    const cs = getComputedStyle(el);
-    const canY = root || /auto|scroll/.test(cs.overflowY), canX = !root && /auto|scroll/.test(cs.overflowX);
+    const c = styles(s);
     const sh = el.scrollHeight, ch = el.clientHeight, sw = el.scrollWidth, cw = el.clientWidth;
-    const needY = canY && sh > ch + 1, needX = canX && sw > cw + 1;
-    if (!needY && !needX || cs.visibility === 'hidden') { drop(s); return; }
-    const host = root ? document.body : hostOf(el);
+    const needY = c.y && sh > ch + 1, needX = c.x && sw > cw + 1;
+    if (!needY && !needX) { drop(s); return; }
+    if (!shown(s)) { s.y?.classList.add('sbar-off'); s.x?.classList.add('sbar-off'); return; }
+    const host = isRoot ? document.body : (s.host ??= hostOf(el));
     const fixed = host === document.body;
+    if (!isRoot && getComputedStyle(el).visibility === 'hidden') { drop(s); return; }
     let box, clip;
-    if (root) {
+    if (isRoot) {
       const b = bars();
       box = { l: 0, t: b.top, w: el.clientWidth, h: b.bottom - b.top };
       clip = { l: 0, t: b.top, r: el.clientWidth, b: b.bottom };
@@ -85,9 +127,14 @@
       if (!r.width || !r.height) { drop(s); return; }
       box = { l: r.left + el.clientLeft, t: r.top + el.clientTop, w: cw, h: ch };
       clip = { l: box.l, t: box.t, r: box.l + cw, b: box.t + ch };
-      for (let p = el.parentElement; p && p !== host && p !== document.documentElement; p = p.parentElement) {
-        const ps = getComputedStyle(p);
-        if (ps.overflowX === 'visible' && ps.overflowY === 'visible') continue;
+      if (!s.clips) {
+        s.clips = [];
+        for (let p = el.parentElement; p && p !== host && p !== root; p = p.parentElement) {
+          const ps = getComputedStyle(p);
+          if (ps.overflowX !== 'visible' || ps.overflowY !== 'visible') s.clips.push(p);
+        }
+      }
+      for (const p of s.clips) {
         const q = p.getBoundingClientRect();
         clip = { l: Math.max(clip.l, q.left + p.clientLeft), t: Math.max(clip.t, q.top + p.clientTop), r: Math.min(clip.r, q.left + p.clientLeft + p.clientWidth), b: Math.min(clip.b, q.top + p.clientTop + p.clientHeight) };
       }
@@ -97,18 +144,16 @@
     let ox = 0, oy = 0;
     if (!fixed) { const q = host.getBoundingClientRect(); ox = q.left + host.clientLeft - host.scrollLeft; oy = q.top + host.clientTop - host.scrollTop; }
     const head = el.classList.contains('thd') ? parseFloat(el.style.getPropertyValue('--thead-h')) || 0 : 0;
-    const show = !s.hoverOnly || s.hov || s.y?.classList.contains('drag');
     const place = (axis) => {
       const y = axis === 'y';
-      if (!s[axis]) { s[axis] = thumb(s, axis); }
+      if (!s[axis]) s[axis] = thumb(s, axis);
       const d = s[axis];
       if (d.parentNode !== host) host.append(d);
       d.classList.toggle('sbar-fixed', fixed);
-      d.classList.toggle('sbar-off', !show);
       const both = needY && needX ? T : 0;
       const start = y ? box.t + head + PAD : box.l + PAD;
       const track = (y ? box.h - head - both : box.w - both) - PAD * 2;
-      const view = y ? ch : cw, full = y ? sh : sw, pos = y ? (root ? scrollY : el.scrollTop) : el.scrollLeft;
+      const view = y ? ch : cw, full = y ? sh : sw, pos = y ? (isRoot ? scrollY : el.scrollTop) : el.scrollLeft;
       const len = Math.max(MIN, Math.round(track * view / full));
       const range = full - view, free = track - len;
       const at = Math.round(start + (range > 0 ? free * Math.min(1, Math.max(0, pos / range)) : 0));
@@ -124,27 +169,68 @@
       d.style.height = H + 'px';
       d.style.clipPath = gone ? 'inset(50%)' : ci.some((v) => v > 0) ? `inset(${ci.map((v) => v + 'px').join(' ')})` : '';
     };
-    if (needY) place('y'); else { s.y?.remove(); s.y = null; }
-    if (needX) place('x'); else { s.x?.remove(); s.x = null; }
+    const lose = (axis) => { const d = s[axis]; if (!d) return; if (d.classList.contains('drag')) s.drag = false; if (s.over === d) s.over = false; d.remove(); s[axis] = null; s.on = true; show(s); };
+    if (needY) place('y'); else lose('y');
+    if (needX) place('x'); else lose('x');
+    requestAnimationFrame(() => vis(s));
   }
 
   function run() {
     queued = false;
-    if (rescan) { rescan = false; for (const el of document.querySelectorAll(SEL)) if (!el._sbar && !el.hidden) attach(el); }
-    for (const s of [...list]) paint(s);
+    if (rescan) {
+      rescan = false;
+      stale = true;
+      for (const el of document.querySelectorAll(SEL)) if (!el._sbar && !el.hidden) attach(el);
+      all = true;
+    }
+    if (stale) { stale = false; for (const s of list) { s.cs = null; s.host = null; s.clips = null; } }
+    const todo = all ? [...list] : [...dirty];
+    all = false;
+    dirty.clear();
+    for (const s of todo) {
+      if (!s.el.isConnected) { forget(s); continue; }
+      if (shown(s)) paint(s);
+      else if (s.y || s.x) { if (!needs(s)) drop(s); }
+    }
   }
 
-  document.addEventListener('scroll', sched, { capture: true, passive: true });
-  addEventListener('resize', sched);
-  document.addEventListener('input', sched, true);
-  document.addEventListener('transitionend', sched, true);
+  function areaAt(t) {
+    for (let el = t instanceof Element ? t : t?.parentElement; el; el = el.parentElement) {
+      const s = el._sbar;
+      if (s && needs(s)) return s;
+      if (el.matches(PANES)) return null;
+    }
+    return null;
+  }
+
+  document.addEventListener('pointermove', (e) => {
+    if (e.pointerType === 'touch' || e.target?.classList?.contains('sbar')) return;
+    const s = areaAt(e.target);
+    if (ptr && ptr !== s && !ptr.over && !ptr.drag) hide(ptr);
+    ptr = s;
+    if (s) show(s);
+  }, { passive: true });
+
+  document.addEventListener('scroll', (e) => {
+    const el = e.target === document ? root : e.target;
+    const s = el._sbar;
+    for (const o of list) if (shown(o) && o !== s) dirty.add(o);
+    if (s) { if (s.on) touch(s); show(s); }
+    else sched();
+  }, { capture: true, passive: true });
+
+  const ro = typeof ResizeObserver === 'function' ? new ResizeObserver(() => { stale = all = true; sched(); }) : null;
+  addEventListener('resize', () => { stale = all = true; sched(); });
+  document.addEventListener('sbar-show', () => { for (const s of list) if (needs(s)) show(s); });
+  document.addEventListener('input', (e) => { const s = e.target?._sbar; if (s) touch(s); }, true);
+  document.addEventListener('transitionend', (e) => { if (!e.target?.classList?.contains('sbar')) { all = true; sched(); } }, true);
   new MutationObserver((recs) => {
     const ext = recs.filter((r) => !(r.target.classList?.contains('sbar') || [...r.addedNodes, ...r.removedNodes].every((n) => n.classList?.contains('sbar')) && r.type === 'childList'));
     if (!ext.length) return;
     if (ext.some((r) => r.attributeName !== 'style')) rescan = true;
+    all = true;
     sched();
-  }).observe(document.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ['id', 'class', 'style', 'hidden', 'open', 'data-mode', 'data-variant', 'data-palette', 'data-layout'] });
-  document.fonts?.ready.then(sched);
-  setInterval(sched, 1000);
+  }).observe(root, { childList: true, subtree: true, attributes: true, attributeFilter: ['id', 'class', 'style', 'hidden', 'open', 'data-focus', 'data-mode', 'data-variant', 'data-palette', 'data-layout'] });
+  document.fonts?.ready.then(() => { all = true; sched(); });
   sched();
 })();
