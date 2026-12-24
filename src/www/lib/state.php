@@ -178,6 +178,7 @@ function restartNeeded(?array $proc): bool
   if (!$proc || !$proc['started']) {
     return false;
   }
+  confRemember($proc);
   foreach (array_merge([CONF_FILE], array_values(luaFiles())) as $f) {
     // btime точен примерно до секунды
     if (@filemtime($f) > $proc['started'] + 2 && !($f === CONF_FILE && confNamesOnly($proc))) {
@@ -194,36 +195,45 @@ function staleInit(array $expected, array $profiles): bool
     && array_map('noName', array_column($base, 'tokens')) === array_map('noName', array_column($profiles, 'args'));
 }
 
-function confSansNames(string $text): string
+// The config nfqws2 was started with: kept in RAM while the file is not newer than the process
+function confRemember(array $proc): void
 {
-  $text = preg_replace(['/(?<!\S)--name=\S*/', '/(?<!\S)--new=\S*/'], ['', '--new'], $text);
-  return preg_replace('/\s+/', ' ', trim($text));
+  $c = checkCache('conf-start');
+  if (($c['started'] ?? null) === $proc['started'] && ($c['pid'] ?? null) === ($proc['pid'] ?? null)) {
+    return;
+  }
+  $f = @fopen(CONF_FILE, 'r');
+  if (!$f) {
+    return;
+  }
+  $before = fstat($f);
+  $text = $before && $before['mtime'] <= $proc['started'] ? stream_get_contents($f) : false;
+  $after = fstat($f);
+  fclose($f);
+  if ($text !== false && $after && $after['mtime'] === $before['mtime'] && $after['size'] === strlen($text)) {
+    saveCheckCache('conf-start', ['started' => $proc['started'], 'pid' => $proc['pid'] ?? null, 'mtime' => $before['mtime'], 'text' => $text]);
+  }
 }
 
-function confAtStart(array $proc): ?string
+function confSansNames(string $text): ?array
 {
-  $from = false;
-  foreach (histLog(true) as $e) {
-    if (($e['ts'] ?? 0) <= $proc['started'] + 2) {
-      return $from === false ? (string)@file_get_contents(CONF_FILE) : histObjGet($from);
-    }
-    if (($e['path'] ?? '') === CONF_FILE) {
-      $from = $e['from'] ?? null;
-    }
+  $values = confParse($text, $line, true);
+  if ($values === null) {
+    return null;
   }
-  return null;
+  ksort($values);
+  return array_map(fn($v) => array_map(fn($p) => [$p !== [], noName($p)], splitNew(tokens($v))), $values);
 }
 
 function confNamesOnly(array $proc): bool
 {
-  static $memo = [];
-  $key = $proc['started'] . ':' . @filemtime(CONF_FILE);
-  if (!isset($memo[$key])) {
-    $start = confAtStart($proc);
-    $now = @file_get_contents(CONF_FILE);
-    $memo[$key] = $start !== null && $now !== false && confSansNames($start) === confSansNames($now);
+  $c = checkCache('conf-start');
+  if (($c['started'] ?? null) !== $proc['started'] || ($c['pid'] ?? null) !== ($proc['pid'] ?? null) || !is_string($c['text'] ?? null)) {
+    return false;
   }
-  return $memo[$key];
+  $now = @file_get_contents(CONF_FILE);
+  $start = confSansNames($c['text']);
+  return $now !== false && $start !== null && $start === confSansNames($now);
 }
 
 // Почему «нужен перезапуск» — для отчёта и подсказки у плашки: какой файл новее процесса или какой профиль

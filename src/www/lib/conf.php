@@ -29,7 +29,7 @@ function confValues(string $file = CONF_FILE): array
 }
 
 // Read assignments in order so a reference sees the previous value. Never source a draft.
-function confParse(string $text, ?int &$errorLine = null): ?array
+function confParse(string $text, ?int &$errorLine = null, bool $all = false): ?array
 {
   $ref = '\$(?:[A-Za-z_]\w*+|\{[A-Za-z_]\w*(?::?-[A-Za-z0-9_.,:/-]*)?\})';
   $escape = '\\\\[\s\S]';
@@ -74,6 +74,9 @@ RE;
       }
       return $v[0] === '$' ? $expand($v) : ($v[1] === "\n" ? '' : $v[1]);
     }, $m['value']);
+  }
+  if ($all) {
+    return $values;
   }
   $names = array_fill_keys(array_merge(CONF_VARS, ['MODE_AUTO', 'NFQUEUE_NUM', 'USER']), '');
   return array_intersect_key($values, $names) + $names;
@@ -500,27 +503,35 @@ function analyzeShadowing(array &$profiles): void
   unset($pj);
 }
 
-function cmdlineFill(array $run, array $exp): ?array
+function cmdlineFill(array $run, array $exp, bool $whole = false): ?array
 {
   $n = count($run);
   if (!$n || $n > count($exp)) {
     return null;
   }
   for ($i = 0; $i < $n - 1; $i++) {
-    if ($run[$i] !== $exp[$i]) {
+    if (noName($run[$i]) !== noName($exp[$i])) {
       return null;
     }
   }
   $last = $run[$n - 1];
-  $e = $exp[$n - 1];
-  $k = count($last);
-  if ($k > count($e)) {
-    return $k === count($e) + 1 && array_slice($last, 0, -1) === $e && str_starts_with('--new', (string)end($last)) ? $exp : null;
+  if (!$last) {
+    return $exp;
   }
-  if ($k && (array_slice($last, 0, $k - 1) !== array_slice($e, 0, $k - 1) || !str_starts_with($e[$k - 1], $last[$k - 1]))) {
+  $e = noName($exp[$n - 1]);
+  $tail = (string)end($last);
+  $head = noName(array_slice($last, 0, -1));
+  if (array_slice($e, 0, count($head)) !== $head) {
     return null;
   }
-  return $exp;
+  if (str_starts_with($tail, '--name=') || (!$whole && str_starts_with('--name=', $tail))) {
+    return $exp;
+  }
+  $next = $e[count($head)] ?? null;
+  if ($next === null) {
+    return !$whole && str_starts_with('--new', $tail) ? $exp : null;
+  }
+  return ($whole ? $next === $tail : str_starts_with($next, $tail)) ? $exp : null;
 }
 
 function noName(array $tokens): array
@@ -535,7 +546,11 @@ function loadProfiles(?int $pid, array $expected, array &$globals, ?bool &$cut =
     $argsList = array_column($expected, 'tokens');
   } else {
     $argsList = [];
-    foreach (splitNew(runningArgs($pid, $cut)) as $part) {
+    $running = runningArgs($pid, $cut, $whole);
+    if ($running && in_array(optName((string)end($running)), GLOBAL_OPTS, true)) {
+      $whole = true;
+    }
+    foreach (splitNew($running) as $part) {
       $prof = [];
       foreach ($part as $a) {
         if (in_array(optName($a), GLOBAL_OPTS, true)) {
@@ -547,7 +562,7 @@ function loadProfiles(?int $pid, array $expected, array &$globals, ?bool &$cut =
       $argsList[] = $prof;
     }
     if ($cut) {
-      $argsList = cmdlineFill($argsList, array_column($expected, 'tokens')) ?? $argsList;
+      $argsList = cmdlineFill($argsList, array_column($expected, 'tokens'), $whole) ?? $argsList;
     }
   }
   $profiles = [];
