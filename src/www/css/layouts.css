@@ -389,6 +389,9 @@ p > .tag.new { margin-left: var(--sp-2); }
 .lchip { display: inline-flex; align-items: center; height: 24px; padding: 0 8px; border: 1px solid var(--line); border-radius: 12px; background: var(--soft); color: var(--muted); font-size: var(--fs-xs); white-space: nowrap; }
 .lchip > span { display: block; text-box: trim-both cap alphabetic; }
 .lchip b { color: var(--fg); font-weight: 500; font-variant-numeric: tabular-nums; }
+.lchip i { font-style: normal; }
+.lchip .lnum { display: inline-block; width: 3ch; text-align: right; }
+.lchip .lnum.la { width: 4ch; }
 .lchip.warn { border-color: var(--warn); background: var(--warn-soft); }
 .lchip.warn, .lchip.warn b { color: var(--warn); }
 .lsep { width: 1px; height: 20px; background: var(--line); margin-left: 2px; }

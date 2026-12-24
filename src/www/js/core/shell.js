@@ -325,13 +325,15 @@ function drawLoad() {
   if (elM) elM.hidden = el.hidden;
   if (el.hidden) return;
   S.loadAt = Date.now();
+  if (l.cpu != null) S.loadCpu = l.cpu;
+  const cpu = S.loadCpu ?? null;
   const memUsed = l.mem_total && l.mem_free != null ? Math.round(100 * (1 - l.mem_free / l.mem_total)) : null;
   const up = l.uptime ? (l.uptime >= 86400 ? Math.floor(l.uptime / 86400) + ' д ' : '') + Math.floor(l.uptime % 86400 / 3600) + ' ч' : '';
-  const chip = (label, val, warn, cls = '') => h('span', { class: 'lchip' + (warn ? ' warn' : '') + cls }, h('span', {}, label + ' ', h('b', { text: val })));
+  const chip = (label, val, warn, unit = '') => h('span', { class: 'lchip' + (warn ? ' warn' : '') }, h('span', {}, label + ' ', h('b', {}, h('i', { class: unit ? 'lnum' : 'lnum la', text: val }), unit)));
   el.replaceChildren(
-    l.cpu != null ? chip('ЦП', l.cpu + ' %', l.cpu > 80) : null,
-    memUsed != null ? chip('Память', memUsed + ' %', memUsed > 85) : null,
-    l.la ? chip('Нагрузка', String(l.la[0]).replace('.', ','), false) : null,
+    chip('ЦП', cpu ?? '—', cpu > 80, ' %'),
+    memUsed != null ? chip('Память', memUsed, memUsed > 85, ' %') : null,
+    l.la ? chip('Нагрузка', l.la[0].toFixed(2).replace('.', ','), false) : null,
     h('span', { class: 'lsep' }));
   if (elM) elM.replaceChildren(...[...el.children].map((c) => c.cloneNode(true)));
   el.dataset.tip = [l.mem_total ? `свободно ${Math.round(l.mem_free / 1024)} из ${Math.round(l.mem_total / 1024)} МБ` : '',
