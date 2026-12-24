@@ -203,18 +203,18 @@ nfqws-ui update v1.0.0 --force   # конкретная версия, напри
 ### Удаление
 
 ```sh
-opkg remove nfqws2-ui     # OpenWrt 24.10 и Keenetic
-apk del nfqws2-ui         # OpenWrt 25
+opkg remove --autoremove nfqws2-ui     # OpenWrt 24.10 и Keenetic
+apk del nfqws2-ui                      # OpenWrt 25
 ```
 
-Удаляются интерфейс, конфиг lighttpd и задания cron. **Остаются:**
+Удаляются интерфейс, конфиг lighttpd и задания cron. С `--autoremove` opkg убирает и пакеты, которые ставились только ради интерфейса (cron, lighttpd, PHP), если ими больше ничто не пользуется. То, что вы ставили сами или что нужно другим пакетам, остаётся. apk на OpenWrt 25 делает это сам. Если у вас свои задания cron или свой сайт на lighttpd, удаляйте без `--autoremove`: opkg знает только о зависимостях пакетов и может снять cron и lighttpd, тогда ваши задания или сайт перестанут работать. **Остаются:**
 - `/etc/nfqws-ui` — настройки интерфейса;
 - `/etc/nfqws2/.snapshots` — снимки;
 - `/etc/nfqws2/.history` — история.
 
 Удалить и их: `rm -rf /etc/nfqws-ui /etc/nfqws2/.snapshots /etc/nfqws2/.history`.
 
-lighttpd и PHP не удаляются: ими может пользоваться что-то ещё. Если они больше не нужны, удалите их вручную: `opkg remove lighttpd php8-cgi …` (на OpenWrt 25 — `apk del lighttpd php8-cgi …`).
+Если вы удалили интерфейс без `--autoremove` или ставили его, когда nfqws2 стоял не пакетом nfqws2-keenetic, а cron, lighttpd и PHP больше не нужны, удалите их вручную: `opkg remove cron lighttpd php8-cgi …`.
 
 ### Keenetic (Entware)
 
