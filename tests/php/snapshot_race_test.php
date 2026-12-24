@@ -30,6 +30,7 @@ mkdir(LISTS_DIR, 0700, true);
 try {
   file_put_contents(CONF_FILE, "TCP_PORTS=443\n");
   file_put_contents(LISTS_DIR . '/user.list', random_bytes(1048576));
+  fwrite(STDERR, "step: parallel manual\n");
   $rc = parallelSnapshots('manual');
   $ids = array_column(snapIndex(), 'id');
   sort($ids);
@@ -43,11 +44,13 @@ try {
     }
   }
   file_put_contents(CONF_FILE, "TCP_PORTS=8443\n");
+  fwrite(STDERR, "step: parallel auto\n");
   if (parallelSnapshots('auto') !== [0, 1] || count(snapIndex()) !== 3 || parallelSnapshots('auto') !== [1, 1]) {
     throw new RuntimeException('Automatic snapshots should record each changed state only once');
   }
   // An old tab may repeat a request after newer snapshots have been added.
   $index = SNAP_DIR . '/index.json';
+  fwrite(STDERR, "step: pin\n");
   snapPin($ids[0], true);
   $before = file_get_contents($index);
   touch($index, 1000000000);
@@ -71,6 +74,7 @@ try {
   if (array_column(array_filter(snapIndex(), fn($e) => !empty($e['pinned'])), 'id') !== [$ids[0]]) {
     throw new RuntimeException('Pin the intended snapshot again');
   }
+  fwrite(STDERR, "step: lock is a directory\n");
   unlink(SNAP_DIR . '/.lock');
   mkdir(SNAP_DIR . '/.lock');
   if (snapshotCreate('тест', false) !== null || count(snapIndex()) !== 3 || glob(SNAP_DIR . '/.snapshot-*')) {

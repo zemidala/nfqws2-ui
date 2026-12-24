@@ -214,19 +214,23 @@ function snapPin(string $id, bool $pin): void
   if (!$lock) {
     fail('Не удалось открыть список снимков', 500);
   }
-  $idx = snapIndex();
-  foreach ($idx as $i => $e) {
-    if ($e['id'] === $id && ($e['local'] ?? true)) {
-      if ((bool)($e['pinned'] ?? false) !== $pin) {
-        $idx[$i]['pinned'] = $pin;
-        if (!snapSaveIndex($idx)) {
-          fail('Не удалось записать список снимков', 500);
+  try {
+    $idx = snapIndex();
+    foreach ($idx as $i => $e) {
+      if ($e['id'] === $id && ($e['local'] ?? true)) {
+        if ((bool)($e['pinned'] ?? false) !== $pin) {
+          $idx[$i]['pinned'] = $pin;
+          if (!snapSaveIndex($idx)) {
+            fail('Не удалось записать список снимков', 500);
+          }
         }
+        return;
       }
-      return;
     }
+    fail('Снимка больше нет на роутере', 404);
+  } finally {
+    fclose($lock);
   }
-  fail('Снимка больше нет на роутере', 404);
 }
 
 function snapFileOf(string $id): string
