@@ -742,6 +742,7 @@ switch ($cmd) {
     respond(['fixed' => $fixed]);
 
   case 'history':
+    historyScan('auto');
     respond(['items' => historyOf(editablePath($str('name')))]);
 
   case 'history_get':

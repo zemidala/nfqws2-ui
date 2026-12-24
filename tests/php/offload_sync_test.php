@@ -7,12 +7,16 @@ require __DIR__ . '/../../src/www/lib/snapshots.php';
 function fail(string $msg): void { throw new RuntimeException($msg); }
 function runTimeout(array $cmd, int $timeout): array
 {
-  global $rule, $reloads, $reject;
+  global $rule, $reloads, $reject, $nftDown;
   if ($cmd[0] === 'fw4') {
     $reloads++;
     return [0, ''];
   }
-  return [0, $reject ? '' : file_get_contents($rule)];
+  if (!empty($nftDown)) {
+    return [1, ''];
+  }
+  $text = is_file($rule) ? file_get_contents($rule) : '';
+  return [0, $reject === true || (is_int($reject) && str_contains($text, "packets < $reject ")) ? '' : $text];
 }
 
 function check(bool $ok, string $msg): void
@@ -66,6 +70,21 @@ try {
       check(file_get_contents($rule) === offloadRuleText(65), 'Keep the previous rule on failure');
     }
   }
+  $reject = 16;
+  try {
+    offloadInstall($rule, 16);
+    throw new LogicException('A rejected rule looked successful');
+  } catch (RuntimeException $e) {
+    check(file_get_contents($rule) === offloadRuleText(65) && !str_contains($e->getMessage(), 'вернуть'),
+      'The previous rule is back and placed: report only the rejection');
+  }
+  $reject = true;
+  try {
+    offloadInstall($rule, 16);
+    throw new LogicException('A rejected rule looked successful');
+  } catch (RuntimeException $e) {
+    check(str_contains($e->getMessage(), 'не удалось вернуть'), 'The previous rule was put back but is not placed: say so');
+  }
   unlink($rule);
   try {
     offloadInstall($rule, 16);
@@ -73,6 +92,14 @@ try {
   } catch (RuntimeException $e) {
     check(!file_exists($rule), 'Remove a rejected new rule');
   }
+  $nftDown = true;
+  try {
+    offloadInstall($rule, 16);
+    throw new LogicException('A rule nft could not list looked successful');
+  } catch (RuntimeException $e) {
+    check(!file_exists($rule) && str_contains($e->getMessage(), 'не удалось вернуть'), 'nft failing after removal is not proof the rule is gone');
+  }
+  $nftDown = false;
 } finally {
   @unlink($rule);
   rmdir(UI_CONF_DIR);

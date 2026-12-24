@@ -171,7 +171,14 @@ function offloadInstall(string $file, int $n): void
   if ($rc !== 0 || !offloadPlaced($n)) {
     if ($old !== $rule) {
       $restored = $old === null ? @unlink($file) : putSafe($file, $old);
-      if (!$restored || offloadReload()[0] !== 0) {
+      $back = $restored && offloadReload()[0] === 0;
+      if ($back && $old === null) {
+        [$rc2, $chain] = runTimeout(['nft', 'list', 'chain', 'inet', 'fw4', 'forward'], 10);
+        $back = $rc2 === 0 && !str_contains($chain, OFFLOAD_TAG);
+      } elseif ($back && str_contains($old, OFFLOAD_TAG) && preg_match('/ct original packets < (\d+) accept /', $old, $m)) {
+        $back = offloadPlaced((int)$m[1]);
+      }
+      if (!$back) {
         fail('Межсетевой экран не принял правило, не удалось вернуть прежнее состояние ' . $file);
       }
     }
