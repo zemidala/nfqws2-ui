@@ -2,6 +2,18 @@
 define('API_FILE', __FILE__);
 define('UI_CONF_DIR', sys_get_temp_dir() . '/nfqws-ui-offload-' . bin2hex(random_bytes(6)));
 require __DIR__ . '/../../src/www/lib/offload.php';
+require __DIR__ . '/../../src/www/lib/snapshots.php';
+
+function fail(string $msg): void { throw new RuntimeException($msg); }
+function runTimeout(array $cmd, int $timeout): array
+{
+  global $rule, $reloads, $reject;
+  if ($cmd[0] === 'fw4') {
+    $reloads++;
+    return [0, ''];
+  }
+  return [0, $reject ? '' : file_get_contents($rule)];
+}
 
 function check(bool $ok, string $msg): void
 {
@@ -31,4 +43,38 @@ check(offloadRuleStale(offloadRuleText(65), []) === null, 'nfqws2 stopped: leave
 check(offloadRuleStale(offloadRuleText(65), [$udpPost, $tcpPre(3)]) === null, 'Chains half built, no TCP queue yet: leave the rule alone');
 check(offloadRuleStale(str_replace(OFFLOAD_TAG, 'someone else', offloadRuleText(16)), $now) === null, 'A rule without our comment is not ours');
 check(offloadRuleStale('garbage ' . OFFLOAD_TAG, $now) === null, 'A rule the panel did not write must not be rewritten');
+mkdir(UI_CONF_DIR, 0700, true);
+$rule = UI_CONF_DIR . '/test.nft';
+$reloads = 0;
+$reject = false;
+try {
+  offloadInstall($rule, 16);
+  touch($rule, 1000000000);
+  touch(UI_CONF_DIR, 1000000000);
+  offloadInstall($rule, 16);
+  clearstatcache();
+  check($reloads === 2 && filemtime($rule) === 1000000000 && filemtime(UI_CONF_DIR) === 1000000000,
+    'Reload without replacing the same rule');
+  offloadInstall($rule, 65);
+  check(file_get_contents($rule) === offloadRuleText(65), 'Install a changed rule');
+  $reject = true;
+  foreach ([65, 16] as $n) {
+    try {
+      offloadInstall($rule, $n);
+      throw new LogicException('A rejected rule looked successful');
+    } catch (RuntimeException $e) {
+      check(file_get_contents($rule) === offloadRuleText(65), 'Keep the previous rule on failure');
+    }
+  }
+  unlink($rule);
+  try {
+    offloadInstall($rule, 16);
+    throw new LogicException('A rejected new rule looked successful');
+  } catch (RuntimeException $e) {
+    check(!file_exists($rule), 'Remove a rejected new rule');
+  }
+} finally {
+  @unlink($rule);
+  rmdir(UI_CONF_DIR);
+}
 echo "offload sync: ok\n";

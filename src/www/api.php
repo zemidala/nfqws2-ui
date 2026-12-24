@@ -197,7 +197,7 @@ if ($cli !== false && !isset($_SERVER['REQUEST_METHOD'])) {
   dnsSetExpire();
   learnTmpOk();        // /tmp back to 1777 after an nfqws2 package install made it 0755 (the module could not write)
   learnKeep();
-  historyScan('auto');
+  historyScan('auto', profiles: $cli === 'daily' ? null : 'currentProfiles');
   nfqLogsTrim();
   if ($cli === 'daily') {
     snapshotCreate('ежедневный', true);
