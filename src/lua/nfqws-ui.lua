@@ -63,6 +63,7 @@ function learn_count(stats, i, ok, now, half)
 	end
 	learn_decay(rec, now, half)
 	if ok then rec.ok = rec.ok + 1 else rec.fail = rec.fail + 1 end
+	LEARN_DIRTY = true
 end
 
 -- a short hash of a string (djb2, 32 bits) — Lua 5.1 has no bit operators, arithmetic is enough
@@ -109,6 +110,34 @@ LEARN_KEEP = { "/tmp/nfqws2-learn.txt", "/etc/nfqws2/learn.txt", "/opt/etc/nfqws
 -- the interface asks to forget: a line «key <TAB> host» or «*» for everything (the file is made writable for nobody)
 LEARN_FORGET = "/tmp/nfqws2-learn.forget"
 LEARN_SAVE_MS = 60000
+LEARN_MAX = 3000
+LEARN_IP_PAYLOADS = { mtproto_initial = true, tls_client_hello = true, http_req = true }
+LEARN_IPHOST, LEARN_IPHOST_N = {}, 0
+
+LEARN_IP_MAX = 300
+
+function learn_is_ip(host)
+	return host:match("^%d+%.%d+%.%d+%.%d+$") ~= nil or host:find(":", 1, true) ~= nil
+end
+
+function learn_trim(list)
+	local names, ips = {}, {}
+	for _, e in ipairs(list) do
+		if e.ip then ips[#ips + 1] = e else names[#names + 1] = e end
+	end
+	local newer = function(a, b) return a.t > b.t end
+	table.sort(names, newer)
+	table.sort(ips, newer)
+	local ip_keep = math.min(#ips, LEARN_MAX, math.max(LEARN_IP_MAX, LEARN_MAX - #names))
+	local keep, drop = {}, {}
+	for i, e in ipairs(names) do
+		if i <= LEARN_MAX - ip_keep then keep[#keep + 1] = e else drop[#drop + 1] = e end
+	end
+	for i, e in ipairs(ips) do
+		if i <= ip_keep then keep[#keep + 1] = e else drop[#drop + 1] = e end
+	end
+	return keep, drop
+end
 
 -- parse one saved line into { key, host, sig, cur, n, stats }
 function learn_parse(line)
@@ -123,7 +152,7 @@ end
 
 -- when a saved record was last counted (the latest of its strategies)
 function learn_fresh(r)
-	local t = 0
+	local t = r.born or 0
 	for _, s in pairs(r.stats) do if s.t > t then t = s.t end end
 	return t
 end
@@ -145,14 +174,20 @@ local function learn_load()
 	for _, path in ipairs(LEARN_KEEP) do
 		local f = io.open(path, "r")
 		if f then
+			local list = {}
 			for line in f:lines() do
 				local r = learn_parse(line)
 				if r then
-					LEARN_SAVED[r.key] = LEARN_SAVED[r.key] or {}
-					LEARN_SAVED[r.key][r.host] = r
+					list[#list + 1] = { r = r, ip = learn_is_ip(r.host), t = learn_fresh(r) }
+					if #list >= 2 * LEARN_MAX then list = learn_trim(list) end
 				end
 			end
 			f:close()
+			if #list > LEARN_MAX then list = learn_trim(list) end
+			for _, e in ipairs(list) do
+				LEARN_SAVED[e.r.key] = LEARN_SAVED[e.r.key] or {}
+				LEARN_SAVED[e.r.key][e.r.host] = e.r
+			end
 			DLOG("learn: loaded " .. path)
 			return
 		end
@@ -164,6 +199,8 @@ function learn_save_timer()
 	local f = io.open(LEARN_FORGET, "r")
 	if f then
 		for line in f:lines() do
+			LEARN_DIRTY = true
+			LEARN_IPHOST, LEARN_IPHOST_N = {}, 0
 			local key, host = line:match("^([^\t]+)\t(.+)$")
 			for k, hosts in pairs(autostate or {}) do
 				for h, rec in pairs(hosts) do
@@ -180,24 +217,60 @@ function learn_save_timer()
 		local w = io.open(LEARN_FORGET, "w")   -- emptied, not removed: /tmp is sticky and the file is root's
 		if w then w:close() end
 	end
+	if LEARN_WRITTEN and not LEARN_DIRTY then return end
 	-- one line per key and host: two profiles with the same strategies share what they learned
-	local lines, seen, sigs = {}, {}, {}
-	local function add(key, host, rec)
+	local all, seen, sigs, dup = {}, {}, {}, {}
+	local function add(key, host, rec, hosts)
 		local id = key .. "\t" .. host
-		if not seen[id] then seen[id] = true; sigs[host .. "\t" .. rec.sig] = true; lines[#lines + 1] = learn_line(key, host, rec) end
+		local e = seen[id]
+		local t = learn_fresh(rec)
+		if e then
+			dup[id] = dup[id] or {}
+			if t > e.t then
+				dup[id][#dup[id] + 1] = { hosts = e.hosts, rec = e.rec }
+				e.rec, e.hosts, e.t = rec, hosts, t
+				sigs[host .. "\t" .. rec.sig] = true
+			else
+				dup[id][#dup[id] + 1] = { hosts = hosts, rec = rec }
+			end
+		else
+			e = { key = key, host = host, rec = rec, hosts = hosts, t = t, ip = learn_is_ip(host) }
+			seen[id] = e
+			sigs[host .. "\t" .. rec.sig] = true
+			all[#all + 1] = e
+		end
 	end
 	for key, hosts in pairs(autostate or {}) do
 		for host, rec in pairs(hosts) do
-			if rec.learn then add(rec.lkey or key, host, rec) end
+			if rec.learn then add(rec.lkey or key, host, rec, hosts) end
 		end
 	end
 	-- saved records nobody took over since the start are kept as they were — except an older copy of one already
 	-- written above (the same host and strategies under a former «learn_<profile>_<n>» key)
 	for key, hosts in pairs(LEARN_SAVED or {}) do
 		for host, r in pairs(hosts) do
-			if not r.taken and not sigs[host .. "\t" .. r.sig] then add(key, host, r) end
+			if not r.taken and not sigs[host .. "\t" .. r.sig] then add(key, host, r, hosts) end
 		end
 	end
+	if #all > LEARN_MAX then
+		local drop
+		all, drop = learn_trim(all)
+		local gone = {}
+		for _, e in ipairs(drop) do
+			e.hosts[e.host] = nil
+			if LEARN_SAVED and LEARN_SAVED[e.key] then LEARN_SAVED[e.key][e.host] = nil end
+			gone[e.rec] = true
+			for _, d in ipairs(dup[e.key .. "\t" .. e.host] or {}) do
+				d.hosts[e.host] = nil
+				gone[d.rec] = true
+			end
+		end
+		for k, h in pairs(LEARN_IPHOST) do
+			if gone[h] then LEARN_IPHOST[k] = nil; LEARN_IPHOST_N = LEARN_IPHOST_N - 1 end
+		end
+	end
+	local lines = {}
+	for i, e in ipairs(all) do lines[i] = learn_line(e.key, e.host, e.rec) end
 	table.sort(lines)
 	local tmp = LEARN_FILE .. ".new"
 	local w = io.open(tmp, "w")
@@ -207,7 +280,10 @@ function learn_save_timer()
 	end
 	w:write(table.concat(lines, "\n"), #lines > 0 and "\n" or "")
 	w:close()
-	os.rename(tmp, LEARN_FILE)
+	if os.rename(tmp, LEARN_FILE) then
+		LEARN_WRITTEN = true
+		LEARN_DIRTY = false
+	end
 end
 
 -- the key and host a record is stored under — the same ones automate_host_record uses
@@ -226,6 +302,27 @@ function learn_covers(desync, payload)
 	return false
 end
 
+function learn_first(desync, payload)
+	local best
+	for _, instance in ipairs(desync.plan or {}) do
+		local s = instance.arg and tonumber(instance.arg.strategy)
+		if s and (not best or s < best) and payload_match_filter(payload, instance.payload_filter) then best = s end
+	end
+	return best or 1
+end
+
+function learn_run(desync, mine)
+	local verdict = VERDICT_PASS
+	while true do
+		local instance = plan_instance_pop(desync)
+		if not instance then break end
+		if tonumber(instance.arg.strategy) == mine then
+			verdict = plan_instance_execute(desync, verdict, instance)
+		end
+	end
+	return verdict
+end
+
 function learn(ctx, desync)
 	-- take over execution, as circular does
 	orchestrate(ctx, desync)
@@ -233,6 +330,23 @@ function learn(ctx, desync)
 	if not desync.track then
 		DLOG_ERR("learn: conntrack is missing but required")
 		return
+	end
+	if not desync.arg.hostkey and not desync.arg.reqhost and (not desync.track.hostname or desync.track.hostname_is_ip) then
+		local crec = automate_conn_record(desync)
+		if crec.learn_ip == nil and desync.outgoing and desync.l7payload ~= "empty" and learn_covers(desync, desync.l7payload) then
+			crec.learn_ip = desync.dis.tcp ~= nil and LEARN_IP_PAYLOADS[desync.l7payload] == true
+			if not crec.learn_ip and not crec.learn_pre then
+				crec.learn_pre = learn_first(desync, desync.l7payload)
+			end
+		end
+		if not crec.learn_ip then
+			if not crec.learn_pre and not crec.learn_looked then
+				crec.learn_looked = true
+				local h = desync.dis.tcp and LEARN_IPHOST[desync.func_instance .. "\t" .. tostring(host_ip(desync))]
+				if h then crec.learn_pre, crec.learn_pre_rec = h.cur, h end
+			end
+			return learn_run(desync, crec.learn_pre or 0)
+		end
 	end
 	local hrec = automate_host_record(desync)
 	if not hrec then
@@ -251,6 +365,8 @@ function learn(ctx, desync)
 		end
 		hrec.stats = {}
 		hrec.learn = true
+		hrec.born = os.time()
+		LEARN_DIRTY = true
 		-- stored under key= of the profile, or else the strategies' signature: not the profile's number, which shifts
 		-- when a profile is added above it (func_instance is «learn_<profile>_<n>»)
 		hrec.lkey = (desync.arg.key and #desync.arg.key > 0) and desync.arg.key or ("s" .. hrec.sig)
@@ -282,6 +398,12 @@ function learn(ctx, desync)
 		hrec.cur = learn_pick(hrec.stats, hrec.n, now, half)
 		DLOG("learn: start with strategy " .. hrec.cur)
 	end
+	local ipk = desync.func_instance .. "\t" .. tostring(host_ip(desync))
+	if LEARN_IPHOST[ipk] ~= hrec then
+		if LEARN_IPHOST_N >= LEARN_MAX then LEARN_IPHOST, LEARN_IPHOST_N = {}, 0 end
+		if not LEARN_IPHOST[ipk] then LEARN_IPHOST_N = LEARN_IPHOST_N + 1 end
+		LEARN_IPHOST[ipk] = hrec
+	end
 
 	-- a connection keeps the strategy it started with: its success or failure belongs to that one
 	local crec = automate_conn_record(desync)
@@ -292,7 +414,7 @@ function learn(ctx, desync)
 		return replay_execution_plan(desync)
 	end
 	if not crec.learn_strategy then
-		crec.learn_strategy = hrec.cur
+		crec.learn_strategy = crec.learn_pre_rec == hrec and crec.learn_pre or hrec.cur
 	end
 	local mine = crec.learn_strategy
 
@@ -315,18 +437,11 @@ function learn(ctx, desync)
 			-- move on only if the failing one is still the host's current choice (another connection may have moved it)
 			if automate_failure_counter(hrec, crec, fails, maxtime) and hrec.cur == mine and hrec.n > 1 then
 				hrec.cur = learn_pick(hrec.stats, hrec.n, now, half, mine)
+				LEARN_DIRTY = true
 				DLOG("learn: switch to strategy " .. hrec.cur)
 			end
 		end
 	end
 
-	local verdict = VERDICT_PASS
-	while true do
-		local instance = plan_instance_pop(desync)
-		if not instance then break end
-		if tonumber(instance.arg.strategy) == mine then
-			verdict = plan_instance_execute(desync, verdict, instance)
-		end
-	end
-	return verdict
+	return learn_run(desync, mine)
 end

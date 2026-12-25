@@ -53,6 +53,14 @@ function learnPartial() {
 }
 const learnPartialNotes = () => learnPartial().map((x) => keyed(notice('warn', x.title, x.text), 'partial:' + x.p.index));
 
+function learnSkipped(d) {
+  const out = [];
+  if (d.skipped_more) out.push({ key: 'more', title: `Ещё ${plural(d.skipped_more, 'сайт', 'сайта', 'сайтов')} не показан${d.skipped_more === 1 ? '' : 'ы'}`,
+    text: 'Таблица показывает первые записи файла обучения, чтобы страница не перегружала роутер.' });
+  return out;
+}
+const learnSkippedNotes = (d) => learnSkipped(d).map((x) => keyed(notice('warn', x.title, x.text), 'skipped:' + x.key));
+
 function learnStorage() {
   const hint = 'Включено: когда роутер выбирает для сайта другую стратегию, выученное записывается в постоянную память и переживает перезагрузку. Одни только счётчики удач и неудач её не изнашивают. Выключено: выученное после последней записи пропадает при перезагрузке роутера.';
   const keep = h('button', { type: 'button', class: 'sw', id: 'learn-keep', role: 'switch', disabled: true,
@@ -130,7 +138,7 @@ async function viewLearn(main) {
     if (!items.length) {
       // profiles that could switch: those with circular
       const circ = (S.state.conf_profiles || []).filter((p) => (p.desync || []).some((d) => d.fn === 'circular'));
-      morphKids(out, [...starvedNotes(), ...learnPartialNotes(),keyed(panel(null, null,
+      morphKids(out, [...starvedNotes(), ...learnPartialNotes(), ...learnSkippedNotes(data),keyed(panel(null, null,
         h('p', { text: 'Пока ничего не выучено.' }),
         h('p', { class: 'sm muted', text: 'Обучение работает в профилях, где вместо круговой смены стратегий (circular) стоит learn. Профиль с circular переводится одной кнопкой «Перевести на обучение» на его странице.' }),
         circ.length ? h('div', { class: 'row' }, circ.map((p) => btn(`#${p.index} «${profName(p)}»`, () => go('#/settings/p' + p.index), 'small', 'chev'))) : null,
@@ -138,7 +146,7 @@ async function viewLearn(main) {
       return;
     }
     const profiles = [...new Set(items.map((x) => x.profile).filter(Boolean))].map((n) => { const p = prof(n); return `#${n}` + (p ? ` «${profName(p)}»` : ''); });
-    morphKids(out, [...starvedNotes(), ...learnPartialNotes(),keyed(h('section', { class: 'panel' },
+    morphKids(out, [...starvedNotes(), ...learnPartialNotes(), ...learnSkippedNotes(data),keyed(h('section', { class: 'panel' },
       h('div', { class: 'row' },
         h('span', { class: 'sm muted grow' }, plural(items.length, 'сайт', 'сайта', 'сайтов'), profiles.length ? ' · ' + (profiles.length > 1 ? 'профили ' : 'профиль ') + profiles.join(', ') : '',
           data.updated ? ' · обновлено ' + fmtAgo(routerNow() - data.updated) : ''),
@@ -309,7 +317,7 @@ async function zViewLearn(main) {
           : zCheckVerdict('skip', 'Обучение', 'Ни один профиль не обучается', circ.length ? 'Обучение работает в профилях, где вместо circular стоит learn. Профиль с circular переводится одной кнопкой «Перевести на обучение» на его странице.' : 'Обучение работает в профилях, где вместо circular стоит learn. Сейчас в конфиге нет профилей ни с learn, ни с circular, так что переводить нечего.',
             circ.map((p) => lnLink(p.index))),
         ...starved.slice(st ? 1 : 0).map((x) => notice('warn', x.title, x.text)),
-        ...learnPartial().map((x) => notice('warn', x.title, x.text)),
+        ...learnPartial().map((x) => notice('warn', x.title, x.text)), ...learnSkipped(data).map((x) => notice('warn', x.title, x.text)),
         !data.module ? notice('warn', 'Модуля обучения на роутере нет', 'Файл nfqws-ui.lua не найден — переустановите nfqws2-ui.') : '');
       sharesBox.replaceChildren();
       const w = (s, b, sp) => h('div', { class: 'dg-k' }, h('small', { text: s }), h('b', { text: b }), h('span', { text: sp }), h('span', { class: 'ph-runs' }, h('i', { class: 'skip', title: sp })));
@@ -340,7 +348,7 @@ async function zViewLearn(main) {
         `Роутер перепробовал все стратегии профиля, удач нет. Обучение будет крутить их дальше, но сайту нужна другая стратегия — её найдёт подбор${none.length > 1 ? ': кнопка «Подобрать» — в строке каждого сайта' : ''}.${q}`,
         none.length === 1 && !lnIsIp(none[0].host) ? [h('a', { class: 'btn primary', href: pickHref(none[0].host) }, icon('play'), h('btn-l', {}, 'Подобрать'))] : [])
       : zCheckVerdict(quiet >= 3 ? 'warn' : 'ok', pn ? `Профиль #${pn}` : nSites, quiet >= 3 ? `Обучение ${plural(quiet, 'день', 'дня', 'дней')} ничего не записывало` : 'Обучение работает', [oldNote, q.trim()].filter(Boolean).join(' ') || null, []);
-    vdBox.replaceChildren(vd, ...starved.filter((x) => x !== st).map((x) => notice('warn', x.title, x.text)), ...learnPartial().map((x) => notice('warn', x.title, x.text)));
+    vdBox.replaceChildren(vd, ...starved.filter((x) => x !== st).map((x) => notice('warn', x.title, x.text)), ...learnPartial().map((x) => notice('warn', x.title, x.text)), ...learnSkipped(data).map((x) => notice('warn', x.title, x.text)));
 
     const tot = strats.map((s) => {
       let ok = 0, fail = 0, on = 0, last = 0;

@@ -125,8 +125,15 @@ async function viewProfile(content, index, r) {
     const isCirc = (t) => /^--lua-desync=circular(:|$)/.test(t);
     const n = isCustom ? customParts.slice(0, s.part - 1).reduce((a, x) => a + x.filter(isCirc).length, 0) : 0;
     const shared = !isCustom ? (S.state.conf_profiles || []).filter((x) => x.source?.source === s.source).length : 1;
+    const args = p.args || [];
+    const udp = args.filter((t) => t.startsWith('--filter-udp=')).map((t) => t.slice(13));
+    const l7 = args.filter((t) => t.startsWith('--filter-l7=')).map((t) => t.slice(12));
+    const has443 = udp.some((v) => v.split(',').some((r) => { const [a, b = a] = r.split('-').map(Number); return a <= 443 && 443 <= b; }));
+    const noNames = udp.length > 0 && !args.some((t) => t.startsWith('--filter-tcp')) && !args.some((t) => /^--(filter-l7|payload)=.*quic/.test(t))
+      && (!has443 || l7.length > 0);
     if (!await ask(`Перевести профиль на обучение?\n\nВместо круговой смены стратегий роутер будет запоминать для каждого сайта, какая стратегия его открывает, и брать лучшую. Стратегии профиля не меняются, меняется одно слово: circular → learn.` +
       (shared > 1 ? `\n\nЭта переменная (${s.source}) общая для ${shared} профилей — обучение включится во всех.` : '') +
+      (noNames ? '\n\nВ этом профиле только UDP без QUIC: у таких соединений нет имени сайта. Обучение ничего не запомнит: каждый раз возьмёт первую стратегию, подходящую пакету, и не перейдёт на другую при неудаче. Для игр, голоса и торрентов лучше оставить circular.' : '') +
       (p.starved?.length ? `\n\nСейчас ${starvedText(p, S.state.conf_profiles, false)}: этих соединений обучение тоже не получит.` : '') +
       '\n\nПосле сохранения nfqws2 перезапустится с проверкой: если сайты перестанут открываться или вы не подтвердите за 3 минуты, всё вернётся как было.', 'Перевести')) return;
     const res = await guarded(() => api('learn_convert', { var: s.source, n }), 'Профиль переведён на обучение');

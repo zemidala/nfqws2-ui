@@ -234,6 +234,7 @@
   document.addEventListener('sbar-show', () => { for (const s of list) if (needs(s)) show(s); });
   document.addEventListener('input', (e) => { const s = e.target?._sbar; if (s) touch(s); }, true);
   document.addEventListener('transitionend', (e) => { if (!e.target?.classList?.contains('sbar')) { all = true; sched(); } }, true);
+  document.addEventListener('animationend', (e) => { if (!e.target?.classList?.contains('sbar')) { all = true; sched(); } }, true);
   const mo = new MutationObserver((recs) => {
     for (const r of recs) if (r.attributeName === 'class' && r.target._sbar?.lane && !r.target.classList.contains('sb-lane')) r.target.classList.add('sb-lane');
     const ext = recs.filter((r) => !(r.target.classList?.contains('sbar') || [...r.addedNodes, ...r.removedNodes].every((n) => n.classList?.contains('sbar')) && r.type === 'childList'));

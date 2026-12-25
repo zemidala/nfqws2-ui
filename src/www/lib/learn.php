@@ -15,14 +15,24 @@ function learnFile(): ?string
   return is_file(LEARN_TMP) ? LEARN_TMP : (is_file(LEARN_KEEP) ? LEARN_KEEP : null);
 }
 
+const LEARN_SHOW = 4000;
+
 // the module's line format: key, host, signature, current, count, «i,ok,fail,time;…»
-function learnRead(): array
+function learnRead(int &$more = 0): array
 {
+  $more = 0;
   $f = learnFile();
+  $h = $f ? @fopen($f, 'r') : false;
   $out = [];
-  foreach ($f ? (@file($f, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES) ?: []) : [] as $line) {
-    $p = explode("\t", $line);
+  $ips = [];
+  while ($h && ($line = fgets($h)) !== false) {
+    $p = explode("\t", rtrim($line, "\r\n"));
     if (count($p) !== 6 || !ctype_digit_safe($p[3]) || !ctype_digit_safe($p[4])) {
+      continue;
+    }
+    $ip = str_contains($p[1], ':') || preg_match('/^\d+\.\d+\.\d+\.\d+$/', $p[1]) === 1;
+    if (count($ip ? $ips : $out) >= LEARN_SHOW) {
+      $more++;
       continue;
     }
     $stats = [];
@@ -32,9 +42,19 @@ function learnRead(): array
         $stats[(int)$x[0]] = ['ok' => (float)$x[1], 'fail' => (float)$x[2], 't' => (int)$x[3]];
       }
     }
-    $out[] = ['key' => $p[0], 'host' => $p[1], 'sig' => $p[2], 'cur' => (int)$p[3], 'n' => (int)$p[4], 'stats' => $stats];
+    $r = ['key' => $p[0], 'host' => $p[1], 'sig' => $p[2], 'cur' => (int)$p[3], 'n' => (int)$p[4], 'stats' => $stats];
+    if ($ip) {
+      $ips[] = $r;
+    } else {
+      $out[] = $r;
+    }
   }
-  return $out;
+  if ($h) {
+    fclose($h);
+  }
+  $room = max(0, LEARN_SHOW - count($out));
+  $more += max(0, count($ips) - $room);
+  return array_merge($out, array_slice($ips, 0, $room));
 }
 
 function ctype_digit_safe(string $s): bool
@@ -98,7 +118,9 @@ function learnInfo(): array
   // the fresher one counts
   $fresh = fn($r) => max([0, ...array_column($r['stats'], 't')]);
   $recs = [];
-  foreach (learnRead() as $r) {
+  $names = [];
+  $more = 0;
+  foreach (learnRead($more) as $r) {
     $id = $r['host'] . "\t" . $r['sig'];
     if (!isset($recs[$id]) || $fresh($r) > $fresh($recs[$id])) {
       $recs[$id] = $r;
@@ -116,18 +138,22 @@ function learnInfo(): array
     $steps = $own['steps'] ?? [];
     $list = [];
     for ($i = 1; $i <= $r['n']; $i++) {
+      $nk = $own ? $own['profile'] . "\t" . $own['sig'] . "\t" . $i : null;
+      if ($nk !== null && isset($steps[$i]) && !isset($names[$nk])) {
+        $names[$nk] = strategyName($steps[$i]);
+      }
       $s = $r['stats'][$i] ?? null;
       $k = $s ? 0.5 ** (max(0, $now - $s['t']) / LEARN_HALF_PHP) : 0;
       $ok = $s ? $s['ok'] * $k : 0;
       $fail = $s ? $s['fail'] * $k : 0;
       $list[] = ['n' => $i, 'ok' => round($ok, 1), 'fail' => round($fail, 1), 'score' => round(($ok + 1) / ($ok + $fail + 2), 2),
-        'last' => $s['t'] ?? null, 'steps' => $steps[$i] ?? [], 'name' => isset($steps[$i]) ? strategyName($steps[$i]) : null];
+        'last' => $s['t'] ?? null, 'steps' => $steps[$i] ?? [], 'name' => isset($steps[$i]) ? $names[$nk] : null];
     }
     $items[] = ['key' => $r['key'], 'host' => $r['host'], 'profile' => $prof, 'cur' => $r['cur'], 'strategies' => $list];
   }
   usort($items, fn($a, $b) => strcmp($a['host'], $b['host']));
   $file = learnFile();
-  return ['items' => $items, 'persistent' => uiSettings()['learn_persistent'], 'updated' => $file ? filemtime($file) : null, 'module' => is_file(LUA_DIR . '/nfqws-ui.lua') || is_file(learnShipped())];
+  return ['items' => $items, 'skipped_more' => $more, 'persistent' => uiSettings()['learn_persistent'], 'updated' => $file ? filemtime($file) : null, 'module' => is_file(LUA_DIR . '/nfqws-ui.lua') || is_file(learnShipped())];
 }
 
 // Forget one host of one key, or everything: the module drops it from memory on its next minute; both files lose
@@ -156,7 +182,10 @@ function learnForgetFile(string $f, ?string $key, ?string $host): void
   if (!is_file($f)) {
     return;
   }
-  $lines = @file($f, FILE_IGNORE_NEW_LINES);
+  if ($key === null && filesize($f) === 0) {
+    return;
+  }
+  $lines = $key === null ? [''] : @file($f, FILE_IGNORE_NEW_LINES);
   if ($lines === false) {
     fail('Не удалось прочитать данные обучения', 500);
   }
