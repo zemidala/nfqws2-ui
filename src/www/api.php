@@ -1147,10 +1147,10 @@ switch ($cmd) {
     respond(phpCurlInstall());
 
   case 'offload_on':
-    respond(['ok' => true, 'offload' => offloadOn()]);
+    respond(['ok' => true, 'offload' => offloadToggle(true, isset($in['mode']) ? (string)$in['mode'] : null)]);
 
   case 'offload_off':
-    respond(['ok' => true, 'offload' => offloadOff()]);
+    respond(['ok' => true, 'offload' => offloadToggle(false, isset($in['mode']) ? (string)$in['mode'] : null)]);
 
   case 'offload_hw_disable':
     respond(['ok' => true, 'offload' => offloadHwDisable()]);

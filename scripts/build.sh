@@ -42,6 +42,7 @@ pack() {
 	cp src/bin/nfqws-ui-setup src/bin/nfqws-ui "$B/"
 	# the «learn» module: the interface copies it into the nfqws2 lua folder when a profile switches to it
 	mkdir -p "$D$5"; cp src/lua/nfqws-ui.lua "$D$5/"
+	if [ "$1" = openwrt ]; then cp src/bin/offload.sh "$D$5/"; fi
 	sed -i "s/?v=[0-9A-Za-z.-]*\"/?v=$VERSION-$HASH\"/g" "$W/index.html"
 	sed -i "s/^const UI_VERSION = '[^']*';/const UI_VERSION = '$VERSION';/" "$W/api.php"
 	sed -i "s/^VERSION=.*/VERSION=$VERSION/" "$B/nfqws-ui-setup"

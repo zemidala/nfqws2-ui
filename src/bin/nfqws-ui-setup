@@ -838,6 +838,10 @@ apply)
 		say ""
 	fi
 	apply_setup
+	if [ -z "$R" ] && have fw4 && [ -f "$SHARE/offload.sh" ]; then
+		sh "$SHARE/offload.sh" install >/dev/null ||
+			say "Проверьте «Устройства → Ускорение потоков». Если в LuCI есть несохранённые изменения, завершите их и повторите nfqws-ui-setup apply."
+	fi
 	status
 	;;
 boot)
@@ -871,14 +875,16 @@ remove)
 		$ipt -w -t mangle -X nfqws_ui_dev 2>/dev/null
 	done
 	rm -f /tmp/nfqws-ui-dev.sig
-	off_rule=/usr/share/nftables.d/ruleset-post/90-nfqws2-ui-offload.nft
 	off_saved=$CONF_DIR/offload.json
 	off_reload=
-	if [ -z "$R" ] && [ -f "$off_rule" ]; then
-		rm -f "$off_rule"
-		off_reload=1
+	if [ -z "$R" ] && [ -f "$SHARE/offload.sh" ] && have uci; then
+		sh "$SHARE/offload.sh" remove >/dev/null ||
+			say "Проверьте правило ускорения и секцию firewall.nfqws_ui_offload. Не удалось подтвердить удаление."
 	fi
-	if [ -z "$R" ] && [ -f "$off_saved" ] && have uci; then
+	if [ -z "$R" ] && [ -f "$off_saved" ] && have uci &&
+		changes=$(uci changes firewall) && [ -z "$changes" ] &&
+		[ "$(uci -q get firewall.@defaults[0].flow_offloading)" != 1 ] &&
+		[ "$(uci -q get firewall.@defaults[0].flow_offloading_hw)" != 1 ]; then
 		for o in sw:flow_offloading hw:flow_offloading_hw; do
 			v=$(sed -n "s/.*\"${o%%:*}\":\"\([0-9]*\)\".*/\1/p" "$off_saved")
 			if [ -n "$v" ]; then

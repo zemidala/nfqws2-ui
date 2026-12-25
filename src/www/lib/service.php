@@ -44,6 +44,7 @@ function serviceRun(string $action): array
   if ($action !== 'stop') {
     devicesEnsure(true);
   }
+  offloadSync();
   return $r;
 }
 
