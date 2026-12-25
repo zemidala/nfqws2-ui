@@ -27,6 +27,7 @@ jobs:
         run: |
           for f in tests/php/*_test.php; do echo "== $f"; timeout 120 php "$f" </dev/null; done
           for f in tests/sh/*_test.sh; do echo "== $f"; timeout 120 sh "$f" </dev/null; done
+          for f in tests/js/*_test.mjs; do echo "== $f"; timeout 120 node "$f" </dev/null; done
           if ! command -v luajit >/dev/null; then
             sudo apt-get update
             sudo apt-get install -y --no-install-recommends luajit
