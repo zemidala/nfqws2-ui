@@ -253,6 +253,101 @@ function tsOnlyFooling(string $step): bool
   return $ts;
 }
 
+const SEQ_WINDOW = 999999;
+const UDP_L7 = ['quic', 'dtls', 'wireguard', 'dht', 'discord', 'stun', 'utp_bt'];
+const UDP_PAYLOADS = ['quic_initial', 'dtls_client_hello', 'dtls_server_hello', 'wireguard_initiation', 'wireguard_response',
+  'wireguard_cookie', 'wireguard_keepalive', 'wireguard_data', 'dht', 'discord_ip_discovery', 'stun', 'utp_bt_handshake'];
+
+function stepParams(string $step): array
+{
+  $parts = explode(':', preg_replace('/^--lua-desync=/', '', $step));
+  $keys = [];
+  foreach (array_slice($parts, 1) as $p) {
+    [$k, $v] = array_pad(explode('=', $p, 2), 2, null);
+    $keys[$k] = $v;
+  }
+  return [$parts[0], $keys];
+}
+
+function seqFakeRisk(string $step, string $l3 = ''): bool
+{
+  if (!str_starts_with($step, '--lua-desync=')) {
+    return false;
+  }
+  [$fn, $k] = stepParams($step);
+  if ($fn !== 'fake' || !preg_match('/^\+?0*([1-9]\d{0,8})$/', (string)($k['tcp_seq'] ?? ''), $m) || (int)$m[1] > SEQ_WINDOW) {
+    return false;
+  }
+  $masks = ['badsum', 'tcp_md5', ...($l3 === 'ipv6' ? [] : ['ip_ttl', 'ip_autottl']), ...($l3 === 'ipv4' ? [] : ['ip6_ttl', 'ip6_autottl'])];
+  foreach ($masks as $x) {
+    if (array_key_exists($x, $k)) {
+      return false;
+    }
+  }
+  $ack = (int)($k['tcp_ack'] ?? 0);
+  $flags = fn(string $x) => explode(',', strtolower((string)($k[$x] ?? '')));
+  return (int)($k['tcp_ts'] ?? 0) >= 0 && $ack <= 0 && $ack > -65536 && (string)($k['fool'] ?? '') === ''
+    && !in_array('ack', $flags('tcp_flags_unset'), true) && !array_intersect(['syn', 'rst'], $flags('tcp_flags_set'));
+}
+
+function stepPlaces(array $e, array $raw): array
+{
+  if (isset($e['part']) && strpbrk($raw[$e['source']] ?? '', '$`') !== false) {
+    return [];
+  }
+  $out = [];
+  $part = 1;
+  foreach (tokens($raw[$e['source']] ?? '') as $i => $t) {
+    if (isset($e['part']) && isNewArg($t)) {
+      $part++;
+    } elseif ($part === ($e['part'] ?? 1)) {
+      $out[] = [$e['source'], $i, $t];
+    }
+  }
+  foreach (isset($e['with']) ? tokens($raw[$e['with']] ?? '') : [] as $i => $t) {
+    $out[] = [$e['with'], $i, $t];
+  }
+  return $out;
+}
+
+function seqFakeSteps(array $toks, array $places): array
+{
+  $tcp = $udp = false;
+  $l3 = '';
+  foreach ($toks as $t) {
+    $tcp = $tcp || str_starts_with($t, '--filter-tcp=');
+    $udp = $udp || str_starts_with($t, '--filter-udp=')
+      || (str_starts_with($t, '--filter-l7=') && !array_diff(explode(',', substr($t, 12)), UDP_L7));
+    $l3 = str_starts_with($t, '--filter-l3=') ? substr($t, 12) : $l3;
+  }
+  if ($udp && !$tcp) {
+    return [];
+  }
+  $total = array_count_values($toks);
+  $written = array_count_values(array_column($places, 2));
+  $out = [];
+  $next = [];
+  $payload = '';
+  foreach ($toks as $t) {
+    if (str_starts_with($t, '--payload=')) {
+      $payload = substr($t, 10);
+    }
+    if (!seqFakeRisk($t, $l3)) {
+      continue;
+    }
+    $i = $total[$t] === ($written[$t] ?? 0) ? $next[$t] ?? 0 : count($places);
+    while (isset($places[$i]) && $places[$i][2] !== $t) {
+      $i++;
+    }
+    $next[$t] = $i + 1;
+    $own = stepParams($t)[1]['payload'] ?? $payload;
+    if ($own === '' || array_diff(explode(',', $own), UDP_PAYLOADS)) {
+      $out[] = [$places[$i][0] ?? null, $places[$i][1] ?? null, $t];
+    }
+  }
+  return $out;
+}
+
 function initExcludeProfile(): bool
 {
   static $has = null;

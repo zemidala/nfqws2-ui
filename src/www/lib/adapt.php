@@ -478,6 +478,7 @@ function lintValues(array $raw, string $text, array $exp, bool $checkBinary): ar
     'udp' => parsePorts(str_replace(':', '-', $exp['UDP_PORTS'])) ?? [],
   ];
   $usedPorts = [];
+  $seqSeen = [];
   foreach ($expected as $n => $e) {
     if (isset($e['builtin'])) {
       continue;
@@ -606,6 +607,16 @@ function lintValues(array $raw, string $text, array $exp, bool $checkBinary): ar
       $add($var, $ti ?? $tok, 'info', "$label: " . explode(':', substr($t, 13))[0] . ' маскируется только через tcp_ts — это действует на устройствах с временными метками TCP. '
         . 'В Windows они по умолчанию выключены: там такой шаг не сработает, хотя подбор с роутера показывает, что сайт открывается. ' . WIN_TS_HINT);
       break;
+    }
+
+    foreach (seqFakeSteps($e['tokens'], stepPlaces($e, $raw)) as [$v, $ti, $t]) {
+      if ($v !== null && isset($seqSeen["$v:$ti"])) {
+        continue;
+      }
+      $seqSeen["$v:$ti"] = true;
+      $add($v ?? $var, $ti ?? $tok, 'warning',"$label: поддельный пакет может попасть в данные соединения. Сайт открывается, но при отправке большого объёма данных "
+        . 'соединение может оборваться. Добавьте badsum и проверьте сайт. Если он перестанет открываться, попробуйте tcp_md5 вместо badsum.',
+        $ti !== null ? ['op' => 'replace', 'to' => "$t:badsum", 'label' => 'Добавить badsum'] : null);
     }
 
     // Порты профиля должны попадать в правила iptables (TCP_PORTS / UDP_PORTS), иначе пакеты до nfqws2 не дойдут
