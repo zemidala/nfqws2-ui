@@ -526,6 +526,7 @@ function createCheck() {
   const drawRecent = () => recent.replaceChildren(recentGet().map((x) => h('button', { class: 'chip', type: 'button', text: x, onclick: () => run(x) })));
   let seq = 0;
   let shown = null;   // сайт, результат которого сейчас развёрнут
+  let shownHttp = false;
   // Свернуть результат (и отменить проверку, если она ещё идёт)
   const collapse = () => { seq++; shown = null; out.replaceChildren(); closeBtn.hidden = true; };
   const closeBtn = h('button', { class: 'btn ghost icon small', type: 'button', hidden: true, title: 'Свернуть результат', 'aria-label': 'Свернуть результат', onclick: () => { collapse(); input.value = ''; } }, icon('up'));
@@ -533,6 +534,7 @@ function createCheck() {
     host = host.trim();
     if (!host) return;
     input.value = host;
+    const askedHttp = shownHttp = /^http:\/\//i.test(host);
     const my = ++seq;
     shown = host;
     closeBtn.hidden = false;
@@ -548,15 +550,20 @@ function createCheck() {
       h('div', {}, h('h3', { text: res.host }), h('div', { class: 'sm muted', text: res.ips.length ? 'IP: ' + res.ips.slice(0, 3).join(', ') + (res.ips.length > 3 ? ` +${res.ips.length - 3}` : '') : 'IP не определился' })),
       res.podkop?.proxy ? notice('info', 'Идёт через podkop (прокси на VPS)', 'Для клиентов сети этот сайт уходит в туннель podkop, nfqws2 видит только соединение до сервера прокси. Проверка ниже — с самого роутера, мимо podkop.') : null,
       probeBox, routesEl, actionsBlock(res),
-      h('div', { class: 'row' }, btn('Подробный диагноз', () => go(diagHref(res.host)), 'small', 'search', { title: 'По шагам: DNS, блокировка по имени или по адресу, заморозка — и поможет ли подбор' }),
+      h('div', { class: 'row' }, btn('Подробный диагноз', () => go(askHttpHref(diagHref(res.host), askedHttp)), 'small', 'search', { title: 'По шагам: DNS, блокировка по имени или по адресу, заморозка — и поможет ли подбор' }),
         btn('Подобрать стратегию', () => go(pickHref(res.host)), 'small', 'tests'),
         h('span', { class: 'grow' }), btn('Свернуть', () => { collapse(); input.value = ''; }, 'small ghost', 'up')));
     shown = res.host;
     const pr = await api('probe', { host: res.host }).catch((e) => ({ ok: false, reason: e.message }));
     if (my !== seq) return;
-    probeBox.replaceChildren(...[probeVerdict(res, pr), !pr.ok && !pr.dns ? policyNote() : null].filter(Boolean));
+    const drawProbe = (ht) => probeBox.replaceChildren(...[probeVerdict(res, pr, ht, askedHttp), !pr.ok && ht && ht !== 'wait' ? httpOnlyNotice(ht) : null, !pr.ok && !pr.dns ? policyNote() : null].filter(Boolean));
+    const needHttp = !pr.dns && !res.podkop?.proxy && (askedHttp || (pr.ok && res.routes.http?.profile));
+    drawProbe(needHttp ? 'wait' : null);
     // адрес подменён — маршрут через профили по настоящему адресу
     if (pr.dns && pr.routes) routesEl.replaceWith(h('div', {}, h('p', { class: 'sm muted', text: `Маршрут — по настоящему адресу ${pr.dns.real[0]}:` }), routesBlock({ ...res, routes: pr.routes })));
+    if (!needHttp) return;
+    const ht = await api('probe', { host: res.host, proto: 'http', force: askedHttp }).catch(() => ({ ok: false, unknown: true }));
+    if (my === seq) drawProbe(ht?.skip ? null : ht);
   }
   const el = h('section', { class: 'blk' },
     h('div', { class: 'blk-h' }, h('h2', { text: 'Проверить сайт' }), closeBtn),
@@ -566,7 +573,7 @@ function createCheck() {
   drawRecent();
   // Повторный клик по тому же сайту (в мониторинге) сворачивает результат
   const toggle = (host) => { if (shown && shown === host.trim()) { collapse(); input.value = ''; return false; } run(host); return true; };
-  return { el, run, input, toggle, collapse, shown: () => shown };
+  return { el, run, input, toggle, collapse, shown: () => shown, shownHttp: () => shownHttp };
 }
 
 function checkHost(host) {
@@ -576,7 +583,7 @@ function checkHost(host) {
   }
   // в адрес попадает только имя сайта: «https://сайт/страница» → «сайт»
   const name = host.trim().replace(/^[a-z]+:\/\//i, '').replace(/[/?#].*$/, '');
-  const hash = layout() === 'site' ? '#/site/' + encodeURIComponent(name) : '#/?q=' + encodeURIComponent(host.trim());
+  const hash = layout() === 'site' ? askHttpHref('#/site/' + encodeURIComponent(name), /^http:\/\//i.test(host.trim())) : '#/?q=' + encodeURIComponent(host.trim());
   if (location.hash === hash) route(); else go(hash);
 }
 
@@ -613,10 +620,44 @@ function dnsSpoofNotice(sp) {
       h('a', { class: 'btn small', href: PAGES.dns[0] }, 'Какой DNS у вас работает')));
 }
 
-function probeVerdict(res, pr) {
+const httpRefused = (ht) => !!ht.refused && (!ht.profile || !!ht.direct?.refused);
+const httpFailed = (ht) => !!ht && ht.ok === false && !ht.unknown && !httpRefused(ht);
+const HTTP_FAIL_TITLE = 'HTTPS открывается, HTTP нет';
+
+function httpFailText(ht) {
+  const d = ht.direct;
+  const out = [ht.profile ? `HTTP идёт через профиль #${ht.profile}: ${ht.reason}.` : `HTTP идёт без обхода: ${ht.reason}.`];
+  if (ht.profile && !ht.running) out.push('nfqws2 сейчас остановлен.');
+  if (ht.cause === 'profile') out.push(`Мимо nfqws2 HTTP открывается, значит мешает профиль #${ht.profile}.`);
+  else if (d?.ok) out.push('Мимо nfqws2 HTTP открывается.');
+  else if (d?.isp_page) out.push('Мимо nfqws2 приходит страница провайдера о блокировке.');
+  else if (d?.unknown) out.push('Проверить мимо nfqws2 не удалось.');
+  else if (d) out.push(`Мимо nfqws2 тоже не открывается: ${d.reason}.`);
+  else if (ht.busy) out.push('Сравнить с запросом мимо nfqws2 нельзя: идёт подбор стратегии.');
+  return out.join(' ');
+}
+
+const httpPickBtn = (host, ht) => ht.profile && !ht.running || /^[\d.]+$/.test(host) ? null
+  : btn('Подобрать для HTTP', () => go(pickHttpHref(host)), 'small primary', 'tests');
+
+const httpNote = (ht) => ht.refused ? ' На порту 80 соединение отклонено.' : ' HTTP проверить не удалось.';
+
+function httpOnlyNotice(ht) {
+  if (ht.ok) return notice('info', 'По HTTP открывается', `HTTP ${ht.code}, ${ht.ms} мс. Не работает только HTTPS.`);
+  return httpFailed(ht) ? notice('bad', 'По HTTP тоже не открывается', httpFailText(ht)) : notice('info', 'HTTP', httpNote(ht).trim());
+}
+
+function probeVerdict(res, pr, ht = null, askedHttp = false) {
   const p = res.routes.https.profile ? prof(res.routes.https.profile) : null;
   if (pr.dns) return dnsSpoofNotice(pr.dns);
-  if (pr.ok) return notice('ok', 'Открывается', `HTTP ${pr.code}, ${pr.ms} мс.` + (p ? ` HTTPS — профиль #${p.index}.` : ' nfqws2 его не трогает — и не нужно.'));
+  if (pr.ok) {
+    if (httpFailed(ht)) {
+      const pick = httpPickBtn(res.host, ht);
+      return notice('warn', HTTP_FAIL_TITLE, httpFailText(ht), pick ? h('div', { class: 'notice-actions full' }, pick) : null);
+    }
+    const more = ht === 'wait' ? ' Проверяю HTTP…' : !ht ? '' : ht.ok ? (askedHttp ? ' По HTTP тоже открывается.' : '') : httpNote(ht);
+    return notice('ok', 'Открывается', `HTTP ${pr.code}, ${pr.ms} мс.` + (p ? ` HTTPS — профиль #${p.index}.` : ' nfqws2 его не трогает — и не нужно.') + more);
+  }
   if (pr.reason && pr.reason.includes('DNS')) return notice('warn', 'Не открывается: ' + pr.reason, 'Проблема DNS, а не DPI — списки nfqws2 тут не помогут.');
   if (isFreeze(pr.reason)) return notice('bad', 'Открывается частично: ' + pr.reason, FREEZE_HINT + (p ? ` Сейчас HTTPS идёт через профиль #${p.index}.` : ''));
   if (!p) return notice('bad', 'Не открывается: ' + pr.reason, 'nfqws2 его не обрабатывает. Добавьте сайт в список, который ведёт в подходящий профиль, или подберите стратегию тестом.');

@@ -58,6 +58,7 @@ function diagVerdictText(R) {
     freeze: ['bad', 'Ограничение «16–20 КБ»', FREEZE_HINT],
     isp_page: ['bad', 'Вместо сайта — страница провайдера о блокировке', 'Провайдер подменяет ответ сайта. Подбор стратегии может помочь.'],
     site_error: ['warn', 'Сервер сайта отказал в соединении', 'Отказ пришёл от самого сервера, а не от провайдера — похоже на неполадку сайта.'],
+    http_fail: ['warn', HTTP_FAIL_TITLE, R.via?.http ? httpFailText(R.via.http) : ''],
     unknown: ['warn', 'Причину определить не удалось', 'Сайт не открывается, но ни под один известный вид блокировки это не подходит. Можно попробовать подбор стратегии.'],
   }[v.code] || ['warn', 'Причину определить не удалось', ''];
 }
@@ -123,6 +124,7 @@ function diagTiles(R, done) {
 
 const DIAG_LEARN = ['не подменяет ли DNS адрес сайта', 'доходят ли пакеты до адреса', 'открывается ли сайт без обхода', 'режут по имени сайта или по адресу',
   'отвечает ли сайт без шифрования', 'через что сайт открывается сейчас: nfqws2, podkop или напрямую', 'отвечает ли сайт по HTTP/3'];
+const DIAG_OPENS = ['ok', 'fixed', 'podkop_ok', 'http_fail'];
 const DIAG_HIST = 'nfqws-ui-diag-hist';
 const diagHistGet = () => { try { const a = JSON.parse(localStorage.getItem(DIAG_HIST)); return Array.isArray(a) ? a.filter((e) => e && e.host && Array.isArray(e.tiles) && Array.isArray(e.steps)) : []; } catch { return []; } };
 const diagHistPut = (e) => { try { localStorage.setItem(DIAG_HIST, JSON.stringify([e, ...diagHistGet().filter((x) => x.host !== e.host || x.tls12 !== e.tls12)].slice(0, 8))); } catch { /* нет хранилища */ } };
@@ -188,8 +190,9 @@ async function viewDiag(main, r, bare = false) {
       prof && v.code === 'broken_by_nfqws' ? newTag('diag:exclude') : null,
       v.pick ? btn('Подобрать стратегию', () => go(tlsHref(pickHref(host), old)), 'small primary', 'tests', old ? { title: 'Подбор тоже по TLS 1.2 — как для старых устройств' } : {}) : null,
       quicBlocked ? btn('Подобрать для QUIC', () => go('#/tests?host=' + encodeURIComponent(host) + '&proto=quic'), 'small', 'tests', { title: 'По QUIC (HTTP/3) сайт не отвечает ни без обхода, ни через nfqws2 — подобрать стратегию для UDP 443' }) : null,
-      prof && ['broken_by_nfqws', 'sni_block', 'tls_block', 'fixed'].includes(v.code) ? h('a', { class: 'btn small', href: `#/settings/p${prof}`, text: `Профиль #${prof}` }) : null,
-      btn('Ещё раз', () => run(host), 'small ghost', 'refresh'));
+      v.code === 'http_fail' && v.http ? httpPickBtn(host, v.http) : null,
+      prof && ['broken_by_nfqws', 'sni_block', 'tls_block', 'fixed', 'http_fail'].includes(v.code) ? h('a', { class: 'btn small', href: `#/settings/p${prof}`, text: `Профиль #${prof}` }) : null,
+      btn('Ещё раз', () => run((v.asked_http ? 'http://' : '') + host), 'small ghost', 'refresh'));
   };
   const zAdvice = (host, R) => sideEl.replaceChildren(h('section', { class: 'panel dg-adv diag-next' }, h('h2', { text: 'Если на устройстве всё равно не открывается' }), deviceNextList(host, R)));
   const zOpenFirstBad = () => { const first = DIAG_STEPS.map(([id]) => rows[id]).find((row) => row.querySelector('.vl.bad')); if (first) zToggle(first); };
@@ -218,7 +221,7 @@ async function viewDiag(main, r, bare = false) {
     DIAG_STEPS.forEach(([id], i) => set(id, ...(e.steps[i] || ['skip', 'Не проверялось.', 'не проверялось'])));
     zTileEls(e.tiles);
     verdictBox.replaceChildren(zVerdict(e.lvl, e.title, e.text, makeActs(e.host, e, e.quicBlocked, e.tls12), e.tls12, e.t));
-    if (['ok', 'fixed', 'podkop_ok'].includes(e.code)) zAdvice(e.host, { quic: { blocked: e.quicBlocked } });
+    if (DIAG_OPENS.includes(e.code)) zAdvice(e.host, { quic: { blocked: e.quicBlocked } });
     zOpenFirstBad();
     zHist(e.host);
   };
@@ -226,6 +229,7 @@ async function viewDiag(main, r, bare = false) {
 
   async function run(raw) {
     const my = ++seq;
+    const askedHttp = /^\s*http:\/\//i.test(raw);
     let host = raw.trim().replace(/^[a-z]+:\/\//i, '').replace(/[/?#].*$/, '').replace(/^(\d{1,3}(?:\.\d{1,3}){3}):\d+$/, '$1');
     if (!host) return;
     input.value = host;
@@ -317,10 +321,16 @@ async function viewDiag(main, r, bare = false) {
             ht.isp_page ? 'страница провайдера' : ht.ok ? `HTTP ${ht.code}` : 'не отвечает');
         } else set('http', 'skip', 'Не нужно.', 'не нужно');
         // 6. как сейчас
-        const via = R.via = await step('via');
+        const via = R.via = await step('via', { http: !d.podkop, force: askedHttp });
+        const ht = via.http;
+        const htBad = httpFailed(ht);
+        if (ht?.direct) set('http', ht.direct.isp_page ? 'bad' : ht.direct.ok ? 'ok' : 'warn', ht.direct.ok ? `Мимо nfqws2 отвечает: HTTP ${ht.direct.code}.` : `Мимо nfqws2: ${ht.direct.reason}.`,
+          ht.direct.ok ? `HTTP ${ht.direct.code}` : ht.direct.isp_page ? 'страница провайдера' : ht.direct.refused ? 'соединение отклонено' : 'не отвечает');
         const where = d.podkop ? 'через podkop' : via.profile ? `через профиль #${via.profile}` : 'nfqws2 его не обрабатывает';
-        set('via', via.ok ? 'ok' : 'bad', (via.ok ? `Открывается: HTTP ${via.code}, ${via.ms} мс — ${where}.` : `Не открывается: ${via.reason} — ${where}.`) + (via.running ? '' : ' nfqws2 сейчас остановлен.'),
-          via.ok ? `HTTP ${via.code}, ${via.ms} мс` : 'не открывается');
+        set('via', !via.ok ? 'bad' : htBad ? 'warn' : 'ok', (via.ok ? `Открывается: HTTP ${via.code}, ${via.ms} мс — ${where}.` : `Не открывается: ${via.reason} — ${where}.`)
+          + (htBad ? ` По HTTP не открывается: ${ht.reason}${ht.profile ? ` — через профиль #${ht.profile}` : ''}.` : ht && !ht.ok ? httpNote(ht) : askedHttp && ht?.ok ? (via.ok ? ' По HTTP тоже открывается.' : ` По HTTP открывается: HTTP ${ht.code}.`) : '')
+          + (via.running ? '' : ' nfqws2 сейчас остановлен.'),
+        !via.ok ? 'не открывается' : htBad ? 'HTTPS открывается, HTTP нет' : `HTTP ${via.code}, ${via.ms} мс`);
         // 7. QUIC: настоящий первый пакет HTTP/3 на имя сайта — мимо nfqws2 и через него
         const qip = ip || d.ips[0];
         if (byIp) set('quic', 'skip', 'Не проверялось: первый пакет QUIC несёт имя сайта, а у адреса его нет.', 'нужно имя сайта');
@@ -338,11 +348,12 @@ async function viewDiag(main, r, bare = false) {
       R.verdict = await api('diag', { step: 'verdict', host, tls12: old, r: R });
       if (my !== seq) return;
       const [lvl, title, text] = diagVerdictText(R);
-      const next = ['ok', 'fixed', 'podkop_ok'].includes(R.verdict.code);
-      const acts = makeActs(host, R.verdict, R.quic?.blocked, old);
+      const next = DIAG_OPENS.includes(R.verdict.code);
+      const http = R.verdict.code === 'http_fail' && R.via?.http ? { profile: R.via.http.profile, running: R.via.http.running } : null;
+      const acts = makeActs(host, { ...R.verdict, http, asked_http: askedHttp }, R.quic?.blocked, old);
       done = true;
       const tiles = diagTiles(R, true);
-      diagHistPut({ host, t: routerNow(), tls12: old, lvl, title, text, code: R.verdict.code, pick: !!R.verdict.pick, profile: R.verdict.profile || null,
+      diagHistPut({ host, t: routerNow(), tls12: old, lvl, title, text, code: R.verdict.code, pick: !!R.verdict.pick, profile: R.verdict.profile || null, http, asked_http: askedHttp,
         quicBlocked: !!R.quic?.blocked, tiles, steps: DIAG_STEPS.map(([id]) => snap[id]) });
       if (z && stepsEl.isConnected) zUrl(savedHref({ host, tls12: old }));
       if (z) {
@@ -364,8 +375,10 @@ async function viewDiag(main, r, bare = false) {
   const start = () => {
     const v = input.value.trim();
     if (!v) return;
-    if (bare || (r.q.get('host') === v && (r.q.get('tls12') === '1') === tls12.checked)) run(v);
-    else go(tlsHref(diagHref(v.replace(/^[a-z]+:\/\//i, '').replace(/[/?#].*$/, '')), tls12.checked));
+    const name = v.replace(/^[a-z]+:\/\//i, '').replace(/[/?#].*$/, ''), http = /^http:\/\//i.test(v);
+    if (bare || (r.q.get('host') === name && (r.q.get('tls12') === '1') === tls12.checked && (r.q.get('http') === '1') === http)) { run(v); return; }
+    const u = tlsHref(diagHref(name), tls12.checked);
+    go(askHttpHref(u, http));
   };
   const recent = recentGet();
   main.append(
@@ -381,7 +394,7 @@ async function viewDiag(main, r, bare = false) {
   const qh = r.q.get('host');
   const saved = z && qh && r.q.get('saved') === '1' ? diagHistGet().find((e) => e.host === qh && !!e.tls12 === (r.q.get('tls12') === '1')) : null;
   if (saved) zSaved(saved);
-  else if (qh) run(qh);
+  else if (qh) run((r.q.get('http') === '1' ? 'http://' : '') + qh);
   else if (z) zHist('');
 }
 
@@ -391,17 +404,18 @@ async function viewSite(main, r) {
   const host = r.arg;
   if (!host) { go(PAGES.mon[0]); return; }
   const sub = ['diag', 'pick', 'trace', 'hist'].includes(r.sub) ? r.sub : 'check';
-  const href = (s) => '#/site/' + encodeURIComponent(host) + (s === 'check' ? '' : '/' + s);
+  const http = r.q?.get('http') === '1';
+  const href = (s) => askHttpHref('#/site/' + encodeURIComponent(host) + (s === 'check' ? '' : '/' + s), http && ['check', 'diag'].includes(s));
   main.append(
     h('div', { class: 'vh' }, h('a', { class: 'btn ghost small', href: PAGES.mon[0] }, icon('back'), h('btn-l', {}, 'Сайты')), h('h1', { class: 'site-name', text: host })),
     h('nav', { class: 'subtabs', 'aria-label': 'Сайт' },
       [['check', 'Проверка'], ['diag', 'Диагноз'], ['pick', 'Подбор стратегии'], ['trace', 'Трассировка'], ['hist', 'История подборов']].map(([s, t]) => h('a', { href: href(s), class: s === sub ? 'on' : null, text: t }))));
   if (sub === 'hist') return viewPickHist(main, { q: new URLSearchParams({ host }) }, true);
   // «as old devices» from the diagnosis; the protocol from «Соединения устройства» (an HTTP flow → a pick for HTTP)
-  const q = new URLSearchParams({ host, ...(r.q?.get('tls12') === '1' ? { tls12: '1' } : {}), ...(['http', 'quic'].includes(r.q?.get('proto')) ? { proto: r.q.get('proto') } : {}) });
+  const q = new URLSearchParams({ host, ...(r.q?.get('tls12') === '1' ? { tls12: '1' } : {}), ...(http ? { http: '1' } : {}), ...(['http', 'quic'].includes(r.q?.get('proto')) ? { proto: r.q.get('proto') } : {}) });
   if (sub === 'diag') return viewDiag(main, { q }, true);
   if (sub !== 'check') return viewTests(main, { arg: sub, q }, true);
   if (overviewCol()) main.append(h('p', { class: 'muted', text: 'Результат проверки — в колонке слева.' }));
   else main.append(S.check.el);
-  if (S.check.shown() !== host) S.check.run(host);
+  if (S.check.shown() !== host || (http && !S.check.shownHttp())) S.check.run((http ? 'http://' : '') + host);
 }

@@ -147,7 +147,7 @@ async function viewConns(main) {
     const pickable = (f) => !s.running && name(f) && f.proto === 'tcp' && [80, 443].includes(f.dport) && bad(f) && !f.podkop;
     const voiceRow = (f) => !s.running && f.proto === 'udp' && !f.podkop && bad(f) && (f.l7 === 'discord' || /^(CLOUDFLARENET|DISCORD)/.test(f.as_name || '') && ((f.dport >= 19294 && f.dport <= 19344) || f.dport >= 50000));
     const ytRow = (f) => !s.running && f.proto === 'tcp' && f.dport === 443 && !f.podkop && /(^|\.)(googlevideo\.com|youtube\.com|ytimg\.com|ggpht\.com)$/.test(name(f) || '');
-    const pickLink = (f) => { const u = pickHref(name(f)); return f.dport === 80 ? u + (u.includes('?') ? '&' : '?') + 'proto=http' : u; };
+    const pickLink = (f) => (f.dport === 80 ? pickHttpHref : pickHref)(name(f));
     const noName = (f) => !s.running && !name(f) && f.proto === 'tcp' && [80, 443].includes(f.dport) && bad(f) && !f.podkop
       ? h('span', { class: 'sm muted zc-noname', tabindex: 0, title: 'Имя сайта определить не удалось, а подбор стратегии ищет по имени. Откройте сайт на устройстве ещё раз и запишите снова.', text: 'нет имени сайта' }) : null;
     // the full capture: for the experienced, folded away

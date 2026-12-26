@@ -333,7 +333,7 @@ function diagCurl(string $args, int $max): array
 }
 
 // Похоже ли на заглушку провайдера: код 451, перенаправление на страницу блокировки или её текст
-function diagIspPage(string $host, array $r, string $bodyFile): bool
+function diagIspPage(string $host, array $r, string $body): bool
 {
   if ($r['code'] === 451) {
     return true;
@@ -348,7 +348,6 @@ function diagIspPage(string $host, array $r, string $bodyFile): bool
   }
   // настоящие сайты длиннее; на длинной странице такие слова встречаются и в обычном тексте
   if ($r['ok'] && $r['size'] > 0 && $r['size'] < 8192) {
-    $body = (string)@file_get_contents($bodyFile, false, null, 0, 8192);
     // в сборке PHP для роутера нет ни iconv, ни mbstring
     if (function_exists('iconv') && preg_match('/charset=["\']?windows-1251/i', $body)) {
       $body = (string)@iconv('windows-1251', 'utf-8//IGNORE', $body);
@@ -374,7 +373,7 @@ function diagDirect(string $host, string $ip): array
   $pin = isIp4($host) ? '' : '--resolve ' . escapeshellarg("$host:443:$ip");
   $r = diagCurl($pin . ' -r 0-' . (VOLUME_BYTES - 1) . ' -o ' . escapeshellarg($body) . ' ' . escapeshellarg("https://$host/"), 8);
   $r['ip'] = $ip;
-  $r['isp_page'] = diagIspPage($host, $r, $body);
+  $r['isp_page'] = diagIspPage($host, $r, (string)@file_get_contents($body, false, null, 0, 8192));
   @unlink($body);
   if ($r['ok'] && !$r['isp_page'] && $r['size'] < VOLUME_SMALL) {
     $blob = TEST_DIR . '/volume.bin';
@@ -420,18 +419,19 @@ function diagHttp(string $host, string $ip): array
   $body = TEST_DIR . '/diag.body';
   @unlink($body);
   $r = diagCurl((isIp4($host) ? '' : '--resolve ' . escapeshellarg("$host:80:$ip")) . ' -r 0-8191 -o ' . escapeshellarg($body) . ' ' . escapeshellarg("http://$host/"), 6);
-  $r['isp_page'] = diagIspPage($host, $r, $body);
+  $r['isp_page'] = diagIspPage($host, $r, (string)@file_get_contents($body, false, null, 0, 8192));
   @unlink($body);
   return $r;
 }
 
 // Ступень 6: как сайт открывается сейчас — через основной nfqws2 и с обычным DNS роутера
-function diagVia(string $host): array
+function diagVia(string $host, bool $http = false, bool $force = false): array
 {
   $r = probe($host);
   $ips = gethostbynamel($host) ?: [];
   $route = matchRoute(currentProfiles(), $host, $ips, 'tcp', 443, 'tls', new ListCache());
-  return $r + ['profile' => $route['profile'] ?? null, 'running' => findPid() !== null];
+  $r += ['profile' => $route['profile'] ?? null, 'running' => findPid() !== null];
+  return $http && ($r['ok'] || $force) ? $r + ['http' => httpCheck($host, $force)] : $r;
 }
 
 // Сводит результаты ступеней в диагноз. pick — имеет ли смысл подбирать стратегию.
@@ -452,6 +452,10 @@ function diagVerdict(array $r, bool $byIp = false): array
   // роутер получил не тот адрес: по своему не открывается, по адресу из защищённого DNS — открывается
   if (in_array($status, ['fake', 'no_system'], true) || ($status === 'differs' && !empty($r['alt_ok']))) {
     return $v($status === 'no_system' ? 'dns_noanswer' : 'dns_fake');
+  }
+  $http = $via['http'] ?? null;
+  if (!empty($via['ok']) && is_array($http) && httpFailed($http)) {
+    return ['code' => 'http_fail', 'pick' => false, 'profile' => $http['profile'] ?? null];
   }
   if ($direct && !empty($direct['isp_page']) || !empty($r['http']['isp_page'])) {
     return $v(!empty($via['ok']) ? 'fixed' : 'isp_page', empty($via['ok']));

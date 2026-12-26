@@ -95,7 +95,7 @@ const CACHE_VER = 6;  // увеличить при изменении разбо
 // The server is split into sections in lib/ (one file each). They are loaded in this order: a later one may use
 // constants of an earlier one. API_FILE — this file: background jobs start it again (php-cgi -f API_FILE)
 define('API_FILE', __FILE__);
-const LIB = ['core', 'snapshots', 'service', 'conf', 'lists', 'check', 'devices', 'exclude', 'lint', 'adapt', 'listcheck', 'fixes', 'monitor', 'subs', 'tests', 'parallel', 'multi', 'configs', 'freeze', 'voice', 'youtube', 'picks', 'auto', 'refine', 'diag', 'dns', 'dnsx', 'dnsset', 'conns', 'pcap', 'offload', 'update', 'state', 'report', 'learn', 'share'];
+const LIB = ['core', 'snapshots', 'service', 'conf', 'lists', 'check', 'devices', 'exclude', 'lint', 'adapt', 'listcheck', 'fixes', 'monitor', 'subs', 'tests', 'parallel', 'multi', 'configs', 'freeze', 'voice', 'youtube', 'picks', 'auto', 'refine', 'diag', 'httpcheck', 'dns', 'dnsx', 'dnsset', 'conns', 'pcap', 'offload', 'update', 'state', 'report', 'learn', 'share'];
 // Sections to load, in LIB order; null — all of them. Loaded once each
 function libLoad(?array $names = null): void
 {
@@ -390,6 +390,9 @@ switch ($cmd) {
     if (!validHost($host)) {
       fail('bad host');
     }
+    if (($in['proto'] ?? '') === 'http') {
+      respond(httpCheck($host, !empty($in['force'])) ?? ['skip' => true]);
+    }
     $r = probe($host);
     // не открылся — не подменён ли адрес; тогда и маршрут через профили — по настоящему адресу
     if (!$r['ok'] && ($sp = dnsSpoof($host))) {
@@ -440,7 +443,7 @@ switch ($cmd) {
       case 'http':
         respond(diagBypass(fn() => diagHttp($host, $ip)));
       case 'via':
-        respond(diagVia($host));
+        respond(diagVia($host, !empty($in['http']), !empty($in['force'])));
       case 'quic':
         respond(diagQuic($host, $ip));
       case 'other':
