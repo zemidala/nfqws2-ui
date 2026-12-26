@@ -192,6 +192,7 @@ select, .select, .mini-sel, .fn-sel { max-width: 100%; min-width: 0; }
 @media (max-width: 599px) {
   .mon-tbl .mon-wide { display: none; } .mon-tbl .mon-narrow { display: inline; }
   .tbl.mon-tbl th, .tbl.mon-tbl td { padding-left: 4px; padding-right: 4px; }
+  :root:root:root:root .sb-lane > .tbl.mon-tbl :is(th, td) { padding-inline: var(--sp-1); }
   .mon-tbl .mon-host { font-size: var(--fs-sm); min-width: 120px; }   /* room for the reason under the name */
   .mon-tbl .mon-why { font-size: var(--fs-xs); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; }   /* two lines; the whole reason is in the tooltip */
   .scroll > table.tbl.mon-tbl:has(th) { min-width: 0; }

@@ -2,7 +2,7 @@
   const SEL = 'html, main, textarea, .scroll, pre.box, .modal-b, .release-notes, .versions, .cfg-extra, .outline, #side, .conn-box, .drawer-in, '
     + '.suggest, .dd-opts, .ac-opts, .st-outline, .st-rep, .ls-ed, .ls-navb, pre.st-log, .diff, .lpanel.full > .stack, .menu-list, .nav.scrollable, .lnav, .rail';
   const NONE = ':root[data-palette="zd"] #side:has(> .zk), .subtabs';
-  const LANE = '.scroll.thd';
+  const LANE = '.scroll, .st-outline, .outline, .dd-opts, .ac-opts, .menu-list, .versions, .drawer-in, pre.logv';
   const PANES = '#side, .rail, .modal-b, .drawer-in, .dd-opts, .ac-opts, .suggest, .menu-list';
   const T = 10, PAD = 2, MIN = 24, HIDE_MS = 1000;
   const root = document.documentElement;
@@ -144,7 +144,7 @@
     if (clip.r - clip.l < 1 || clip.b - clip.t < 1) { drop(s); return; }
     let ox = 0, oy = 0;
     if (!fixed) { const q = host.getBoundingClientRect(); ox = q.left + host.clientLeft - host.scrollLeft; oy = q.top + host.clientTop - host.scrollTop; }
-    const head = el.classList.contains('thd') ? parseFloat(el.style.getPropertyValue('--thead-h')) || 0 : 0;
+    const head = el.classList.contains('thd') ? ['--thead-h', '--grp-h'].reduce((a, k) => a + (parseFloat(el.style.getPropertyValue(k)) || 0), 0) : 0;
     const place = (axis) => {
       const y = axis === 'y';
       if (!s[axis]) s[axis] = thumb(s, axis);
@@ -153,7 +153,7 @@
       d.classList.toggle('sbar-fixed', fixed);
       const both = needY && needX ? T : 0;
       const start = y ? box.t + head + PAD : box.l + PAD;
-      const track = (y ? box.h - head - both : box.w - both) - PAD * 2;
+      const track = Math.max(MIN, (y ? box.h - head - both : box.w - both) - PAD * 2);
       const view = y ? ch : cw, full = y ? sh : sw, pos = y ? (isRoot ? scrollY : el.scrollTop) : el.scrollLeft;
       const len = Math.max(MIN, Math.round(track * view / full));
       const range = full - view, free = track - len;

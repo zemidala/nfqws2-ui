@@ -101,15 +101,18 @@ function markTheads() {
     const on = !!th && !!t.offsetParent && /(auto|scroll)/.test(getComputedStyle(sc).overflowY) && getComputedStyle(th).position === 'sticky';
     const hh = on ? Math.round(t.tHead.getBoundingClientRect().height) + 'px' : '';
     const bg = on ? getComputedStyle(th).backgroundColor : '';
-    return { t, sc, on, hh, bg };
+    const g = on ? t.tBodies[0]?.rows[0] : null;
+    const gh = g && [g, g.cells[0]].some((e) => e && getComputedStyle(e).position === 'sticky') ? Math.round(g.getBoundingClientRect().height) + 'px' : '';
+    return { t, sc, on, hh, bg, gh };
   });
   for (const x of found) {
     if (!x) continue;
-    const { t, sc, on, hh, bg } = x;
+    const { t, sc, on, hh, bg, gh } = x;
     if (on && !theadSeen.has(t.tHead)) { theadSeen.add(t.tHead); theadObs.observe(t.tHead); }
     if (sc.classList.contains('thd') !== on) sc.classList.toggle('thd', on);
     if (sc.style.getPropertyValue('--thead-h') !== hh) hh ? sc.style.setProperty('--thead-h', hh) : sc.style.removeProperty('--thead-h');
     if (sc.style.getPropertyValue('--thead-bg') !== bg) bg ? sc.style.setProperty('--thead-bg', bg) : sc.style.removeProperty('--thead-bg');
+    if (sc.style.getPropertyValue('--grp-h') !== gh) gh ? sc.style.setProperty('--grp-h', gh) : sc.style.removeProperty('--grp-h');
   }
 }
 const FIT_TH = 'th.num, th.fit, th.chk, th:empty';
@@ -143,6 +146,7 @@ new MutationObserver((ms) => {
 addEventListener('resize', () => requestAnimationFrame(() => { fitBoxes(); markWraps(); markTheads(); }));
 document.fonts?.addEventListener('loadingdone', () => requestAnimationFrame(() => { fitBoxes(); markWraps(); markTheads(); }));
 new MutationObserver(() => requestAnimationFrame(markTheads)).observe(document.documentElement, { attributes: true });
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => requestAnimationFrame(markTheads));
 
 function ddShow(sel) {
   ddClose();

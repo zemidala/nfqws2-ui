@@ -80,7 +80,12 @@ main { container: main / inline-size; }   /* at every width: the narrow-table ru
   :root:not([data-palette="zd"]) #side { padding-inline-end: var(--sb-w); }
   :root:not([data-palette="zd"], [data-focus="1"]) .layout { grid-template-columns: calc(var(--side-w) + var(--sb-w)) minmax(0, 1fr); }
 }
-.ls-navb, .scroll.thd.sb-lane { padding-inline-end: var(--sb-w); }
+.ls-navb, :root:root .sb-lane { padding-inline-end: var(--sb-w); }
+:root:root:root .scroll.sb-lane:has(> table) { --lane-head: linear-gradient(transparent, transparent); --lane-body: linear-gradient(transparent, transparent);
+  background-image: var(--lane-head), linear-gradient(var(--grp-bg, var(--soft)) calc(100% - 1px), var(--line) 0), var(--lane-body); background-repeat: no-repeat;
+  background-position: right top, right top var(--thead-h, 0px), right top; background-size: var(--sb-w) var(--thead-h, 0px), var(--sb-w) var(--grp-h, 0px), var(--sb-w) 100%; }
+:root:root:root:root .scroll.thd.sb-lane:has(> table) { --lane-head: linear-gradient(var(--thead-bg) calc(100% - var(--thead-line)), var(--line) 0); }
+:root:root:root:root:not([data-palette="zd"]) .scroll.sb-lane:has(> table.tbl) { --lane-body: linear-gradient(var(--soft), var(--soft)); }
 .lnav { padding-inline-end: calc(var(--sp-2) + var(--sb-w)); }
 @container main (min-width: 1360px) {
   .mwrap { grid-template-columns: minmax(0, 1fr) calc(340px + var(--sb-w)); }
