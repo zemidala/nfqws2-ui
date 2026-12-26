@@ -35,7 +35,7 @@ async function viewAsn(main) {
     h('div', { class: 'vh' }, h('h1', { text: 'IP-списки по ASN' })),
     panel(null, null,
       h('p', { class: 'sm muted', text: 'Собирает список IP-адресов целой сети (хостинга, облака) по номеру её автономной системы. Нужен, когда блокировка идёт по адресам хостинга, а не по имени сайта. Данные — RIPEstat.' }),
-      h('form', { class: 'row', onsubmit: (e) => { e.preventDefault(); look(); } }, q, h('button', { class: 'btn primary', type: 'submit' }, 'Найти', icon('arrow'))),
+      h('form', { class: 'row', onsubmit: (e) => { e.preventDefault(); look(); } }, q, h('button', { class: 'btn primary', type: 'submit' }, 'Найти', icon('search'))),
       h('div', { class: 'recent' }, ASN_PRESETS.map(([n, t]) => h('button', { class: 'chip', type: 'button', text: t, title: 'AS' + n, onclick: () => look('AS' + n) }))),
       h('p', { class: 'sm faint', text: 'Можно ввести имя сайта — роутер найдёт, в чьей сети он живёт. Готовый список подключается к профилю на странице «Профили» (поле «Списки IP»).' })),
     out,

@@ -53,3 +53,8 @@
 /* «Параметры запуска»: добавление из списков */
 .base-add .select { flex: 1 1 180px; min-width: 0; }
 @media (max-width: 759px) { .iface-pick { grid-column: 1; } .base-add .select { max-width: 100%; flex: 1 1 100%; } }
+
+/* the GitHub mark is only ever black or white, whatever the text colour around it */
+:root { --gh-mark: #000; }
+:root[data-mode="dark"] { --gh-mark: #fff; }
+@media (prefers-color-scheme: dark) { :root:not([data-mode="light"]) { --gh-mark: #fff; } }

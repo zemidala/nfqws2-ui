@@ -1315,7 +1315,7 @@ async function viewTests(main, r, bare = false) {
   // Проверить найденную стратегию на других сайтах: открывает ли она не только свой
   function wideBtn(x, s) {
     if (s.proto === 'quic') return null;   // проверка на других сайтах идёт через curl, по TCP
-    return btn('', () => wideDialog(x, s), 'small ghost icon', 'layers',
+    return btn('', () => wideDialog(x, s), 'small ghost icon', 'globe',
       { title: 'Проверить эту стратегию на других сайтах — например, из списка профиля', 'aria-label': 'Проверить на других сайтах' });
   }
 
@@ -1384,7 +1384,7 @@ async function viewTests(main, r, bare = false) {
             h('td', { class: 'num', text: r.ms ? r.ms + ' мс' : '—' }));
         })))) : null,
       running ? null : h('div', { class: 'row' },
-        btn('Проверить на других сайтах', () => wideDialog({ name: s.name, steps: s.steps, from: '' }, { host: s.host, proto: s.proto, repeats: s.repeats }), 'small', 'refresh')));
+        btn('Проверить на других сайтах', () => wideDialog({ name: s.name, steps: s.steps, from: '' }, { host: s.host, proto: s.proto, repeats: s.repeats }), 'small', 'globe')));
   }
 
   function applyMenu(x, st, cls = '', label = 'Применить…') {

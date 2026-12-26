@@ -229,7 +229,7 @@ function openDiff(title, a, b) {
 async function openHistory(name, onRestored, template) {
   const isConf = name === 'nfqws2.conf';
   const body = h('div', { class: 'modal-b' }, skel(1, 4));
-  const restoreBtn = btn('Восстановить эту версию', null, 'warn', 'history', { disabled: true });
+  const restoreBtn = btn('Восстановить эту версию', null, 'warn', 'undo', { disabled: true });
   const bg = modal('История: ' + name, body, restoreBtn);
   const [hist, cur] = await Promise.all([api('history', { name }), isConf ? api('conf_get') : api('list_get', { name })]).catch((e) => { body.replaceChildren(notice('bad', e.message)); return []; });
   if (!hist) return;

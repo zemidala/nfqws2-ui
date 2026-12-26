@@ -76,7 +76,7 @@ function zlNav(cur, d, phone, onSearch) {
   const foot = h('div', { class: 'zy-foot' },
     act('plus', 'Новый список', () => createList()), act('download', 'Загрузить по ссылке', importListUrl), act('upload', 'Импорт из файла', () => file.click()), file,
     h('a', { class: 'ls-act', href: '#/sites/~dups' }, icon('dup'), 'Дубликаты и конфликты'),
-    h('a', { class: 'ls-act', href: PAGES.asn[0] }, icon('hash'), 'Собрать по ASN'));
+    h('a', { class: 'ls-act', href: PAGES.asn[0] }, icon('asn'), 'Собрать по ASN'));
   const draw = () => {
     const grouping = listGroupOf(), order = listSortOf(), drag = grouping !== 'profile', ed = phone && drag && !!S.lnavEd;
     const query = (S.zlQ || '').toLowerCase();

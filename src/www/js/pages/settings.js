@@ -53,7 +53,7 @@ function drawSettingsNav(nav, current) {
       return a;
     }),
     h('button', { class: 'ni', type: 'button', onclick: addCustomProfile }, h('span', { class: 'pn pi' }, icon('plus')), h('span', { class: 'nm muted', text: 'Свой профиль' })),
-    h('button', { class: 'ni', type: 'button', onclick: pasteProfile }, h('span', { class: 'pn pi' }, icon('download')), h('span', { class: 'nm muted', text: 'Вставить чужой' })));
+    h('button', { class: 'ni', type: 'button', onclick: pasteProfile }, h('span', { class: 'pn pi' }, icon('paste')), h('span', { class: 'nm muted', text: 'Вставить чужой' })));
 }
 
 // Профиль одним куском для чата: подпись + параметры

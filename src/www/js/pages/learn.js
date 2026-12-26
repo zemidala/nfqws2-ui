@@ -275,7 +275,7 @@ async function zViewLearn(main) {
         h('span', { text: `удач ${lnNum(c.ok)}, неудач ${lnNum(c.fail)}` + (lf ? `, последняя неудача ${fmtDate(lf)}` : '') }),
         h('span', { text: `${opened} из ${it.strategies.length} стратегий открывали сайт` }))),
       h('td', {}, h('div', { class: 'ph-acts' },
-        (it.cat === 'none' || it.cat === 'old') && !lnIsIp(it.host) ? h('a', { class: 'btn small', href: pickHref(it.host), title: `Подбор стратегии для ${it.host}` }, icon('play'), h('btn-l', {}, 'Подобрать')) : null,
+        (it.cat === 'none' || it.cat === 'old') && !lnIsIp(it.host) ? h('a', { class: 'btn small', href: pickHref(it.host), title: `Подбор стратегии для ${it.host}` }, icon('tests'), h('btn-l', {}, 'Подобрать')) : null,
         btn('', () => learnPin(it), 'small', 'pin', { title: 'Закрепить: отдельный профиль только для этого сайта с текущей стратегией', 'aria-label': 'Закрепить ' + it.host, disabled: !c.steps.length }),
         btn('', () => forget(it), 'small ghost', 'trash', { title: 'Забыть сайт', 'aria-label': 'Забыть ' + it.host }))));
     ex.addEventListener('click', () => toggle(it, tr, ex));
@@ -346,7 +346,7 @@ async function zViewLearn(main) {
     const vd = st ? zCheckVerdict('warn', st.p.index === pn ? eye : `Профиль #${st.p.index}`, `Обучение не получает ${st.kinds}`, st.text + q, st.by.map((i) => lnLink(i)))
       : none.length ? zCheckVerdict('bad', eye, `${noneWho} не открывает ${noneBy}`,
         `Роутер перепробовал все стратегии профиля, удач нет. Обучение будет крутить их дальше, но сайту нужна другая стратегия — её найдёт подбор${none.length > 1 ? ': кнопка «Подобрать» — в строке каждого сайта' : ''}.${q}`,
-        none.length === 1 && !lnIsIp(none[0].host) ? [h('a', { class: 'btn primary', href: pickHref(none[0].host) }, icon('play'), h('btn-l', {}, 'Подобрать'))] : [])
+        none.length === 1 && !lnIsIp(none[0].host) ? [h('a', { class: 'btn primary', href: pickHref(none[0].host) }, icon('tests'), h('btn-l', {}, 'Подобрать'))] : [])
       : zCheckVerdict(quiet >= 3 ? 'warn' : 'ok', pn ? `Профиль #${pn}` : nSites, quiet >= 3 ? `Обучение ${plural(quiet, 'день', 'дня', 'дней')} ничего не записывало` : 'Обучение работает', [oldNote, q.trim()].filter(Boolean).join(' ') || null, []);
     vdBox.replaceChildren(vd, ...starved.filter((x) => x !== st).map((x) => notice('warn', x.title, x.text)), ...learnPartial().map((x) => notice('warn', x.title, x.text)), ...learnSkipped(data).map((x) => notice('warn', x.title, x.text)));
 

@@ -159,7 +159,7 @@ function zpTable(P) {
   return h('section', { class: 'zy-box ph-box pf-box z-fit' },
     h('div', { class: 'zy-h' }, h('h2', { text: `Порядок проверки, ${P.length}` }), h('span', { text: 'nfqws2 отдаёт соединение первому подходящему профилю сверху' })),
     h('div', { class: 'ph-tools' }, btn('Свой профиль', addCustomProfile, 'small', 'plus', { title: 'Новый профиль в конце своих' }),
-      btn('Вставить чужой', pasteProfile, 'small', 'download', { title: 'Профиль из чата: разобрать, проверить у nfqws2, испытать на сайте' }), h('span', { class: 'grow' })),
+      btn('Вставить чужой', pasteProfile, 'small', 'paste', { title: 'Профиль из чата: разобрать, проверить у nfqws2, испытать на сайте' }), h('span', { class: 'grow' })),
     h('div', { class: 'scroll' }, h('table', { class: 'tbl pf-t pf-tbl' },
       h('thead', {}, h('tr', {}, h('th'), h('th'), h('th', { class: 'num', text: '№' }), h('th', { text: 'Профиль' }), h('th', { text: 'Порты' }), h('th', { text: 'Для кого' }), h('th', { text: 'Что делает' }), h('th'))),
       h('tbody', {}, P.map((p) => zpRow(p, nCustom))))),

@@ -27,7 +27,7 @@ async function viewDns(main) {
       h('p', { text: 'Какие DNS-серверы отвечают с этого роутера, не перехватывает ли провайдер обычный DNS и не подменяет ли адреса закрытых сайтов.' }),
       h('div', { class: 'zf-row' }, h('div', { class: 'row zf-in' }, ownIn, newTag('dns:own')), h('label', { class: 'chk' }, onlyIn, 'Только свои — без публичных серверов', newTag('dns:only'))),
       h('div', { class: 'zf-hint', text: 'Свои серверы необязательны, через запятую, до пяти. Адрес — проверяется обычный DNS (порт 53), имя — DoT, ссылка https://… — DoH. Проверяются вместе с публичными и стоят в таблице первыми; список запоминается.' }),
-      h('div', { class: 'zf-foot' }, startBtn, btn('Подобрать стратегию для DNS', () => go(dnsPickHref(pickDefault())), '', 'play'), newTag('dns:pick'),
+      h('div', { class: 'zf-foot' }, startBtn, btn('Подобрать стратегию для DNS', () => go(dnsPickHref(pickDefault())), '', 'tests'), newTag('dns:pick'),
         h('span', { text: 'Настройки DNS роутера страница меняет только кнопкой «Поставить в роутер» — с проверкой и откатом.' })))),
     out);
   else main.append(
@@ -39,7 +39,7 @@ async function viewDns(main) {
         h('div', { class: 'stack items' }, h('div', { class: 'row' }, ownIn, newTag('dns:own')),
           h('span', { class: 'sm muted', text: 'Необязательно, через запятую, до пяти. Адрес — проверяется обычный DNS (порт 53), имя — DoT, ссылка https://… — DoH. Проверяются вместе с публичными и стоят в таблице первыми; список запоминается.' }),
           h('label', { class: 'chk' }, onlyIn, 'Только свои — без публичных серверов', newTag('dns:only')))),
-      h('div', { class: 'row' }, startBtn, btn('Подобрать стратегию для DNS', () => go(dnsPickHref(pickDefault())), '', 'play'), newTag('dns:pick'), h('span', { class: 'sm muted grow note-wide', text: 'Настройки DNS роутера страница меняет только кнопкой «Поставить в роутер» — с проверкой и откатом.' }))),
+      h('div', { class: 'row' }, startBtn, btn('Подобрать стратегию для DNS', () => go(dnsPickHref(pickDefault())), '', 'tests'), newTag('dns:pick'), h('span', { class: 'sm muted grow note-wide', text: 'Настройки DNS роутера страница меняет только кнопкой «Поставить в роутер» — с проверкой и откатом.' }))),
     out);
   let q = {}, x = {}, sort = { key: 'best', dir: 1 }, all = false, info = null;
   const busy = () => !!(q.running || x.running);
@@ -192,7 +192,7 @@ async function viewDns(main) {
   function closedPanel(rows) {
     return h('section', { class: 'panel dns-adv bad' }, h('div', { class: 'panel-h' }, h('h2', { text: 'Защищённый DNS закрыт провайдером' })),
       h('p', {}, 'DoT и DoH не проходят ни к одному из проверенных серверов. Провайдер режет их так же, как сайты, и nfqws2 может это обойти: подбор проверит стратегии на самых быстрых серверах, ', ...andList(rows), ', по DoH и по DoT.'),
-      h('div', { class: 'row' }, btn('Подобрать стратегию для DNS', () => go(dnsPickHref(rows)), 'primary', 'play'), newTag('dns:pick')),
+      h('div', { class: 'row' }, btn('Подобрать стратегию для DNS', () => go(dnsPickHref(rows)), 'primary', 'tests'), newTag('dns:pick')),
       h('p', { class: 'sm muted', text: info?.kind ? 'Найденную стратегию можно будет применить отдельным профилем только для этих серверов. Потом проверьте DNS снова и поставьте сервер в роутер кнопкой у него.'
         : 'Найденную стратегию можно будет применить отдельным профилем только для этих серверов. Потом поставьте один из них в роутере: OpenWrt — Сеть → DHCP и DNS; Keenetic — Интернет → DNS.' }));
   }
@@ -419,7 +419,7 @@ async function viewDns(main) {
     const sec = secRows();
     const allClosed = sec.length > 0 && sec.every(secClosed);
     const pickRows = byHost([...sec].sort((a, b) => (udpMs(a) ?? 1e9) - (udpMs(b) ?? 1e9))).slice(0, 3);
-    const pickBtn = (rows) => btn('Подобрать стратегию для DNS', () => go(dnsPickHref(rows)), 'primary', 'play');
+    const pickBtn = (rows) => btn('Подобрать стратегию для DNS', () => go(dnsPickHref(rows)), 'primary', 'tests');
     const secLine = () => allClosed ? h('p', { class: 'dg-note' }, 'DoT и DoH провайдер закрыл. Если понадобятся, ', h('a', { href: dnsPickHref(pickRows), text: 'подберите стратегию для DNS' }), '.')
       : (() => { const l = routerClosedLine(); if (l) l.className = 'dg-note'; return l; })();
     if (!sites.length) return { tone: 'skip', title: 'Сайты не сверены', desc: 'Проверка не дошла до сайтов. Запустите её ещё раз.', best };

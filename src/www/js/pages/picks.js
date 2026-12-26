@@ -156,7 +156,7 @@ function zPickHist(main, all, bare) {
   if (!sites.length) {
     main.append(head, zCheckVerdict('skip', 'История подборов', 'Подбор стратегии ещё не запускался',
       'После каждого подбора здесь останется, что и когда сработало, — при следующей поломке это проверяется первым.',
-      [h('a', { class: 'btn primary', href: PAGES.pick[0] }, icon('play'), h('btn-l', {}, 'Подобрать стратегию'))]));
+      [h('a', { class: 'btn primary', href: PAGES.pick[0] }, icon('tests'), h('btn-l', {}, 'Подобрать стратегию'))]));
     return;
   }
   const cnt = (k) => sites.filter((g) => phKind(g.last) === k).length;
@@ -164,7 +164,7 @@ function zPickHist(main, all, bare) {
   const lv = sites.reduce((a, b) => b.last.ts > a.last.ts ? b : a);
   const verdict = zCheckVerdict(bad + skip ? 'warn' : 'ok', 'История подборов', `Для ${ok} из ${sites.length} сайтов есть рабочая стратегия`,
     `Последний подбор — ${lv.host}, ${fmtDate(lv.last.ts)}: ${phOutcome(lv.last)}. Работавшие стратегии следующий подбор пробует первыми.`,
-    [h('a', { class: 'btn primary', href: PAGES.pick[0] }, icon('play'), h('btn-l', {}, 'Подобрать стратегию'))]);
+    [h('a', { class: 'btn primary', href: PAGES.pick[0] }, icon('tests'), h('btn-l', {}, 'Подобрать стратегию'))]);
   const now = Math.max(routerNow(), ...all.map((x) => x.ts)), WEEK = 7 * 86400;
   const nw = Math.floor((now - Math.min(...all.map((x) => x.ts))) / WEEK) + 1;
   const weeks = Array.from({ length: nw }, (_, i) => ({ i: nw - 1 - i, ok: 0, bad: 0, info: 0, skip: 0 }));

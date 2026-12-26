@@ -149,18 +149,18 @@ const SYS_NAV = ['basic', 'base', 'raw', 'backup', 'hist', 'log', 'report', 'loo
 // Компоновка «Боковое меню»: группы и их страницы
 const MENU = [[null, ['over']], ['Проверка сайта', ['diag', 'frz', 'dns', 'conns', 'voice', 'yt', 'pick', 'trace', 'phist', 'comm', 'cfg']], ['Наблюдение', ['mon', 'auto', 'learn', 'tg']], ['Обход', ['prof', 'lists', 'dev', 'asn']], ['Система', SYS_NAV]];
 // Упрощённый вид (галочка в «Оформлении»): шесть разделов, страницы раздела — вкладками над страницей (как в TOP_TABS)
-const MENU_SIMPLE = [['over', 'Обзор', 'home', ['over']], ['pick', 'Проверка сайта', 'tests', ['diag', 'frz', 'dns', 'conns', 'voice', 'yt', 'pick', 'trace', 'phist', 'comm', 'cfg', 'site']], ['mon', 'Наблюдение', 'pulse', ['mon', 'auto', 'learn', 'tg']],
-  ['prof', 'Профили', 'layers', ['prof', 'dev']], ['lists', 'Списки', 'sites', ['lists', 'asn']], ['basic', 'Система', 'settings', SYS_NAV]];
+const MENU_SIMPLE = [['over', 'Обзор', 'dash', ['over']], ['pick', 'Проверка сайта', 'tests', ['diag', 'frz', 'dns', 'conns', 'voice', 'yt', 'pick', 'trace', 'phist', 'comm', 'cfg', 'site']], ['mon', 'Наблюдение', 'pulse', ['mon', 'auto', 'learn', 'tg']],
+  ['prof', 'Профили', 'layers', ['prof', 'dev']], ['lists', 'Списки', 'rows', ['lists', 'asn']], ['basic', 'Система', 'gear', SYS_NAV]];
 // Верхние вкладки компоновок: страница по клику, подпись, значок, страницы вкладки, «только на узком экране»
 const TOP_TABS = {
   menu: [],
-  tabs: [['over', 'Обзор', 'home', ['over'], true], ['pick', 'Проверка', 'tests', ['diag', 'frz', 'dns', 'conns', 'voice', 'yt', 'pick', 'trace', 'phist', 'comm', 'cfg', 'site']], ['mon', 'Мониторинг', 'pulse', ['mon', 'auto', 'learn', 'tg']],
-    ['prof', 'Профили', 'layers', ['prof', 'dev']], ['lists', 'Списки', 'sites', ['lists', 'asn']], ['basic', 'Система', 'settings', SYS_NAV]],
-  site: [['over', 'Обзор', 'home', ['over']], ['mon', 'Сайты', 'pulse', ['mon', 'diag', 'frz', 'dns', 'conns', 'voice', 'yt', 'pick', 'trace', 'phist', 'comm', 'cfg', 'auto', 'learn', 'tg', 'site']],
-    ['prof', 'Профили', 'layers', ['prof', 'dev']], ['lists', 'Списки', 'sites', ['lists', 'asn']], ['basic', 'Система', 'settings', SYS_NAV]],
+  tabs: [['over', 'Обзор', 'dash', ['over'], true], ['pick', 'Проверка', 'tests', ['diag', 'frz', 'dns', 'conns', 'voice', 'yt', 'pick', 'trace', 'phist', 'comm', 'cfg', 'site']], ['mon', 'Мониторинг', 'pulse', ['mon', 'auto', 'learn', 'tg']],
+    ['prof', 'Профили', 'layers', ['prof', 'dev']], ['lists', 'Списки', 'rows', ['lists', 'asn']], ['basic', 'Система', 'gear', SYS_NAV]],
+  site: [['over', 'Обзор', 'dash', ['over']], ['mon', 'Сайты', 'pulse', ['mon', 'diag', 'frz', 'dns', 'conns', 'voice', 'yt', 'pick', 'trace', 'phist', 'comm', 'cfg', 'auto', 'learn', 'tg', 'site']],
+    ['prof', 'Профили', 'layers', ['prof', 'dev']], ['lists', 'Списки', 'rows', ['lists', 'asn']], ['basic', 'Система', 'gear', SYS_NAV]],
 };
 // Нижняя панель телефона — одна для всех компоновок; остальное — в меню
-const BOTTOM = [['over', 'Обзор', 'home', ['over']], ['pick', 'Подбор', 'tests', ['diag', 'frz', 'pick', 'trace', 'site']], ['mon', 'Мониторинг', 'pulse', ['mon', 'tg']], ['prof', 'Профили', 'layers', ['prof']]];
+const BOTTOM = [['over', 'Обзор', 'dash', ['over']], ['pick', 'Подбор', 'tests', ['diag', 'frz', 'pick', 'trace', 'site']], ['mon', 'Мониторинг', 'pulse', ['mon', 'tg']], ['prof', 'Профили', 'layers', ['prof']]];
 
 const layout = () => document.documentElement.dataset.layout || 'menu';
 // Колонка обзора слева — только в компоновке «Вкладки» на широком экране
@@ -210,7 +210,7 @@ function pageTail(id) {
 
 // Значки групп меню: показываются в стиле K («как в Keenetic»)
 const PIN_HEAD = 'Закреплённые';
-const NAV_ICON = { [PIN_HEAD]: 'pin', 'Проверка сайта': 'search', 'Наблюдение': 'pulse', 'Обход': 'shield', 'Система': 'gear' };
+const NAV_ICON = { [PIN_HEAD]: 'pin', 'Проверка сайта': 'tests', 'Наблюдение': 'pulse', 'Обход': 'shield', 'Система': 'gear' };
 // pinned menu pages, in their order; only pages the full menu has (an old id from another version drops out)
 const menuPins = () => (Array.isArray(getLook().pins) ? getLook().pins : []).filter((id, i, a) => PAGES[id]?.[0] && id !== 'over' && a.indexOf(id) === i && MENU.some(([, ids]) => ids.includes(id)));
 function pinPage(id, on, order) {
@@ -242,7 +242,7 @@ function menuNav() {
   const star = (id) => mini ? null : h('span', { class: 'mpin' + (pins.includes(id) ? ' on' : ''), 'aria-hidden': 'true', 'data-tip': pins.includes(id) ? 'Открепить' : 'Закрепить наверху меню',
     text: pins.includes(id) ? '★' : '☆', onclick: (e) => { e.preventDefault(); e.stopPropagation(); pinPage(id, !pins.includes(id)); } });
   return h('nav', { class: 'nav mnav', 'aria-label': 'Разделы' }, menu.map(([head, ids]) => h('div', { class: 'mgrp' + (ids.some((id) => id === cur || (id === 'pick' && cur === 'site')) ? ' here' : '') + (ids.some(pageNew) ? ' has-new' : '') },
-    head ? h('div', { class: 'nav-h', tabindex: mini ? 0 : null, title: mini ? head : null }, icon(NAV_ICON[head] || 'settings'), h('span', { class: 'nh-t', text: head })) : null,
+    head ? h('div', { class: 'nav-h', tabindex: mini ? 0 : null, title: mini ? head : null }, icon(NAV_ICON[head] || 'gear'), h('span', { class: 'nh-t', text: head })) : null,
     h('div', { class: head ? 'mlinks' : 'mtop' }, head && mini ? h('div', { class: 'mfly-h', text: head }) : null,
       ids.map((id) => PAGES[id][0]
         ? h('a', { href: PAGES[id][0], 'data-pages': id === 'pick' ? 'pick site' : id, class: id === cur || (id === 'pick' && cur === 'site') ? 'on' : null, title: mini && !head ? PAGES[id][1] : null },
@@ -251,7 +251,7 @@ function menuNav() {
         : soonItem(id))))),
   // свернуть меню в полоску значков — как «Скрыть меню» у Keenetic; только на широком экране
   h('button', { type: 'button', class: 'nav-mini', title: mini ? 'Развернуть меню' : 'Свернуть меню в полоску значков — больше места под страницу', 'aria-label': mini ? 'Развернуть меню' : 'Свернуть меню',
-    onclick: () => { setLook({ navmini: !mini }); placeSide(); } }, icon(mini ? 'menu' : 'back'), h('span', { class: 'nh-t', text: mini ? 'Развернуть меню' : 'Свернуть меню' })));
+    onclick: () => { setLook({ navmini: !mini }); placeSide(); } }, icon(mini ? 'menuopen' : 'menuclose'), h('span', { class: 'nh-t', text: mini ? 'Развернуть меню' : 'Свернуть меню' })));
 }
 
 function zNavMark(id) {
@@ -278,14 +278,14 @@ function zMenuNav(menu, cur, pins) {
       h('span', { class: 'nm', text: id === 'backup' ? 'Откат и копии' : PAGES[id][1] }), marks[id] ? zNavTail(marks[id]) : null);
   };
   const card = ([head, ids]) => h('section', { class: 'zk-card open' },
-    h('div', { class: 'zk-head' }, icon(NAV_ICON[head] || 'settings'), h('span', { text: head })),
+    h('div', { class: 'zk-head' }, icon(NAV_ICON[head] || 'gear'), h('span', { text: head })),
     ids.map(row));
   const [, topIds] = menu[0];
   return h('nav', { class: 'nav zk', 'aria-label': 'Разделы' },
     topIds.map((id) => h('a', { href: PAGES[id][0], 'data-pages': id, class: 'zn-row zn-top' + (isOn(id) ? ' on' : '') }, icon('dash'), h('span', { class: 'nm', text: PAGES[id][1] }))),
     menu.slice(1).map(card),
     h('button', { type: 'button', class: 'nav-mini', title: 'Свернуть меню в полоску значков — больше места под страницу', 'aria-label': 'Свернуть меню',
-      onclick: () => { setLook({ navmini: true }); placeSide(); } }, icon('menu'), h('span', { class: 'nh-t', text: 'Свернуть меню' })));
+      onclick: () => { setLook({ navmini: true }); placeSide(); } }, icon('menuclose'), h('span', { class: 'nh-t', text: 'Свернуть меню' })));
 }
 
 // Пункт для ещё не сделанной страницы: виден, но не нажимается
@@ -303,7 +303,7 @@ function openDrawer(on = true) {
   const httpsUrl = location.protocol === 'http:' && hp ? `https://${location.hostname}:${hp}/${location.hash}` : null;
   nav.insertBefore(h('div', { class: 'mgrp drawer-x' }, h('div', { class: 'mtop' },
     httpsUrl ? h('a', { href: httpsUrl, title: 'Пароль и данные идут в зашифрованном виде' }, h('span', { class: 'k-ic' }, icon('lock')), h('span', { class: 'nm', text: 'Открыть по HTTPS' })) : null,
-    h('a', { href: REPO, target: '_blank', rel: 'noopener' }, h('span', { class: 'k-ic' }, icon('git')), h('span', { class: 'nm', text: 'nfqws2-ui на GitHub' })))), nav.querySelector('.nav-mini'));
+    h('a', { href: REPO, target: '_blank', rel: 'noopener' }, h('span', { class: 'k-ic' }, icon('github')), h('span', { class: 'nm', text: 'nfqws2-ui на GitHub' })))), nav.querySelector('.nav-mini'));
   d.firstChild.replaceChildren(nav);
 }
 
@@ -381,7 +381,7 @@ function renderShell() {
       h('div', { class: 'top-in' },
         h('button', { class: 'btn ghost icon', id: 'burger', type: 'button', title: 'Меню', 'aria-label': 'Меню', onclick: () => openDrawer() }, icon('menu')),
         h('a', { class: 'brand', href: PAGES.about[0], title: 'nfqws2-ui — о программе' }, logo(26), h('span', {}, 'nfqws2-ui', h('small', { id: 'ui-ver' }))),
-        simple() ? null : h('a', { class: 'btn ghost small repo-link', id: 'repo-link', href: REPO, target: '_blank', rel: 'noopener', title: 'nfqws2-ui на GitHub', 'aria-label': 'nfqws2-ui на GitHub' }, icon('git')),
+        simple() ? null : h('a', { class: 'btn ghost small repo-link', id: 'repo-link', href: REPO, target: '_blank', rel: 'noopener', title: 'nfqws2-ui на GitHub', 'aria-label': 'nfqws2-ui на GitHub' }, icon('github')),
         h('nav', { class: 'tabs', 'aria-label': 'Разделы' }, TOP_TABS[layout()].map(link)),
         simple() ? null : h('span', { id: 'https-slot' }),
         h('button', { class: 'btn ghost small', type: 'button', id: 'undo-btn', hidden: true, onclick: () => undoLast(true) }, icon('undo'), h('span', { class: 'undo-label', text: 'Отменить' })),
@@ -456,7 +456,7 @@ function moreMenu() {
   const pop = h('div', { class: 'more-pop', hidden: true, role: 'menu', onclick: (e) => { if (e.target.closest('a, button')) pop.hidden = true; } },
     h('button', { type: 'button', role: 'menuitem', onclick: () => route(true) }, icon('refresh'), 'Обновить данные'),
     h('span', { id: 'https-slot' }),
-    h('a', { href: REPO, target: '_blank', rel: 'noopener', role: 'menuitem', id: 'repo-link' }, icon('git'), 'nfqws2-ui на GitHub'),
+    h('a', { href: REPO, target: '_blank', rel: 'noopener', role: 'menuitem', id: 'repo-link' }, icon('github'), 'nfqws2-ui на GitHub'),
     h('a', { href: PAGES.about[0], role: 'menuitem' }, icon('info'), 'О программе'),
     S.authEnabled ? h('button', { type: 'button', role: 'menuitem', onclick: logout }, icon('logout'), 'Выйти') : null);
   const b = h('button', { class: 'btn ghost icon', type: 'button', id: 'more-btn', title: 'Ещё: обновить данные, HTTPS, GitHub, выход', 'aria-label': 'Ещё', 'aria-haspopup': 'menu',
@@ -500,7 +500,7 @@ function updateChrome() {
   const busy = pendingActive();
   document.getElementById('svc-ctl').replaceChildren(
     st.running
-      ? [svcBtn(h('span', { class: 'ctl-label', text: 'Перезапустить' }), 'restart', safeRestart, 'small', getLook().variant === 'z' ? 'restart' : 'power', { title: restartTip(), 'aria-label': 'Перезапустить', disabled: busy }),
+      ? [svcBtn(h('span', { class: 'ctl-label', text: 'Перезапустить' }), 'restart', safeRestart, 'small', 'restart', { title: restartTip(), 'aria-label': 'Перезапустить', disabled: busy }),
         svcBtn(h('span', { class: 'ctl-label', text: 'Остановить' }), 'stop', () => service('stop'), 'small danger', 'stop', { title: 'Остановить nfqws2 — обход блокировок перестанет работать', 'aria-label': 'Остановить', disabled: busy })]
       : svcBtn(h('span', { class: 'ctl-label', text: 'Запустить' }), 'start', () => service('start'), 'small primary', 'play', { title: 'Запустить nfqws2', 'aria-label': 'Запустить' }));
   document.getElementById('ver').textContent = st.version ? 'v' + st.version : '';
@@ -521,11 +521,11 @@ function updateChrome() {
   document.getElementById('banner').replaceChildren(
     need ? h('div', { class: 'banner' }, h('div', { class: 'banner-in' },
       h('span', { text: 'Конфиг изменён после запуска — изменения вступят в силу после перезапуска.', title: (st.restart_why || []).join('; ') }),
-      btn(restartLabel(), safeRestart, 'warn small', getLook().variant === 'z' ? 'restart' : 'refresh'))) : []);
+      btn(restartLabel(), safeRestart, 'warn small', 'restart'))) : []);
   // Плашка обновления — отдельно: #banner на широком экране скрыт (там «нужен перезапуск» показывает колонка слева)
   document.getElementById('upd-banner').replaceChildren(
     u?.available && !updateSkipped(u.latest) ? h('div', { class: 'banner info' }, h('div', { class: 'banner-in' },
-      h('span', {}, icon('gift'), ` Вышла новая версия nfqws2-ui ${u.latest} (у вас ${u.current}).`),
+      h('span', {}, icon('newver'), ` Вышла новая версия nfqws2-ui ${u.latest} (у вас ${u.current}).`),
       btn('Что нового', () => openUpdate(u), 'small ghost'),
       u.can_update ? btn(u.running ? 'Обновляется…' : 'Обновить', () => openUpdate(u, true), 'small primary', 'download', { disabled: u.running }) : null,
       h('button', { type: 'button', class: 'btn ghost icon small', title: 'Не напоминать об этой версии', 'aria-label': 'Скрыть', onclick: () => { try { localStorage.setItem('nfqws-ui-update-skip', u.latest); } catch { /* нет хранилища */ } updateChrome(); } }, icon('x')))) : []);
@@ -680,7 +680,7 @@ function renderPending() {
         checks.length ? h('div', { class: 'chips' }, checks.map((c) => chip((c.ok ? '✓ ' : '✗ ') + c.host, c.ok ? 'ok' : 'bad'))) : null),
       p.state === 'checking' ? h('span', { class: 'spin' }) : null,
       btn('Всё работает — оставить', async () => { if (await guarded(() => api('safe_confirm'), 'Изменения подтверждены')) loadState(); }, regressed.length ? 'small' : 'small primary', 'ok'),
-      btn('Откатить сейчас', async () => { if (await guarded(() => api('safe_rollback'), 'Изменения откачены')) { S.conf = null; await loadState(); route(true); } }, regressed.length ? 'small warn' : 'small danger', 'history'))), ...dnsSetNodes());
+      btn('Откатить сейчас', async () => { if (await guarded(() => api('safe_rollback'), 'Изменения откачены')) { S.conf = null; await loadState(); route(true); } }, regressed.length ? 'small warn' : 'small danger', 'undo'))), ...dnsSetNodes());
     return;
   }
   let dismissed = '';

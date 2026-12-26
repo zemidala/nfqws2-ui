@@ -241,7 +241,7 @@ async function paneHistory(content, r) {
   const fileFilter = r.q.get('file') || '';
   const data = await api('history_log', { file: fileFilter, limit: 300 });
   const files = [...new Set((await api('history_log', { limit: 1000 })).items.map((e) => e.file).filter((f) => f !== '*'))].sort();
-  const srcIcon = { 'интерфейс': ['edit', 'info'], 'вне интерфейса': ['alert', 'warning'], 'обновление пакета': ['download', 'info'], 'восстановление': ['history', 'info'] };
+  const srcIcon = { 'интерфейс': ['edit', 'info'], 'вне интерфейса': ['alert', 'warning'], 'обновление пакета': ['download', 'info'], 'восстановление': ['undo', 'info'] };
   const box = h('div', {});
   let day = '';
   for (const e of [...data.items].sort((a, b) => b.ts - a.ts)) {
@@ -268,8 +268,8 @@ async function paneHistory(content, r) {
   }
   content.append(h('div', { class: 'vh' }, h('h1', { text: 'История изменений' }), h('span', { class: 'grow' }),
     S.state.undo ? btn('Отменить последнее', () => undoLast(true), 'small', 'undo', { title: S.state.undo.note }) : null,
-    h('span', { class: 'row', style: 'gap:4px;flex-wrap:nowrap' }, btn('Вернуть как при установке', resetInitial, 'small', 'history', { title: 'Конфиг и списки — к тому, какими они были, когда интерфейс начал вести историю (обычно это установка)' }), newTag('hist:initial')),
-    S.state.rollback?.files.length ? btn('Вернуть рабочее состояние', rollbackToWorking, 'small', 'history', { title: 'На ' + fmtDate(S.state.rollback.since) + ': ' + S.state.rollback.files.join(', ') }) : null,
+    h('span', { class: 'row', style: 'gap:4px;flex-wrap:nowrap' }, btn('Вернуть как при установке', resetInitial, 'small', 'undo', { title: 'Конфиг и списки — к тому, какими они были, когда интерфейс начал вести историю (обычно это установка)' }), newTag('hist:initial')),
+    S.state.rollback?.files.length ? btn('Вернуть рабочее состояние', rollbackToWorking, 'small', 'undo', { title: 'На ' + fmtDate(S.state.rollback.since) + ': ' + S.state.rollback.files.join(', ') }) : null,
     h('select', { class: 'select', 'aria-label': 'Файл', onchange: (ev) => go('#/settings/hist' + (ev.target.value ? '?file=' + encodeURIComponent(ev.target.value) : '')) },
       h('option', { value: '', text: 'Все файлы' }), files.map((f) => h('option', { value: f, text: f, selected: f === fileFilter })))),
   panel(null, null, h('p', { class: 'sm muted', text: 'Все правки конфига и списков: через интерфейс, по SSH и при обновлении пакета (правки вне интерфейса находятся каждые 10 минут и при каждом открытии). Откат возвращает файл к состоянию до выбранного изменения.' }),
