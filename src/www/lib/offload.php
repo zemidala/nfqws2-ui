@@ -43,7 +43,7 @@ function offloadSaved(): ?array
 function offloadStatus(): array
 {
   [$rc, $out] = runTimeout(['sh', OFFLOAD_HOOK, 'status'], 5);
-  if ($rc !== 0 || !preg_match('/^(0|1|missing|foreign) (idle|stock|external|legacy [1-9]\d*|active [1-9]\d* \d+(?: scoped)?)$/D', trim($out))) {
+  if ($rc !== 0 || !preg_match('/^(0|1|missing|foreign) (idle|stock|external|legacy [1-9]\d*|active [1-9]\d* \d+)$/D', trim($out))) {
     return ['unknown', 'unknown', 0, 0];
   }
   return array_pad(explode(' ', trim($out)), 4, 0);
@@ -57,17 +57,22 @@ function offloadInfo(bool $details = true): array
   }
   $sw = offloadUci('flow_offloading') === '1';
   $hw = offloadUci('flow_offloading_hw') === '1';
-  $saved = $sw || $hw ? null : offloadSaved();
+  $saved = offloadSaved();
+  if ($saved && ($sw || $hw)) {
+    if (time() - (int)$saved['at'] > 120 && runTimeout(['uci', 'changes', 'firewall'], 5) === [0, '']) {
+      @unlink(OFFLOAD_SAVED);
+    }
+    $saved = null;
+  }
   $acct = trim((string)@file_get_contents('/proc/sys/net/netfilter/nf_conntrack_acct')) === '1';
   $mode = $state = null;
-  $n = $reply = 0;
-  $scope = null;
+  $n = 0;
   if ($fw === 'fw4' && ($sw || $details)) {
-    [$mode, $state, $n, $reply, $scope] = array_pad(offloadStatus(), 5, null);
+    [$mode, $state, $n] = offloadStatus();
   }
   $ours = $state === 'active' || $state === 'legacy';
   return ['fw' => $fw, 'sw' => $sw, 'hw' => $hw, 'ours' => $ours, 'since' => null,
-    'mode' => $mode, 'rule' => $state, 'scoped' => $scope === 'scoped', 'reply' => (int)$reply, 'n' => (int)$n, 'acct' => $acct,
+    'mode' => $mode, 'rule' => $state, 'n' => (int)$n, 'acct' => $acct,
     'luci' => is_file('/usr/share/luci/menu.d/luci-app-firewall.json') || is_file('/usr/lib/lua/luci/controller/firewall.lua'),
     'hw_off_by_us' => $saved ? ['sw' => ($saved['sw'] ?? null) === '1', 'hw' => ($saved['hw'] ?? null) === '1', 'at' => (int)$saved['at']] : null];
 }
@@ -98,13 +103,13 @@ function offloadReload(): array
 
 function offloadToggle(bool $on, ?string $expected): array
 {
-  offloadFw() === 'fw4' || fail('Автоматическое правило доступно только на OpenWrt с fw4');
+  offloadFw() === 'fw4' || fail('Правило ставится только на OpenWrt с межсетевым экраном fw4 (OpenWrt 22.03 и новее)');
   ($lock = @fopen(OFFLOAD_LOCK, 'c')) && flock($lock, LOCK_EX) || fail('Не удалось открыть ' . OFFLOAD_LOCK);
   offloadNoPending();
   if ($expected !== null && $expected !== offloadStatus()[0]) {
     fail('Настройки правила изменились, обновите страницу');
   }
-  [$rc] = runTimeout(['sh', OFFLOAD_HOOK, $on ? 'on' : 'off'], 15);
+  [$rc, $out] = runTimeout(['sh', OFFLOAD_HOOK, $on ? 'on' : 'off'], 15);
   if ($rc !== 0) {
     fail(match ($rc) {
       4 => 'Правило действует, но не удалось сохранить пороги для следующего запуска fw4',
@@ -113,6 +118,9 @@ function offloadToggle(bool $on, ?string $expected): array
       default => 'Не удалось изменить правило ускорения. Проверьте настройки fw4 и обновите страницу.',
     });
   }
+  offloadLog($on ? (str_starts_with(trim($out), 'active') ? 'offload: rule switched on, the first packets go to nfqws2 before the flowtable; offload settings unchanged'
+    : 'offload: rule registered, not working yet: ' . trim($out))
+    : 'offload: rule removed, offload settings unchanged');
   return offloadInfo();
 }
 

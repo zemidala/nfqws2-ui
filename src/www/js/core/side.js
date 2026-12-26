@@ -291,31 +291,22 @@ function phpCurlInstallBtn() {
   return h('span', { class: 'row', 'data-whole': '1' }, b, note);
 }
 
-const OFFLOAD_TITLE = 'Ускорение потоков может мешать обходу для устройств';
+const OFFLOAD_TITLE = 'Ускорение потоков отключает обход для устройств';
+const offloadKind = (o) => o.hw ? 'программная и аппаратная' : 'программная';
 
-// Another offload policy can coexist with nfqws2. Its presence does not prove a failure.
 function offloadWarning(o) {
-  if (o?.fw === 'fw3' && o.sw) return [OFFLOAD_TITLE, 'На OpenWrt с firewall3 проверьте программную разгрузку в LuCI → «Сеть» → «Межсетевой экран».'];
-  if (o?.fw !== 'fw4') return null;
-  if (o.mode === 'foreign') {
-    return ['Нестандартные настройки ускорения', 'Интерфейс оставил настройки без изменений. Проверьте правило ускорения и подключённые скрипты в fw4.'];
+  if (!o || (o.fw !== 'fw4' && o.fw !== 'fw3')) return null;
+  const warn = (title, text) => ({ level: 'warning', title, text });
+  if (o.fw === 'fw4') {
+    if (o.mode === 'foreign') return warn('Чужие настройки ускорения потоков', 'В межсетевом экране стоят настройки, которые интерфейс не узнаёт. Он их не меняет. Проверьте обход с телефона или компьютера.');
+    if (o.rule === 'external') return warn('Чужое правило ускорения потоков', 'Правило в межсетевом экране поставлено не интерфейсом. Он его не меняет. Проверьте обход с телефона или компьютера.');
+    if (o.mode === 'unknown' || o.rule === 'unknown') return warn('Не удалось проверить ускорение потоков', 'Межсетевой экран не ответил. Обновите страницу.');
+    if ((o.sw && o.rule === 'idle') || (!o.sw && ['stock', 'active'].includes(o.rule))) {
+      return warn('Настройка ускорения потоков не применена', 'В настройках межсетевого экрана одно, а работает другое. Перезапустите межсетевой экран в LuCI.');
+    }
   }
-  if (o.rule === 'external') {
-    return ['Внешнее правило ускорения', 'Интерфейс оставил правило без изменений. Проверьте работу nfqws2 с устройства в домашней сети.'];
-  }
-  if (o.mode === 'unknown' || o.rule === 'unknown') {
-    return ['Не удалось проверить ускорение', 'Проверьте состояние межсетевого экрана fw4 и обновите страницу.'];
-  }
-  if ((o.sw && o.rule === 'idle') || (!o.sw && o.rule && !['idle', 'legacy'].includes(o.rule)) || (o.rule === 'active' && o.mode !== '1')) {
-    return ['Настройки ускорения расходятся с правилами fw4', 'Проверьте настройки разгрузки в LuCI и обновите страницу.'];
-  }
-  if (!o.sw) return null;
-  if (!o.acct) return ['Недоступны счётчики соединений', 'Для задержки ускорения нужен учёт пакетов (nf_conntrack_acct).'];
-  if (o.rule === 'stock' || (!o.rule && !o.ours)) {
-    return [OFFLOAD_TITLE, o.mode === '1' ? 'Задержка ещё не действует. Проверьте запуск nfqws2 и лимиты пакетов.'
-      : 'Без задержки соединение может уйти в ускорение раньше, чем nfqws2 увидит имя сайта.'];
-  }
-  return null;
+  if (!o.sw || o.ours) return null;
+  return { level: 'error', title: OFFLOAD_TITLE, text: `Включена ${offloadKind(o)} разгрузка потоков: соединения телефонов и компьютеров идут мимо nfqws2, обход для них не работает. Проверки самого роутера при этом проходят.` };
 }
 
 function problemItems() {
@@ -330,7 +321,7 @@ function problemItems() {
       href: '#/settings/report', fix: btn('Отчёт для помощи', () => go('#/settings/report'), 'small') });
   }
   const off = offloadWarning(st.offload);
-  if (st.running && off) items.push({ level: 'warning', title: off[0], text: off[1], href: PAGES.dev[0] });
+  if (st.running && off) items.push({ ...off, href: PAGES.dev[0] });
   const pol = policyOnly();
   if (pol && st.running) items.push({ level: 'warning', title: `Только политика «${pol.name}»`, text: policyText(pol), href: PAGES.raw[0] });
   // off — переходов нет дольше 20 с; одно чтение посреди перестройки правил (Keenetic) ошибкой не считается

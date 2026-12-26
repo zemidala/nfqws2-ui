@@ -1,12 +1,14 @@
 #!/bin/sh
 # Sourced by fw4 under its lock. Keep all variables and exits in a subshell.
 (
-hook=/usr/share/nfqws-ui/offload.sh
+packaged=/usr/share/nfqws-ui/offload.sh
+hook=/etc/nfqws-ui/offload.sh
 legacy=/usr/share/nftables.d/ruleset-post/90-nfqws2-ui-offload.nft
 firewall=/etc/config/firewall
 section=firewall.nfqws_ui_offload
 saved=/etc/nfqws-ui/offload.limits
 failed=/var/run/nfqws-ui-offload-fail
+starting=/var/lock/procd_nfqws2-keenetic.lock
 action=${1:-start}
 tmp=
 stock='meta l4proto { tcp, udp } flow add @ft'
@@ -70,29 +72,24 @@ read_rule() {
 		# A matching jump alone does not give us ownership of the target chain.
 		live=$(private_rules) || return 1
 		case "$live" in "$marker$nl"*) live=${live#*"$nl"} ;; *) return 0 ;; esac
-		if [ -n "${1:-}" ] && [ "$live" = "$1" ]; then
-			pair=$2
-		else
-			profile=$(saved_limits) && expected=$(guards "$profile") && [ "$live" = "$expected" ] || return 0
-			pair=${profile%%"$nl"*}
-		fi
+		pair=$(own_guards "$live") || return 0
 		body=$live
 		n=${pair% *}
 		r=${pair#* }
 		state=active
-		return
 	fi
-	n=${rule#*ct original packets >= }; n=${n%% *}
-	r=0
-	case "$rule" in *'ct reply packets >= '*) r=${rule#*ct reply packets >= }; r=${r%% *} ;; esac
-	case "$n:$r" in *[!0-9:]*|0*|:*|*:) return 0 ;; esac
-	if [ "$rule" = "$(delayed "$n" "$r")" ]; then state=active; fi
 }
 
-delayed() {
-	reply=
-	[ "$2" = 0 ] || reply="ct reply packets >= $2 "
-	echo "meta l4proto { tcp, udp } ct original packets >= $1 ${reply}flow add @ft comment \"$tag\""
+own_guards() {
+	printf '%s\n' "$1" | awk -v stock="$stock" '
+		done { bad = 1; exit }
+		$0 == stock { done = 1; next }
+		!/^meta nfproto ipv[46]( meta l4proto (tcp|udp))?( ct direction (original oifname|reply iifname) "[a-zA-Z0-9_.*-]+")?( ct reply proto-src ([0-9-]+|\{ [0-9, -]+ \}))? ct (original|reply) packets < [0-9]+ return$/ { bad = 1; exit }
+		{ dir = $(NF-4); if ($(NF-1)+0 > max[dir]) max[dir] = $(NF-1)+0 }
+		END {
+			if (bad || !done || !max["original"]) exit 1
+			print max["original"], max["reply"]+0
+		}'
 }
 
 # A forward packet can be a reply. Wait for both queue windows, even on asymmetric flows.
@@ -121,6 +118,7 @@ limits() {
 			    proto !~ /^(tcp|udp|any)$/ || / ! (--connbytes|-i|-o|-p|--[ds]ports?) /) bad = 1
 			split(limit, a, ":")
 			if (a[2]+0 > 99998 || a[1]+0 > a[2]+0) bad = 1
+			window = a[2]+1
 			if (a[2]+0 > max[dir]) max[dir] = a[2]+0
 			# Sort ports and rows so changes in listing order do not wear flash.
 			count = split(ports, port, ",")
@@ -129,9 +127,23 @@ limits() {
 				for (j = i; j > 1 && port[j-1]+0 > v+0; j--) port[j] = port[j-1]
 				port[j] = v
 			}
-			ports = port[1]
-			for (i = 2; i <= count; i++) ports = ports "," port[i]
-			row = family " " iface " " proto " " dir " " (a[2]+1) " " ports
+			# iptables takes overlapping ports, an nft set does not.
+			if (ports != "any") {
+				ports = ""
+				top = 0
+				for (i = 1; i <= count; i++) {
+					v = split(port[i], a, ":") == 2 ? a[2]+0 : a[1]+0
+					if (i > 1 && a[1]+0 <= top) {
+						if (v > top) top = v
+						continue
+					}
+					if (i > 1) ports = ports (top > low ? low ":" top : low) ","
+					low = a[1]+0
+					top = v
+				}
+				ports = ports (top > low ? low ":" top : low)
+			}
+			row = family " " iface " " proto " " dir " " window " " ports
 			if (seen[row]++) next
 			if (++size > 128) { bad = 1; exit }
 			for (i = size; i > 1 && rows[i-1] > row; i--) rows[i] = rows[i-1]
@@ -187,12 +199,26 @@ guards() {
 		}'
 }
 
-# The previous two-number format still works before the first live sync.
+# nfqws2 adds its queue rules one by one, so a set read during its restart may be short.
+# Its init script holds the procd lock meanwhile.
+settled() {
+	[ ! -e "$starting" ] || flock -n "$starting" true
+}
+
+steady_limits() {
+	settled && pid=$(pidof nfqws2) && seen=$(limits) && settled || return 1
+	if [ ! -f "$saved" ] || ! printf '%s\n' "$seen" | cmp -s - "$saved"; then
+		sleep 2
+		guards "$seen" >/dev/null && settled && [ "$(pidof nfqws2)" = "$pid" ] && [ "$(limits)" = "$seen" ] && settled || return 1
+	fi
+	printf '%s\n' "$seen"
+}
+
 saved_limits() {
 	[ -f "$saved" ] && [ ! -L "$saved" ] && [ "$(wc -c < "$saved")" -le 32768 ] || return 1
 	data=$(cat "$saved") || return 1
 	printf '%s\n' "${data%%"$nl"*}" | grep -Eq '^([2-9]|[1-9][0-9]{1,4}) (0|[2-9]|[1-9][0-9]{1,4})$' &&
-		printf '%s\n' "$data" | cmp -s - "$saved" && printf '%s\n' "$data"
+		printf '%s\n' "$data" | cmp -s - "$saved" && guards "$data" >/dev/null && printf '%s\n' "$data"
 }
 
 # Back off only automatic retries of the same failed write. Keep the marker in RAM.
@@ -256,14 +282,13 @@ replace() {
 		[ -z "$remove" ] || del="; delete rule inet fw4 forward handle $remove"
 		change "$1" "$new" "$previous" "$del" || return 1
 		err=0
-		if ! read_rule "$new" "${pair:-}" || [ "$handle" != "$id" ] || [ "$rule" != "$1" ] || [ "$body" != "$new" ] || [ -n "$early" ]; then
+		if ! read_rule || [ "$handle" != "$id" ] || [ "$rule" != "$1" ] || [ "$body" != "$new" ] || [ -n "$early" ]; then
 			err=1
 		elif [ -n "$new" ] && ! remember "$2"; then
-			# The saved profile is also our ownership check on the next sync.
 			err=1
 		fi
 		if [ "$err" != 0 ]; then
-			read_rule "$new" "${pair:-}" && [ "$handle" = "$id" ] || return 2
+			read_rule && [ "$handle" = "$id" ] || return 2
 			[ "$rule:$body" != "$old:$previous" ] || [ "$early" != "$remove" ] || return 1
 			[ "$rule:$body" = "$1:$new" ] && [ -z "$early" ] || return 2
 			undo=
@@ -273,56 +298,53 @@ replace() {
 			return 1
 		fi
 	fi
-	[ -n "$new" ] || [ -z "${2:-}" ] || remember "$2" || return 4
+	[ -z "${2:-}" ] || remember "$2" || return 4
 	[ -z "$first" ] || { owned_file && rm "$legacy"; } || return 2
 }
 
 apply_limits() {
-	pair=${1%%"$nl"*}
-	if [ "$pair" = "$1" ]; then
-		replace "$(delayed "${pair% *}" "${pair#* }")" "$1"
-	else
-		rules=$(guards "$1") || { echo waiting; return 0; }
-		replace "$jump" "$1" "$rules"
-	fi || return $?
-	echo "active $pair"
+	rules=$(guards "$1") || { echo waiting; return 0; }
+	replace "$jump" "$1" "$rules" || return $?
+	echo "active ${1%%"$nl"*}"
+}
+
+drop_legacy() {
+	if [ -n "$early" ]; then
+		nft "delete rule inet fw4 forward handle $early" && read_rule &&
+			[ -z "$early" ] && [ "$state" = idle ] || return 2
+	fi
+	owned_file && rm "$legacy" || return 2
 }
 
 sync_rule() {
 	read_rule || return 1
-	case "$state" in
-		external) echo external; return ;;
-		idle)
-			if [ "$1" = off ] && [ -n "$first" ]; then
-				if [ -n "$early" ]; then
-					nft "delete rule inet fw4 forward handle $early" && read_rule &&
-						[ -z "$early" ] && [ "$state" = idle ] || return 2
-				fi
-				owned_file && rm "$legacy" || return 2
-			fi
-			echo idle; return ;;
-	esac
-	if [ "$1" = off ]; then
-		state=disabled
-	elif [ "$(cat /proc/sys/net/netfilter/nf_conntrack_acct 2>/dev/null)" != 1 ]; then
-		state=noacct
-	elif pidof nfqws2 >/dev/null && window=$(limits) && ! deferred "$window"; then
-		apply_limits "$window"
-		return $?
-	elif [ "$1" = start ] && [ -z "$first" ] && window=$(saved_limits); then
-		apply_limits "$window"
-		return $?
-	elif pidof nfqws2 >/dev/null; then
-		# The chains may be incomplete while nfqws2 restarts.
-		echo waiting
+	if [ "$state" = external ]; then
+		echo external
 		return
-	else
-		state=waiting
 	fi
-	reason=$state
-	if [ -n "$first" ] && [ "$1" != off ]; then echo "$reason"; return; fi
-	replace "$stock" || return $?
-	echo "$reason"
+	if [ "$state" = idle ]; then
+		# Keep the profile fresh: once offload is on, fw4 starts from it.
+		if [ "$1" = off ] || { [ "$1" != start ] && window=$(steady_limits) && ! deferred "$window" && remember "$window"; }; then
+			[ -z "$first" ] || drop_legacy || return $?
+		fi
+		echo idle
+		return
+	fi
+	if [ "$1" = off ]; then
+		replace "$stock" || return $?
+		echo disabled
+		return
+	fi
+	# fw4 waits for this script, so a reload takes the saved profile and leaves the live check to the next sync.
+	if [ "$1" = start ] && [ -z "$first" ] && window=$(saved_limits); then
+		apply_limits "$window"
+	elif window=$(steady_limits) && ! deferred "$window"; then
+		apply_limits "$window"
+	elif [ "$state" = stock ] && [ -z "$first" ] && window=$(saved_limits); then
+		apply_limits "$window"
+	else
+		echo waiting
+	fi
 }
 
 # Only change our exact named include. Never commit another application's pending settings.
@@ -332,15 +354,12 @@ registration() {
 }
 
 classify() {
-	got=$(printf '%s\n' "$config" | grep -E "^firewall\.nfqws_ui_offload[.=]|\.path='$hook'$")
+	got=$(printf '%s\n' "$config" | grep -E "^firewall\.nfqws_ui_offload[.=]|\.path='$hook'$" | sort)
 	reg=foreign
 	if [ -z "$got" ]; then reg=missing; return; fi
 	for enabled in 1 0; do
-		if [ "$got" = "$section=include
-$section.type='script'
-$section.path='$hook'
-$section.fw4_compatible='1'
-$section.enabled='$enabled'" ]; then reg=$enabled; return; fi
+		if [ "$got" = "$(printf '%s\n' "$section=include" "$section.type='script'" "$section.path='$hook'" \
+			"$section.fw4_compatible='1'" "$section.enabled='$enabled'" | sort)" ]; then reg=$enabled; return; fi
 	done
 }
 
@@ -363,12 +382,26 @@ remove_pending() (
 	cp -p "$tmp/$pkg" "$stage" && cmp -s "$tmp/before" "$firewall" && mv -f "$stage" "$firewall"
 )
 
+# The include runs a copy outside the package, so installing an older version does not leave fw4 without it.
+publish() {
+	[ ! -L "$hook" ] && [ ! -d "$hook" ] || return 1
+	cmp -s "$packaged" "$hook" && return 0
+	stage=$(mktemp "$hook.XXXXXX") || return 1
+	cp "$packaged" "$stage" && mv -f "$stage" "$hook" && return 0
+	rm -f "$stage"
+	return 1
+}
+
 save() {
-	[ "$reg" != "$1" ] || return 0
 	[ "$reg" != foreign ] || return 1
+	if [ "$reg" = "$1" ]; then
+		[ "$1" != 1 ] || publish
+		return
+	fi
 	changes=$(uci changes firewall) || return 3
 	[ -z "$changes" ] || [ "$action" = remove ] || return 3
 	[ "$reg" != deleting ] || [ -n "$changes" ] || return 3
+	[ "$1" != 1 ] || publish || return 1
 	[ -n "$tmp" ] || tmp=$(mktemp -d /tmp/nfqws_ui_XXXXXX) || return 1
 	trap 'rm -rf "$tmp"' EXIT
 	if [ -n "$changes" ]; then
@@ -399,7 +432,7 @@ main() {
 	if ! legacy_file; then
 		case "$1" in
 			status) echo 'foreign external'; return ;;
-			remove) save missing; return $? ;;
+			remove) save missing || return $?; rm -f "$hook"; return ;;
 			install|sync) return 0 ;;
 			*) return 1 ;;
 		esac
@@ -411,25 +444,37 @@ main() {
 				[ "$state" != external ] && [ "$reg" != foreign ] || { echo 'foreign external'; return; }
 				[ -z "$early" ] || { echo "$reg legacy $threshold"; return; }
 			fi
-			[ "$state" != active ] || { echo "$reg active $n $r${body:+ scoped}"; return; }
+			[ "$state" != active ] || { echo "$reg active $n $r"; return; }
 			echo "$reg $state" ;;
-		install)
-			[ "$reg" != foreign ] || return 1
-			[ "$reg" != missing ] || save 1 || return $?
-			[ "$reg" = 1 ] || return 0
+		install|sync)
+			[ "$reg" != foreign ] || [ "$1" = sync ] || return 1
+			case "$reg" in
+				1) [ "$1" = sync ] || publish || return 1 ;;
+				missing) [ -n "$first" ] || return 0; save 1 || return $? ;;
+				*) return 0 ;;
+			esac
 			sync_rule on ;;
-		sync)
-			[ "$reg" = 1 ] || return 0
-			sync_rule on ;;
-		on|off|remove)
+		on)
 			[ "$reg" != foreign ] || return 1
-			[ "$1" != remove ] || [ "$reg" != missing ] || [ -n "$first" ] || return 0
-			case "$1" in on) target=1 ;; off) target=0 ;; remove) target=missing ;; esac
 			prev=$reg
-			save "$target" || return $?
-			if [ "$1" = on ]; then sync_rule on; else sync_rule off; fi
+			save 1 || return $?
+			sync_rule on
 			err=$?
-			[ "$err" = 0 ] || [ "$err" = 4 ] || [ "$1" = remove ] || save "$prev" || return 2
+			[ "$err" = 0 ] || [ "$err" = 4 ] || save "$prev" || return 2
+			[ "$reg" != missing ] || rm -f "$hook"
+			return "$err" ;;
+		off|remove)
+			[ "$reg" != foreign ] || return 1
+			[ "$1" != remove ] || [ "$reg" != missing ] || [ -n "$first" ] || { rm -f "$hook"; return; }
+			prev=$reg
+			save missing || return $?
+			sync_rule off
+			err=$?
+			if [ "$err" != 0 ] && [ "$1" = off ]; then
+				save "$prev" || return 2
+				return "$err"
+			fi
+			rm -f "$hook"
 			return "$err" ;;
 		*) return 1 ;;
 	esac

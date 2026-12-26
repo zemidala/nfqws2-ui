@@ -16,7 +16,6 @@ function runTimeout(array $cmd, int $timeout): array
 foreach ([
   [0, "1 active 65 4\n", ['1', 'active', '65', '4']],
   [0, "1 active 128 0\n", ['1', 'active', '128', '0']],
-  [0, '1 active 65 4 scoped', ['1', 'active', '65', '4', 'scoped']],
   [0, '1 active 65 4 bad', ['unknown', 'unknown', 0, 0]],
   [0, '1 legacy 16', ['1', 'legacy', '16', 0]],
   [0, 'missing legacy 65', ['missing', 'legacy', '65', 0]],

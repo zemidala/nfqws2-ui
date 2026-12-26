@@ -6,9 +6,9 @@
 
 function connOffloadWarning(offload) {
   if (offload === 'unknown') {
-    return ['Совместимость ускорения с nfqws2 не проверена', 'Проверьте правило ускорения в разделе «Устройства». У ускоренных соединений отметка «нет ответа» может быть ложной.'];
+    return ['Ускорение потоков не проверено', 'Включена разгрузка потоков, но интерфейс не узнаёт её правило. Обход для устройства может не работать, а «нет ответа» — быть ложным.'];
   }
-  return [OFFLOAD_TITLE, 'Включена ' + (offload === 'hw' ? 'программная и аппаратная' : 'программная') + ' разгрузка потоков. Соединение может уйти в ускорение до проверки в nfqws2, а отметка «нет ответа» может быть ложной.'];
+  return [OFFLOAD_TITLE, `Включена ${offloadKind({ hw: offload === 'hw' })} разгрузка потоков: nfqws2 получает от соединений устройства только служебные пакеты, поэтому обход для него не работает. Счётчики ускоренных соединений к тому же перестают расти, и «нет ответа» может быть ложным.`];
 }
 
 async function viewConns(main) {
@@ -165,8 +165,8 @@ async function viewConns(main) {
       udpBad.length ? notice('bad', 'UDP без ответа', `Устройство шлёт UDP на ${udpBad.slice(0, 3).map((f) => `${f.dst}:${f.dport}`).join(', ')}${udpBad.length > 3 ? ' и ещё ' + (udpBad.length - 3) : ''}, а ответов нет. Так выглядит закрытый голос или игровой сервер. Сайт программы при этом может открываться — у него другие адреса.`) : null,
       unseen.some(bad) ? notice('warn', 'Порт мимо nfqws2', `Проблемные направления идут на порты, которых нет в TCP_PORTS/UDP_PORTS: ${[...new Set(unseen.filter(bad).map((f) => `${f.proto.toUpperCase()} ${f.dport}`))].join(', ')}. nfqws2 такой трафик не видит, и стратегии к нему не применяются. Порты задаются в «Основное».`,
         h('a', { class: 'btn small', href: '#/settings/basic' }, 'Основное')) : null,
-      s.offload === 'ours' ? notice('info', 'Включено ускорение потоков', 'После первых пакетов соединения уходят в ускорение: у них перестают расти счётчики, и «нет ответа» может быть ложным.')
-      : s.offload ? notice('warn', ...connOffloadWarning(s.offload),
+      s.offload === 'ours' ? notice('info', 'Включено ускорение потоков', 'После первых пакетов соединения уходят в ускорение: у них перестают расти счётчики, и «нет ответа» может быть ложным. Обход для устройства при этом работает — первые пакеты идут через nfqws2.')
+      : s.offload ? notice(s.offload === 'unknown' ? 'warn' : 'bad', ...connOffloadWarning(s.offload),
         h('div', { class: 'vc-act' }, btn('Открыть «Устройства»', () => { location.hash = PAGES.dev[0]; }))) : null,
       s.noacct ? notice('warn', 'Счётчики соединений выключены', 'В системе выключен учёт трафика соединений (nf_conntrack_acct = 0), поэтому записать нечего. Включить: sysctl -w net.netfilter.nf_conntrack_acct=1 — действует до перезагрузки роутера.')
         : !flows.length ? notice('info', 'Соединений не было', 'За время записи устройство никуда не ходило. Запустите программу и запишите ещё раз.') : null,
@@ -216,7 +216,11 @@ async function viewConns(main) {
       let tone, title, desc, acts = [];
       const rest = flows.length - nores.length - stalled.length;
       if (s.died) [tone, title, desc] = ['warn', 'Запись прервалась', 'Запустите ещё раз.'];
-      else if (s.noacct) [tone, title, desc] = ['warn', 'Счётчики соединений выключены', 'В системе выключен учёт трафика соединений (nf_conntrack_acct = 0), поэтому записать нечего. Включить: sysctl -w net.netfilter.nf_conntrack_acct=1 — действует до перезагрузки роутера.'];
+      else if (s.offload === 'sw' || s.offload === 'hw') {
+        [tone, title, desc] = ['bad', ...connOffloadWarning(s.offload)];
+        if (s.noacct) notes.push(['Счётчики соединений выключены.', ' Поэтому записать нечего. Включить: sysctl -w net.netfilter.nf_conntrack_acct=1 — действует до перезагрузки роутера.']);
+        acts.push(btn('Открыть «Устройства»', () => { location.hash = PAGES.dev[0]; }));
+      } else if (s.noacct) [tone, title, desc] = ['warn', 'Счётчики соединений выключены', 'В системе выключен учёт трафика соединений (nf_conntrack_acct = 0), поэтому записать нечего. Включить: sysctl -w net.netfilter.nf_conntrack_acct=1 — действует до перезагрузки роутера.'];
       else if (!flows.length) [tone, title, desc] = ['info', 'Соединений не было', 'За время записи устройство никуда не ходило. Запустите программу и запишите ещё раз.'];
       else if (udpBad.length) {
         [tone, title, desc] = ['bad', 'UDP без ответа', `Устройство шлёт UDP на ${udpBad.slice(0, 3).map((f) => `${f.dst}:${f.dport}`).join(', ')}${udpBad.length > 3 ? ' и ещё ' + (udpBad.length - 3) : ''}, а ответов нет. Так выглядит закрытый голос или игровой сервер. Сайт программы при этом может открываться — у него другие адреса.`];
@@ -233,13 +237,13 @@ async function viewConns(main) {
         acts.push(btn('Основное', () => go('#/settings/basic')));
         if (tone === 'ok') tone = 'warn';
       }
-      if (!s.died && s.offload && s.offload !== 'ours') {
+      if (!s.died && s.offload === 'unknown') {
         const [heading, text] = connOffloadWarning(s.offload);
         notes.push([heading + '.', ' ' + text]);
         acts.push(btn('Открыть «Устройства»', () => { location.hash = PAGES.dev[0]; }));
         if (tone === 'ok' || tone === 'info') tone = 'warn';
       }
-      if (!s.died && s.offload === 'ours') notes.push(['Включено ускорение потоков.', ' После первых пакетов соединения уходят в ускорение: у них перестают расти счётчики, и «нет ответа» может быть ложным.']);
+      if (!s.died && s.offload === 'ours') notes.push(['Включено ускорение потоков.', ' После первых пакетов соединения уходят в ускорение: у них перестают расти счётчики, и «нет ответа» может быть ложным. Обход для устройства при этом работает — первые пакеты идут через nfqws2.']);
       vd = zCheckVerdict(tone, eye, title, desc, acts, ...notes.map(([b, t]) => h('p', { class: 'dg-note' }, h('b', { text: b }), t)));
     }
 
