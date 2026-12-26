@@ -105,20 +105,21 @@ function picksDelete(string $host): void
   }
 }
 
-function picksApplied(string $host, array $applied): void
+function picksApplied(string $host, array $applied, string $proto = ''): void
 {
   $saved = picksSaved();
   $recent = checkCache('picks');
-  $find = function (array $list) use ($host, $applied) {
+  $find = function (array $list) use ($host, $applied, $proto) {
     foreach ($list as $k => $e) {
-      if ($e['host'] === $host && in_array($applied['steps'], array_column($e['results'] ?? [], 'steps'), true)) {
+      if ($e['host'] === $host && ($proto === '' || ($e['proto'] ?? 'https') === $proto)
+        && in_array($applied['steps'], array_column($e['results'] ?? [], 'steps'), true)) {
         return $k;
       }
     }
     return false;
   };
   $i = $find($saved);
-  if ($i === false) {
+  if ($i === false && $proto === '') {
     $i = array_search($host, array_column($saved, 'host'), true);
   }
   $j = $find($recent);

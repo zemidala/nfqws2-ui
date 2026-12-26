@@ -7,8 +7,10 @@
 const pickOutcome = (x) => x.baseline?.ok ? 'открывается и без обхода' : x.best ? x.best : x.state === 'stopped' ? 'остановлен' : 'ничего не помогло';
 
 // Быстрая проверка: только то, что для этого сайта уже работало
-async function pickAgain(host, proto) {
-  if (!await guarded(() => api('test_start', { host, proto: proto || 'https', sets: ['hist'], repeats: 3 }))) return;
+const pickWorked = (e) => !e.baseline?.ok && (e.works ?? (e.results || []).some((x) => x.steps?.length && x.ok >= (e.repeats || 1)));
+async function pickAgain(host, runs) {
+  const last = runs.find((e) => e.host === host && pickWorked(e));
+  if (!last || !await guarded(() => api('test_start', { host, proto: last.proto || 'https', sets: ['hist'], repeats: 3 }))) return;
   go(pickHref(host));
 }
 
@@ -38,7 +40,7 @@ async function viewPickHist(main, r, bare = false) {
       h('td', { class: 'sm' }, pickOutcome(g.last), g.applied ? h('div', { class: 'sm muted', text: `применена ${fmtDate(g.applied.ts)}: ${g.applied.name}` }) : null),
       h('td', { class: 'num', text: g.runs }),
       h('td', {}, h('div', { class: 'row acts-row' },
-        g.works ? btn('Проверить снова', () => pickAgain(g.host, g.last.proto), 'small', 'play', { title: 'Быстрый подбор только по тому, что для этого сайта уже работало' }) : null,
+        g.works ? btn('Проверить снова', () => pickAgain(g.host, all), 'small', 'play', { title: 'Быстрый подбор только по тому, что для этого сайта уже работало' }) : null,
         btn('', async () => { if (await ask(`Удалить историю подборов для ${g.host}?`, 'Удалить', 'danger', 'trash') && await guarded(() => api('picks_delete', { host: g.host }), 'Удалено')) route(true); }, 'small ghost', 'trash', { 'aria-label': 'Удалить историю сайта', title: 'Удалить историю сайта' }))))));
     if (!rows.length) body.append(h('tr', {}, h('td', { colspan: 6, class: 'muted', text: 'Ничего не найдено.' })));
   }
@@ -55,49 +57,67 @@ async function viewPickHist(main, r, bare = false) {
       h('p', { class: 'sm faint', text: 'В истории до 100 подборов, не больше 10 на сайт. Неудачные попытки и повторы без новых стратегий видны до перезагрузки. Работавшие стратегии подбор пробует первыми — галочка «что работало раньше».' })));
 }
 
-async function viewPickHistSite(main, host, bare) {
-  const runs = (await api('tests_history', { host }).catch(() => ({ items: [] }))).items;
-  if (getLook().variant === 'z') return zPickHistSite(main, host, runs, bare);
-  // сводка по стратегиям: в скольких запусках пробовалась и в скольких открыла сайт каждый раз
+function historyStrategies(runs) {
   const strat = new Map();
   for (const e of runs) {
+    const proto = e.proto || 'https';
     for (const x of e.results || []) {
-      if (!x.steps) continue;
-      const key = x.steps.join(' ');
-      if (!strat.has(key)) strat.set(key, { name: x.name, steps: x.steps, seen: 0, full: 0, last: null, ms: null, refined: x.refined });
+      if (!x.steps?.length) continue;
+      const key = JSON.stringify([proto, x.steps]);
+      if (!strat.has(key)) strat.set(key, { proto, name: x.name, steps: x.steps, seen: 0, full: 0, last: null, ms: null, refined: x.refined, cells: [] });
       const g = strat.get(key);
       g.seen++;
-      if (x.ok >= (e.repeats || 1)) { g.full++; if (!g.last) { g.last = e.ts; g.ms = x.ms; g.rep = x.ok; } }
+      const full = x.ok >= (e.repeats || 1);
+      g.cells.unshift(full);
+      if (full) { g.full++; if (!g.last) { g.last = e.ts; g.ms = x.ms; g.rep = x.ok; } }
     }
   }
-  const list = [...strat.values()].sort((a, b) => (b.last || 0) - (a.last || 0) || b.full - a.full);
+  return [...strat.values()].sort((a, b) => (a.ms || Infinity) - (b.ms || Infinity) || (b.last || 0) - (a.last || 0) || b.full - a.full);
+}
+
+const protoTag = (proto) => h('span', { class: 'proto-tag', 'data-proto': proto || 'https' }, h('span', { text: (proto || 'https').toUpperCase() }));
+
+function historyActions(g, host) {
+  const site = { host, proto: g.proto };
+  return [
+    g.full ? btn('Создать профиль', () => addSiteProfile(g.steps, site), 'small', 'plus') : null,
+    g.full ? shareBtn({ steps: g.steps, ok: g.rep, name: g.name }, site) : null,
+    btn('Скопировать', () => copyText(g.steps.join('\n')), 'small', 'copy'),
+  ];
+}
+
+async function viewPickHistSite(main, host, bare) {
+  host = host.trim().toLowerCase().replace(/^[a-z]+:\/\//, '').split('/')[0].replace(/:\d+$/, '').replace(/^\*\./, '').replace(/\.+$/, '');
+  const runs = host ? (await api('tests_history', { host }).catch(() => ({ items: [] }))).items.filter((e) => e.host === host) : [];
+  if (getLook().variant === 'z') return zPickHistSite(main, host, runs, bare);
+  // сводка по стратегиям: в скольких запусках пробовалась и в скольких открыла сайт каждый раз
+  const list = historyStrategies(runs);
   const applied = runs.reduce((m, e) => e.applied && (!m || (e.applied.ts || 0) > (m.ts || 0)) ? e.applied : m, null);
-  const proto = runs[0]?.proto || 'https';
   main.append(
     bare ? null : h('div', { class: 'vh' }, h('a', { class: 'btn ghost small', href: PAGES.phist[0] }, icon('back'), h('btn-l', {}, 'Вся история')), h('h1', { class: 'site-name', text: host })),
     !runs.length ? panel(null, null, h('p', { class: 'muted', text: `Для ${host} подбор ещё не запускался.` }), h('div', { class: 'row' }, h('a', { class: 'btn primary', href: pickHref(host) }, 'Подобрать стратегию'))) : [
       panel(null, null, h('div', { class: 'row' },
-        list.some((g) => g.full) ? btn('Проверить снова', () => pickAgain(host, proto), 'primary', 'play') : null,
+        runs.some(pickWorked) ? btn('Проверить снова', () => pickAgain(host, runs), 'primary', 'play') : null,
         h('a', { class: 'btn', href: pickHref(host) }, 'Полный подбор'), h('a', { class: 'btn', href: diagHref(host) }, 'Диагноз'), h('span', { class: 'grow' }),
         btn('Удалить историю', async () => { if (await ask(`Удалить историю подборов для ${host}?`, 'Удалить', 'danger', 'trash') && await guarded(() => api('picks_delete', { host }), 'Удалено')) { if (bare) route(true); else go(PAGES.phist[0]); } }, 'small danger', 'trash')),
-        h('p', { class: 'sm muted', text: '«Проверить снова» пробует только то, что для этого сайта уже работало, — это секунды, а не минуты. Применить стратегию можно из результатов проверки.' }),
+        h('p', { class: 'sm muted', text: '«Проверить снова» пробует только то, что для этого сайта уже работало, — это секунды, а не минуты. Чтобы применить стратегию только для этого сайта, нажмите «Создать профиль».' }),
         applied ? h('p', { class: 'sm' }, 'Применена ', h('b', { text: fmtDate(applied.ts) }), ': ', h('span', { class: 'mono', text: applied.name }), applied.target ? ` — ${applied.target}` : '') : null),
       panel('Что работало', h('span', { class: 'row', style: 'gap:8px' }, newTag('phist:share'), h('span', { class: 'sm muted num', text: plural(list.length, 'стратегия', 'стратегии', 'стратегий') })),
-        list.length ? h('div', { class: 'scroll' }, h('table', { class: 'tbl' },
+        list.length ? h('div', { class: 'scroll' }, h('table', { class: 'tbl ph-st-tbl' },
           h('thead', {}, h('tr', {}, h('th'), h('th', { text: 'Стратегия' }), h('th', { text: 'Работала' }), h('th', { class: 'nowrap', text: 'Последний раз' }), h('th', { class: 'num', text: 'Время' }), h('th'))),
           h('tbody', {}, list.map((g) => h('tr', {},
             h('td', {}, levelIcon(g.full === g.seen ? 'ok' : g.full ? 'warning' : 'error')),
-            h('td', { style: 'min-width:220px' }, h('div', {}, g.name, g.refined ? ' ' : null, g.refined ? chip('уточнение') : null), h('code', { class: 'sm muted', style: 'word-break:break-all', text: g.steps.map((t) => t.replace('--lua-desync=', '')).join('  ') })),
+            h('td', { style: 'min-width:180px' }, h('div', {}, protoTag(g.proto), g.name, g.refined ? ' ' : null, g.refined ? chip('уточнение') : null), h('code', { class: 'sm muted', style: 'word-break:break-all', text: g.steps.map((t) => t.replace('--lua-desync=', '')).join('  ') })),
             h('td', { class: 'sm nowrap', text: g.full ? `в ${g.full} из ${plural(g.seen, 'запуска', 'запусков', 'запусков')}` : 'открывала не каждый раз' }),
             h('td', { class: 'date', text: g.last ? fmtDate(g.last) : '—' }),
             h('td', { class: 'num nowrap', text: g.ms ? g.ms + ' мс' : '—' }),
-            h('td', {}, h('div', { class: 'row acts-row' }, g.full ? shareBtn({ steps: g.steps, ok: g.rep, name: g.name }, { host, proto }) : null, btn('Скопировать', () => copyText(g.steps.join('\n')), 'small', 'copy')))))))) : h('p', { class: 'muted', text: 'Ни одна стратегия этот сайт пока не открыла.' })),
+            h('td', {}, h('div', { class: 'row acts-row' }, historyActions(g, host)))))))) : h('p', { class: 'muted', text: 'Ни одна стратегия этот сайт пока не открыла.' })),
       panel('Запуски', h('span', { class: 'sm muted num', text: String(runs.length) }),
         h('div', { class: 'stack items' }, runs.map((e) => h('details', { class: 'prun' },
-          h('summary', {}, levelIcon(e.baseline?.ok ? 'info' : e.best ? 'ok' : 'error'), h('span', { class: 'date', text: fmtDate(e.ts) }), e.auto ? chip('авто') : null, e.tls12 ? chip('TLS 1.2') : null,
+          h('summary', {}, levelIcon(e.baseline?.ok ? 'info' : e.best ? 'ok' : 'error'), h('span', { class: 'date', text: fmtDate(e.ts) }), protoTag(e.proto), e.auto ? chip('авто') : null, e.tls12 ? chip('TLS 1.2') : null,
             h('span', { class: 'grow ellipsis', text: pickOutcome(e) }),
             h('span', { class: 'sm muted num nowrap', text: `${e.ok} из ${e.total}` + (e.dur ? ` · ${e.dur} с` : '') })),
-          h('p', { class: 'sm muted', text: 'Без обхода: ' + (e.baseline?.ok ? 'открывается' : e.baseline?.reason || 'нет данных') + (e.proto === 'http' ? ' · HTTP' : '') + (e.applied ? ` · применена ${e.applied.name}` : '') }),
+          h('p', { class: 'sm muted', text: 'Без обхода: ' + (e.baseline?.ok ? 'открывается' : e.baseline?.reason || 'нет данных') + (e.applied ? ` · применена ${e.applied.name}` : '') }),
           e.results?.length ? h('div', { class: 'scroll' }, h('table', { class: 'tbl' }, h('tbody', {}, e.results.map((x) => h('tr', {},
             h('td', {}, levelIcon(x.ok && x.ok === x.tries ? 'ok' : x.ok ? 'warning' : 'error')),
             h('td', { text: x.name }), h('td', { class: 'sm muted', text: x.from }),
@@ -178,7 +198,7 @@ function zPickHist(main, all, bare) {
         g.last.total ? h('span', { text: `${g.last.ok} из ${g.last.total} стратегий открыли сайт` }) : null,
         g.applied ? h('span', { text: `применена ${fmtDate(g.applied.ts)}: ${g.applied.name}` }) : null)),
       h('td', {}, h('div', { class: 'ph-acts' },
-        g.works ? btn('Проверить снова', () => pickAgain(g.host, g.last.proto), 'small', 'play', { title: 'Быстрый подбор только по тому, что для этого сайта уже работало' }) : null,
+        g.works ? btn('Проверить снова', () => pickAgain(g.host, all), 'small', 'play', { title: 'Быстрый подбор только по тому, что для этого сайта уже работало' }) : null,
         btn('', del(g), 'small ghost', 'trash', { 'aria-label': 'Удалить историю сайта', title: 'Удалить историю сайта' }))));
   };
   const table = h('table', { class: 'tbl ph-tbl' },
@@ -212,30 +232,17 @@ function zPickHistSite(main, host, runs, bare) {
       [h('a', { class: 'btn primary', href: pickHref(host) }, h('btn-l', {}, 'Подобрать стратегию'))]));
     return;
   }
-  const strat = new Map();
-  for (const e of runs) {
-    for (const x of e.results || []) {
-      if (!x.steps) continue;
-      const key = x.steps.join(' ');
-      if (!strat.has(key)) strat.set(key, { name: x.name, steps: x.steps, seen: 0, full: 0, last: null, ms: null, refined: x.refined, cells: [] });
-      const g = strat.get(key);
-      g.seen++;
-      const full = x.ok >= (e.repeats || 1);
-      g.cells.unshift(full);
-      if (full) { g.full++; if (!g.last) { g.last = e.ts; g.ms = x.ms; g.rep = x.ok; } }
-    }
-  }
-  const list = [...strat.values()].filter((g) => g.full).sort((a, b) => (b.last || 0) - (a.last || 0) || b.full - a.full);
-  const never = strat.size - list.length;
+  const strategies = historyStrategies(runs);
+  const list = strategies.filter((g) => g.full);
+  const never = strategies.length - list.length;
   const applied = runs.reduce((m, e) => e.applied && (!m || (e.applied.ts || 0) > (m.ts || 0)) ? e.applied : m, null);
-  const proto = runs[0]?.proto || 'https';
   const last = runs[0], k = phKind(last);
-  const fastest = list.filter((g) => g.ms).sort((a, b) => a.ms - b.ms)[0];
+  const fastest = list.find((g) => g.ms);
   const title = { ok: `Последний подбор нашёл: ${last.best}`, bad: 'Последний подбор ничего не нашёл', info: 'Последний подбор: сайт открывается и без обхода', skip: 'Последний подбор остановлен' }[k];
   const delBtn = btn('Удалить историю', async () => { if (await ask(`Удалить историю подборов для ${host}?`, 'Удалить', 'danger', 'trash') && await guarded(() => api('picks_delete', { host }), 'Удалено')) { if (bare) route(true); else go(PAGES.phist[0]); } }, 'danger', 'trash');
   const verdict = zCheckVerdict(k === 'skip' ? 'warn' : k, fmtDate(last.ts) + (last.auto ? ', автоподбор' : ''), title,
-    '«Проверить снова» пробует только то, что для этого сайта уже работало, — это секунды, а не минуты. Применить стратегию можно из результатов проверки.',
-    [list.length ? btn('Проверить снова', () => pickAgain(host, proto), 'primary', 'play') : null, h('a', { class: 'btn', href: pickHref(host) }, 'Полный подбор'),
+    '«Проверить снова» пробует только то, что для этого сайта уже работало, — это секунды, а не минуты. Чтобы применить стратегию только для этого сайта, нажмите «Создать профиль».',
+    [runs.some(pickWorked) ? btn('Проверить снова', () => pickAgain(host, runs), 'primary', 'play') : null, h('a', { class: 'btn', href: pickHref(host) }, 'Полный подбор'),
       h('a', { class: 'btn', href: diagHref(host) }, 'Диагноз'), delBtn].filter(Boolean));
   const tiles = zCheckTiles([
     ['', 'Запусков', String(runs.length), '-'],
@@ -248,27 +255,27 @@ function zPickHistSite(main, host, runs, bare) {
   zSnap(tiles, '.ph-runs');
   const stLamp = (g) => g.full === g.seen ? phLamp('ok', 'Открывала сайт в каждом запуске, где пробовалась') : phLamp('warn', 'Открывала не в каждом запуске: сайт или провайдер менялись');
   const cellTip = (g) => `Открыла сайт в ${g.full} из ${plural(g.seen, 'запуска', 'запусков', 'запусков')}, где пробовалась.\nКлетка — запуск, старые слева: зелёная — открыла при каждом повторе, пустая — нет`;
-  const worked = list.length ? zSnap(h('div', { class: 'scroll' }, h('table', { class: 'tbl ph-tbl' },
+  const worked = list.length ? zSnap(h('div', { class: 'scroll' }, h('table', { class: 'tbl ph-tbl ph-st-tbl' },
     h('thead', {}, h('tr', {}, h('th'), h('th', { text: 'Стратегия' }), h('th', { text: 'Открывала' }), h('th', { class: 'nowrap', text: 'Последний раз' }), h('th', { class: 'num', text: 'Время' }), h('th'))),
     h('tbody', {}, list.map((g) => h('tr', {},
       h('td', {}, stLamp(g)),
-      h('td', {}, h('div', { class: 'ph-st-name' }, h('span', {}, g.name, g.refined ? phChip('уточнение', 'Подбор нашёл её, подстраивая параметры уже работавшей стратегии') : null),
+      h('td', {}, h('div', { class: 'ph-st-name' }, h('span', {}, protoTag(g.proto), g.name, g.refined ? phChip('уточнение', 'Подбор нашёл её, подстраивая параметры уже работавшей стратегии') : null),
         h('code', { text: g.steps.map((t) => t.replace('--lua-desync=', '')).join('  ') }))),
       h('td', { class: 'nowrap' }, h('span', { class: 'ph-cells', title: cellTip(g) }, g.cells.slice(-10).map((c) => h('i', { class: c ? 'ok' : null }))), ' ', h('span', { class: 'sm muted', text: `${g.full} из ${g.seen}` })),
       h('td', { class: 'date', text: fmtDate(g.last) }),
       h('td', { class: 'num nowrap', text: g.ms ? g.ms + ' мс' : '—' }),
-      h('td', {}, h('div', { class: 'ph-acts' }, shareBtn({ steps: g.steps, ok: g.rep, name: g.name }, { host, proto }), btn('Скопировать', () => copyText(g.steps.join('\n')), 'small', 'copy')))))))), '.ph-cells')
+      h('td', {}, h('div', { class: 'ph-acts' }, historyActions(g, host)))))))), '.ph-cells')
     : h('p', { class: 'muted ph-empty', text: 'Ни одна стратегия этот сайт пока не открыла.' });
   const runLamp = (x) => phLamp(x.ok && x.ok === x.tries ? 'ok' : x.ok ? 'warn' : 'bad', x.ok && x.ok === x.tries ? 'Открыла сайт при каждом повторе' : x.ok ? 'Открыла не при каждом повторе' : 'Не открыла сайт');
   main.append(head, verdict, tiles,
     h('section', { class: 'zy-box ph-box z-fit' }, h('div', { class: 'zy-h' }, h('h2', { text: `Что работало, ${list.length}` }), newTag('phist:share')), worked),
     h('section', { class: 'zy-box ph-box' }, h('div', { class: 'zy-h' }, h('h2', { text: `Запуски, ${runs.length}` })),
       h('div', { class: 'ph-runlist' }, runs.map((e) => h('details', { class: 'ph-run' },
-        h('summary', {}, phLamp(phKind(e), PH_RUN[phKind(e)][0].toUpperCase() + PH_RUN[phKind(e)].slice(1)), h('span', { class: 'date', text: fmtDate(e.ts) }),
+        h('summary', {}, phLamp(phKind(e), PH_RUN[phKind(e)][0].toUpperCase() + PH_RUN[phKind(e)].slice(1)), h('span', { class: 'date', text: fmtDate(e.ts) }), protoTag(e.proto),
           h('span', { class: phBest(e) ? 'ph-best' : 'sm' }, phOutcome(e), ...phTags(e)),
           h('span', { class: 'n', text: (e.total ? `${e.ok || 0} из ${e.total}` : '—') + (e.dur ? `, ${e.dur} с` : '') })),
         h('div', { class: 'ph-in' },
-          h('p', { class: 'sm muted', text: 'Без обхода: ' + (e.baseline?.ok ? 'открывается' : e.baseline?.reason || 'нет данных') + (e.proto === 'http' ? ', HTTP' : '') + (e.applied ? `, применена ${e.applied.name}` : '') }),
+          h('p', { class: 'sm muted', text: 'Без обхода: ' + (e.baseline?.ok ? 'открывается' : e.baseline?.reason || 'нет данных') + (e.applied ? `, применена ${e.applied.name}` : '') }),
           e.results?.length ? h('div', { class: 'scroll' }, h('table', { class: 'tbl ph-res' }, h('tbody', {}, e.results.map((x) => h('tr', {},
             h('td', {}, runLamp(x)), h('td', { text: x.name }), h('td', { class: 'sm muted', text: x.from }),
             h('td', { class: 'sm', text: x.ok ? `${x.ok} из ${x.tries}` : x.reason || 'не открылся' }),

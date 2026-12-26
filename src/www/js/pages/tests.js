@@ -706,6 +706,25 @@ const PICK_HINT = {
   how: 'Перебирает стратегии на сайте, как blockcheck2, и показывает, какие его открыли. ',
 };
 
+// Отдельный профиль «только для этого сайта» в начале своих профилей, затем перезапуск с проверкой
+async function addSiteProfile(steps, s) {
+  const http = s.proto === 'http';
+  await loadConf();
+  const cur = S.conf.vars.NFQWS_ARGS_CUSTOM.trim() ? splitParts(tokensOf(S.conf.vars.NFQWS_ARGS_CUSTOM)) : [];
+  const quic = s.proto === 'quic';
+  const part = quic ? ['--filter-udp=443', '--filter-l7=quic', `--hostlist-domains=${s.host}`, '--payload=quic_initial', ...steps]
+    : [`--filter-tcp=${http ? 80 : 443}`, `--filter-l7=${http ? 'http' : 'tls'}`, `--hostlist-domains=${s.host}`, `--payload=${http ? 'http_req' : 'tls_client_hello'}`, ...steps];
+  // UDP 443 должен доходить до nfqws2: иначе профиль есть, а пакеты в него не попадают
+  const udpPorts = (S.conf.vars.UDP_PORTS || '').split(',').map((x) => x.trim()).filter(Boolean);
+  const udpHas = udpPorts.some((x) => { const [a, b] = x.split(/[:-]/).map(Number); return 443 >= a && 443 <= (b || a); });
+  const extra = quic && !udpHas ? { UDP_PORTS: [...udpPorts, '443'].join(',') } : {};
+  if (!await ask(`Создать профиль только для ${s.host}${quic ? ' (QUIC, UDP 443)' : ''}?\n\nОн встанет первым (#1), остальные профили сдвинутся на один номер. Другие сайты не затронет.\n\nПосле сохранения nfqws2 перезапустится с проверкой: если сайты перестанут открываться или вы не подтвердите за 3 минуты, всё вернётся как было.`, 'Создать профиль')) return;
+  if (!await saveVars({ NFQWS_ARGS_CUSTOM: joinParts([part, ...cur]), ...extra }, `профиль только для ${s.host}${quic ? ' (QUIC)' : ''}`)) return;
+  api('pick_applied', { host: s.host, proto: s.proto || 'https', steps, target: `отдельный профиль для ${s.host}` }).catch(() => {});
+  await safeRestart();
+  go('#/settings/p1');
+}
+
 async function viewTests(main, r, bare = false) {
   await loadCatalog();
   stopTestPoll();
@@ -1399,7 +1418,7 @@ async function viewTests(main, r, bare = false) {
   async function addToProfileList(lt, x, s) {
     if (!await ask(`Добавить ${s.host} в ${lt.list.name}?\n\nПрофиль #${lt.profile} уже использует стратегию, которая сработала в тесте. Новый профиль не создаётся, nfqws2 перечитает список сам — перезапуск не нужен.`, 'Добавить')) return;
     if (!await guarded(() => api('list_add', { name: lt.list.name, items: [s.host] }))) return;
-    api('pick_applied', { host: s.host, steps: x.steps, target: `список ${lt.list.name} профиля #${lt.profile}` }).catch(() => {});
+    api('pick_applied', { host: s.host, proto: s.proto || 'https', steps: x.steps, target: `список ${lt.list.name} профиля #${lt.profile}` }).catch(() => {});
     await loadState().catch(() => {});
     routeInfo = await api('check', { host: s.host }).catch(() => routeInfo);
     const now = routeProfile(s);
@@ -1410,25 +1429,6 @@ async function viewTests(main, r, bare = false) {
       toast(`${s.host} добавлен в ${lt.list.name}, но через профиль #${lt.profile} не пошёл: ` + (now ? `его перехватывает профиль #${now}` : st?.why || 'причина не определена'), { err: true, ...undo });
     }
     if (out.isConnected) drawStatus(lastStatus);
-  }
-
-  // Отдельный профиль «только для этого сайта» в начале своих профилей, затем перезапуск с проверкой
-  async function addSiteProfile(steps, s) {
-    const http = s.proto === 'http';
-    await loadConf();
-    const cur = S.conf.vars.NFQWS_ARGS_CUSTOM.trim() ? splitParts(tokensOf(S.conf.vars.NFQWS_ARGS_CUSTOM)) : [];
-    const quic = s.proto === 'quic';
-    const part = quic ? ['--filter-udp=443', '--filter-l7=quic', `--hostlist-domains=${s.host}`, '--payload=quic_initial', ...steps]
-      : [`--filter-tcp=${http ? 80 : 443}`, `--filter-l7=${http ? 'http' : 'tls'}`, `--hostlist-domains=${s.host}`, `--payload=${http ? 'http_req' : 'tls_client_hello'}`, ...steps];
-    // UDP 443 должен доходить до nfqws2: иначе профиль есть, а пакеты в него не попадают
-    const udpPorts = (S.conf.vars.UDP_PORTS || '').split(',').map((x) => x.trim()).filter(Boolean);
-    const udpHas = udpPorts.some((x) => { const [a, b] = x.split(/[:-]/).map(Number); return 443 >= a && 443 <= (b || a); });
-    const extra = quic && !udpHas ? { UDP_PORTS: [...udpPorts, '443'].join(',') } : {};
-    if (!await ask(`Создать профиль только для ${s.host}${quic ? ' (QUIC, UDP 443)' : ''}?\n\nОн встанет первым (#1), остальные профили сдвинутся на один номер. Другие сайты не затронет.\n\nПосле сохранения nfqws2 перезапустится с проверкой: если сайты перестанут открываться или вы не подтвердите за 3 минуты, всё вернётся как было.`, 'Создать профиль')) return;
-    if (!await saveVars({ NFQWS_ARGS_CUSTOM: joinParts([part, ...cur]), ...extra }, `профиль только для ${s.host}${quic ? ' (QUIC)' : ''}`)) return;
-    api('pick_applied', { host: s.host, steps, target: `отдельный профиль для ${s.host}` }).catch(() => {});
-    await safeRestart();
-    go('#/settings/p1');
   }
 
   // Через какой профиль тестовый сайт идёт сейчас (по проверке сайта)

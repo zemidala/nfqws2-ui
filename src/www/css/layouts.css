@@ -375,11 +375,22 @@ p > .tag.new { margin-left: var(--sp-2); }
 .tune span.best { box-shadow: 0 0 0 2px currentColor; }
 
 /* история подборов: запуск — раскрывающаяся строка */
-.prun { border: 1px solid var(--line); border-radius: var(--radius); padding: 0 12px; }
-.prun > summary { display: flex; align-items: center; gap: 8px; padding: 8px 0; cursor: pointer; list-style: none; min-width: 0; }
+.prun { min-width: 0; border: 1px solid var(--line); border-radius: var(--radius); padding: 0 12px; }
+.prun > summary { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 0; cursor: pointer; list-style: none; min-width: 0; }
 .prun > summary::-webkit-details-marker { display: none; }
 .prun[open] { padding-bottom: 12px; }
 .prun[open] > summary { border-bottom: 1px solid var(--line); margin-bottom: 8px; }
+.proto-tag { --pt: var(--muted); --ph: var(--muted); --pm: 0%; display: inline-flex; align-items: center; justify-content: center; flex: none; box-sizing: border-box; width: 56px; height: var(--ic-box); border-radius: 4px; background: color-mix(in srgb, var(--ph) var(--pm), var(--surface)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ph) calc(var(--pm) * 2 + 32%), var(--surface)); color: var(--pt); font-size: var(--fs-xs); font-weight: 500; vertical-align: top; }
+.proto-tag > span { display: block; text-box: trim-both cap alphabetic; }
+.proto-tag[data-proto="https"] { --pt: var(--accent-ink); --ph: var(--accent); --pm: 14%; }
+.proto-tag[data-proto="quic"] { --pt: var(--tk-key); --ph: #a040e0; --pm: 12%; }
+:root[data-mode="dark"] .proto-tag[data-proto="https"] { --pm: 18%; }
+:root[data-mode="dark"] .proto-tag[data-proto="quic"] { --pm: 22%; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-mode="light"]) .proto-tag[data-proto="https"] { --pm: 18%; }
+  :root:not([data-mode="light"]) .proto-tag[data-proto="quic"] { --pm: 22%; }
+}
+:is(td, .ph-st-name) .proto-tag { margin-right: var(--sp-2); }
 
 /* верхняя панель: слева — знак и имя интерфейса, справа — сам nfqws2: версия, состояние, управление */
 .svc-box { display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; }

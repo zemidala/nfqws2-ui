@@ -904,7 +904,7 @@ p > .ph-lamp:first-child { width: 16px; justify-items: start; }
 .ph-run > summary { display: flex; gap: 8px; align-items: center; min-height: 40px; padding: 8px 0; cursor: pointer; list-style: none; }
 .ph-run > summary::-webkit-details-marker { display: none; }
 .ph-run > summary > .date { flex: none; width: 96px; }
-.ph-run > summary > :nth-child(3) { flex: 1; min-width: 0; }
+.ph-run > summary > :nth-child(4) { flex: 1; min-width: 0; }
 .ph-run > summary .ph-best { font-family: var(--mono); font-size: var(--fs-xs); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ph-run > summary > .n { flex: none; color: var(--muted); font-size: var(--fs-xs); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .ph-run > .ph-in { padding: 0 0 12px 32px; display: grid; gap: 8px; }
@@ -926,7 +926,28 @@ p > .ph-lamp:first-child { width: 16px; justify-items: start; }
   .ph-tbl td:nth-child(6) { grid-row: 4; grid-column: 2 / 4; }
   .ph-tbl td:nth-child(6) .ph-acts { justify-content: flex-start; }
   .ph-tbl .ph-st-name { min-width: 0; }
+  .ph-run > summary { flex-wrap: wrap; row-gap: var(--sp-1); }
+  .ph-run > summary > .n { margin-left: auto; }
+  .ph-run > summary > :nth-child(4) { order: 1; flex: 0 0 100%; box-sizing: border-box; padding-left: calc(var(--sp-3) * 2); }
   :root:root .ph-tbl tr.lmore > td { grid-row: auto; grid-column: 1 / -1; padding: 8px 12px 12px !important; background: var(--surface); }
+}
+
+.ph-st-tbl .ph-acts { flex-wrap: wrap; }
+@container main (max-width: 800px) {
+  .ph-box > .scroll:has(> .ph-st-tbl) { overflow-x: visible; }
+  .ph-st-tbl, .ph-st-tbl tbody { display: block; min-width: 0 !important; width: auto !important; }
+  .ph-st-tbl thead { display: none; }
+  .ph-st-tbl tr { display: grid; grid-template-columns: 24px minmax(0, 1fr) auto; gap: var(--sp-1) var(--sp-2); padding: var(--pad-card) var(--sp-3); border-top: 1px solid var(--line); }
+  .ph-st-tbl tr:first-child { border-top: 0; }
+  .ph-st-tbl td { display: block; padding: 0 !important; border: 0 !important; min-width: 0; }
+  .ph-st-tbl td:nth-child(1) { grid-row: 1; grid-column: 1; }
+  .ph-st-tbl td:nth-child(2) { grid-row: 1; grid-column: 2; overflow-wrap: anywhere; }
+  .ph-st-tbl td:nth-child(3) { grid-row: 2; grid-column: 2 / 4; }
+  .ph-st-tbl td:nth-child(4) { grid-row: 1; grid-column: 3; text-align: right; white-space: nowrap; height: var(--ic-box); line-height: var(--ic-box); }
+  .ph-st-tbl td:nth-child(5) { grid-row: 3; grid-column: 2 / 4; text-align: left; }
+  .ph-st-tbl td:nth-child(6) { grid-row: 4; grid-column: 2 / 4; }
+  .ph-st-tbl .ph-st-name { min-width: 0; }
+  .ph-st-tbl td:nth-child(6) :is(.ph-acts.ph-acts, .acts-row) { display: flex; flex-wrap: wrap; justify-content: flex-start; }
 }
 
 /* Z «Стратегии сообщества» (NFQ-L384): marks as cells, where it worked, the contribution card */

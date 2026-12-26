@@ -1176,7 +1176,7 @@ switch ($cmd) {
       respond(['items' => array_values(array_filter($items, fn($e) => $e['host'] === $host))]);
     }
     respond(['items' => array_map(function ($e) {
-      $e['works'] = count(array_filter($e['results'] ?? [], fn($r) => !empty($r['steps']) && $r['ok'] >= ($e['repeats'] ?? 1)));
+      $e['works'] = count(picksWorking($e));
       unset($e['results']);
       return $e;
     }, $items)]);
@@ -1191,7 +1191,7 @@ switch ($cmd) {
     $host = cleanHost($str('host'));
     $steps = array_values(array_filter(is_array($in['steps'] ?? null) ? $in['steps'] : [], fn($t) => is_string($t) && str_starts_with($t, '--lua-desync=')));
     if ($steps) {
-      picksApplied($host, ['ts' => time(), 'name' => strategyName($steps), 'steps' => $steps, 'target' => preg_match('/^.{0,80}/us', $str('target'), $tm) ? $tm[0] : '']);
+      picksApplied($host, ['ts' => time(), 'name' => strategyName($steps), 'steps' => $steps, 'target' => preg_match('/^.{0,80}/us', $str('target'), $tm) ? $tm[0] : ''], $str('proto'));
     }
     respond(['ok' => true]);
 
