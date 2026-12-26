@@ -620,7 +620,7 @@ function dnsSpoofNotice(sp) {
       h('a', { class: 'btn small', href: PAGES.dns[0] }, 'Какой DNS у вас работает')));
 }
 
-const httpRefused = (ht) => !!ht.refused && (!ht.profile || !!ht.direct?.refused);
+const httpRefused = (ht) => !!ht.refused && (!ht.profile || !ht.direct || !!ht.direct.unknown || !!ht.direct.refused);
 const httpFailed = (ht) => !!ht && ht.ok === false && !ht.unknown && !httpRefused(ht);
 const HTTP_FAIL_TITLE = 'HTTPS открывается, HTTP нет';
 

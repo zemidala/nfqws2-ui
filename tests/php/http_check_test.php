@@ -20,6 +20,9 @@ $check('HTTPS through the profile, HTTP hangs', ['tcp' => $tcp, 'direct' => $clo
 $check('stub page over HTTP past nfqws2, HTTP hangs', ['tcp' => $tcp, 'direct' => $closed, 'http' => ['isp_page' => true], 'via' => $via($bad)], 'http_fail', 4);
 $check('refused on both ways', ['tcp' => $tcp, 'direct' => $open, 'via' => $via($refused)], 'ok', 7);
 $check('refused only through the profile', ['tcp' => $tcp, 'direct' => $open, 'via' => $via(['direct' => ['ok' => true, 'refused' => false]] + $refused)], 'http_fail', 4);
+$check('refused, a pick is running', ['tcp' => $tcp, 'direct' => $open, 'via' => $via(['direct' => null, 'busy' => true] + $refused)], 'ok', 7);
+$check('refused, the request past nfqws2 failed', ['tcp' => $tcp, 'direct' => $open, 'via' => $via(['direct' => ['ok' => false, 'refused' => false, 'unknown' => true]] + $refused)], 'ok', 7);
+$check('hangs, a pick is running', ['tcp' => $tcp, 'direct' => $open, 'via' => $via(['direct' => null, 'busy' => true] + $bad)], 'http_fail', 4);
 $check('HTTP opens', ['tcp' => $tcp, 'direct' => $closed, 'via' => $via(['ok' => true, 'profile' => 4])], 'fixed', 7);
 $check('HTTP not checked', ['tcp' => $tcp, 'direct' => $closed, 'via' => $via(null)], 'fixed', 7);
 $check('an old page does not send it', ['tcp' => $tcp, 'direct' => $closed, 'via' => $via(false)], 'fixed', 7);

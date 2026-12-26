@@ -108,6 +108,6 @@ function httpCheck(string $host, bool $force = false): ?array
 
 function httpFailed(array $r): bool
 {
-  $refused = !empty($r['refused']) && (empty($r['profile']) || !empty($r['direct']['refused']));
+  $refused = !empty($r['refused']) && (empty($r['profile']) || empty($r['direct']) || !empty($r['direct']['unknown']) || !empty($r['direct']['refused']));
   return empty($r['ok']) && empty($r['unknown']) && !$refused;
 }
