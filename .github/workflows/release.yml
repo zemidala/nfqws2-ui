@@ -41,6 +41,7 @@ jobs:
         run: |
           sh scripts/build.sh "$(cat VERSION)"
           test -s "dist/nfqws2-ui_$(cat VERSION)-1_all.apk"
+          docker run --rm -v "$PWD:/w:ro" -w /w alpine:3.23 sh tests/sh/command_names_test.sh --dist
 
       # a run by hand (no tag) publishes nothing: the packages stay as the run's files to download
       - name: Packages of a manual run

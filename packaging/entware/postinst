@@ -9,8 +9,8 @@ grep -q '^PROCS=lighttpd$' /opt/etc/init.d/S80lighttpd 2>/dev/null && sed -i 's#
 if /opt/sbin/nfqws-ui-setup apply; then
 	echo ""
 	echo "nfqws2-ui установлен. Вход — логин root и его пароль в Entware (тот же, что для SSH)."
-	echo "Настройки порта, HTTPS и прочего: nfqws-ui-setup help"
+	echo "Настройки порта, HTTPS и прочего: nfqws2-ui help"
 else
-	echo "nfqws2-ui: не удалось настроить lighttpd (см. выше). Повторить: nfqws-ui-setup apply"
+	echo "nfqws2-ui: не удалось настроить lighttpd (см. выше). Повторить: nfqws2-ui apply"
 fi
 exit 0

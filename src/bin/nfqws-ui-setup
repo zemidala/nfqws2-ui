@@ -286,9 +286,9 @@ pkg_install() {
 
 need_managed() {
 	[ "$MANAGED" = true ] && return 0
-	say "Файл $LCONF написан вручную, nfqws-ui-setup его не меняет."
-	say "Чтобы отдать его под управление nfqws-ui-setup (старый будет сохранён рядом), выполните:"
-	say "  nfqws-ui-setup adopt"
+	say "Файл $LCONF написан вручную, nfqws2-ui его не меняет."
+	say "Чтобы отдать его под управление nfqws2-ui (старый будет сохранён рядом), выполните:"
+	say "  nfqws2-ui adopt"
 	exit 1
 }
 
@@ -316,8 +316,8 @@ php_block() { # $1 — https (1) или нет
 
 generate() {
 	say "$MARK"
-	say "# Не редактируйте вручную: файл пересобирается командой nfqws-ui-setup."
-	say "# Настройки — $WEB_JSON, справка — nfqws-ui-setup help."
+	say "# Не редактируйте вручную: файл пересобирается командой nfqws2-ui apply."
+	say "# Настройки — $WEB_JSON, справка — nfqws2-ui help."
 	say ""
 	if [ "$TAKEOVER" = true ]; then
 		say "# Порт 90 забран у nfqws-keenetic-web. Значения из 80-nfqws.conf для :90 переопределены"
@@ -580,10 +580,10 @@ status() {
 	say "Вход по паролю root: $([ "$AUTH" = true ] && echo включён || echo ВЫКЛЮЧЕН)"
 	say "Задания cron:        $([ "$CRON" = true ] && echo включены || echo выключены)"
 	if [ "$MANAGED" = true ] && [ ! -f "$LCONF" ]; then
-		say "Конфиг lighttpd:     НЕТ ($LCONF) — собрать заново: nfqws-ui-setup apply"
+		say "Конфиг lighttpd:     НЕТ ($LCONF) — собрать заново: nfqws2-ui apply"
 		[ -f "$FAILED_CONF" ] && say "  последний отклонённый: $FAILED_CONF"
 	elif [ "$MANAGED" = true ]; then
-		say "Конфиг lighttpd:     $LCONF (собирается nfqws-ui-setup)"
+		say "Конфиг lighttpd:     $LCONF (собирается nfqws2-ui)"
 	else
 		say "Конфиг lighttpd:     $LCONF (написан вручную, не меняется)"
 	fi
@@ -597,7 +597,7 @@ status() {
 	if [ -n "$stale" ]; then
 		say "lighttpd:            работает старая копия (pid $(echo $stale)), её файл заменило обновление пакета lighttpd"
 		[ -z "$deaf" ] || say "  Порт $deaf она не слушает."
-		say "  Перезапустите: nfqws-ui-setup apply"
+		say "  Перезапустите: nfqws2-ui apply"
 	elif [ -z "$deaf" ]; then
 		say "lighttpd:            работает"
 	else
@@ -663,7 +663,7 @@ update() {
 		--check | -c) check=1 ;;
 		--force | -f) force=1 ;;
 		v[0-9]* | [0-9]*) want=${a#v} explicit=1 ;;
-		*) die "неизвестный параметр: $a (nfqws-ui-setup update [--check] [--force] [vX.Y.Z])" ;;
+		*) die "неизвестный параметр: $a (nfqws2-ui update [--check] [--force] [vX.Y.Z])" ;;
 		esac
 	done
 	say "Установлено: $VERSION"
@@ -679,7 +679,7 @@ update() {
 		fi
 	fi
 	if [ -n "$check" ]; then
-		say "Доступно обновление до $want. Обновить: nfqws-ui-setup update"
+		say "Доступно обновление до $want. Обновить: nfqws2-ui update"
 		return 0
 	fi
 	[ "$want" = "$VERSION" ] && [ -z "$force" ] && { say "Версия $want уже установлена (--force — поставить заново)."; return 0; }
@@ -701,24 +701,26 @@ update() {
 
 usage() {
 	cat <<-EOF
-	nfqws-ui-setup $VERSION — настройка веб-сервера для nfqws2-ui
+	nfqws2-ui $VERSION — настройка веб-сервера для nfqws2-ui
 
-	  nfqws-ui-setup status               адреса и текущие настройки
-	  nfqws-ui-setup port N               перенести интерфейс на порт N (по умолчанию $DEF_PORT)
-	  nfqws-ui-setup https on [N]         включить HTTPS на порту N (по умолчанию $DEF_HTTPS_PORT),
-	      [--cert FILE --key FILE]        свой сертификат вместо самоподписанного
-	  nfqws-ui-setup https off            выключить HTTPS
-	  nfqws-ui-setup takeover on|off      занять порт 90 вместо nfqws-keenetic-web (старый — на $DEF_LEGACY_PORT)
-	  nfqws-ui-setup auth on|off          вход по паролю root (выключать не рекомендуется)
-	  nfqws-ui-setup cron on|off          фоновые задания: мониторинг, история, ежедневный снимок
-	  nfqws-ui-setup update               обновить до последней версии с GitHub
-	      [--check]                       только проверить, есть ли обновление
-	      [vX.Y.Z] [--force]              поставить конкретную версию / переустановить
-	  nfqws-ui-setup version              установленная версия
-	  nfqws-ui-setup apply                пересобрать конфиг lighttpd и cron из настроек
-	  nfqws-ui-setup adopt                взять под управление написанный вручную конфиг lighttpd
-	  nfqws-ui-setup remove               убрать конфиг lighttpd и задания cron (данные остаются)
-	  nfqws-ui-setup uninstall            удалить интерфейс, установленный без пакета
+	  nfqws2-ui status               адреса и текущие настройки
+	  nfqws2-ui port N               перенести интерфейс на порт N (по умолчанию $DEF_PORT)
+	  nfqws2-ui https on [N]         включить HTTPS на порту N (по умолчанию $DEF_HTTPS_PORT),
+	      [--cert FILE --key FILE]   свой сертификат вместо самоподписанного
+	  nfqws2-ui https off            выключить HTTPS
+	  nfqws2-ui takeover on|off      занять порт 90 вместо nfqws-keenetic-web (старый — на $DEF_LEGACY_PORT)
+	  nfqws2-ui auth on|off          вход по паролю root (выключать не рекомендуется)
+	  nfqws2-ui cron on|off          фоновые задания: мониторинг, история, ежедневный снимок
+	  nfqws2-ui update               обновить до последней версии с GitHub
+	      [--check]                  только проверить, есть ли обновление
+	      [vX.Y.Z] [--force]         поставить конкретную версию / переустановить
+	  nfqws2-ui version              установленная версия
+	  nfqws2-ui apply                пересобрать конфиг lighttpd и cron из настроек
+	  nfqws2-ui adopt                взять под управление написанный вручную конфиг lighttpd
+	  nfqws2-ui remove               убрать конфиг lighttpd и задания cron (данные остаются)
+	  nfqws2-ui uninstall            удалить интерфейс, установленный без пакета
+
+	Прежние имена nfqws-ui и nfqws-ui-setup работают так же, как и nfqws2-ui-setup.
 	EOF
 }
 
@@ -740,7 +742,7 @@ status | '')
 	;;
 port)
 	need_managed
-	[ "$TAKEOVER" = true ] && die "сейчас интерфейс на порту 90 (takeover on); сначала nfqws-ui-setup takeover off"
+	[ "$TAKEOVER" = true ] && die "сейчас интерфейс на порту 90 (takeover on); сначала nfqws2-ui takeover off"
 	[ "$1" = "$PORT" ] || check_port "$1"
 	PORT=$1
 	apply_web; save
@@ -766,7 +768,7 @@ takeover)
 	need_managed
 	v=$(onoff "$1")
 	if [ "$v" = true ]; then
-		legacy_ui || die "nfqws-keenetic-web не установлен — порт 90 никто не занимает, используйте nfqws-ui-setup port 90"
+		legacy_ui || die "nfqws-keenetic-web не установлен — порт 90 никто не занимает, используйте nfqws2-ui port 90"
 		LEGACY_PORT=${2:-$DEF_LEGACY_PORT}
 		check_port "$LEGACY_PORT"
 		TAKEOVER=true PORT=90
@@ -782,7 +784,7 @@ auth)
 	save
 	if [ "$AUTH" = false ]; then
 		say "ВНИМАНИЕ: вход без пароля. Любой, кто откроет адрес интерфейса, сможет менять"
-		say "настройки nfqws2 и запускать команды от root. Включить обратно: nfqws-ui-setup auth on"
+		say "настройки nfqws2 и запускать команды от root. Включить обратно: nfqws2-ui auth on"
 	else
 		say "Вход по паролю root включён."
 	fi
@@ -802,14 +804,14 @@ apply)
 	if [ ! -f "$WEB_JSON" ] && [ "$MANAGED" = true ]; then
 		# Первая установка: если порт по умолчанию занят, берём следующий свободный
 		while port_busy "$PORT" && [ "$PORT" -lt $((DEF_PORT + 20)) ]; do PORT=$((PORT + 1)); done
-		port_busy "$PORT" && die "не нашёл свободный порт в $DEF_PORT–$PORT, задайте свой: nfqws-ui-setup port N"
+		port_busy "$PORT" && die "не нашёл свободный порт в $DEF_PORT–$PORT, задайте свой: nfqws2-ui port N"
 		if [ "$PORT" != "$DEF_PORT" ]; then
 			# В инструкциях везде 8090 — без этого человек открывает 8090 и попадает в чужую программу
 			# (на Keenetic там бывает Transmission с окном входа прошивки)
 			who=$(netstat -ltnp 2>/dev/null | awk -v p=":$DEF_PORT" '$4 ~ p"$" { sub(/^[0-9]+\//, "", $7); print $7; exit }')
 			say ""
 			say "ВНИМАНИЕ: порт $DEF_PORT занят$([ -n "$who" ] && [ "$who" != - ] && echo " другой программой ($who)") — интерфейс nfqws2-ui будет на порту $PORT."
-			say "Открывайте адрес из списка ниже, а не :$DEF_PORT. Сменить порт: nfqws-ui-setup port N"
+			say "Открывайте адрес из списка ниже, а не :$DEF_PORT. Сменить порт: nfqws2-ui port N"
 			say ""
 		fi
 	fi
@@ -850,7 +852,7 @@ adopt)
 		say "Прежний конфиг сохранён: $bak"
 		MANAGED=true
 		[ "$PORT" = 90 ] && [ -n "$LEGACY_PORT" ] && TAKEOVER=true
-		[ -n "$HTTPS_PORT" ] && [ ! -s "$CRT" ] && say "Для HTTPS будет выпущен самоподписанный сертификат (свой: nfqws-ui-setup https on $HTTPS_PORT --cert … --key …)." && https_on "$HTTPS_PORT"
+		[ -n "$HTTPS_PORT" ] && [ ! -s "$CRT" ] && say "Для HTTPS будет выпущен самоподписанный сертификат (свой: nfqws2-ui https on $HTTPS_PORT --cert … --key …)." && https_on "$HTTPS_PORT"
 	fi
 	apply_web; save
 	status
@@ -921,7 +923,7 @@ uninstall)
 	"$0" remove
 	# the module copy in the nfqws2 lua folder stays: a profile may still load it
 	rm -rf "$WWW" "$SHARE" /tmp/nfqws-ui-cache /tmp/nfqws-ui-test /tmp/nfqws-ui-sess /tmp/nfqws-ui-pending.json /tmp/nfqws-ui-login.json
-	rm -f "$CONF_DIR/.manual" $SBIN/nfqws-ui-setup $SBIN/nfqws-ui
+	rm -f "$CONF_DIR/.manual" $SBIN/nfqws-ui-setup $SBIN/nfqws-ui $SBIN/nfqws2-ui $SBIN/nfqws2-ui-setup
 	say "nfqws2-ui удалён. Настройки, снимки и история остались в $CONF_DIR, $R/etc/nfqws2/.snapshots, $R/etc/nfqws2/.history"
 	;;
 update | upgrade)

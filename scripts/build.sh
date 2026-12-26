@@ -40,6 +40,9 @@ pack() {
 	cp src/www/index.html src/www/app.js src/www/api.php src/www/icon.svg src/www/manifest.json "$W/"
 	cp -R src/www/lib src/www/js src/www/css "$W/"
 	cp src/bin/nfqws-ui-setup src/bin/nfqws-ui "$B/"
+	cp src/bin/nfqws-ui "$B/nfqws2-ui"
+	cp src/bin/nfqws-ui "$B/nfqws2-ui-setup"
+	chmod 755 "$B"/nfqws*
 	# the «learn» module: the interface copies it into the nfqws2 lua folder when a profile switches to it
 	mkdir -p "$D$5"; cp src/lua/nfqws-ui.lua "$D$5/"
 	sed -i "s/?v=[0-9A-Za-z.-]*\"/?v=$VERSION-$HASH\"/g" "$W/index.html"
@@ -48,8 +51,8 @@ pack() {
 	grep -q "UI_VERSION = '$VERSION'" "$W/api.php"
 
 	# Права задаются явно: на Windows у файлов нет битов исполнения
-	( cd "$D" && $TAR --mode='u=rwX,go=rX' --exclude=".$3/nfqws-ui-setup" --exclude=".$3/nfqws-ui" -cf "$S/data.tar" . \
-	  && $TAR --mode=0755 -rf "$S/data.tar" ".$3/nfqws-ui-setup" ".$3/nfqws-ui" )
+	( cd "$D" && $TAR --mode='u=rwX,go=rX' --exclude=".$3/nfqws*" -cf "$S/data.tar" . \
+	  && $TAR --mode=0755 -rf "$S/data.tar" ".$3/nfqws-ui-setup" ".$3/nfqws-ui" ".$3/nfqws2-ui" ".$3/nfqws2-ui-setup" )
 	gzip -9n "$S/data.tar"
 
 	C=$S/control

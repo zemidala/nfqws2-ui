@@ -12,7 +12,7 @@ body:
     id: ui-version
     attributes:
       label: Версия nfqws2-ui
-      description: «Настройки → О программе» или `nfqws-ui version`
+      description: «Настройки → О программе» или `nfqws2-ui version`
       placeholder: 1.2.0
     validations:
       required: true

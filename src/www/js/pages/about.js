@@ -4,7 +4,7 @@
 
 // ---------- О программе и обновления ----------
 
-const ABOUT_CMDS = [['nfqws-ui update', 'обновить до последней версии'], ['nfqws-ui update --check', 'только проверить'], ['nfqws-ui update v1.0.0 --force', 'поставить конкретную версию (откат)'], ['nfqws-ui status', 'адреса, порты, HTTPS'], ['nfqws-ui help', 'все команды']];
+const ABOUT_CMDS = [['nfqws2-ui update', 'обновить до последней версии'], ['nfqws2-ui update --check', 'только проверить'], ['nfqws2-ui update v1.0.0 --force', 'поставить конкретную версию (откат)'], ['nfqws2-ui status', 'адреса, порты, HTTPS'], ['nfqws2-ui help', 'все команды']];
 const SESSION_TERMS = [[3600, '1 час'], [86400, '1 день'], [604800, '7 дней'], [2592000, '30 дней'], [31536000, '1 год']];
 async function aboutCheck() {
   const r = await guarded(() => api('update_check', { force: true }));
@@ -46,7 +46,7 @@ function zPaneAbout(content) {
     goLink(REPO + '/discussions/categories/q-a', 'Задать вопрос', 'обсуждения на GitHub — приложите отчёт для помощи', 'github.com', true),
     goLink('https://t.me/nfqws2_ui', 'Чат в Telegram', 'быстрый вопрос и отчёт одним сообщением', 't.me/nfqws2_ui', true),
     goLink(REPO + '/issues/new/choose', 'Сообщить о проблеме', 'issue на GitHub', 'github.com', true)));
-  const cons = zsCard('Из консоли роутера', 'короткое имя nfqws-ui = nfqws-ui-setup', h('div', { class: 'scroll' }, h('table', { class: 'tbl st-t' },
+  const cons = zsCard('Из консоли роутера', 'прежнее имя nfqws-ui тоже работает', h('div', { class: 'scroll' }, h('table', { class: 'tbl st-t' },
     h('thead', {}, h('tr', {}, h('th', { class: 'st-grow', text: 'Команда' }), h('th', { class: 'c-hide st-grow', text: 'Что делает' }), h('th', {}))),
     h('tbody', {}, ABOUT_CMDS.map(([c, w]) => h('tr', { class: 'has-btn' }, h('td', { class: 'mono', text: c }), h('td', { class: 'mut c-hide', text: w }),
       h('td', { class: 'c-act' }, h('div', { class: 'st-acts' }, btn('', () => copyText(c), 'small ghost icon', 'copy', { 'aria-label': 'Скопировать: ' + c, title: 'Скопировать' })))))))));
@@ -104,11 +104,11 @@ async function paneAbout(content) {
       h('div', { class: 'row' }, btn('Проверить сейчас', check, 'small', 'refresh'), link(u.url || REPO + '/releases', 'все релизы')),
       h('p', { class: 'sm muted', text: 'Интерфейс сам проверяет обновления раз в 12 часов и раз в сутки по расписанию. Если вышла новая версия, сверху появится плашка.' })),
     panel('Из консоли роутера', null,
-      cmd('nfqws-ui update', 'обновить до последней версии'),
-      cmd('nfqws-ui update --check', 'только проверить'),
-      cmd('nfqws-ui update v1.0.0 --force', 'поставить конкретную версию (откат)'),
-      cmd('nfqws-ui status', 'адреса, порты, HTTPS'),
-      cmd('nfqws-ui help', 'все команды; nfqws-ui — короткое имя для nfqws-ui-setup')));
+      cmd('nfqws2-ui update', 'обновить до последней версии'),
+      cmd('nfqws2-ui update --check', 'только проверить'),
+      cmd('nfqws2-ui update v1.0.0 --force', 'поставить конкретную версию (откат)'),
+      cmd('nfqws2-ui status', 'адреса, порты, HTTPS'),
+      cmd('nfqws2-ui help', 'все команды; прежнее имя nfqws-ui тоже работает')));
 }
 
 // ---------- Оформление ----------

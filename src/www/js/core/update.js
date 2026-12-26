@@ -70,7 +70,7 @@ function openUpdate(u, run = false) {
   const status = h('div');
   const about = h('div', { class: 'stack' },
     u.notes ? h('div', { class: 'release-notes' }, md(u.notes)) : h('p', { class: 'sm muted', text: 'Описания изменений нет.' }),
-    h('p', { class: 'sm muted' }, 'Обновление ставит пакет с GitHub (с проверкой контрольной суммы) и перезапускает веб-сервер интерфейса. nfqws2, конфиг, списки и доступ в интернет не затрагиваются. Из консоли: ', h('code', { text: 'nfqws-ui update' })));
+    h('p', { class: 'sm muted' }, 'Обновление ставит пакет с GitHub (с проверкой контрольной суммы) и перезапускает веб-сервер интерфейса. nfqws2, конфиг, списки и доступ в интернет не затрагиваются. Из консоли: ', h('code', { text: 'nfqws2-ui update' })));
   const body = h('div', { class: 'modal-b stack' },
     h('p', {}, `Установлено: `, h('b', { text: u.current }), ` · последняя: `, h('b', { text: u.latest || '—' }), ' · ', h('a', { href: u.url || REPO + '/releases', target: '_blank', rel: 'noopener', text: 'страница релиза' })),
     about, status, copyBox(log));
@@ -89,7 +89,7 @@ function openUpdate(u, run = false) {
     // журнал пуст и установка не идёт — запуск не состоялся (раньше окно ждало бесконечно)
     if (r && !r.log.trim() && !r.running && started && Date.now() - started > 20000) {
       status.replaceChildren(notice('bad', 'Обновление не запустилось', 'Интерфейс не смог запустить установку на роутере. Обновите из консоли роутера командой ниже и напишите нам, на каком роутере это случилось.',
-        h('div', { class: 'row' }, h('code', { text: 'nfqws-ui update' }), btn('Копировать', () => copyText('nfqws-ui update'), 'small ghost', 'copy'))));
+        h('div', { class: 'row' }, h('code', { text: 'nfqws2-ui update' }), btn('Копировать', () => copyText('nfqws2-ui update'), 'small ghost', 'copy'))));
       go.disabled = false;
       return;
     }
