@@ -43,9 +43,10 @@ return array (
       12 => 'auto',
       13 => 'refine',
       14 => 'diag',
-      15 => 'state',
-      16 => 'report',
-      17 => 'share',
+      15 => 'offload',
+      16 => 'state',
+      17 => 'report',
+      18 => 'share',
     ),
     'auto_clear' => array (
       0 => 'auto',
@@ -512,19 +513,15 @@ return array (
     ),
     'offload_hw_disable' => array (
       0 => 'offload',
-      1 => 'state',
     ),
     'offload_hw_restore' => array (
       0 => 'offload',
-      1 => 'state',
     ),
     'offload_off' => array (
       0 => 'offload',
-      1 => 'state',
     ),
     'offload_on' => array (
       0 => 'offload',
-      1 => 'state',
     ),
     'pending_get' => array (
       0 => 'service',
@@ -532,7 +529,8 @@ return array (
       2 => 'devices',
       3 => 'fixes',
       4 => 'tests',
-      5 => 'state',
+      5 => 'offload',
+      6 => 'state',
     ),
     'php_curl_install' => array (
       0 => 'service',
@@ -626,7 +624,8 @@ return array (
       2 => 'devices',
       3 => 'fixes',
       4 => 'tests',
-      5 => 'state',
+      5 => 'offload',
+      6 => 'state',
     ),
     'safe_restart' => array (
       0 => 'service',
@@ -638,7 +637,8 @@ return array (
       6 => 'monitor',
       7 => 'tests',
       8 => 'configs',
-      9 => 'state',
+      9 => 'offload',
+      10 => 'state',
     ),
     'safe_rollback' => array (
       0 => 'service',
@@ -648,7 +648,8 @@ return array (
       4 => 'listcheck',
       5 => 'fixes',
       6 => 'tests',
-      7 => 'state',
+      7 => 'offload',
+      8 => 'state',
     ),
     'seen_mark' => array (
     ),
@@ -657,7 +658,8 @@ return array (
       1 => 'conf',
       2 => 'devices',
       3 => 'tests',
-      4 => 'state',
+      4 => 'offload',
+      5 => 'state',
     ),
     'settings_get' => array (
       0 => 'monitor',

@@ -306,7 +306,7 @@ function state(): array
       return $i;
     })(),
     'logs' => nfqLogs(),
-    'offload' => offloadInfo(),
+    'offload' => offloadInfo(false),
     'devices' => devicesEnsure(),   // null — bypass for the whole network; false — rules could not be put in place
     'learn_tmp_locked' => !learnTmpOk() && learnOwners(),   // a «learn» profile whose module cannot write to /tmp
     'leftovers' => array_column(pkgLeftovers(), 'name'),

@@ -288,7 +288,14 @@ function connJob(): void
   }
   unset($f);
   $o = offloadInfo();
-  $d['offload'] = !empty($o['sw']) ? (!empty($o['ours']) ? 'ours' : (!empty($o['hw']) ? 'hw' : 'sw')) : false;
+  $d['offload'] = false;
+  if (!empty($o['sw'])) {
+    $d['offload'] = match ($o['rule']) {
+      'active', 'legacy' => 'ours',
+      'stock', null => $o['hw'] ? 'hw' : 'sw',
+      default => 'unknown',
+    };
+  }
   $d['running'] = false;
   $d['finished'] = time();
   unset($d['step']);

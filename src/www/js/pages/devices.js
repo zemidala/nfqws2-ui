@@ -35,11 +35,8 @@ function ipCmp(a, b) {
 
 function offloadState(o) {
   if (!o) return null;
-  const k = o.n - 1;
   const offRow = (label) => [['ok', label, 'выключена'], ['ok', 'Обход для устройств', 'разгрузка ему не мешает']];
   const nowRow = o.sw ? (o.hw ? 'программная и аппаратная, включены в межсетевом экране' : 'программная, включена в межсетевом экране') : 'выключена';
-  const broken = ['error', 'Обход для устройств', 'не работает: соединения уходят в ускорение раньше, чем nfqws2 получает их первые пакеты'];
-  const router = ['info', 'Самого роутера', 'обход работает: его соединения разгрузка не трогает'];
   if (o.fw === 'keenetic') {
     if (!o.sw && !o.hw) return { rows: [['ok', 'Ускорение Keenetic', 'выключено'], ['ok', 'Обход для устройств', 'ускорение ему не мешает']], sum: 'Ускорение Keenetic выключено — делать ничего не нужно.' };
     const what = o.sw && o.hw ? 'программное и аппаратное (PPE) включены' : o.sw ? 'программное (PPE) включено' : 'аппаратное (PPE) включено';
@@ -47,47 +44,51 @@ function offloadState(o) {
       head: ['На Keenetic пока не проверено', 'Если сайты открываются с самого роутера, а с телефонов и компьютеров нет, пришлите «Отчёт для помощи»: проверка с ускорением Keenetic ещё впереди.'] };
   }
   if (!o.fw) return { rows: [['info', 'Разгрузка потоков', 'проверяется только на OpenWrt']], sum: 'На этом роутере интерфейс разгрузку не проверяет.' };
-  if (o.ours && !o.sw && !o.hw) {
-    return { rows: [...offRow('Разгрузка потоков'), ['info', 'Правило интерфейса', 'стоит, но без разгрузки оно не нужно']], sum: 'Разгрузка потоков выключена — правило интерфейса можно убрать.',
-      act: 'off', after: 'Уберёт правило интерфейса. Если снова включить разгрузку, обход для устройств перестанет работать, пока правило не поставлено опять.' };
-  }
-  if (o.hw_off_by_us && !o.sw && !o.hw) {
-    const was = o.hw_off_by_us.hw ? 'программная и аппаратная' : 'программная';
-    return { rows: [['ok', 'Разгрузка потоков', `выключена интерфейсом ${fmtDate(o.hw_off_by_us.at)}; была ${was}`], ['ok', 'Обход для устройств', 'работает']],
-      head: ['Разгрузка выключена', 'Обход для устройств работает. Интерфейс помнит, какая разгрузка была включена.'],
-      act: 'hw_restore', after: `Включит ${o.hw_off_by_us.hw ? 'программную и аппаратную' : 'программную'} разгрузку обратно. Обход для устройств снова перестанет работать.` };
-  }
-  if (o.ours && !o.acct) {
-    return { rows: [['info', 'Разгрузка потоков', nowRow], ['ok', 'Обход для устройств', 'работает'], ['warning', 'Ускорение', 'не работает: в системе выключен учёт трафика соединений (nf_conntrack_acct = 0), и правило не видит, сколько пакетов прошло']],
-      head: ['Обход работает, ускорения нет', 'Правило интерфейса стоит, но без учёта трафика соединений оно не отпускает соединения в ускорение. Включить учёт: sysctl -w net.netfilter.nf_conntrack_acct=1.'], act: 'off' };
-  }
-  if (o.ours) {
-    return { rows: [['info', 'Разгрузка потоков', nowRow], ['ok', 'Обход для устройств', `работает: первые ${k} пакетов каждого соединения идут через nfqws2, дальше — ускорение`], ['ok', 'Правило интерфейса', o.since ? `стоит с ${fmtDate(o.since)}` : 'стоит']],
-      head: ['Обход и ускорение работают вместе', `Первые ${k} пакетов каждого соединения идут через nfqws2, остальные ускоряются.`],
-      act: 'off', after: 'Уберёт правило интерфейса. Разгрузка останется включённой, и обход для устройств снова перестанет работать.' };
-  }
-  if (!o.sw) return { rows: offRow('Разгрузка потоков'), sum: 'Разгрузка потоков выключена — делать ничего не нужно.' };
+  const head = offloadWarning(o);
   if (o.fw === 'fw3') {
-    return { rows: [['info', 'Разгрузка потоков', 'программная, включена в межсетевом экране (firewall3)'], broken],
-      head: [OFFLOAD_TITLE, 'На этой версии OpenWrt (firewall3) интерфейс не умеет ставить своё правило. Выключите разгрузку сами: LuCI → «Сеть» → «Межсетевой экран» → снять «Программная разгрузка потоков».'] };
+    if (!o.sw) return { rows: offRow('Разгрузка потоков'), sum: 'Разгрузка потоков выключена.' };
+    return { rows: [['info', 'Разгрузка потоков', nowRow], ['warning', 'Автоматическое правило', 'требуется fw4']], head, short: 'без задержки' };
   }
-  if (o.hw) {
-    return { rows: [['info', 'Разгрузка потоков', nowRow], broken, router],
-      head: [OFFLOAD_TITLE, 'Включены программная и аппаратная разгрузка потоков: nfqws2 получает от соединений телефонов и компьютеров только служебные пакеты, без имени сайта. Проверки самого роутера при этом проходят.'],
-      act: 'hw_disable', after: 'Со своим правилом при аппаратной разгрузке интерфейс ещё не проверен, поэтому предлагает только выключить разгрузку. Прежние настройки он запомнит, «Вернуть как было» включит их обратно. Без разгрузки роутер нагружается сильнее на быстрых загрузках.' };
+  const rows = [['info', 'Разгрузка потоков', nowRow]];
+  const legacy = o.rule === 'legacy';
+  const auto = o.mode === '1';
+  const extra = o.sw ? 'hw_disable' : o.hw_off_by_us ? 'hw_restore' : null;
+  const external = o.rule === 'external';
+  const unavailable = o.mode === 'foreign' || o.mode === 'unknown';
+  const act = unavailable || (external && !auto) ? null : auto ? 'disable' : 'on';
+  let short, sum;
+  let status = auto ? 'включено' : 'выключено';
+  if (head) {
+    short = 'не проверено';
+    if (unavailable) status = 'не проверено';
+    else if (external) {
+      short = 'внешнее правило';
+      status = 'не применяется';
+    } else if (o.rule === 'stock') {
+      short = 'без задержки';
+      if (auto) status = 'ожидает проверки';
+    }
+  } else if (!o.sw) {
+    short = 'выключена';
+    sum = 'Разгрузка выключена' + (o.hw_off_by_us ? ' интерфейсом ' + fmtDate(o.hw_off_by_us.at) : '') + '. Режим выбирается в LuCI.';
+  } else {
+    short = legacy ? 'прежнее правило' : 'с задержкой';
+    rows.push(['ok', o.scoped ? 'Максимальные пороги' : 'Порог ускорения', 'исходящих пакетов — ' + o.n + (o.reply ? ', ответных — ' + o.reply : '')]);
+    sum = (o.scoped ? 'Задержка учитывает только указанные в правиле nfqws2 интерфейс, протокол и номер порта. Остальные соединения ускоряются как обычно.' : 'Общий порог действует для всех TCP- и UDP-соединений.') + (o.hw ? ' Аппаратная разгрузка включена в настройках. Работу чипа интерфейс не проверяет.' : '');
   }
-  return { rows: [['info', 'Разгрузка потоков', nowRow], broken, router],
-    head: [OFFLOAD_TITLE, 'Включена программная разгрузка потоков: nfqws2 получает от соединений телефонов и компьютеров только служебные пакеты, без имени сайта. Проверки самого роутера при этом проходят, поэтому кажется, что всё работает.'],
-    act: 'on', after: `Интерфейс добавит в межсетевой экран одно правило: первые ${k} пакетов каждого соединения идут мимо ускорения, к nfqws2, остальные ускоряются как сейчас. Настройки разгрузки не меняются. Перед этим спросит подтверждение; убрать правило — «Вернуть как было».` };
+  if (legacy && auto) status = 'ожидает перехода';
+  rows.push([head ? 'warning' : o.sw && o.ours ? 'ok' : 'info', 'Автоматическое правило', status]);
+  const after = legacy && !auto ? 'Прежнее правило сохранено. Для перехода включите автоматическое правило.' : legacy ? 'Прежнее правило действует до проверки нового. Переход произойдёт автоматически при включённой разгрузке, работающем nfqws2 и доступных счётчиках.'
+    : act && o.rule !== 'external' ? 'Роутер запоминает пороги и условия отбора из правил nfqws2 для следующего запуска. Настройки разгрузки в LuCI не меняются.' : null;
+  return { rows, head, sum, short, act, extra, after };
 }
 
 function offloadAct(o, x, key = x.act, plain = false) {
-  const k = o.n - 1;
   const ACTS = {
-    on: ['Ускорять после первых пакетов', 'primary', 'bolt', 'offload_on', `Добавить правило в межсетевой экран?\n\nПервые ${k} пакетов каждого соединения пойдут мимо ускорения, к nfqws2, остальные ускоряются как сейчас. Настройки разгрузки не меняются, межсетевой экран перезапустится.`],
-    off: ['Вернуть как было', '', 'undo', 'offload_off', 'Убрать правило интерфейса?\n\nРазгрузка останется включённой, и обход для устройств снова перестанет работать. Межсетевой экран перезапустится.'],
-    hw_disable: ['Выключить разгрузку', 'primary', 'power', 'offload_hw_disable', 'Выключить разгрузку потоков?\n\nИнтерфейс запомнит прежние настройки, «Вернуть как было» включит их обратно. Без разгрузки роутер нагружается сильнее на быстрых загрузках. Межсетевой экран перезапустится.'],
-    hw_restore: ['Вернуть как было', '', 'undo', 'offload_hw_restore', 'Вернуть разгрузку потоков?\n\nОбход для устройств снова перестанет работать. Межсетевой экран перезапустится.'],
+    on: ['Включить автоматическое правило', 'primary', 'bolt', 'offload_on', 'Откладывать ускорение автоматически при включённой разгрузке и работающем nfqws2?'],
+    disable: [o.rule === 'legacy' ? 'Убрать прежнее правило' : 'Отключить автоматическое правило', '', 'undo', 'offload_off', o.rule === 'external' ? 'Отключить автоматическое правило интерфейса? Внешнее правило останется без изменений.' : 'Вернуть штатное правило fw4? Автоматическое правило останется выключенным и после перезагрузки.'],
+    hw_disable: ['Выключить разгрузку', 'primary', 'power', 'offload_hw_disable', 'Выключить разгрузку потоков?\n\nИнтерфейс запомнит прежние настройки. Без разгрузки роутер нагружается сильнее на быстрых загрузках. Межсетевой экран перезапустится.'],
+    hw_restore: ['Вернуть разгрузку', '', 'undo', 'offload_hw_restore', 'Вернуть прежнюю настройку разгрузки потоков и перезапустить межсетевой экран?'],
   };
   let act = null;
   if (key) {
@@ -96,7 +97,7 @@ function offloadAct(o, x, key = x.act, plain = false) {
     act = btn(label, async () => {
       if (act.disabled || !await ask(q, label, cls || 'primary', ic)) return;
       act.disabled = true;
-      const r = await guarded(() => api(cmd));
+      const r = await guarded(() => api(cmd, { mode: o.mode }));
       act.disabled = false;
       if (!r) return;
       loadState().catch(() => {});
@@ -109,11 +110,11 @@ function offloadAct(o, x, key = x.act, plain = false) {
 function offloadPanel(o) {
   const x = offloadState(o);
   if (!x) return null;
-  const act = offloadAct(o, x);
+  const acts = [offloadAct(o, x), x.extra && offloadAct(o, x, x.extra, true)].filter(Boolean);
   return panel('Ускорение потоков', newTag('dev:offload'),
     h('ul', { class: 'vc-checks' }, x.rows.map(([l, t, r]) => h('li', {}, levelIcon(l), h('b', { text: t }), h('span', { class: 'r sm', text: r })))),
     x.head ? h('p', { class: 'sm' }, h('b', { text: x.head[0] + '.' }), ' ' + x.head[1]) : h('p', { class: 'sm' }, h('b', { text: x.sum })),
-    act ? h('div', { class: 'vc-act' }, act) : null,
+    acts.length ? h('div', { class: 'vc-act' }, ...acts) : null,
     x.after ? h('p', { class: 'sm muted', text: x.after }) : null);
 }
 
@@ -233,31 +234,27 @@ function zdOff(o) {
   const x = offloadState(o);
   if (!x) return null;
   const kee = o.fw === 'keenetic';
-  const lv = x.rows.some(([l]) => l === 'error') ? 'bad' : x.rows.some(([l]) => l === 'warning') ? 'warn' : kee && (o.sw || o.hw) ? 'info' : 'ok';
-  const short = kee ? (o.sw || o.hw ? 'PPE включено' : 'выключено') : !o.fw ? 'не проверяется' : o.ours ? 'с правилом'
-    : o.sw || o.hw ? 'мешает обходу' : o.hw_off_by_us ? 'выключена интерфейсом' : 'выключена';
-  const plainOff = o.fw && !kee && !o.sw && !o.hw && !o.ours && !o.hw_off_by_us;
-  const text = plainOff ? 'Разгрузка выключена: все пакеты идут обычным путём, и обход для устройств работает. Если её включат в LuCI, здесь появится предупреждение и способ вернуть обход.'
-    : x.head ? x.head[0] + '. ' + x.head[1] : x.sum;
-  const sub = lv === 'bad' ? 'обход для устройств не работает' : lv === 'warn' ? 'обход работает, ускорения нет' : lv === 'ok' ? 'обходу не мешает' : 'не проверено';
+  const lv = x.rows.some(([l]) => l === 'warning') ? 'warn' : x.rows.every(([l]) => l === 'info') ? 'info' : 'ok';
+  const short = x.short || (!o.fw ? 'не проверяется' : kee && (o.sw || o.hw) ? 'PPE включено' : 'выключено');
+  const text = x.head ? x.head[0] + '. ' + x.head[1] : x.sum;
+  const sub = lv === 'warn' ? 'проверьте правило' : o.fw === 'fw4' ? 'параметры fw4' : lv === 'ok' ? 'обходу не мешает' : 'не проверено';
   return { x, lv, short, text, sub, kee };
 }
 
 function zdOffCard(o, z) {
-  const extra = z.x.act === 'on' && o.fw === 'fw4' ? offloadAct(o, z.x, 'hw_disable', true) : null;
+  const extra = z.x.extra ? offloadAct(o, z.x, z.x.extra, true) : null;
   const acts = [offloadAct(o, z.x), extra].filter(Boolean);
   acts.forEach((b) => b.classList.add('small'));
-  const after = extra ? `«Ускорять после первых пакетов»: ${z.x.after} «Выключить разгрузку» уберёт ускорение совсем и запомнит прежнюю настройку.` : z.x.after;
   const host = location.hostname.includes(':') ? '[' + location.hostname + ']' : location.hostname;
   const luci = !z.kee && o.luci ? linkBtn(`http://${host}/cgi-bin/luci/admin/network/firewall`, 'Открыть в LuCI', { target: '_blank', rel: 'noopener' }) : null;
   const what = z.kee
     ? 'Ускорение Keenetic (PPE) пересылает уже установленные соединения мимо обычной обработки пакетов. nfqws2 работает в этой обработке, поэтому может не увидеть имя сайта.'
-    : 'Разгрузка потоков — настройка межсетевого экрана OpenWrt. Уже установленные соединения роутер пересылает напрямую, мимо обычной обработки пакетов: так быстрее и меньше грузится процессор. nfqws2 работает как раз в этой обработке и успевает увидеть только первые служебные пакеты, а имя сайта идёт позже.';
+    : 'Разгрузка потоков — настройка межсетевого экрана OpenWrt. Уже установленные соединения роутер пересылает напрямую, мимо обычной обработки пакетов: так быстрее и меньше грузится процессор. nfqws2 работает как раз в этой обработке и без задержки может пропустить имя сайта.';
   return h('section', { class: 'zy-box', id: 'dv-off' },
     h('div', { class: 'zy-h' }, h('h2', { text: 'Ускорение потоков' }), newTag('dev:offload'), h('span', { text: z.short })),
     h('div', { class: 'dv-x' }, h('p', { class: 'muted', text: what })),
     h('div', { class: 'dv-rows' }, z.x.rows.map(([l, t, r]) => h('div', { class: 'dv-row' }, zdLamp(ZD_LVL[l] || 'info', t), h('div', {}, h('b', { text: t }), h('span', { text: r }))))),
-    h('div', { class: 'dv-x dv-x-top' }, h('p', { text: z.text }), after ? h('p', { class: 'muted', text: after }) : null,
+    h('div', { class: 'dv-x dv-x-top' }, h('p', { text: z.text }), z.x.after ? h('p', { class: 'muted', text: z.x.after }) : null,
       luci ? h('p', { class: 'dv-where', text: 'Меняется здесь или в LuCI: «Сеть» → «Межсетевой экран» → «Программная разгрузка потоков».' }) : null),
     acts.length || luci ? h('div', { class: 'zy-foot dv-off-act' }, ...acts, luci) : null);
 }
@@ -274,10 +271,9 @@ function zViewDevices(main, data) {
     c.style.scrollMarginTop = over + 16 + 'px';
     c.scrollIntoView({ block: 'start' });
   };
-  const offTile = () => z && h('button', { type: 'button', class: 'dg-k zc-f' + (z.lv === 'bad' ? ' bad' : ''), title: 'Перейти к блоку «Ускорение потоков»', onclick: toOff },
+  const offTile = () => z && h('button', { type: 'button', class: 'dg-k zc-f' + (z.lv === 'warn' ? ' warn' : ''), title: 'Перейти к блоку «Ускорение потоков»', onclick: toOff },
     h('small', { text: 'Ускорение потоков' }), h('b', { text: z.short }), h('span', { text: z.sub }),
-    zdCells(z.x.rows.map(([l, t, r]) => [ZD_LVL[l] === 'warn' ? 'bad' : ZD_LVL[l] || 'info', `${t}: ${r}`])));
-  const offFix = () => z && z.lv === 'bad' ? offloadAct(o, z.x) : null;
+    zdCells(z.x.rows.map(([l, t, r]) => [ZD_LVL[l] || 'info', `${t}: ${r}`])));
   if (data.keenetic) {
     main.append(head,
       zCheckVerdict('info', 'выбор в прошивке Keenetic', 'Устройства выбираются политикой доступа Keenetic',
@@ -328,9 +324,8 @@ function zViewDevices(main, data) {
       vd = zCheckVerdict('warn', 'выбор не действует', 'Правила выбора не стоят: все устройства идут через nfqws2',
         'Обычно так бывает, если nfqws2 перезапустили не из интерфейса: правила вернутся сами в течение 10 минут. Или нажмите «Вернуть сейчас».',
         [btn('Вернуть сейчас', async () => { if (await guarded(() => api('devices_get'))) rerouteHere(); })]);
-    } else if (z && z.lv === 'bad') {
-      vd = zCheckVerdict('bad', 'обход для устройств не работает', 'Разгрузка потоков забирает соединения раньше nfqws2',
-        `Выбор устройств стоит (${on} из ${n} с обходом), но телефоны и компьютеры nfqws2 почти не видит. Работает только обход самого роутера.`, [offFix()].filter(Boolean));
+    } else if (z && z.lv === 'warn') {
+      vd = zCheckVerdict('warn', 'ускорение потоков', z.x.head[0], z.x.head[1], [btn('К настройкам ускорения', toOff)]);
     } else if (!data.active) {
       vd = zCheckVerdict('ok', 'выбор не задан', 'Сейчас обход действует для всей сети', 'Выключите обход у устройства, чтобы оно ходило напрямую, мимо nfqws2. Устройство узнаётся по MAC, смена его адреса ничего не ломает.');
     } else {
