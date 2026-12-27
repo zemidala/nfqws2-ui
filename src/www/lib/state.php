@@ -296,6 +296,7 @@ function state(): array
     'restart_why' => $pid ? restartWhy($proc, $expected, $profiles) : [],
     'pid_lost' => pidLost($pid),
     'conf_mtime' => @filemtime(CONF_FILE),
+    'conf_rev' => (string)@md5_file(CONF_FILE),
     'profiles' => $profiles,
     'lists' => listsInventory($profiles),
     'iptables' => iptablesCounters(),

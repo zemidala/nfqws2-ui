@@ -1728,7 +1728,15 @@ switch ($cmd) {
     saveConf($text, confRawVars($text), false, 'профиль: перебор стратегий → обучение');
 
   case 'learn_off':
-    $text = learnOff(file_get_contents(CONF_FILE), is_string($in['var'] ?? null) ? $in['var'] : null, max(0, (int)($in['part'] ?? 0)));
+    $lock = pendingLock();
+    if (in_array(pendingGet()['state'] ?? null, ['checking', 'waiting'], true)) {
+      fail('Сначала подтвердите или откатите прошлый перезапуск', 409);
+    }
+    $text = (string)file_get_contents(CONF_FILE);
+    if (($in['rev'] ?? null) !== md5($text)) {
+      fail('Конфиг за это время изменился. Страница обновлена, нажмите ещё раз', 409);
+    }
+    $text = learnOff($text, is_string($in['var'] ?? null) ? $in['var'] : null, max(0, (int)($in['part'] ?? 0)));
     if ($text === null) {
       fail('Обучение уже выключено — обновите страницу');
     }
