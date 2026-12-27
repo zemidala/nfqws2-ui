@@ -39,7 +39,7 @@ case "$2" in
     echo dns-proxy
     if [ -f applied ]; then echo ' tls upstream 192.0.2.1 853 sni dns.example'; fi ;;
   'system configuration save') echo "save $([ -f applied ] && echo new || echo old)" >> saves ;;
-  'show dns-proxy') echo 'dns_server = 127.0.0.1:5053 test # 192.0.2.1' ;;
+  'show dns-proxy') echo 'dns_server = 127.0.0.1:5053 . # 192.0.2.1:853@dns.example' ;;
   'dns-proxy tls upstream '*) echo apply >> actions; touch applied ;;
   'no dns-proxy tls upstream '*) echo try >> tries; [ -f applied ] || { echo 'Dns::Secure::ManagerDot error[22675656]: no such server'; exit 122; }
     [ ! -f blocked ] || exit 1; echo undo >> actions; rm -f applied ;;
@@ -173,6 +173,23 @@ SH);
     throw new RuntimeException('After a reboot the unconfirmed servers would come back');
   }
   $reject = '';
+  // A slow job is not a stopped one.
+  $slow = ['started' => time() - DNSSET_STALE - 60, 'before' => []] + $job;
+  file_put_contents(DNSSET_FILE, json_encode($slow));
+  touch(UI_CONF_DIR . '/applied');
+  $n = $tries();
+  $running = dnsSetJobLock();
+  dnsSetExpire();
+  if ($tries() !== $n || dnsSetData()['state'] !== 'working') {
+    throw new RuntimeException('A running job was undone');
+  }
+  unset($running);
+  dnsSetExpire();
+  if ($tries() !== $n + 1 || dnsSetData()['state'] !== 'failed') {
+    throw new RuntimeException('A stopped job was not undone');
+  }
+  file_put_contents(DNSSET_FILE, json_encode($pending()));
+  dnsSetExpire();
   $job['started']++;
   if (dnsSetView($job)['step'] !== 'start' || dnsSetSave(['error' => "\xff"]) || dnsSetData()['state'] !== 'rolled') {
     throw new RuntimeException('Do not reuse stale progress or replace a job on encoding failure');

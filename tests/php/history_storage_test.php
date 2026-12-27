@@ -86,6 +86,18 @@ try {
   if (historyScan('auto') !== 0 || file($log) !== $events || glob(HIST_DIR . '/.state-*')) {
     throw new RuntimeException('A leftover emptied the log');
   }
+  // As many events as the leftover says, but its index is not theirs.
+  file_put_contents(HIST_DIR . '/.state-0-' . count($events), '{}');
+  if (historyScan('auto') !== 0 || file($log) !== $events || !histState()) {
+    throw new RuntimeException('A wrong index replaced a good one');
+  }
+  // Both the index and the leftover are damaged: the last version is in the log.
+  file_put_contents($index, '{"bad":');
+  file_put_contents(HIST_DIR . '/.state-1-1', "\0");
+  file_put_contents($list, 'both');
+  if (historyScan('auto') !== 1 || count(file($log)) !== count($events) + 1 || histState()[$list] !== md5('both')) {
+    throw new RuntimeException('History began anew though the log is whole');
+  }
   // The event is in the log, but the staged index is damaged: do not record it twice.
   $before = file_get_contents($index);
   file_put_contents($list, 'once');
@@ -104,6 +116,21 @@ try {
   if (historyScan('auto') !== 0 || histState()[$list] !== md5('anew')) {
     throw new RuntimeException('Events before a restart of history are not its state');
   }
+  // Two lists of the biggest tracked size with not a line in common.
+  $big = function (string $end) {
+    for ($s = '', $i = 0; $i < 265000; $i++) {
+      $s .= base_convert((string)$i, 10, 36) . $end . "\n";
+    }
+    return $s;
+  };
+  [$old, $new] = [$big('.de'), $big('.fr')];
+  ini_set('memory_limit', '64M');
+  [$added, $removed] = lineDelta($old, $new);
+  if (count($added) !== 265000 || count($removed) !== 265000 || lineDelta($new, $new) !== [[], []]
+    || lineDelta("a\nb\n\n1\na\n", " a\nc\n2\n") !== [['c', '2'], ['b', '1', 'a']]) {
+    throw new RuntimeException('Compare the lines of two lists');
+  }
+  unset($old, $new, $added, $removed);
   rename($log, "$log.old");
   file_put_contents(HIST_DIR . '/.state-5-1', '{}');
   file_put_contents($list, 'no log');

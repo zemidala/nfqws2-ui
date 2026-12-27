@@ -49,11 +49,11 @@ function storedUiSettings(&$raw = null): ?array
   return is_array($s) && settingsFit($s, uiSettingsDefaults()) ? $s : null;
 }
 
-// A list in place of a value, or a value in place of a list, is damage too.
+// A list in place of a value, or a value (null too) in place of a list, is damage too.
 function settingsFit(array $s, array $defaults): bool
 {
   foreach ($defaults as $k => $d) {
-    if (isset($s[$k], $d) && (is_array($s[$k]) !== is_array($d) || (is_array($d) && !settingsFit($s[$k], $d)))) {
+    if ($d !== null && array_key_exists($k, $s) && (is_array($s[$k]) !== is_array($d) || (is_array($d) && !settingsFit($s[$k], $d)))) {
       return false;
     }
   }
@@ -1186,18 +1186,31 @@ function histObjGet(?string $h): ?string
 
 function lineDelta(string $a, string $b): array
 {
-  $la = array_count_values(array_filter(array_map('trim', explode("\n", $a)), 'strlen'));
-  $lb = array_count_values(array_filter(array_map('trim', explode("\n", $b)), 'strlen'));
-  $added = [];
-  $removed = [];
-  foreach ($lb as $l => $n) {
-    if (($la[$l] ?? 0) < $n) {
-      $added[] = $l;
+  // Big lists are compared in parts: all their lines at once do not fit in the memory limit.
+  $parts = 1 + intdiv(strlen($a) + strlen($b), 1048576);
+  $added = $removed = [];
+  for ($p = 0; $p < $parts; $p++) {
+    $diff = [];
+    foreach ([[$b, 1], [$a, -1]] as [$text, $step]) {
+      for ($l = strtok($text, "\n"); $l !== false; $l = strtok("\n")) {
+        $l = trim($l);
+        if ($l === '' || ($parts > 1 && abs(crc32($l)) % $parts !== $p)) {
+          continue;
+        }
+        $n = ($diff[$l] ?? 0) + $step;
+        if ($n) {
+          $diff[$l] = $n;
+        } else {
+          unset($diff[$l]);
+        }
+      }
     }
-  }
-  foreach ($la as $l => $n) {
-    if (($lb[$l] ?? 0) < $n) {
-      $removed[] = $l;
+    foreach ($diff as $l => $n) {
+      if ($n > 0) {
+        $added[] = (string)$l;
+      } else {
+        $removed[] = (string)$l;
+      }
     }
   }
   return [$added, $removed];
@@ -1214,7 +1227,9 @@ function historyScan(string $source, string $note = '', ?callable $profiles = nu
     return 0;
   }
   clearstatcache();
-  if (!histRecover($stale)) {
+  // What a scan stopped before publishing its index has left. Its events may already be in the log.
+  $stale = glob(HIST_DIR . '/.state-*-*') ?: [];
+  if ($stale && !histMend()) {
     return 0;
   }
   $state = histState();
@@ -1227,7 +1242,7 @@ function historyScan(string $source, string $note = '', ?callable $profiles = nu
       $cur[$f] = $h;
     }
   }
-  if ($stale ? $state !== null : ($state === null && file_exists(HIST_DIR . '/state.json'))) {
+  if (($stale || $state === null) && file_exists(HIST_DIR . '/state.json')) {
     $state = histRebuild($state ?? $cur);
     if ($state === null) {
       return 0;
@@ -1273,7 +1288,7 @@ function historyScan(string $source, string $note = '', ?callable $profiles = nu
   if (!$log || !flock($log, LOCK_EX) || $json === false) {
     return 0;
   }
-  // Stage the normal index once. Its temporary name records the old log size and expected line count.
+  // Stage the index first: its file stays until the index is published and tells the next scan to look into the log.
   $start = fstat($log)['size'];
   $count = $state === null ? 1 : count($changed);
   $pending = HIST_DIR . "/.state-$start-$count";
@@ -1289,36 +1304,6 @@ function historyScan(string $source, string $note = '', ?callable $profiles = nu
     return 0;
   }
   return @rename($pending, HIST_DIR . '/state.json') && $state !== null ? $count : 0;
-}
-
-// A scan stopped between staging and rename: finish a complete batch. Any other leftover goes to $stale,
-// the events already in the log stay. false: a write failed, try again later.
-function histRecover(?array &$stale = null): bool
-{
-  $stale = glob(HIST_DIR . '/.state-*-*') ?: [];
-  if (!$stale) {
-    return true;
-  }
-  if (count($stale) === 1 && preg_match('/^\.state-(\d+)-(\d+)$/', basename($stale[0]), $m)
-    && histState($stale[0]) !== null && histBatchWhole((int)$m[1], (int)$m[2])) {
-    $pending = array_pop($stale);
-    return @rename($pending, HIST_DIR . '/state.json');
-  }
-  return histMend();
-}
-
-function histBatchWhole(int $start, int $count): bool
-{
-  $log = @fopen(HIST_DIR . '/log.jsonl', 'rb');
-  if (!$log || fstat($log)['size'] < $start || fseek($log, $start) !== 0) {
-    return false;
-  }
-  while (($line = fgets($log)) !== false) {
-    if (--$count < 0 || !str_ends_with($line, "\n") || !is_array(json_decode($line, true))) {
-      return false;
-    }
-  }
-  return $count === 0;
 }
 
 // The next event must start on its own line. Only a line cut off by a stopped write is removed.

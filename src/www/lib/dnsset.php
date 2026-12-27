@@ -3,6 +3,7 @@ defined('API_FILE') || exit;
 
 define('DNSSET_FILE', UI_CONF_DIR . '/dnsset.json');
 const DNSSET_LOCK = '/tmp/nfqws-ui-dnsset.lock';
+const DNSSET_JOB_LOCK = '/tmp/nfqws-ui-dnsset-job.lock';
 const DNSSET_WAIT = 180;
 const DNSSET_PORT = 5053;
 const DNSSET_STALE = 660;
@@ -244,7 +245,8 @@ function dnsSetKeeneticPorts(array $t): array
     if (!preg_match('/^\s*dns_server\s*=\s*127\.0\.0\.1:(\d+)\s+\S+\s*#\s*(\S+)/', $l, $m)) {
       continue;
     }
-    if (preg_match('/^' . preg_quote($t['ip'], '/') . '(:\d+)?$/', $m[2]) || ($t['doh'] !== '' && str_starts_with($m[2], $t['doh']))) {
+    // Newer firmware adds the name: 9.9.9.9:853@dns.quad9.net
+    if (preg_match('/^' . preg_quote($t['ip'], '/') . '(:\d+)?(@\S*)?$/', $m[2]) || ($t['doh'] !== '' && str_starts_with($m[2], $t['doh']))) {
       $ports[] = (int)$m[1];
     }
   }
@@ -271,9 +273,21 @@ function dnsSetResolves(array $d): bool
   return dnsSetAsk('127.0.0.1', DNSSET_PORT, 6) && dnsSetAsk($router);
 }
 
+// Held while the job runs, so that a slow one is not taken for a stopped one and undone under its feet.
+function dnsSetJobLock()
+{
+  $l = @fopen(DNSSET_JOB_LOCK, 'ce');
+  return $l && flock($l, LOCK_EX | LOCK_NB) ? $l : null;
+}
+
 function dnsSetJob(): void
 {
   set_time_limit(600);
+  // A recovery that has already begun finishes first.
+  $lock = dnsSetLocked(fn() => dnsSetJobLock());
+  if (!$lock) {
+    return;
+  }
   $d = dnsSetData();
   if (!$d || ($d['state'] ?? '') !== 'working' || isset($d['before']) || isset($d['undo'])) {
     return;
@@ -416,7 +430,7 @@ function dnsSetKeeneticUndo(array $before): ?array
 
 function dnsSetStale(?array $d): bool
 {
-  return $d && ($d['state'] ?? '') === 'working' && time() - (int)($d['started'] ?? 0) > DNSSET_STALE;
+  return $d && ($d['state'] ?? '') === 'working' && time() - (int)($d['started'] ?? 0) > DNSSET_STALE && dnsSetJobLock();
 }
 
 function dnsSetRecover(array $d): void

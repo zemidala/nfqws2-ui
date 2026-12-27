@@ -120,7 +120,7 @@ try {
     }
   }
   // Valid JSON of a wrong shape is damage too, and must not stop the page or a restore.
-  foreach (['{"subs":"broken"}', '{"monitor":{"sites":"a.test"}}', '{"snapshots":{"remote":1}}', '{"session":[]}'] as $shape) {
+  foreach (['{"subs":"broken"}', '{"monitor":{"sites":"a.test"}}', '{"snapshots":{"remote":1}}', '{"session":[]}', '{"snapshots":null}', '{"monitor":{"sites":null}}'] as $shape) {
     file_put_contents(UI_SETTINGS, $shape);
     if (uiSettings($warning) !== uiSettingsDefaults() || !$warning || saveUiSettings(uiSettings()) || file_get_contents(UI_SETTINGS) !== $shape) {
       throw new RuntimeException("Settings of a wrong shape: $shape");
