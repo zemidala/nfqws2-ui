@@ -35,7 +35,7 @@ try {
   file_put_contents(UI_CONF_DIR . '/ndmc', <<<'SH'
 cd "$(dirname "$0")" || exit 1
 case "$2" in
-  'show running-config')
+  'show running-config') [ ! -f silent ] || exit 0
     echo dns-proxy
     if [ -f applied ]; then echo ' tls upstream 192.0.2.1 853 sni dns.example'; fi ;;
   'system configuration save') echo "save $([ -f applied ] && echo new || echo old)" >> saves ;;
@@ -85,7 +85,6 @@ SH);
     throw new RuntimeException('Retry recovery from the saved DNS configuration');
   }
 
-  // Not confirmed in time: a server already removed is not a failure.
   $reject = '';
   $pending = fn() => ['state' => 'pending', 'kind' => 'keenetic', 'name' => 'test', 'started' => ++$GLOBALS['job']['started'],
     'deadline' => time() - 1, 'undo' => [['ndmc', 'no dns-proxy tls upstream 192.0.2.1 853']]];
@@ -94,7 +93,6 @@ SH);
   if (dnsSetData()['state'] !== 'rolled') {
     throw new RuntimeException('Nothing left to remove counts as undone');
   }
-  // Three tries, then stop and keep the old settings in the file.
   touch(UI_CONF_DIR . '/applied');
   touch(UI_CONF_DIR . '/blocked');
   file_put_contents(DNSSET_FILE, json_encode($pending()));
@@ -110,7 +108,6 @@ SH);
   if ($tries() !== $n + DNSSET_TRIES || dnsSetData()['state'] !== 'failed' || empty(dnsSetData()['undo'])) {
     throw new RuntimeException('Give up after three tries and keep the undo data: ' . ($tries() - $n));
   }
-  // The undo worked but the disk is full: record it later, do not undo again.
   unlink(UI_CONF_DIR . '/blocked');
   $reject = 'rolled';
   file_put_contents(DNSSET_FILE, json_encode($pending()));
@@ -126,7 +123,6 @@ SH);
   if ($tries() !== $n + 1 || dnsSetData()['state'] !== 'rolled') {
     throw new RuntimeException('Record the finished undo once there is room');
   }
-  // Stopped before the current settings were saved: nothing has been changed, so nothing may be removed.
   $reject = '';
   touch(UI_CONF_DIR . '/applied');
   $n = $tries();
@@ -135,7 +131,6 @@ SH);
     || !str_contains(dnsSetData()['error'], 'не менялся')) {
     throw new RuntimeException('Without saved settings the servers must stay');
   }
-  // No room in RAM: the count goes to the job. No room anywhere: polls must not undo at all, a person still can.
   $ramFull = true;
   touch(UI_CONF_DIR . '/blocked');
   file_put_contents(DNSSET_FILE, json_encode($pending()));
@@ -158,7 +153,6 @@ SH);
     throw new RuntimeException('A person can undo with no room left, and is told what happened');
   }
   $ramFull = false;
-  // The router saved the new servers, but the confirmation did not reach the disk: the undo is saved on the router too.
   $reject = 'done';
   touch(UI_CONF_DIR . '/applied');
   file_put_contents(DNSSET_FILE, json_encode(['deadline' => time() + 60] + $pending()));
@@ -173,7 +167,6 @@ SH);
     throw new RuntimeException('After a reboot the unconfirmed servers would come back');
   }
   $reject = '';
-  // A slow job is not a stopped one.
   $slow = ['started' => time() - DNSSET_STALE - 60, 'before' => []] + $job;
   file_put_contents(DNSSET_FILE, json_encode($slow));
   touch(UI_CONF_DIR . '/applied');
@@ -187,6 +180,24 @@ SH);
   dnsSetExpire();
   if ($tries() !== $n + 1 || dnsSetData()['state'] !== 'failed') {
     throw new RuntimeException('A stopped job was not undone');
+  }
+  touch(UI_CONF_DIR . '/applied');
+  touch(UI_CONF_DIR . '/silent');
+  $n = $tries();
+  file_put_contents(DNSSET_FILE, json_encode(['started' => ++$job['started']] + $job));
+  dnsSetJob();
+  if ($tries() !== $n || dnsSetData()['state'] !== 'failed' || !str_contains(dnsSetData()['error'], 'не изменены')) {
+    throw new RuntimeException('An empty answer of the router is not an empty configuration');
+  }
+  unlink(UI_CONF_DIR . '/silent');
+  $wait = $pending();
+  $cache['dnsset-undo'] = ['started' => $wait['started'], 'n' => 1, 'at' => time(), 'undone' => false, 'busy' => true];
+  if (dnsSetView($wait)['state'] !== 'working') {
+    throw new RuntimeException('An undo that is still going has not failed');
+  }
+  $cache['dnsset-undo']['busy'] = false;
+  if (dnsSetView($wait)['state'] !== 'failed' || !dnsSetView($wait)['stuck']) {
+    throw new RuntimeException('A failed undo is marked for the problems list');
   }
   file_put_contents(DNSSET_FILE, json_encode($pending()));
   dnsSetExpire();

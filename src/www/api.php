@@ -1917,8 +1917,8 @@ switch ($cmd) {
     $iv = initialVersions();
     $files = [];
     foreach ($iv['versions'] ?? [] as $path => $h) {
-      [$added, $removed] = lineDelta(is_file($path) ? (string)file_get_contents($path) : '', (string)histObjGet($h));
-      $files[] = ['file' => basename($path), 'exists' => is_file($path), 'n_added' => count($added), 'n_removed' => count($removed)];
+      $delta = lineDelta(is_file($path) ? (string)file_get_contents($path) : '', (string)histObjGet($h));
+      $files[] = ['file' => basename($path), 'exists' => is_file($path), 'n_added' => $delta['n_added'], 'n_removed' => $delta['n_removed']];
     }
     respond(['at' => $iv['at'] ?? null, 'files' => $files]);
 

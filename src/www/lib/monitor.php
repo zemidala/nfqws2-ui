@@ -26,7 +26,7 @@ function monitorStorage(bool $persistent, ?array $settings = null): bool
     return true;   // another request finished the upgrade or enabled disk storage
   }
   // Unreadable settings must not be mistaken for an upgrade from the old format.
-  if ($settings === null && is_file(UI_SETTINGS) && !is_array(json_decode((string)@file_get_contents(UI_SETTINGS), true))) {
+  if ($settings === null && storedUiSettings() === null) {
     return false;
   }
   $copy = is_file($from);

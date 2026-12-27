@@ -68,7 +68,7 @@ function dnsSetKeeneticLines(?bool &$read = null): array
   $in = false;
   $lines = [];
   $config = dnsSetNdmc('show running-config');
-  $read = $config['ok'] && !empty($config['lines']);
+  $read = $config['ok'] && $config['text'] !== '';
   foreach ($config['lines'] as $l) {
     $l = rtrim($l);
     if ($l === 'dns-proxy') {
@@ -153,14 +153,16 @@ function dnsSetView(?array $d = null): ?array
     return null;
   }
   $try = dnsSetTries($d);
+  if (!empty($try['busy']) && abs(time() - $try['at']) < 120 && in_array($d['state'] ?? '', ['working', 'pending'], true)) {
+    return ['state' => 'working', 'step' => 'возвращаю прежние настройки DNS', 'name' => $d['name'] ?? '', 'kind' => $d['kind'] ?? ''];
+  }
   if ($try['n'] && in_array($d['state'] ?? '', ['working', 'pending'], true)) {
-    // The outcome is not on disk yet: the undo failed, or it worked and the disk is full.
-    return ['state' => $try['undone'] ? 'rolled' : 'failed', 'name' => $d['name'] ?? '', 'kind' => $d['kind'] ?? '', 'finished' => $try['at'],
+    return ['state' => $try['undone'] ? 'rolled' : 'failed', 'stuck' => !$try['undone'], 'name' => $d['name'] ?? '', 'kind' => $d['kind'] ?? '', 'finished' => $try['at'],
       'error' => $try['undone'] ? 'DNS роутера возвращён как был.' : 'Не удалось вернуть прежние настройки DNS. '
         . ($try['n'] < DNSSET_TRIES ? 'Роутер попробует ещё раз через 10 минут.' : 'Проверьте DNS в настройках роутера.')];
   }
   if (($d['state'] ?? '') === 'pending' && time() > (int)$d['deadline'] + 10) {
-    return ['state' => 'failed', 'name' => $d['name'] ?? '', 'kind' => $d['kind'] ?? '', 'finished' => (int)$d['deadline'],
+    return ['state' => 'failed', 'stuck' => true, 'name' => $d['name'] ?? '', 'kind' => $d['kind'] ?? '', 'finished' => (int)$d['deadline'],
       'error' => 'Прежние настройки DNS ещё не возвращены: на роутере нет свободного места. Освободите место или верните DNS в настройках роутера.'];
   }
   if (($d['state'] ?? '') === 'working') {
@@ -169,7 +171,7 @@ function dnsSetView(?array $d = null): ?array
       $d['step'] = $progress['step'];
     }
   }
-  return array_intersect_key($d, array_flip(['state', 'step', 'name', 'kind', 'deadline', 'error', 'finished']));
+  return array_intersect_key($d, array_flip(['state', 'step', 'name', 'kind', 'deadline', 'error', 'finished', 'stuck']));
 }
 
 function dnsSetTarget(string $name): ?array
@@ -208,8 +210,8 @@ function dnsSetStart(string $name, array $remove): void
       dnsSetRecover($cur);
       $cur = dnsSetData();
     }
-    if (!$cur && file_exists(DNSSET_FILE)) {
-      return 'Не удалось прочитать данные отката DNS';
+    if (!$cur && file_exists(DNSSET_FILE) && !@rename(DNSSET_FILE, DNSSET_FILE . '.bad')) {
+      return 'Не удалось прочитать данные отката DNS: файл ' . DNSSET_FILE . ' повреждён';
     }
     if ($cur && in_array($cur['state'] ?? '', ['working', 'pending'], true)) {
       return 'DNS роутера уже меняется — дождитесь окончания или подтвердите прошлое изменение';
@@ -245,7 +247,6 @@ function dnsSetKeeneticPorts(array $t): array
     if (!preg_match('/^\s*dns_server\s*=\s*127\.0\.0\.1:(\d+)\s+\S+\s*#\s*(\S+)/', $l, $m)) {
       continue;
     }
-    // Newer firmware adds the name: 9.9.9.9:853@dns.quad9.net
     if (preg_match('/^' . preg_quote($t['ip'], '/') . '(:\d+)?(@\S*)?$/', $m[2]) || ($t['doh'] !== '' && str_starts_with($m[2], $t['doh']))) {
       $ports[] = (int)$m[1];
     }
@@ -273,7 +274,6 @@ function dnsSetResolves(array $d): bool
   return dnsSetAsk('127.0.0.1', DNSSET_PORT, 6) && dnsSetAsk($router);
 }
 
-// Held while the job runs, so that a slow one is not taken for a stopped one and undone under its feet.
 function dnsSetJobLock()
 {
   $l = @fopen(DNSSET_JOB_LOCK, 'ce');
@@ -283,7 +283,6 @@ function dnsSetJobLock()
 function dnsSetJob(): void
 {
   set_time_limit(600);
-  // A recovery that has already begun finishes first.
   $lock = dnsSetLocked(fn() => dnsSetJobLock());
   if (!$lock) {
     return;
@@ -440,7 +439,6 @@ function dnsSetRecover(array $d): void
     : 'Изменение прервалось в самом начале (перезагрузка или нехватка памяти) — DNS роутера не менялся.');
 }
 
-// The count is kept in RAM, or in the job itself when there is no room in RAM.
 function dnsSetTries(array $d): array
 {
   $t = ['started' => $d['started'] ?? 0, 'n' => 0, 'at' => 0, 'undone' => false];
@@ -452,22 +450,19 @@ function dnsSetTries(array $d): array
   return $t;
 }
 
-// Undoes the change and records the outcome. Every state() poll comes here, and an undo restarts the router's DNS:
-// tries are counted, DNSSET_RETRY apart, DNSSET_TRIES at most. $now — a person asked, or it is the job itself.
-// Returns an error text for the person, null when all is done.
 function dnsSetReturn(array $d, string $state, string $error, bool $now = false): ?string
 {
   $t = dnsSetTries($d);
   if (!$t['undone'] && ($now || ($t['n'] < DNSSET_TRIES && abs(time() - $t['at']) >= DNSSET_RETRY))) {
-    $t = ['n' => $t['n'] + 1, 'at' => time()] + $t;
-    // With nowhere to keep the count, the undo would repeat on every poll.
-    if (saveCheckCache('dnsset-undo', $t) || dnsSetSave(['tries' => $t] + $d) || $now) {
-      // Without saved settings nothing has been changed yet.
+    $t = ['n' => $t['n'] + 1, 'at' => time(), 'busy' => true] + $t;
+    $keep = fn(array $t) => saveCheckCache('dnsset-undo', $t) || dnsSetSave(['tries' => $t] + $d);
+    if ($keep($t) || $now) {
       $undo = $d['undo'] ?? (isset($d['before']) ? dnsSetKeeneticUndo($d['before']) : []);
       if ($undo !== null && dnsSetUndo($undo) && (empty($d['saving']) || dnsSetNdmc('system configuration save')['ok'])) {
         $t['undone'] = true;
-        saveCheckCache('dnsset-undo', $t);
       }
+      $t['busy'] = false;
+      $keep($t);
     }
   }
   $end = ['name' => $d['name'] ?? '', 'kind' => $d['kind'] ?? '', 'finished' => time()];
@@ -476,14 +471,12 @@ function dnsSetReturn(array $d, string $state, string $error, bool $now = false)
       : 'DNS роутера возвращён как был, но записать это не удалось: проверьте свободное место на роутере';
   }
   if ($t['n'] >= DNSSET_TRIES) {
-    // The old settings stay in the file for a person to read.
-    dnsSetSave(['state' => 'failed', 'error' => 'Не удалось вернуть прежние настройки DNS. Проверьте DNS в настройках роутера.' . dnsSetPkgNote($d)]
+    dnsSetSave(['state' => 'failed', 'stuck' => true, 'error' => 'Не удалось вернуть прежние настройки DNS. Проверьте DNS в настройках роутера.' . dnsSetPkgNote($d)]
       + $end + array_intersect_key($d, ['undo' => 1, 'before' => 1]));
   }
   return 'Не удалось вернуть прежние настройки DNS';
 }
 
-// Keenetic answers with an error when there is nothing to remove, so a repeated undo is judged by the settings.
 function dnsSetNdmcUndo(string $cmd): bool
 {
   if (dnsSetNdmc($cmd)['ok']) {
@@ -549,7 +542,6 @@ function dnsSetConfirm(): void
     }
     $lost = 'Не удалось сохранить подтверждение DNS. Автоматический откат остаётся включён.';
     if ($d['kind'] === 'keenetic') {
-      // From here on an undo has to save the router's configuration too, or the change returns after a reboot.
       if (!dnsSetSave(['saving' => true] + $d)) {
         return $lost;
       }

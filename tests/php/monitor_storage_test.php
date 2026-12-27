@@ -94,6 +94,12 @@ try {
   if (autoStreak($first['sites'][$host]) !== [1, false] || is_file($disk)) {
     throw new RuntimeException('No pre-reboot readings in temporary mode');
   }
+  file_put_contents(UI_SETTINGS, '{"monitor":{"persistent":true},"subs":"broken"}');
+  file_put_contents($disk, '{"sites":{"kept.test":[]}}');
+  monitorData();
+  if (!is_file($disk)) {
+    throw new RuntimeException('Damaged settings must not move the saved history to RAM');
+  }
 } finally {
   @unlink($tmp);
   @unlink(CACHE_DIR);

@@ -37,9 +37,9 @@ function subsRun(?string $only = null): array
         $sub['error'] = null;
         $sub['count'] = $lines;
         if ($old !== $text) {
-          [$added, $removed] = lineDelta($old, $text);
-          if (writeWithBackup($path, $text, 'обновлено по подписке: +' . count($added) . ' −' . count($removed))) {
-            $sub['changed'] = ['added' => count($added), 'removed' => count($removed)];
+          $delta = lineDelta($old, $text);
+          if (writeWithBackup($path, $text, "обновлено по подписке: +{$delta['n_added']} −{$delta['n_removed']}")) {
+            $sub['changed'] = ['added' => $delta['n_added'], 'removed' => $delta['n_removed']];
           } else {
             $sub['status'] = 'error';
             $sub['error'] = 'Не удалось записать список';

@@ -28,7 +28,9 @@ function shareId(): string
   $s = uiSettings();
   if (!preg_match('/^[0-9a-f]{32}$/', (string)$s['share']['id'])) {
     $s['share']['id'] = bin2hex(random_bytes(16));
-    saveUiSettings($s);
+    if (!saveUiSettings($s)) {
+      return '';
+    }
   }
   return $s['share']['id'];
 }
@@ -95,11 +97,15 @@ function shareSend(array $items): array
 // this installation's public hash, kept for the counter
 function shareSendRaw(array $items): array
 {
+  $id = shareId();
+  if ($id === '') {
+    return ['error' => 'Не удалось сохранить номер этого роутера для базы: проверьте файл settings.json и свободное место'];
+  }
   $s = uiSettings();
   $ch = curl_init(COMMUNITY_RELAY . '/v1/submit');
   curl_setopt_array($ch, [CURLOPT_RETURNTRANSFER => true, CURLOPT_POST => true, CURLOPT_TIMEOUT => 20, CURLOPT_CONNECTTIMEOUT => 8, CURLOPT_NOSIGNAL => 1,
     CURLOPT_HTTPHEADER => ['Content-Type: application/json', 'User-Agent: nfqws2-ui/' . UI_VERSION],
-    CURLOPT_POSTFIELDS => json_encode(['id' => shareId(), 'name' => (string)$s['share']['name'], 'items' => array_values($items)], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)]);
+    CURLOPT_POSTFIELDS => json_encode(['id' => $id, 'name' => (string)$s['share']['name'], 'items' => array_values($items)], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)]);
   $res = curl_exec($ch);
   $code = curl_getinfo($ch, CURLINFO_HTTP_CODE);
   $err = curl_error($ch);

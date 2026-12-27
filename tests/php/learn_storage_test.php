@@ -119,11 +119,15 @@ try {
       throw $e;
     }
   }
-  // Valid JSON of a wrong shape is damage too, and must not stop the page or a restore.
   foreach (['{"subs":"broken"}', '{"monitor":{"sites":"a.test"}}', '{"snapshots":{"remote":1}}', '{"session":[]}', '{"snapshots":null}', '{"monitor":{"sites":null}}'] as $shape) {
     file_put_contents(UI_SETTINGS, $shape);
     if (uiSettings($warning) !== uiSettingsDefaults() || !$warning || saveUiSettings(uiSettings()) || file_get_contents(UI_SETTINGS) !== $shape) {
       throw new RuntimeException("Settings of a wrong shape: $shape");
+    }
+    $idx = array_map(fn($i) => ['id' => "s$i", 'ts' => 1000 + $i], range(1, 60));
+    snapPrune($idx);
+    if (count($idx) !== 60) {
+      throw new RuntimeException('Snapshots are not removed by default limits while the settings are damaged');
     }
   }
   file_put_contents(UI_SETTINGS, '{"provider":"old","learn_persistent":false}');

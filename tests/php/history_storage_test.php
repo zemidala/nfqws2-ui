@@ -58,7 +58,6 @@ try {
     || histObjGet(histState()[$list]) !== 'c') {
     throw new RuntimeException('Keep the recorded half of a batch and add the other half');
   }
-  // The log knows the last version, so an edit made while the index was broken is not lost.
   file_put_contents($index, "\0\0");
   file_put_contents($list, 'd');
   if (historyScan('auto') !== 1 || histState()[$list] !== md5('d') || historyScan('auto') !== 0) {
@@ -68,7 +67,6 @@ try {
   if ($last['from'] !== md5('c') || $last['to'] !== md5('d')) {
     throw new RuntimeException('The edit continues from the last version in the log');
   }
-  // Leftovers that do not match the log must not stop history for good.
   $size = filesize($log);
   $junk = [["/.state-" . ($size + 100) . "-1"], ["/.state-$size-1", "/.state-$size-2"], ["/.state-0-1"], ["/.state-x-y"]];
   foreach ($junk as $k => $names) {
@@ -80,25 +78,21 @@ try {
       throw new RuntimeException("History stopped by a leftover, case $k");
     }
   }
-  // A leftover naming more events than there are must not empty the log.
   $events = file($log);
   file_put_contents(HIST_DIR . '/.state-0-' . (count($events) + 1), '{}');
   if (historyScan('auto') !== 0 || file($log) !== $events || glob(HIST_DIR . '/.state-*')) {
     throw new RuntimeException('A leftover emptied the log');
   }
-  // As many events as the leftover says, but its index is not theirs.
   file_put_contents(HIST_DIR . '/.state-0-' . count($events), '{}');
   if (historyScan('auto') !== 0 || file($log) !== $events || !histState()) {
     throw new RuntimeException('A wrong index replaced a good one');
   }
-  // Both the index and the leftover are damaged: the last version is in the log.
   file_put_contents($index, '{"bad":');
   file_put_contents(HIST_DIR . '/.state-1-1', "\0");
   file_put_contents($list, 'both');
   if (historyScan('auto') !== 1 || count(file($log)) !== count($events) + 1 || histState()[$list] !== md5('both')) {
     throw new RuntimeException('History began anew though the log is whole');
   }
-  // The event is in the log, but the staged index is damaged: do not record it twice.
   $before = file_get_contents($index);
   file_put_contents($list, 'once');
   historyScan('auto');
@@ -108,7 +102,6 @@ try {
   if (historyScan('auto') !== 0 || file($log) !== $events || histState()[$list] !== md5('once')) {
     throw new RuntimeException('A finished event was recorded twice');
   }
-  // History began anew: what was logged before that is not the last version.
   unlink($index);
   file_put_contents($list, 'anew');
   historyScan('auto');
@@ -116,7 +109,6 @@ try {
   if (historyScan('auto') !== 0 || histState()[$list] !== md5('anew')) {
     throw new RuntimeException('Events before a restart of history are not its state');
   }
-  // Two lists of the biggest tracked size with not a line in common.
   $big = function (string $end) {
     for ($s = '', $i = 0; $i < 265000; $i++) {
       $s .= base_convert((string)$i, 10, 36) . $end . "\n";
@@ -125,12 +117,31 @@ try {
   };
   [$old, $new] = [$big('.de'), $big('.fr')];
   ini_set('memory_limit', '64M');
-  [$added, $removed] = lineDelta($old, $new);
-  if (count($added) !== 265000 || count($removed) !== 265000 || lineDelta($new, $new) !== [[], []]
-    || lineDelta("a\nb\n\n1\na\n", " a\nc\n2\n") !== [['c', '2'], ['b', '1', 'a']]) {
+  foreach ([1, 2] as $_) {
+    $d = lineDelta($old, $new);
+    if ($d['n_added'] !== 265000 || $d['n_removed'] !== 265000 || count($d['added']) !== 20 || count($d['removed']) !== 20) {
+      throw new RuntimeException('Compare two big lists, and once more');
+    }
+  }
+  $d = lineDelta("a\nb\n\n1\na\n", " a\nc\n2\n");
+  if (array_values($d) !== [['c', '2'], ['b', '1', 'a'], 2, 3] || lineDelta($new, $new)['n_added'] !== 0) {
     throw new RuntimeException('Compare the lines of two lists');
   }
-  unset($old, $new, $added, $removed);
+  unset($old, $new);
+  $other = LISTS_DIR . '/other.list';
+  file_put_contents($other, 'x');
+  historyScan('auto');
+  file_put_contents($other, 'stuck');
+  file_put_contents($list, 'goes on');
+  mkdir(HIST_DIR . '/obj/' . md5('stuck') . '.gz');
+  $n = count(file($log));
+  if (historyScan('auto') !== 1 || histState()[$other] !== md5('x') || count(file($log)) !== $n + 1) {
+    throw new RuntimeException('A version that cannot be stored stopped the other files');
+  }
+  rmdir(HIST_DIR . '/obj/' . md5('stuck') . '.gz');
+  if (historyScan('auto') !== 1 || histState()[$other] !== md5('stuck')) {
+    throw new RuntimeException('The skipped version is recorded later');
+  }
   rename($log, "$log.old");
   file_put_contents(HIST_DIR . '/.state-5-1', '{}');
   file_put_contents($list, 'no log');

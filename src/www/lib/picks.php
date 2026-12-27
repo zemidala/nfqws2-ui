@@ -445,7 +445,7 @@ function providerDetect(bool $explicit = false): ?array
   if ($holder !== '' && ($explicit || $s['provider'] === '')) {
     $s['provider'] = providerName($holder);
   }
-  saveUiSettings($s);
+  $explicit ? keepUiSettings($s) : saveUiSettings($s);
   return ['provider' => $holder, 'asn' => $asn, 'via' => $via, 'hosting' => asnHosting($holder)];
 }
 

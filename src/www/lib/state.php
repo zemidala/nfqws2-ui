@@ -345,7 +345,7 @@ function state(): array
     'dns_set' => (function () {
       dnsSetExpire();
       $v = dnsSetView();
-      return $v && in_array($v['state'], ['working', 'pending'], true) ? $v : null;
+      return $v && (in_array($v['state'], ['working', 'pending'], true) || !empty($v['stuck'])) ? $v : null;
     })(),
     'lowmem' => lowMem(),
     'rollback' => (function () {

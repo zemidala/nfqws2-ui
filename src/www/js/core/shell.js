@@ -749,7 +749,7 @@ function renderPending() {
 let dnsSetTimer = null;
 function dnsSetNodes() {
   const d = S.state?.dns_set;
-  if (!d) return [];
+  if (!d || d.stuck) return [];
   if (d.state === 'working') {
     dnsSetTimer = setInterval(() => { loadState().catch(() => {}); }, 3000);
     return [h('div', { class: 'pending warn' }, h('div', { class: 'pending-in' },

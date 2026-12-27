@@ -49,7 +49,6 @@ function storedUiSettings(&$raw = null): ?array
   return is_array($s) && settingsFit($s, uiSettingsDefaults()) ? $s : null;
 }
 
-// A list in place of a value, or a value (null too) in place of a list, is damage too.
 function settingsFit(array $s, array $defaults): bool
 {
   foreach ($defaults as $k => $d) {
@@ -211,7 +210,6 @@ function saveUiSettings(array $s): bool
   return $json !== false && storedUiSettings($old) !== null && ($old === $json || putSafe(UI_SETTINGS, $json));
 }
 
-// For a change made by a person: a switch must not look saved when it is not.
 function keepUiSettings(array $s): void
 {
   if (!saveUiSettings($s)) {
@@ -423,7 +421,10 @@ function snapLock()
 // остаются в списке как «только на NAS» (там хранится всё — удалить или перезаписать их с роутера нельзя).
 function snapPrune(array &$idx): void
 {
-  $cfg = uiSettings()['snapshots'];
+  $cfg = uiSettings($unreadable)['snapshots'];
+  if ($unreadable) {
+    return;
+  }
   $remote = remoteOn();
   $dest = remoteDest($cfg['remote']);
   $minTs = time() - 86400 * max(1, (int)$cfg['max_days']);
@@ -1186,9 +1187,9 @@ function histObjGet(?string $h): ?string
 
 function lineDelta(string $a, string $b): array
 {
-  // Big lists are compared in parts: all their lines at once do not fit in the memory limit.
   $parts = 1 + intdiv(strlen($a) + strlen($b), 1048576);
   $added = $removed = [];
+  $nAdded = $nRemoved = 0;
   for ($p = 0; $p < $parts; $p++) {
     $diff = [];
     foreach ([[$b, 1], [$a, -1]] as [$text, $step]) {
@@ -1207,13 +1208,15 @@ function lineDelta(string $a, string $b): array
     }
     foreach ($diff as $l => $n) {
       if ($n > 0) {
-        $added[] = (string)$l;
-      } else {
+        if ($nAdded++ < 20) {
+          $added[] = (string)$l;
+        }
+      } elseif ($nRemoved++ < 20) {
         $removed[] = (string)$l;
       }
     }
   }
-  return [$added, $removed];
+  return ['added' => $added, 'removed' => $removed, 'n_added' => $nAdded, 'n_removed' => $nRemoved];
 }
 
 // Сверяет файлы с последним известным состоянием и записывает изменения в журнал.
@@ -1227,7 +1230,6 @@ function historyScan(string $source, string $note = '', ?callable $profiles = nu
     return 0;
   }
   clearstatcache();
-  // What a scan stopped before publishing its index has left. Its events may already be in the log.
   $stale = glob(HIST_DIR . '/.state-*-*') ?: [];
   if ($stale && !histMend()) {
     return 0;
@@ -1253,7 +1255,6 @@ function historyScan(string $source, string $note = '', ?callable $profiles = nu
       return 0;
     }
   }
-  // One file that cannot be read keeps its last version and does not stop the others.
   $cur += array_intersect_key($state ?? [], $skip);
   // Frequent scans can batch appends to --hostlist-auto until the daily scan,
   // a history request or the next edit. Keep the saved hash even if another file changed.
@@ -1276,7 +1277,11 @@ function historyScan(string $source, string $note = '', ?callable $profiles = nu
   foreach ($cur as $f => $h) {
     $new = ($state[$f] ?? null) !== $h;
     if (($new || !$profiles) && !histObjPut($f, $h) && $new) {
-      return 0;
+      if (isset($state[$f])) {
+        $cur[$f] = $state[$f];
+      } else {
+        unset($cur[$f]);
+      }
     }
   }
   $changed = array_diff_assoc($cur, $state ?? []) + array_diff_key($state ?? [], $cur);
@@ -1288,7 +1293,6 @@ function historyScan(string $source, string $note = '', ?callable $profiles = nu
   if (!$log || !flock($log, LOCK_EX) || $json === false) {
     return 0;
   }
-  // Stage the index first: its file stays until the index is published and tells the next scan to look into the log.
   $start = fstat($log)['size'];
   $count = $state === null ? 1 : count($changed);
   $pending = HIST_DIR . "/.state-$start-$count";
@@ -1306,7 +1310,6 @@ function historyScan(string $source, string $note = '', ?callable $profiles = nu
   return @rename($pending, HIST_DIR . '/state.json') && $state !== null ? $count : 0;
 }
 
-// The next event must start on its own line. Only a line cut off by a stopped write is removed.
 function histMend(): bool
 {
   $file = HIST_DIR . '/log.jsonl';
@@ -1332,14 +1335,12 @@ function histMend(): bool
   return is_array(json_decode($last, true)) ? fseek($log, 0, SEEK_END) === 0 && @fwrite($log, "\n") === 1 : @ftruncate($log, $end);
 }
 
-// The index is damaged or older than the log. The log has the last version of every edited file,
-// the rest are taken from $base.
 function histRebuild(array $base): ?array
 {
   $known = [];
   foreach (histLog() as $e) {
     if (($e['file'] ?? '') === '*') {
-      $known = []; // History began anew here.
+      $known = [];
     } elseif (isset($e['path']) && array_key_exists('to', $e)) {
       $known[$e['path']] = $e['to'];
     }
@@ -1361,7 +1362,7 @@ function histWriteChanges($log, array $changed, ?array $state, array $cur, strin
     if ($newText === null) {
       return false;
     }
-    [$added, $removed] = lineDelta((string)histObjGet($old), $newText);
+    $delta = lineDelta((string)histObjGet($old), $newText);
     $src = $source;
     $ts = time();
     if ($source === 'auto') {
@@ -1375,8 +1376,7 @@ function histWriteChanges($log, array $changed, ?array $state, array $cur, strin
       }
     }
     if (!histAppend($log, ['ts' => $ts, 'file' => basename($f), 'path' => $f, 'source' => $src, 'note' => $note,
-      'from' => $old, 'to' => $new, 'added' => array_slice($added, 0, 20), 'removed' => array_slice($removed, 0, 20),
-      'n_added' => count($added), 'n_removed' => count($removed)])) {
+      'from' => $old, 'to' => $new] + $delta)) {
       return false;
     }
   }
