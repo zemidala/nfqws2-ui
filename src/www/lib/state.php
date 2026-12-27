@@ -273,7 +273,7 @@ function restartWhy(?array $proc, array $expected, array $profiles): array
 
 function state(): array
 {
-  $seen = seenInfo();   // первым: до того, как состояние само создаст файлы, по которым видно «уже пользовались»
+  $seen = seenInfo($settingsError);   // первым: до того, как состояние само создаст файлы, по которым видно «уже пользовались»
   $pid = findPid();
   $proc = $pid ? processInfo($pid) : null;
   $rev = @md5_file(CONF_FILE);
@@ -283,6 +283,7 @@ function state(): array
   $profiles = loadProfiles($pid, $expected, $globals, $cut);
   historyScan('auto', profiles: fn() => $profiles);
   return [
+    'settings_error' => $settingsError,
     'cmdline_cut' => $cut,
     'now' => time(),
     'running' => $pid !== null,

@@ -312,6 +312,9 @@ function offloadWarning(o) {
 function problemItems() {
   const st = S.state;
   const items = [];
+  if (st.settings_error) {
+    items.push({ level: 'warning', title: 'Не удалось прочитать настройки панели', text: 'Панель использует значения по умолчанию. Сохранение настроек и обучения приостановлено. Проверьте права и содержимое settings.json или восстановите файл из копии.', href: PAGES.backup[0] });
+  }
   if (launchUnknown(st) && st.stale_init) {
     items.push({ level: 'warning', title: 'nfqws2 запущен прежним скриптом запуска', text: 'В работе нет служебного профиля исключений, который ставит установленный скрипт запуска nfqws2. Так бывает, если пакет nfqws2 обновили, а процесс остался от прежней версии. Перезапустите nfqws2.',
       href: PAGES.log[0], fix: btn(restartLabel(), safeRestart, 'small warn') });

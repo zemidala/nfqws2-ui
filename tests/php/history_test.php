@@ -52,7 +52,9 @@ try {
   $ids = [];
   foreach (histLog() as $entry) {
     if (!$ids) {
-      histAppend(['file' => '*', 'note' => 'История изменений начата', 'ts' => 42]);
+      $writer = fopen($file, 'a');
+      histAppend($writer, ['file' => '*', 'note' => 'История изменений начата', 'ts' => 42]);
+      fclose($writer);
     }
     $ids[] = $entry['id'];
   }

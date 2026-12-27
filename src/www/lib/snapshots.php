@@ -38,11 +38,25 @@ function uiSettingsDefaults(): array
   ];
 }
 
-function uiSettings(): array
+// A missing file is a new installation. An unreadable or broken one must survive automatic saves.
+function storedUiSettings(&$raw = null): ?array
+{
+  $raw = @file_get_contents(UI_SETTINGS);
+  if ($raw === false && !file_exists(UI_SETTINGS)) {
+    return [];
+  }
+  $s = json_decode((string)$raw, true);
+  return is_array($s) ? $s : null;
+}
+
+function uiSettings(?bool &$unreadable = null): array
 {
   $defaults = uiSettingsDefaults();
-  $s = json_decode((string)@file_get_contents(UI_SETTINGS), true);
-  $s = is_array($s) ? $s : [];
+  $s = storedUiSettings();
+  $unreadable = $s === null;
+  if ($unreadable) {
+    return $defaults;
+  }
   $r = array_replace_recursive($defaults, $s);
   // списки берём целиком, иначе слияние по индексам вернёт «хвост» значений по умолчанию
   if (isset($s['monitor']['sites'])) {
@@ -67,9 +81,12 @@ function uiSettings(): array
 // since — версия, с которой человек начал пользоваться интерфейсом (метки — только у того, что новее),
 // open — что из нового уже открыто, told — о какой версии уже показано сообщение «Обновлено до…».
 // Хранится на роутере: открыл новое с телефона — метка пропала и на компьютере.
-function seenInfo(): array
+function seenInfo(?bool &$unreadable = null): array
 {
-  $s = uiSettings();
+  $s = uiSettings($unreadable);
+  if ($unreadable) {
+    return ['since' => UI_VERSION, 'open' => [], 'told' => UI_VERSION];
+  }
   if (!is_array($s['seen'])) {
     // меток ещё не было. Если интерфейсом уже пользовались (эти файлы появляются за первые минуты работы) —
     // это обновление с версии без меток, 1.8.0 или раньше; иначе — новая установка, и новым ничего не считается
@@ -88,10 +105,8 @@ function putSynced(string $file, string $data): bool
   if (!$h) {
     return false;
   }
-  $ok = fwrite($h, $data) === strlen($data) && fflush($h);
-  if ($ok && function_exists('fsync')) {
-    @fsync($h);
-  }
+  $ok = @fwrite($h, $data) === strlen($data) && @fflush($h)
+    && (!function_exists('fsync') || @fsync($h));
   fclose($h);
   return $ok;
 }
@@ -182,7 +197,7 @@ function saveUiSettings(array $s): bool
 {
   @mkdir(UI_CONF_DIR, 0755, true);
   $json = json_encode($s, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_PRETTY_PRINT);
-  return $json !== false && (@file_get_contents(UI_SETTINGS) === $json || putSafe(UI_SETTINGS, $json));
+  return $json !== false && storedUiSettings($old) !== null && ($old === $json || putSafe(UI_SETTINGS, $json));
 }
 
 // Файлы, версии которых ведёт история: конфиг и списки (кроме огромных)
@@ -1111,21 +1126,32 @@ function restoreArchive(string $archive, string $reason, bool $nfqOnly = false, 
 
 // ---------- история изменений ----------
 
-function histState(): ?array
+function histState(string $file = HIST_DIR . '/state.json'): ?array
 {
-  $s = json_decode((string)@file_get_contents(HIST_DIR . '/state.json'), true);
-  return is_array($s) ? $s : null;
+  $s = json_decode((string)@file_get_contents($file), true);
+  if (!is_array($s)) {
+    return null;
+  }
+  foreach ($s as $path => $hash) {
+    if (!is_string($path) || !is_string($hash) || !preg_match('/^[0-9a-f]{32}$/', $hash)) {
+      return null;
+    }
+  }
+  return $s;
 }
 
-function histObjPut(string $content): string
+function histObjPut(string $file, string $hash): bool
 {
-  $h = md5($content);
-  $f = HIST_DIR . "/obj/$h.gz";
-  if (!is_file($f)) {
-    @mkdir(HIST_DIR . '/obj', 0700, true);
-    file_put_contents($f, gzencode($content, 6));
+  if (histObjGet($hash) !== null) {
+    return true;
   }
-  return $h;
+  $text = @file_get_contents($file);
+  if ($text === false || md5($text) !== $hash) {
+    return false;
+  }
+  @mkdir(HIST_DIR . '/obj', 0700, true);
+  $gz = gzencode($text, 6);
+  return $gz !== false && putSafe(HIST_DIR . "/obj/$hash.gz", $gz);
 }
 
 function histObjGet(?string $h): ?string
@@ -1135,7 +1161,7 @@ function histObjGet(?string $h): ?string
   }
   $c = @file_get_contents(HIST_DIR . "/obj/$h.gz");
   $text = $c === false ? false : @gzdecode($c);
-  return $text === false ? null : $text;
+  return $text === false || md5($text) !== $h ? null : $text;
 }
 
 function lineDelta(string $a, string $b): array
@@ -1162,10 +1188,25 @@ function lineDelta(string $a, string $b): array
 function historyScan(string $source, string $note = '', ?callable $profiles = null): int
 {
   @mkdir(HIST_DIR, 0700, true);
+  // Cron and the page can both notice the same edit. Keep the lock through index publication.
+  $lock = @fopen(HIST_DIR, 're');
+  if (!$lock || !flock($lock, LOCK_EX)) {
+    return 0;
+  }
+  clearstatcache();
+  if (!histRecover()) {
+    return 0;
+  }
   $state = histState();
+  if ($state === null && file_exists(HIST_DIR . '/state.json')) {
+    return 0;
+  }
   $cur = [];
   foreach (trackedFiles() as $f) {
-    $cur[$f] = md5_file($f);
+    $cur[$f] = @md5_file($f);
+    if ($cur[$f] === false) {
+      return 0;
+    }
   }
   // Frequent scans can batch appends to --hostlist-auto until the daily scan,
   // a history request or the next edit. Keep the saved hash even if another file changed.
@@ -1184,34 +1225,87 @@ function historyScan(string $source, string $note = '', ?callable $profiles = nu
       }
     }
   }
-  if ($state === $cur) {
-    return 0;
-  }
-  if ($state === null) {
-    // Первый запуск: запоминаем текущие версии как исходные
-    foreach ($cur as $f => $h) {
-      histObjPut(file_get_contents($f));
+  // Full scans also repair a missing or truncated current object left by older versions.
+  foreach ($cur as $f => $h) {
+    if ((!$profiles || ($state[$f] ?? null) !== $h) && !histObjPut($f, $h)) {
+      return 0;
     }
-    file_put_contents(HIST_DIR . '/state.json', json_encode($cur, JSON_UNESCAPED_SLASHES));
-    histAppend(['file' => '*', 'source' => 'интерфейс', 'note' => 'История изменений начата', 'from' => null, 'to' => null]);
+  }
+  $changed = array_diff_assoc($cur, $state ?? []) + array_diff_key($state ?? [], $cur);
+  if ($state !== null && !$changed) {
     return 0;
   }
-  $n = 0;
-  foreach (array_unique(array_merge(array_keys($state), array_keys($cur))) as $f) {
+  $log = @fopen(HIST_DIR . '/log.jsonl', 'a+b');
+  $json = json_encode($cur, JSON_UNESCAPED_SLASHES);
+  if (!$log || !flock($log, LOCK_EX) || $json === false) {
+    return 0;
+  }
+  // Stage the normal index once. Its temporary name records the old log size and expected line count.
+  $start = fstat($log)['size'];
+  $count = $state === null ? 1 : count($changed);
+  $pending = HIST_DIR . "/.state-$start-$count";
+  if (!putSynced($pending, $json)) {
+    @unlink($pending);
+    return 0;
+  }
+  if (!histWriteChanges($log, $changed, $state, $cur, $source, $note) || !@fflush($log)
+    || (function_exists('fsync') && !@fsync($log))) {
+    if (@ftruncate($log, $start)) {
+      @unlink($pending);
+    }
+    return 0;
+  }
+  return @rename($pending, HIST_DIR . '/state.json') && $state !== null ? $count : 0;
+}
+
+// A scan stopped between staging and rename. Finish a complete batch or discard just its partial tail.
+function histRecover(): bool
+{
+  $files = glob(HIST_DIR . '/.state-*-*');
+  if ($files === []) {
+    return true;
+  }
+  if (!$files || count($files) !== 1 || !preg_match('/^\.state-(\d+)-(\d+)$/', basename($files[0]), $m)) {
+    return false;
+  }
+  $pending = $files[0];
+  $start = (int)$m[1];
+  $left = (int)$m[2];
+  $log = @fopen(HIST_DIR . '/log.jsonl', 'r+b');
+  if (!$log || !flock($log, LOCK_EX) || fstat($log)['size'] < $start || fseek($log, $start) !== 0) {
+    return false;
+  }
+  while (($line = fgets($log)) !== false) {
+    if (!str_ends_with($line, "\n")) {
+      break;
+    }
+    if (--$left < 0 || !is_array(json_decode($line, true))) {
+      return false;
+    }
+  }
+  if ($left === 0) {
+    return feof($log) && histState($pending) !== null && @rename($pending, HIST_DIR . '/state.json');
+  }
+  return feof($log) && @ftruncate($log, $start) && @unlink($pending);
+}
+
+function histWriteChanges($log, array $changed, ?array $state, array $cur, string $source, string $note): bool
+{
+  if ($state === null) {
+    return histAppend($log, ['file' => '*', 'source' => 'интерфейс', 'note' => 'История изменений начата', 'from' => null, 'to' => null]);
+  }
+  foreach ($changed as $f => $_) {
     $old = $state[$f] ?? null;
     $new = $cur[$f] ?? null;
-    if ($old === $new) {
-      continue;
-    }
-    $newText = $new ? file_get_contents($f) : '';
-    if ($new) {
-      histObjPut($newText);
+    $newText = $new ? histObjGet($new) : '';
+    if ($newText === null) {
+      return false;
     }
     [$added, $removed] = lineDelta((string)histObjGet($old), $newText);
     $src = $source;
     $ts = time();
     if ($source === 'auto') {
-      $ts = $new ? filemtime($f) : time();
+      $ts = $new ? (@filemtime($f) ?: time()) : time();
       $src = 'вне интерфейса';
       foreach (glob(dirname($f) . '/*-opkg') as $o) {
         if (abs(filemtime($o) - $ts) < 30) {
@@ -1220,23 +1314,24 @@ function historyScan(string $source, string $note = '', ?callable $profiles = nu
         }
       }
     }
-    histAppend(['ts' => $ts, 'file' => basename($f), 'path' => $f, 'source' => $src, 'note' => $note,
+    if (!histAppend($log, ['ts' => $ts, 'file' => basename($f), 'path' => $f, 'source' => $src, 'note' => $note,
       'from' => $old, 'to' => $new, 'added' => array_slice($added, 0, 20), 'removed' => array_slice($removed, 0, 20),
-      'n_added' => count($added), 'n_removed' => count($removed)]);
-    $n++;
+      'n_added' => count($added), 'n_removed' => count($removed)])) {
+      return false;
+    }
   }
-  file_put_contents(HIST_DIR . '/state.json', json_encode($cur, JSON_UNESCAPED_SLASHES));
-  return $n;
+  return true;
 }
 
-function histAppend(array $e): void
+function histAppend($log, array $e): bool
 {
   // batch — один запрос к API; undo_of — это событие отменяет другой batch
   $e = ['id' => bin2hex(random_bytes(6)), 'ts' => $e['ts'] ?? time(), 'batch' => REQUEST_BATCH] + $e;
   if (!empty($GLOBALS['UNDO_OF'])) {
     $e['undo_of'] = $GLOBALS['UNDO_OF'];
   }
-  file_put_contents(HIST_DIR . '/log.jsonl', json_encode($e, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) . "\n", FILE_APPEND | LOCK_EX);
+  $json = json_encode($e, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+  return $json !== false && @fwrite($log, $json . "\n") === strlen($json) + 1;
 }
 
 // Read backwards in blocks for recent changes and Undo. A line may span several blocks.
