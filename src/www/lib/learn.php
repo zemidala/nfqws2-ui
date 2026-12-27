@@ -373,7 +373,7 @@ function learnChoicesChanged(string $tmp): bool
   return feof($current) && fgets($saved) !== false;
 }
 
-const LEARN_SAVE_EVERY = 6 * 3600;
+const LEARN_SAVE_EVERY = 3600;
 
 function learnKeep(string $tmp = LEARN_TMP): void
 {

@@ -9,7 +9,7 @@ define('UI_SETTINGS', UI_CONF_DIR . '/settings.json');
 require __DIR__ . '/../../src/www/lib/snapshots.php';
 require __DIR__ . '/../../src/www/lib/learn.php';
 
-function fail(string $msg, int $code): void { throw new RuntimeException($msg, $code); }
+function fail(string $msg, int $code = 400): void { throw new RuntimeException($msg, $code); }
 
 mkdir(CONF_DIR, 0700);
 try {
@@ -53,7 +53,7 @@ try {
   if (file_get_contents(LEARN_KEEP) !== "one\n") {
     throw new RuntimeException('Do not replace a recent copy');
   }
-  touch(LEARN_KEEP, time() - 6 * 3600);
+  touch(LEARN_KEEP, time() - LEARN_SAVE_EVERY);
   mkdir(LEARN_KEEP . '.new');
   learnKeep($tmp);
   rmdir(LEARN_KEEP . '.new');
@@ -61,10 +61,10 @@ try {
   if (file_get_contents(LEARN_KEEP) !== "one\n" || !checkCache('learn-failed')) {
     throw new RuntimeException('Pause after a failed save even when the next attempt would work');
   }
-  saveCheckCache('learn-failed', ['at' => time() - 6 * 3600]);
+  saveCheckCache('learn-failed', ['at' => time() - LEARN_SAVE_EVERY]);
   learnKeep($tmp);
   if (file_get_contents(LEARN_KEEP) !== "next\n") {
-    throw new RuntimeException('Retry after six hours without another change');
+    throw new RuntimeException('Retry after the pause without another change');
   }
   file_put_contents(LEARN_KEEP, "one\n");
   foreach ([["one\n", 1, "one\n"], ["two\n", -1, "one\n"], ["two\n", 1, "two\n"], ['', 1, '']] as [$data, $delta, $expected]) {
@@ -111,6 +111,16 @@ try {
   if (!$warning || saveUiSettings(uiSettings()) || file_get_contents(UI_SETTINGS) !== $broken || file_get_contents(LEARN_KEEP) !== '') {
     throw new RuntimeException('Do not persist defaults over damaged settings or resume saving learning');
   }
+  try {
+    keepUiSettings(uiSettings());
+    throw new LogicException('A person must see that nothing was saved');
+  } catch (RuntimeException $e) {
+    if (!str_contains($e->getMessage(), 'settings.json')) {
+      throw $e;
+    }
+  }
+  file_put_contents(UI_SETTINGS, '{"provider":"old","learn_persistent":false}');
+  keepUiSettings(uiSettings());
   file_put_contents(UI_SETTINGS, '{"provider":"old","learn_persistent":false}');
   seenInfo($warning);
   if ($warning || uiSettings()['provider'] !== 'old' || uiSettings()['learn_persistent'] !== false || !uiSettings()['seen']) {

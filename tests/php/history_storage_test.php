@@ -28,8 +28,8 @@ try {
   file_put_contents($list, 'b');
   file_put_contents($index, '{"bad":');
   historyScan('auto');
-  if (file_get_contents($index) !== '{"bad":' || count(file($log)) !== 1) {
-    throw new RuntimeException('A broken index must not restart history');
+  if (histState() !== [CONF_FILE => md5_file(CONF_FILE), $list => md5('b')] || count(file($log)) !== 1) {
+    throw new RuntimeException('A broken index is rebuilt without restarting history');
   }
   file_put_contents($index, $first);
   rename($log, "$log.old");
@@ -57,6 +57,35 @@ try {
   if (historyScan('auto') !== 2 || count(file($log)) !== 5 || count(iterator_to_array(histLog())) !== 5
     || histObjGet(histState()[$list]) !== 'c') {
     throw new RuntimeException('Retry a partial batch without losing previous events');
+  }
+  // The log knows the last version, so an edit made while the index was broken is not lost.
+  file_put_contents($index, "\0\0");
+  file_put_contents($list, 'd');
+  if (historyScan('auto') !== 1 || histState()[$list] !== md5('d') || historyScan('auto') !== 0) {
+    throw new RuntimeException('Rebuild the index from the log and record the edit');
+  }
+  $last = array_slice(iterator_to_array(histLog(), false), -1)[0];
+  if ($last['from'] !== md5('c') || $last['to'] !== md5('d')) {
+    throw new RuntimeException('The edit continues from the last version in the log');
+  }
+  // Leftovers that do not match the log must not stop history for good.
+  $size = filesize($log);
+  $junk = [["/.state-" . ($size + 100) . "-1"], ["/.state-$size-1", "/.state-$size-2"], ["/.state-0-1"], ["/.state-x-y"]];
+  foreach ($junk as $k => $names) {
+    foreach ($names as $name) {
+      file_put_contents(HIST_DIR . $name, '{}');
+    }
+    file_put_contents($list, "junk $k");
+    if (historyScan('auto') !== 1 || glob(HIST_DIR . '/.state-*')) {
+      throw new RuntimeException("History stopped by a leftover, case $k");
+    }
+  }
+  $n = count(file($log));
+  rename($log, "$log.old");
+  file_put_contents(HIST_DIR . '/.state-5-1', '{}');
+  file_put_contents($list, 'no log');
+  if (historyScan('auto') !== 1) {
+    throw new RuntimeException('History stopped by a missing log');
   }
 } finally {
   foreach ([HIST_DIR . '/obj', HIST_DIR, LISTS_DIR, CONF_DIR] as $dir) {

@@ -200,6 +200,15 @@ function saveUiSettings(array $s): bool
   return $json !== false && storedUiSettings($old) !== null && ($old === $json || putSafe(UI_SETTINGS, $json));
 }
 
+// For a change made by a person: a switch must not look saved when it is not.
+function keepUiSettings(array $s): void
+{
+  if (!saveUiSettings($s)) {
+    fail(storedUiSettings() === null ? 'Настройки не сохранены: файл settings.json повреждён или не читается. Восстановите его из копии.'
+      : 'Не удалось сохранить настройки: проверьте свободное место на роутере', 500);
+  }
+}
+
 // Файлы, версии которых ведёт история: конфиг и списки (кроме огромных)
 function trackedFiles(): array
 {
@@ -1198,16 +1207,28 @@ function historyScan(string $source, string $note = '', ?callable $profiles = nu
     return 0;
   }
   $state = histState();
-  if ($state === null && file_exists(HIST_DIR . '/state.json')) {
-    return 0;
-  }
-  $cur = [];
+  $cur = $skip = [];
   foreach (trackedFiles() as $f) {
-    $cur[$f] = @md5_file($f);
-    if ($cur[$f] === false) {
-      return 0;
+    $h = @md5_file($f);
+    if ($h === false) {
+      $skip[$f] = true;
+    } else {
+      $cur[$f] = $h;
     }
   }
+  if ($state === null && file_exists(HIST_DIR . '/state.json')) {
+    // The index is damaged. The log has the last version of every edited file; the rest count as unchanged.
+    $known = [];
+    foreach (histLog() as $e) {
+      if (isset($e['path']) && array_key_exists('to', $e)) {
+        $known[$e['path']] = $e['to'];
+      }
+    }
+    $state = array_filter($known + $cur, 'is_string');
+    $rebuilt = true;
+  }
+  // One file that cannot be read keeps its last version and does not stop the others.
+  $cur += array_intersect_key($state ?? [], $skip);
   // Frequent scans can batch appends to --hostlist-auto until the daily scan,
   // a history request or the next edit. Keep the saved hash even if another file changed.
   if ($profiles && $state && $state !== $cur) {
@@ -1227,12 +1248,16 @@ function historyScan(string $source, string $note = '', ?callable $profiles = nu
   }
   // Full scans also repair a missing or truncated current object left by older versions.
   foreach ($cur as $f => $h) {
-    if ((!$profiles || ($state[$f] ?? null) !== $h) && !histObjPut($f, $h)) {
+    $new = ($state[$f] ?? null) !== $h;
+    if (($new || !$profiles) && !histObjPut($f, $h) && $new) {
       return 0;
     }
   }
   $changed = array_diff_assoc($cur, $state ?? []) + array_diff_key($state ?? [], $cur);
   if ($state !== null && !$changed) {
+    if (!empty($rebuilt)) {
+      putSafe(HIST_DIR . '/state.json', json_encode($cur, JSON_UNESCAPED_SLASHES));
+    }
     return 0;
   }
   $log = @fopen(HIST_DIR . '/log.jsonl', 'a+b');
@@ -1259,34 +1284,38 @@ function historyScan(string $source, string $note = '', ?callable $profiles = nu
 }
 
 // A scan stopped between staging and rename. Finish a complete batch or discard just its partial tail.
+// What does not match the log is dropped: history goes on from the last index. false: a write failed, try again later.
 function histRecover(): bool
 {
-  $files = glob(HIST_DIR . '/.state-*-*');
-  if ($files === []) {
+  $files = glob(HIST_DIR . '/.state-*-*') ?: [];
+  if (!$files) {
     return true;
   }
-  if (!$files || count($files) !== 1 || !preg_match('/^\.state-(\d+)-(\d+)$/', basename($files[0]), $m)) {
-    return false;
+  $drop = fn() => !in_array(false, array_map(fn($f) => @unlink($f), $files), true);
+  if (count($files) !== 1 || !preg_match('/^\.state-(\d+)-(\d+)$/', basename($files[0]), $m) || !file_exists(HIST_DIR . '/log.jsonl')) {
+    return $drop();
   }
   $pending = $files[0];
   $start = (int)$m[1];
   $left = (int)$m[2];
   $log = @fopen(HIST_DIR . '/log.jsonl', 'r+b');
-  if (!$log || !flock($log, LOCK_EX) || fstat($log)['size'] < $start || fseek($log, $start) !== 0) {
+  if (!$log || !flock($log, LOCK_EX)) {
     return false;
   }
-  while (($line = fgets($log)) !== false) {
-    if (!str_ends_with($line, "\n")) {
-      break;
-    }
-    if (--$left < 0 || !is_array(json_decode($line, true))) {
-      return false;
+  if (fstat($log)['size'] < $start || fseek($log, $start) !== 0) {
+    return $drop();
+  }
+  $whole = true;
+  while ($whole && ($line = fgets($log)) !== false) {
+    $whole = str_ends_with($line, "\n") && is_array(json_decode($line, true));
+    if ($whole && --$left < 0) {
+      return $drop();
     }
   }
-  if ($left === 0) {
-    return feof($log) && histState($pending) !== null && @rename($pending, HIST_DIR . '/state.json');
+  if ($whole && $left === 0) {
+    return histState($pending) === null ? $drop() : @rename($pending, HIST_DIR . '/state.json');
   }
-  return feof($log) && @ftruncate($log, $start) && @unlink($pending);
+  return @ftruncate($log, $start) && $drop();
 }
 
 function histWriteChanges($log, array $changed, ?array $state, array $cur, string $source, string $note): bool

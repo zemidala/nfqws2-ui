@@ -11,7 +11,9 @@ function checkCache(string $name): array { return $GLOBALS['cache'][$name] ?? []
 function saveCheckCache(string $name, array $data): bool
 {
   $GLOBALS['cache'][$name] = $data;
-  $GLOBALS['steps'][] = dnsSetView()['step'];
+  if ($name === 'dnsset') {
+    $GLOBALS['steps'][] = dnsSetView()['step'];
+  }
   return true;
 }
 function putSafe(string $file, string $data): bool
@@ -34,7 +36,8 @@ case "$2" in
     if [ -f applied ]; then echo ' tls upstream 192.0.2.1 853 sni dns.example'; fi ;;
   'show dns-proxy') echo 'dns_server = 127.0.0.1:5053 test # 192.0.2.1' ;;
   'dns-proxy tls upstream '*) echo apply >> actions; touch applied ;;
-  'no dns-proxy tls upstream '*) [ ! -f blocked ] || exit 1; echo undo >> actions; rm -f applied ;;
+  'no dns-proxy tls upstream '*) echo try >> tries; [ -f applied ] || { echo 'Dns::Secure::ManagerDot error[22675656]: no such server'; exit 122; }
+    [ ! -f blocked ] || exit 1; echo undo >> actions; rm -f applied ;;
   *) exit 1 ;;
 esac
 SH);
@@ -55,19 +58,71 @@ SH);
     throw new RuntimeException('Roll back if pending cannot be saved and keep progress in RAM');
   }
   touch(UI_CONF_DIR . '/blocked');
+  $job['started']++;
   file_put_contents(DNSSET_FILE, json_encode($job));
   dnsSetJob();
   $saved = dnsSetData();
   if ($saved['state'] !== 'working' || $saved['before'] !== [] || !file_exists(UI_CONF_DIR . '/applied')) {
     throw new RuntimeException('Do not discard recovery data if undo fails');
   }
-  unlink(UI_CONF_DIR . '/blocked');
+  $tries = fn() => count(@file(UI_CONF_DIR . '/tries') ?: []);
+  $later = function () { $GLOBALS['cache']['dnsset-undo']['at'] -= DNSSET_RETRY; };
+  $n = $tries();
   dnsSetRecover($saved);
-  if (dnsSetData()['state'] !== 'failed' || file_exists(UI_CONF_DIR . '/applied')) {
+  dnsSetRecover($saved);
+  if ($tries() !== $n || dnsSetView()['state'] !== 'failed' || !str_contains(dnsSetView()['error'], 'ещё раз')) {
+    throw new RuntimeException('A failed undo must not repeat on every poll, and the page must say so');
+  }
+  unlink(UI_CONF_DIR . '/blocked');
+  $later();
+  dnsSetRecover($saved);
+  if (dnsSetData()['state'] !== 'failed' || file_exists(UI_CONF_DIR . '/applied') || $tries() !== $n + 1) {
     throw new RuntimeException('Retry recovery from the saved DNS configuration');
   }
+
+  // Not confirmed in time: a server already removed is not a failure.
+  $reject = '';
+  $pending = fn() => ['state' => 'pending', 'kind' => 'keenetic', 'name' => 'test', 'started' => ++$GLOBALS['job']['started'],
+    'deadline' => time() - 1, 'undo' => [['ndmc', 'no dns-proxy tls upstream 192.0.2.1 853']]];
+  file_put_contents(DNSSET_FILE, json_encode($pending()));
+  dnsSetExpire();
+  if (dnsSetData()['state'] !== 'rolled') {
+    throw new RuntimeException('Nothing left to remove counts as undone');
+  }
+  // Three tries, then stop and keep the old settings in the file.
+  touch(UI_CONF_DIR . '/applied');
+  touch(UI_CONF_DIR . '/blocked');
+  file_put_contents(DNSSET_FILE, json_encode($pending()));
+  $n = $tries();
+  for ($i = 1; $i <= 6; $i++) {
+    dnsSetExpire();
+    dnsSetExpire();
+    if (dnsSetView()['state'] !== 'failed') {
+      throw new RuntimeException('A failed undo must not look like a change waiting for an answer');
+    }
+    $later();
+  }
+  if ($tries() !== $n + DNSSET_TRIES || dnsSetData()['state'] !== 'failed' || empty(dnsSetData()['undo'])) {
+    throw new RuntimeException('Give up after three tries and keep the undo data: ' . ($tries() - $n));
+  }
+  // The undo worked but the disk is full: record it later, do not undo again.
+  unlink(UI_CONF_DIR . '/blocked');
+  $reject = 'rolled';
+  file_put_contents(DNSSET_FILE, json_encode($pending()));
+  $n = $tries();
+  dnsSetExpire();
+  $later();
+  dnsSetExpire();
+  if ($tries() !== $n + 1 || dnsSetData()['state'] !== 'pending' || dnsSetView()['state'] !== 'rolled') {
+    throw new RuntimeException('A finished undo must not run again because its result is not saved');
+  }
+  $reject = '';
+  dnsSetExpire();
+  if ($tries() !== $n + 1 || dnsSetData()['state'] !== 'rolled') {
+    throw new RuntimeException('Record the finished undo once there is room');
+  }
   $job['started']++;
-  if (dnsSetView($job)['step'] !== 'start' || dnsSetSave(['error' => "\xff"]) || dnsSetData()['state'] !== 'failed') {
+  if (dnsSetView($job)['step'] !== 'start' || dnsSetSave(['error' => "\xff"]) || dnsSetData()['state'] !== 'rolled') {
     throw new RuntimeException('Do not reuse stale progress or replace a job on encoding failure');
   }
 } finally {

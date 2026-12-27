@@ -611,7 +611,7 @@ switch ($cmd) {
     $order = array_values(array_unique(array_filter(is_array($in['order'] ?? null) ? $in['order'] : [], fn($n) => is_string($n) && preg_match('/^[A-Za-z0-9._-]{1,96}$/', $n))));
     $s = uiSettings();
     $s['list_order'] = array_slice($order, 0, 500);
-    saveUiSettings($s);
+    keepUiSettings($s);
     respond(['list_order' => $s['list_order']]);
 
   case 'list_move':
@@ -688,7 +688,7 @@ switch ($cmd) {
     } else {
       unset($s['lint_hide'][$key]);
     }
-    saveUiSettings($s);
+    keepUiSettings($s);
     respond(['lint' => lintCurrent()]);
 
   case 'problem_hide':
@@ -704,7 +704,7 @@ switch ($cmd) {
     } else {
       unset($s['problems_hide'][$key]);
     }
-    saveUiSettings($s);
+    keepUiSettings($s);
     respond(['problems_hide' => (object)$s['problems_hide']]);
 
   case 'load':
@@ -1250,7 +1250,7 @@ switch ($cmd) {
       fail('Не удалось сохранить привязку старых снимков к NAS', 500);
     }
     $s['snapshots']['remote'] = $r;
-    saveUiSettings($s);
+    keepUiSettings($s);
     remoteKick();
     respond(['ok' => true]);
 
@@ -1461,7 +1461,7 @@ switch ($cmd) {
     if (isset($in['pause'])) {
       $s['auto']['pause'] = max(1, min(168, (int)$in['pause'] ?: 12));   // hours: 6, 12, 24 or own, up to a week
     }
-    saveUiSettings($s);
+    keepUiSettings($s);
     respond(['ok' => true]);
 
   case 'auto_apply':
@@ -1515,7 +1515,7 @@ switch ($cmd) {
     if ((int)$s['provider_asn'] !== $was) {
       shareForgetQueue();
     }
-    saveUiSettings($s);
+    keepUiSettings($s);
     respond(['provider' => $s['provider'], 'asn' => $s['provider_asn'], 'hosting' => asnIsHosting((int)$s['provider_asn'])]);
 
   case 'provider_asn':
@@ -1619,7 +1619,7 @@ switch ($cmd) {
       }
       $s['share']['name'] = $name;
     }
-    saveUiSettings($s);
+    keepUiSettings($s);
     respond(['ok' => true, 'auto' => $s['share']['auto'], 'name' => $s['share']['name']]);
 
   case 'profile_check':
@@ -1684,7 +1684,7 @@ switch ($cmd) {
       }
     }
     $s['asn'] = array_values($s['asn']);
-    saveUiSettings($s);
+    keepUiSettings($s);
     respond(['items' => listChecks('asn', $s['asn'], [])]);
 
   case 'conns_devices':
@@ -1761,7 +1761,7 @@ switch ($cmd) {
         }
         $s['dns_only'] = (bool)$in['only'];
       }
-      saveUiSettings($s);
+      keepUiSettings($s);
     }
     dnsStart();
     respond(dnsData());
@@ -1814,7 +1814,7 @@ switch ($cmd) {
     count($list) <= DEV_MAX || fail('Слишком много устройств: не больше ' . DEV_MAX);
     $s = uiSettings();
     $s['devices'] = ['new_on' => !empty($in['new_on']), 'list' => $list];
-    saveUiSettings($s);
+    keepUiSettings($s);
     $ok = devicesApply();
     $d = devicesConf();
     respond(['keenetic' => false, 'new_on' => $d['new_on'], 'items' => devicesList(), 'active' => devicesActive($d),
@@ -1876,7 +1876,7 @@ switch ($cmd) {
     if (isset($in['restart_check'])) {
       $s['restart_check'] = (bool)$in['restart_check'];
     }
-    saveUiSettings($s);
+    keepUiSettings($s);
     respond($s);
 
   case 'history_log':
