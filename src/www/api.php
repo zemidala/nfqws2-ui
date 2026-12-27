@@ -1739,11 +1739,12 @@ switch ($cmd) {
     if (($in['rev'] ?? null) !== md5($text)) {
       fail('Конфиг за это время изменился. Страница обновлена, нажмите ещё раз', 409);
     }
+    $rev = md5($text);
     $text = learnOff($text, is_string($in['var'] ?? null) ? $in['var'] : null, max(0, (int)($in['part'] ?? 0)));
     if ($text === null) {
-      fail('Обучение уже выключено — обновите страницу');
+      fail('В стратегиях этого профиля обучения нет. Обновите страницу, а если отметка осталась, замените learn на circular в «Конфиге целиком»');
     }
-    saveConf($text, confRawVars($text), false, 'обучение → перебор стратегий');
+    saveConf($text, confRawVars($text), false, 'обучение → перебор стратегий', $rev);
 
   case 'dns_start':
     // own servers come with the start and are kept for the next checks (an empty list clears them)

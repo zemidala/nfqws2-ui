@@ -410,7 +410,7 @@ function candidateFromVars(array $vars): array
   return [$text, array_merge(confRawVars($text), $vars)];
 }
 
-function saveConf(string $text, array $raw, bool $force, string $note = 'правка конфига'): void
+function saveConf(string $text, array $raw, bool $force, string $note = 'правка конфига', ?string $expected = null): void
 {
   $lint = lintConf($raw, $text);
   $errors = array_filter($lint['issues'], fn($x) => $x['level'] === 'error');
@@ -419,7 +419,10 @@ function saveConf(string $text, array $raw, bool $force, string $note = 'пра�
   if ($errors && (!$force || $fatal)) {
     respond(['error' => 'В конфиге есть ошибки', 'issues' => lintMark($lint)['issues'], 'fatal' => $fatal, 'dry_run' => $lint['dry_run']], 422);
   }
-  if (!writeWithBackup(CONF_FILE, $text, $note)) {
+  if (!writeWithBackup(CONF_FILE, $text, $note, $expected)) {
+    if ($expected !== null && @md5_file(CONF_FILE) !== $expected) {
+      fail('Конфиг за это время изменился. Страница обновлена, нажмите ещё раз', 409);
+    }
     fail('Не удалось записать конфиг', 500);
   }
   respond(['ok' => true, 'issues' => lintMark($lint)['issues']]);

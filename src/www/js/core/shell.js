@@ -600,8 +600,7 @@ const restartLabel = () => restartChecks() ? 'Перезапустить с пр
 
 async function safeRestart() {
   if (!restartChecks()) {
-    await service('restart');
-    return !!S.state?.running;
+    return await service('restart') && !!S.state?.running;
   }
   let ok = false;
   await svcBusy('restart', async () => {
@@ -617,16 +616,13 @@ async function safeRestart() {
 // ---------- learning: where it is on, and off in one press ----------
 
 const learnProfiles = () => (S.state?.conf_profiles || []).filter((p) => p.source && (p.desync || []).some((d) => d.fn === 'learn'));
-// nfqws2 builds several profiles from one text of the config (NFQWS_ARGS: the IP lists and the sites): their strategies change together
 const sourceMates = (p) => (p.source ? (S.state?.conf_profiles || []).filter((q) => q.source?.source === p.source.source && q.source.part === p.source.part) : [p]);
 const learnMates = (p) => { const all = learnProfiles(); return sourceMates(p).filter((q) => all.includes(q)); };
 const learnNums = (arr) => arr.map((p) => '#' + p.index).join(' и ');
 const learnGroups = () => learnProfiles().map(learnMates).filter((g, i, all) => all.findIndex((x) => x[0] === g[0]) === i);
 
-// p — one profile, without it everywhere. Only the word changes, so a plain restart: nothing to confirm in 3 minutes.
-// Edits not in effect yet go with the usual check
-// rev — the config the page was drawn from: a background refresh of S.state must not vouch for an old part number
 async function learnOff(rev, p = null) {
+  if (S.svcAction) { toast('Подождите, nfqws2 ещё перезапускается', { err: true }); return; }
   if (S.dirty) { toast('Сначала сохраните или отмените свои правки', { err: true }); return; }
   if (pendingActive()) { toast('Сначала подтвердите или откатите прошлый перезапуск', { err: true }); return; }
   const nums = (p ? learnMates(p) : learnProfiles()).map((x) => '#' + x.index).join(', ');
@@ -637,16 +633,19 @@ async function learnOff(rev, p = null) {
   if (!r) { route(); return; }
   const done = `Обучение выключено: ${nums}`;
   if (!S.state.running) { toast(done); route(); return; }
-  if (checked) { if (await safeRestart()) toast(done + '. Проверяю сайты…'); route(); return; }
-  await service('restart');
-  if (S.state.running) toast(done);
+  const ok = checked ? await safeRestart() : await service('restart') && S.state.running;
+  if (!ok) {
+    S.conf = null;
+    await loadState().catch(() => {});
+  }
+  route();
+  if (ok) toast(done + (checked && restartChecks() ? '. Проверяю сайты…' : ''));
 }
 
 async function learnOffAsk(rev, p) {
   if (await ask(`Выключить обучение в профиле #${p.index}?\n\nРоутер снова будет перебирать стратегии по кругу. Стратегии и всё выученное останутся.${S.state.running ? ' nfqws2 перезапустится, сам роутер нет.' : ''}`, 'Выключить')) await learnOff(rev, p);
 }
 
-// a button only where it switches off exactly this profile; with shared strategies it is a mark
 const learnTag = (p) => {
   const rev = S.state.conf_rev;
   const mates = learnMates(p);
@@ -663,7 +662,7 @@ const learnBar = () => {
   return groups.length ? h('div', { class: 'learn-bar' },
     h('span', {}, 'Обучение включено: ', groups.map((g, i) => [i ? ', ' : '', g.map((p, k) => [k ? ' и ' : '', link(p)]),
       g.length < 2 ? '' : groups.length > 1 ? ' (стратегии общие)' : ', стратегии общие'])),
-    btn('Выключить', () => learnOff(rev), 'small', null, { 'aria-label': 'Выключить обучение', disabled: !!S.svcAction })) : null;
+    btn('Выключить', () => learnOff(rev), 'small', null, { 'aria-label': 'Выключить обучение' })) : null;
 };
 
 async function rollbackToWorking() {
@@ -805,11 +804,12 @@ async function service(action) {
     if (res) await loadState().catch(() => {});
     return res;
   });
-  if (!r) return;
+  if (!r) return false;
   if (!r.ok) modal('Не получилось: ' + action, h('div', { class: 'stack modal-b' }, h('p', { class: 'sm muted', text: 'Вот что ответил скрипт запуска:' }), copyBox(h('pre', { class: 'box', text: r.output || 'без вывода' }))));
   if (r.fixed) toast('Исправлено: ' + r.fixed, { long: true });
   else if (r.ok) toast(S.state?.running ? 'nfqws2 работает' : 'nfqws2 остановлен');
   route();
+  return !!r.ok;
 }
 
 async function logout() {

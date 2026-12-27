@@ -293,9 +293,6 @@ function learnConvert(string $var, int $n): string
   return $text;
 }
 
-// Switch learning off: learn → circular in one profile (its variable; its part of NFQWS_ARGS_CUSTOM) or, without a
-// variable, everywhere. Only the word changes: circular takes the same args, ranges and strategies, the module stays
-// loaded and what was learned stays in the file, so switching it on again goes on from there. null — nothing to change
 function learnOff(string $text, ?string $var = null, int $part = 0): ?string
 {
   if ($var !== null && (!in_array($var, ARG_VARS, true) || $var === 'NFQWS_BASE_ARGS')) {
