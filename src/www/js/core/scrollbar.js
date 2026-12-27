@@ -193,6 +193,7 @@
       if (!s.el.matches(LANE)) s.lane = false;
       else if (full) {
         const el = s.el, c = styles(s), had = el.classList.contains('sb-lane'), top = el.scrollTop, left = el.scrollLeft;
+        if (had && c.y && el.scrollHeight > el.clientHeight * 2) { s.lane = true; if (shown(s)) paint(s); continue; }
         s.lane = false;
         if (had) el.classList.remove('sb-lane');
         s.lane = c.y && (el.scrollHeight > el.clientHeight + 1 || el.classList.contains('sb-keep'));
