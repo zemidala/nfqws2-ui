@@ -14,7 +14,7 @@ function testStatus(): array { return $GLOBALS['status']; }
 function interceptInfo(): array { return []; }
 function findPid() { return null; }
 function curlCmdError() { return null; }
-function testRunning() { static $checks = 0; return ++$checks > 1; }
+function testRunning() { static $checks = 0; return empty($GLOBALS['idle']) && ++$checks > 1; }
 
 mkdir(TEST_DIR, 0700, true);
 try {
@@ -128,11 +128,11 @@ try {
   mkdir($log);
   $lost = autoSaved();
   $lost['log'] = [['ts' => 1, 'host' => $host, 'kind' => 'skip', 'text' => 'x']];
-  $stored = autoSave($lost);
+  $stored = autoSave($lost, $queueSaved);
   clearstatcache();
   rmdir($log);
   rename("$log.keep", $log);
-  if ($stored || filemtime(UI_CONF_DIR) !== 1000000000) {
+  if ($stored || !$queueSaved || filemtime(UI_CONF_DIR) !== 1000000000) {
     throw new RuntimeException('Report a log the cache did not accept, without writing flash');
   }
   $d['log'] = [];
@@ -143,6 +143,37 @@ try {
   if (autoData()['log'] || filemtime(UI_CONF_DIR) !== 1000000000) {
     throw new RuntimeException('Clearing the log must leave the saved state alone');
   }
+
+  $d = autoData();
+  $old = file_get_contents(AUTO_FILE);
+  $d['queue'][] = "bad\xff";
+  if (autoSave($d, $queueSaved) || $queueSaved || file_get_contents(AUTO_FILE) !== $old) {
+    throw new RuntimeException('An encoding failure must preserve the queue');
+  }
+  file_put_contents(AUTO_FILE, '{"queue":');
+  $d['queue'] = [$host];
+  $idle = true;
+  $pending = null;
+  unlink(TEST_DIR . '/job.json');
+  if (testLaunch(['host' => $host, 'type' => 'pick', 'auto' => true], $d)
+    || is_file(TEST_DIR . '/job.json') || autoData()['log'][0]['kind'] !== 'fail') {
+    throw new RuntimeException('Do not launch without a saved queue and pause');
+  }
+  $status['results'][0]['name'] = 'unsaved';
+  file_put_contents(TEST_DIR . '/job.json', json_encode(['auto' => true, 'host' => $host]));
+  autoFinish();
+  if (file_get_contents(AUTO_FILE) !== '{"queue":' || !str_contains(autoData()['log'][0]['text'], 'сохранить')) {
+    throw new RuntimeException('Do not apply or advertise an offer that could not be saved');
+  }
+  file_put_contents(AUTO_FILE, $old);
+  $d = autoData();
+  $d['queue'][] = 'retry.test';
+  autoLog($d, $host, 'skip', 'offline');
+  chmod(CACHE_DIR, 0755);
+  if (autoSave($d, $queueSaved) || !$queueSaved || autoSaved()['queue'] !== $d['queue'] || autoSaved()['log']) {
+    throw new RuntimeException('An unavailable RAM log must not block a real queue change or spill to flash');
+  }
+  chmod(CACHE_DIR, 0700);
 } finally {
   @unlink(CACHE_DIR . '/auto-log.json');
   @unlink(TEST_DIR . '/job.json');

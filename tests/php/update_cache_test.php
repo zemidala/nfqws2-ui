@@ -9,6 +9,9 @@ require __DIR__ . '/../../src/www/lib/snapshots.php';
 require __DIR__ . '/../../src/www/lib/update.php';
 
 function packageVersion(string $pkg): string { return '1.1.0'; }
+function pendingGet() { return null; }
+function pkgApk(): bool { return true; }
+function fail(string $msg, int $code): never { throw new RuntimeException($msg, $code); }
 
 mkdir(UI_CONF_DIR, 0700);
 try {
@@ -34,6 +37,30 @@ try {
   unlink(CACHE_DIR . '/nfq-update.json');
   if (updateInfo()['latest'] !== null || !nfqUpdateInfo()['stale'] || nfqUpdData() !== $state) {
     throw new RuntimeException('Cache loss must not restore stale releases or lose the rollback');
+  }
+
+  touch(NFQ_UPDATE_FILE, 1000000000);
+  touch(UI_CONF_DIR, 1000000000);
+  $before = file_get_contents(NFQ_UPDATE_FILE);
+  if (!nfqUpdSave($state) || nfqUpdSave(['job' => ['error' => "bad\xff"]])) {
+    throw new RuntimeException('Distinguish a repeated save from an encoding failure');
+  }
+  clearstatcache();
+  if (filemtime(UI_CONF_DIR) !== 1000000000 || filemtime(NFQ_UPDATE_FILE) !== 1000000000 || file_get_contents(NFQ_UPDATE_FILE) !== $before) {
+    throw new RuntimeException('Repeated or invalid saves must not touch the previous rollback');
+  }
+  file_put_contents(NFQ_UPDATE_FILE, '{"result":');
+  foreach (['1.2.0', '1.0.0'] as $ver) {
+    $sum = [nfqAssetName($ver) => str_repeat('a', 64)];
+    saveCheckCache('nfq-update', ['latest' => $ver, 'sums' => $sum]);
+    try {
+      nfqUpdateStart($ver, $ver === '1.0.0');
+      throw new RuntimeException('Started an unsaved job');
+    } catch (RuntimeException $e) {
+      if ($e->getCode() !== 500 || !str_contains($e->getMessage(), 'nfq-update.json') || file_get_contents(NFQ_UPDATE_FILE) !== '{"result":') {
+        throw $e;
+      }
+    }
   }
 } finally {
   foreach (glob(CACHE_DIR . '/*') as $f) {
