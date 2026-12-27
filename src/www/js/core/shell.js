@@ -633,7 +633,7 @@ async function learnOff(rev, p = null) {
   if (!r) { route(); return; }
   const done = `Обучение выключено: ${nums}`;
   if (!S.state.running) { toast(done); route(); return; }
-  const ok = checked ? await safeRestart() : await service('restart') && S.state.running;
+  const ok = (checked ? await safeRestart() : await service('restart')) && S.state.running;
   if (!ok) {
     S.conf = null;
     await loadState().catch(() => {});
