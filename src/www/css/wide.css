@@ -25,6 +25,7 @@ main { container: main / inline-size; }   /* at every width: the narrow-table ru
   :root[data-variant="k"] .formy .frow { grid-template-columns: minmax(0, 560px) minmax(0, 1fr); column-gap: 28px; }
   :root[data-variant="k"] .formy .frow > :not(.hint) { grid-column: 1; }
   :root[data-variant="k"] .formy .frow > .hint { grid-column: 2; align-self: center; }
+  :root[data-variant="k"] .formy .frow:not(:has(> .lbl + :is(.input, .select, .dd-btn)), :has(> .hint ~ .hint)) > .hint { grid-row: 1 / span 2; }
 }
 
 /* «Обзор»: карточек становится больше в ряду, а не шире каждая */

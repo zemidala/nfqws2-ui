@@ -72,8 +72,12 @@ function cardTable(t) {
 // whole first line and the rest starts from the left edge under it, not pushed to the right on a line of its own.
 // Measured without the class each time, so a wider window brings the row back to one line.
 const WRAP_ROWS = '.panel-h, .blk-h, .vh, main .row, .conn-sum';
-function markWraps() {
-  const all = [...document.querySelectorAll(WRAP_ROWS)];
+const wrapSeen = new WeakMap();
+function markWraps(anew = false) {
+  const look = [...document.documentElement.attributes].map((a) => a.value).join('|');
+  const sig = (row) => [look, row.clientWidth, row.className, row.innerHTML].join('\n');
+  const all = [...document.querySelectorAll(WRAP_ROWS)].filter((row) => anew || !row.offsetParent || wrapSeen.get(row) !== sig(row));
+  if (!all.length) return;
   const rows = all.filter((row) => row.firstElementChild && row.children.length >= 2 && row.offsetParent);
   for (const row of all) {
     if (row.children.length >= 2 && !row.offsetParent) continue;
@@ -96,6 +100,7 @@ function markWraps() {
     return klh && k.getBoundingClientRect().height > klh * 1.5;
   }));
   for (const k of multi) k.classList.add('ml');
+  for (const row of rows) wrapSeen.set(row, sig(row));
 }
 const theadSeen = new WeakSet();
 const theadObs = new ResizeObserver(() => requestAnimationFrame(markTheads));
@@ -148,8 +153,8 @@ new MutationObserver((ms) => {
   fitQueued = true;
   requestAnimationFrame(() => { fitQueued = false; markTheads(); });
 }).observe(document.documentElement, { subtree: true, attributes: true, attributeFilter: ['class', 'style'] });
-addEventListener('resize', () => requestAnimationFrame(() => { fitBoxes(); markWraps(); markTheads(); }));
-document.fonts?.addEventListener('loadingdone', () => requestAnimationFrame(() => { fitBoxes(); markWraps(); markTheads(); }));
+addEventListener('resize', () => requestAnimationFrame(() => { fitBoxes(); markWraps(true); markTheads(); }));
+document.fonts?.addEventListener('loadingdone', () => requestAnimationFrame(() => { fitBoxes(); markWraps(true); markTheads(); }));
 new MutationObserver(() => requestAnimationFrame(markTheads)).observe(document.documentElement, { attributes: true });
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => requestAnimationFrame(markTheads));
 

@@ -321,7 +321,7 @@ details.dns-more-panel > summary { cursor: pointer; color: var(--accent-ink); }
 .dns-more .tbl { margin-top: 8px; }
 .lsec-h .cnt { margin-left: auto; color: var(--faint); font-size: var(--fs-xs); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 .lsub { padding: 4px 8px 4px 8px; font-size: var(--fs-xs); color: var(--faint); }
-.lsec-h .ar, .lsub .ar { color: var(--faint); width: 12px; display: inline-block; transition: transform .15s; }
+.lsec-h .ar, .lsub .ar { color: var(--faint); flex: none; width: 12px; display: inline-block; transition: transform .15s; }
 .lsec.closed .lsec-h .ar, .lsub[aria-expanded="false"] .ar { transform: rotate(-90deg); }
 .lsec.closed .lsec-b { display: none; }
 .sq { width: 22px; height: 22px; border-radius: 5px; background: var(--soft); display: inline-grid; place-items: center; font-size: var(--fs-xs); font-weight: 700; flex: none; color: var(--muted); }

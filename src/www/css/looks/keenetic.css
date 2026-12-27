@@ -26,7 +26,7 @@
 :root[data-variant="k"] .nav-h > svg { display: inline-block; width: var(--ic-lg); height: var(--ic-lg); stroke-width: 2.2; }
 :root[data-variant="k"] .mnav a { border-radius: 0; padding: 8px 20px 8px 52px; min-height: 40px; font-size: var(--fs-md); }
 :root[data-variant="k"] .nav button.ni { min-height: 36px; padding-block: 7px; }
-@media (min-width: 760px) { :root[data-variant="k"] .panel-h:has(> .btn) > h2 + .sm { position: relative; top: 1.5px; } }
+:root[data-variant="k"] .panel-h:not(.wrapped):has(> .btn) > h2 + .sm { position: relative; top: var(--cap-nudge); }
 :root[data-variant="k"] .mnav .mtop > a { padding-left: 20px; gap: 12px; }
 :root[data-variant="k"] .mnav .k-ic { display: inline-flex; color: var(--accent-ink); }
 :root[data-variant="k"] .mnav .k-ic svg { width: var(--ic-lg); height: var(--ic-lg); }
@@ -41,7 +41,7 @@
 /* кнопки: синяя обводка, главная — заливка */
 :root[data-variant="k"] .btn:not(.ghost) { border-color: var(--accent); color: var(--accent-ink); background: var(--surface); font-weight: 400; min-height: var(--ctl-h); padding: 0 var(--pad-ctl); }
 :root[data-variant="k"] .btn.small:not(.ghost) { min-height: var(--ctl-hs); padding: 0 var(--pad-ctl); }
-:root[data-variant="k"] .cfg-tools { --bar-h: 36px; }
+:root[data-variant="k"] .cfg-tools { --bar-h: var(--ctl-h); }
 :root[data-variant="k"] .cfg-tools > .input { min-height: var(--bar-h); padding-block: 0; }
 :root[data-variant="k"] .btn:not(.ghost):hover { background: var(--accent-soft); }
 :root[data-variant="k"] .btn.primary { background: var(--accent); color: var(--accent-fg); }
@@ -124,7 +124,7 @@
 :root[data-variant="k"][data-scheme]:not([data-palette]) main .panel { padding: 16px 24px 24px; border-radius: 6px; }
 :root[data-variant="k"][data-scheme]:not([data-palette]) main .panel + .panel { border-top: 0; margin-top: 4px; }
 :root[data-variant="k"] .ov .blk, :root[data-variant="k"] .ov .panel, :root[data-variant="k"] .ov-brief > .blk { border: 1px solid var(--line); box-shadow: var(--shadow); border-radius: 4px; }
-:root[data-variant="k"] .ov { background: var(--k-side); margin: -4px -8px 0; padding: 4px 8px 8px; }
+:root[data-variant="k"] .ov { margin: -4px -8px 0; padding: 4px 8px 8px; }
 /* поля формы: подпись — над полем; если поле одно — в его рамке, как «Mode» / «Segment name» у Keenetic */
 :root[data-variant="k"] .frow { grid-template-columns: minmax(0, 1fr); gap: 8px; align-items: start; }
 :root[data-variant="k"] .frow > .lbl { font-size: var(--fs-md); color: var(--muted); padding: 0; }
@@ -146,8 +146,6 @@
 /* у Keenetic в тёмной теме у карточек рамка светлее линий внутри */
 :root[data-variant="k"][data-mode="dark"] .ov .blk { border-color: #4c545e; }
 @media (prefers-color-scheme: dark) { :root[data-variant="k"]:not([data-mode="light"]) .ov .blk { border-color: #4c545e; } }
-:root[data-variant="k"][data-mode="dark"] .ov { background: none; }
-@media (prefers-color-scheme: dark) { :root[data-variant="k"]:not([data-mode="light"]) .ov { background: none; } }
 /* меню компактнее, чтобы всё помещалось без прокрутки на обычном экране (24 пункта) */
 :root[data-variant="k"] .mnav { padding: 8px 0 12px; }
 :root[data-variant="k"] .mnav a { min-height: 32px; padding: 4px 16px 4px 50px; font-size: var(--fs-md); }

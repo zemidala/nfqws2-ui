@@ -27,6 +27,7 @@
 /* ---------- боковые меню разделов ---------- */
 .split { display: grid; grid-template-columns: 250px minmax(0, 1fr); gap: 16px; align-items: start; }
 @media (max-width: 1279px) and (min-width: 1100px) { .split { grid-template-columns: 220px minmax(0, 1fr); } }
+@media (max-width: 1199px) and (min-width: 1100px) { .split.lists { grid-template-columns: 240px minmax(0, 1fr); } }
 @media (max-width: 899px) { .split { grid-template-columns: 1fr; } }
 .nav { display: grid; gap: 1px; align-content: start; }
 .nav-h { font-size: var(--fs-xs); font-weight: 500; color: var(--muted); padding: 12px 12px 4px; display: flex; gap: 8px; align-items: center; }
