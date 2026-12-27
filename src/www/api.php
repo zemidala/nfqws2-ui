@@ -1729,6 +1729,9 @@ switch ($cmd) {
 
   case 'learn_off':
     $lock = pendingLock();
+    if (!$lock) {
+      fail('Не удалось открыть журнал перезапуска', 500);
+    }
     if (in_array(pendingGet()['state'] ?? null, ['checking', 'waiting'], true)) {
       fail('Сначала подтвердите или откатите прошлый перезапуск', 409);
     }

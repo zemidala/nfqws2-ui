@@ -119,7 +119,8 @@ async function viewProfile(content, index, r) {
   };
   const changed = () => JSON.stringify([model, ipsetModel, mode, modeListModel, modeAllModel]) !== orig;
 
-  const offBtn = () => p.source && btn('Выключить обучение' + (learnMates(p).length > 1 ? ' в ' + learnNums(learnMates(p)) : ''), () => learnOff(p), 'small', null, changed() ? { disabled: true, title: 'Сначала сохраните или отмените свои правки' } : {});
+  const rev = S.state.conf_rev;
+  const offBtn = () => p.source && btn('Выключить обучение' + (learnMates(p).length > 1 ? ' в ' + learnNums(learnMates(p)) : ''), () => learnOff(rev, p), 'small', null, changed() ? { disabled: true, title: 'Сначала сохраните или отмените свои правки' } : {});
 
   // circular → learn: the server edits the text in place (comments and line breaks stay), puts the module into the
   // nfqws2 lua folder and adds --lua-init; then a restart with a check, as after any save
