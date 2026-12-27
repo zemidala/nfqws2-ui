@@ -43,7 +43,7 @@
 - **Списки**: импорт, подписки по ссылке, поиск повторов
 - **Откат**: правки конфига и списков можно отменить
 
-[Все возможности подробно](docs/guide.md#что-умеет)
+[Все возможности подробно](docs/guide.md#страницы-интерфейса)
 
 ## Установка
 
@@ -115,4 +115,4 @@ wget -qO- https://github.com/zemidala/nfqws2-ui/releases/latest/download/install
 
 Частые вопросы, где что лежит и как собрать самому: [подробная справка](docs/guide.md)
 
-Спасибо [zapret2](https://github.com/bol-van/zapret2), [nfqws2-keenetic](https://github.com/nfqws/nfqws2-keenetic) и [другим проектам](docs/guide.md#благодарности). Лицензия [MIT](LICENSE).
+Спасибо [zapret2](https://github.com/bol-van/zapret2), [nfqws2-keenetic](https://github.com/nfqws/nfqws2-keenetic) и [другим проектам](docs/guide.md#благодарности-и-лицензия). Лицензия [MIT](LICENSE).

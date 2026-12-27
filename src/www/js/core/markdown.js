@@ -122,15 +122,15 @@ function md(text, onAnchor) {
   return root;
 }
 
-// Страница с документом из пакета: README или история версий
+// Страница с документом из пакета: история версий
 async function paneDoc(content, name) {
   const r = await api('doc', { name });
   let body;
   const toAnchor = (id) => body.querySelector('#md-' + CSS.escape(id))?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   body = md(r.text, toAnchor);
   const heads = [...body.querySelectorAll('h3')];
-  content.append(h('div', { class: 'vh' }, h('h1', { text: name === 'readme' ? 'Справка' : 'Изменения по версиям' }), h('span', { class: 'grow' }),
-    h('a', { class: 'sm', href: REPO + (name === 'readme' ? '/blob/main/docs/guide.md' : '/blob/main/CHANGELOG.md'), target: '_blank', rel: 'noopener', text: 'на GitHub' })),
+  content.append(h('div', { class: 'pf-crumb' }, h('a', { href: '#/settings/about' }, icon('back'), 'О программе')),
+    h('div', { class: 'vh' }, h('h1', { text: 'Изменения по версиям' }), h('span', { class: 'grow' }), h('a', { class: 'sm', href: REPO + '/blob/main/CHANGELOG.md', target: '_blank', rel: 'noopener', text: 'на GitHub' })),
     heads.length > 3 ? panel(null, null, h('div', { class: 'md-toc' }, heads.map((x) =>
       h('a', { href: '#', onclick: (e) => { e.preventDefault(); x.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, text: x.textContent })))) : null,
     panel(null, null, body));
