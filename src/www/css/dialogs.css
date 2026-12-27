@@ -272,6 +272,7 @@ pre.logv { white-space: normal; word-break: normal; padding: 8px 0; font-family:
 .md h2 { font-size: var(--fs-xl); margin: 4px 0 12px; }
 .md h3 { font-size: var(--fs-lg); margin: 24px 0 8px; padding-top: 12px; border-top: 1px solid var(--line); scroll-margin-top: calc(var(--top-h, 56px) + 12px); }
 .md h4, .md h5 { font-size: var(--fs-md); margin: 16px 0 8px; scroll-margin-top: calc(var(--top-h, 56px) + 12px); }
+.md h5 { font-weight: 600; }
 .md p { margin: 8px 0; }
 .md ul, .md ol { margin: 8px 0; padding-left: 24px; }
 .md li { margin: var(--sp-1) 0; }

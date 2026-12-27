@@ -40,7 +40,7 @@ function zPaneAbout(content) {
   const brand = h('section', { class: 'zy-box' }, h('div', { class: 'st-brand' }, logo(48), h('b', { text: 'nfqws2-ui' }),
     h('span', {}, 'веб-интерфейс для nfqws2 · zemidala · ', h('a', { href: REPO, target: '_blank', rel: 'noopener', text: REPO.replace('https://', '') }))));
   const help = zsCard('Помощь', null, h('div', { class: 'st-links' },
-    goLink('#/settings/readme', 'Справка', 'что где на страницах (README)', 'в интерфейсе'),
+    goLink('#/settings/readme', 'Справка', 'что умеет, где что лежит, вопросы', 'в интерфейсе'),
     goLink(REPO + '/wiki/nfqws2%E2%80%90ui', 'Инструкция', 'по шагам, с картинками (Wiki)', 'github.com', true),
     goLink('#/settings/changelog', 'Изменения по версиям', 'что нового в каждом выпуске', 'в интерфейсе'),
     goLink(REPO + '/discussions/categories/q-a', 'Задать вопрос', 'обсуждения на GitHub — приложите отчёт для помощи', 'github.com', true),
@@ -87,7 +87,7 @@ async function paneAbout(content) {
       row('nfqws2', st.version ? 'v' + st.version : 'не определена',
         ...(st.version ? [' · ', h('a', { href: '#', onclick: (e) => { e.preventDefault(); openNfqUpdate(); }, text: st.nfq_update?.available ? `вышла ${st.nfq_update.latest} — обновить` : 'проверить обновление' })] : [])),
       row('Исходный код', link(REPO, REPO.replace('https://', ''))),
-      row('Описание и помощь', h('a', { href: '#/settings/readme', text: 'справка (README)' }), ' · ', link(REPO + '/wiki/nfqws2%E2%80%90ui', 'инструкция (Wiki)'), ' · ', h('a', { href: '#/settings/changelog', text: 'изменения по версиям' }), ' · ', link(REPO + '/discussions/categories/q-a', 'задать вопрос'), ' · ', link(REPO + '/issues/new/choose', 'сообщить о проблеме'), ' · ', link('https://t.me/nfqws2_ui', 'чат в Telegram')),
+      row('Описание и помощь', h('a', { href: '#/settings/readme', text: 'справка' }), ' · ', link(REPO + '/wiki/nfqws2%E2%80%90ui', 'инструкция (Wiki)'), ' · ', h('a', { href: '#/settings/changelog', text: 'изменения по версиям' }), ' · ', link(REPO + '/discussions/categories/q-a', 'задать вопрос'), ' · ', link(REPO + '/issues/new/choose', 'сообщить о проблеме'), ' · ', link('https://t.me/nfqws2_ui', 'чат в Telegram')),
       row('Лицензия', 'MIT')),
     S.authEnabled ? panel('Вход', newTag('about:session'),
       row('Не выходить', h('select', { class: 'select', 'aria-label': 'Сколько не выходить без действий', onchange: async (e) => {

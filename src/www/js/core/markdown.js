@@ -130,7 +130,7 @@ async function paneDoc(content, name) {
   body = md(r.text, toAnchor);
   const heads = [...body.querySelectorAll('h3')];
   content.append(h('div', { class: 'vh' }, h('h1', { text: name === 'readme' ? 'Справка' : 'Изменения по версиям' }), h('span', { class: 'grow' }),
-    h('a', { class: 'sm', href: REPO + (name === 'readme' ? '#readme' : '/blob/main/CHANGELOG.md'), target: '_blank', rel: 'noopener', text: 'на GitHub' })),
+    h('a', { class: 'sm', href: REPO + (name === 'readme' ? '/blob/main/docs/guide.md' : '/blob/main/CHANGELOG.md'), target: '_blank', rel: 'noopener', text: 'на GitHub' })),
     heads.length > 3 ? panel(null, null, h('div', { class: 'md-toc' }, heads.map((x) =>
       h('a', { href: '#', onclick: (e) => { e.preventDefault(); x.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, text: x.textContent })))) : null,
     panel(null, null, body));

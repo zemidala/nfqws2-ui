@@ -36,7 +36,7 @@ HASH=$(cd src/www && find js css app.js -type f \( -name '*.js' -o -name '*.css'
 pack() {
 	S=$STAGE/$1; D=$S/data; W=$D$2; B=$D$3
 	mkdir -p "$W/docs" "$B"
-	cp README.md CHANGELOG.md LICENSE-icons.txt "$W/docs/"
+	cp docs/guide.md CHANGELOG.md LICENSE-icons.txt "$W/docs/"
 	cp src/www/index.html src/www/app.js src/www/api.php src/www/icon.svg src/www/manifest.json "$W/"
 	cp -R src/www/lib src/www/js src/www/css "$W/"
 	cp src/bin/nfqws-ui-setup src/bin/nfqws-ui "$B/"

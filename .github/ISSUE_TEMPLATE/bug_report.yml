@@ -1,5 +1,5 @@
 name: Ошибка
-description: Что-то работает не так, как описано в README
+description: Что-то работает не так, как описано в справке
 labels: [bug]
 body:
   - type: markdown
@@ -66,7 +66,7 @@ body:
       options:
         - label: Я поискал среди открытых и закрытых issue — такой ошибки ещё нет
           required: true
-        - label: Я прочитал раздел «Ограничения и предупреждения» в README
+        - label: Я прочитал «Ограничения и предупреждения» в справке (docs/guide.md)
           required: true
         - label: В тексте нет паролей, ключей и токенов
           required: true
