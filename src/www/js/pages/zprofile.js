@@ -31,7 +31,7 @@ function zpWhere(p) {
 function zpStrat(p) {
   const m = parseModel(p.args), o = zpOrch(m);
   const fns = [...new Set(m.seq.filter((x) => x.type === 'desync' && x.fn !== o).map((x) => x.fn))];
-  if (o) return { main: `${o}: ${plural(zpStratCount(m), 'стратегия', 'стратегии', 'стратегий')}`, sub: fns.join(', ') };
+  if (o) return { main: `${o === 'learn' ? '' : 'перебор: '}${plural(zpStratCount(m), 'стратегия', 'стратегии', 'стратегий')}`, sub: fns.join(', '), learn: o === 'learn' };
   return { main: fns.join(', ') || '—', sub: '' };
 }
 const zpKindsOf = (arr) => [...new Set(arr.map((x) => STARVE_KIND[x.payload] || x.payload))].join(', ');
@@ -112,11 +112,11 @@ function zpRow(p, nCustom) {
   const ord = cu ? [btn('', () => moveCustom(p.source.part, p.source.part - 1, true), 'small icon ghost', 'up', { title: 'Выше', 'aria-label': 'Выше', disabled: p.source.part === 1 }),
     btn('', () => moveCustom(p.source.part, p.source.part + 1, true), 'small icon ghost', 'down', { title: 'Ниже', 'aria-label': 'Ниже', disabled: p.source.part === nCustom })] : null;
   const tr = h('tr', { class: 'pf-row-hit' + (p.skip ? ' off' : '') + (cu ? ' pf-drag' : ''), 'data-key': 'p' + p.index, 'data-part': cu ? String(p.source.part) : null,
-    onclick: (e) => { if (!e.target.closest('.ph-acts, a, .pf-grip')) open(); } },
+    onclick: (e) => { if (!e.target.closest('.ph-acts, a, .pf-grip, .learn-tag')) open(); } },
     h('td', { class: 'c-grip' }, grip),
     h('td', { class: 'c-lamp' }, h('span', { class: 'ph-lamp', title: ZP_LAMP[k] }, h('i', { class: 'zlamp ' + k }))),
     h('td', { class: 'num c-n', text: String(p.index) }),
-    h('td', { class: 'c-name' }, h('div', { class: 'pf-nm' }, h('a', { href: '#/settings/p' + p.index, text: profName(p) }), h('span', { text: zpWhere(p) }))),
+    h('td', { class: 'c-name' }, h('div', { class: 'pf-nm' }, s.learn && p.source ? h('div', { class: 'pf-nm-t' }, h('a', { href: '#/settings/p' + p.index, text: profName(p) }), learnTag(p)) : h('a', { href: '#/settings/p' + p.index, text: profName(p) }), h('span', { text: zpWhere(p) }))),
     h('td', { class: 'c-ports' }, h('div', { class: 'pf-cell' }, h('span', { class: 'pf-mono' }, ...(zpPorts(p.ports).length ? zpPorts(p.ports) : ['все порты']).flatMap((x, i) => i ? [h('br'), x] : [x])),
       p.l7?.length ? h('span', { class: 'pf-sub', text: p.l7.join(', ') }) : null,
       p.starved?.length ? h('span', { class: 'warn-t', text: p.starved.map((x) => `${STARVE_KIND[x.payload] || x.payload} на ${x.ports} забирает #${x.by.join(', #')}`).join('; ') }) : null)),
@@ -159,7 +159,7 @@ function zpTable(P) {
   return h('section', { class: 'zy-box ph-box pf-box z-fit' },
     h('div', { class: 'zy-h' }, h('h2', { text: `Порядок проверки, ${P.length}` }), h('span', { text: 'nfqws2 отдаёт соединение первому подходящему профилю сверху' })),
     h('div', { class: 'ph-tools' }, btn('Свой профиль', addCustomProfile, 'small', 'plus', { title: 'Новый профиль в конце своих' }),
-      btn('Вставить чужой', pasteProfile, 'small', 'paste', { title: 'Профиль из чата: разобрать, проверить у nfqws2, испытать на сайте' }), h('span', { class: 'grow' })),
+      btn('Вставить чужой', pasteProfile, 'small', 'paste', { title: 'Профиль из чата: разобрать, проверить у nfqws2, испытать на сайте' }), h('span', { class: 'grow' }), learnBar()),
     h('div', { class: 'scroll' }, h('table', { class: 'tbl pf-t pf-tbl' },
       h('thead', {}, h('tr', {}, h('th'), h('th'), h('th', { class: 'num', text: '№' }), h('th', { text: 'Профиль' }), h('th', { text: 'Порты' }), h('th', { text: 'Для кого' }), h('th', { text: 'Что делает' }), h('th'))),
       h('tbody', {}, P.map((p) => zpRow(p, nCustom))))),
@@ -215,7 +215,7 @@ function zpProfTiles(p, m, issues) {
     zpTile('', 'Для кого', inc.length ? plural(inc.length, ip ? 'IP-список' : 'список', ip ? 'IP-списка' : 'списка', ip ? 'IP-списков' : 'списков') : 'весь трафик',
       (inc.length ? `${fmtNum(sum)} ${ip ? 'адресов' : 'записей'}` : 'на этих портах') + (exc.length ? `, кроме ${plural(exc.length, 'списка', 'списков', 'списков')}` : ''),
       m.lists.length ? m.lists.map((l) => [/exclude/.test(l.opt) ? 'skip' : ent(l) ? 'ok' : 'warn', `${LIST_ROLE[l.opt]}: ${/-domains$|-ip$/.test(l.opt) ? l.val : `${base(l.val)} (${listName(base(l.val))}), ${plural(ent(l) || 0, 'запись', 'записи', 'записей')}`}`]) : [['ok', 'Списков нет: профиль берёт всё на своих портах']]),
-    zpTile('', 'Что делает', o ? `${o}, ${plural(zpStratCount(m), 'стратегия', 'стратегии', 'стратегий')}` : plural(steps.length, 'шаг', 'шага', 'шагов'),
+    zpTile('', 'Что делает', o ? `${o === 'learn' ? 'обучение' : 'перебор'}, ${plural(zpStratCount(m), 'стратегия', 'стратегии', 'стратегий')}` : plural(steps.length, 'шаг', 'шага', 'шагов'),
       [...new Set(steps.filter((x) => x.fn !== o).map((x) => x.fn))].join(', '),
       steps.map((x) => [x.fn === o ? 'skip' : 'info', `${x.fn}${x.params.length ? ':' + x.params.map((y) => (y.v === null ? y.k : `${y.k}=${y.v}`)).join(':') : ''}`])),
     zpTile(issues.some((x) => x.level === 'error') ? 'bad' : '', 'Замечания', issues.length ? String(issues.length) : 'нет',

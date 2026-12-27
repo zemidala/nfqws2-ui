@@ -1727,6 +1727,13 @@ switch ($cmd) {
     $text = learnConvert($str('var'), (int)($in['n'] ?? 0));
     saveConf($text, confRawVars($text), false, 'профиль: перебор стратегий → обучение');
 
+  case 'learn_off':
+    $text = learnOff(file_get_contents(CONF_FILE), is_string($in['var'] ?? null) ? $in['var'] : null, max(0, (int)($in['part'] ?? 0)));
+    if ($text === null) {
+      fail('Обучение уже выключено — обновите страницу');
+    }
+    saveConf($text, confRawVars($text), false, 'обучение → перебор стратегий');
+
   case 'dns_start':
     // own servers come with the start and are kept for the next checks (an empty list clears them)
     if (is_array($in['own'] ?? null)) {

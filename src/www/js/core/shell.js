@@ -614,6 +614,44 @@ async function safeRestart() {
   return ok;
 }
 
+// ---------- learning: where it is on, and off in one press ----------
+
+const learnProfiles = () => (S.state?.conf_profiles || []).filter((p) => p.source && (p.desync || []).some((d) => d.fn === 'learn'));
+// profiles built from the same text of the config: learning goes off in all of them at once
+const learnMates = (p) => learnProfiles().filter((q) => q.source.source === p.source.source && q.source.part === p.source.part);
+const learnNums = (arr) => arr.map((p) => '#' + p.index).join(', ');
+
+// p — one profile, without it everywhere. Only the word changes, so a plain restart: nothing to confirm in 3 minutes.
+// Edits not in effect yet go with the usual check
+async function learnOff(p = null) {
+  const list = p ? learnMates(p) : learnProfiles();
+  const checked = restartNeed(S.state) || pendingActive();
+  const r = await guarded(() => api('learn_off', p ? { var: p.source.source, part: p.source.part || 0 } : {}));
+  if (!r) return;
+  S.conf = null;
+  await loadState().catch(() => {});
+  const done = `Обучение выключено: ${learnNums(list)}`;
+  if (!S.state.running) { toast(done); route(); return; }
+  if (checked) { if (await safeRestart()) toast(done + '. Проверяю сайты…'); route(); return; }
+  await service('restart');
+  if (S.state.running) toast(done);
+}
+
+async function learnOffAsk(p) {
+  const list = learnMates(p);
+  if (await ask(`Выключить обучение: ${learnNums(list)}?\n\n${list.length > 1 ? 'У этих профилей общие стратегии, поэтому выключится сразу во всех. ' : ''}Роутер снова будет перебирать стратегии по кругу. Стратегии и всё выученное останутся. nfqws2 перезапустится.`, 'Выключить')) await learnOff(p);
+}
+
+const learnTag = (p) => h('button', { type: 'button', class: 'proto-tag learn-tag', title: 'Выключить обучение', 'aria-label': `Обучение включено, профиль #${p.index}. Выключить`,
+  onclick: (e) => { e.stopPropagation(); learnOffAsk(p); } }, h('span', { text: 'Обучение' }));
+
+const learnBar = () => {
+  const list = learnProfiles();
+  return list.length ? h('div', { class: 'learn-bar' },
+    h('span', {}, 'Обучение включено: ', list.map((p, i) => [i ? ', ' : '', h('a', { href: '#/settings/p' + p.index, title: profName(p), text: '#' + p.index })])),
+    btn('Выключить', () => learnOff(), 'small', null, { 'aria-label': 'Выключить обучение', disabled: !!S.svcAction })) : null;
+};
+
 async function rollbackToWorking() {
   const rb = S.state?.rollback;
   if (!rb?.files.length) return;

@@ -119,6 +119,8 @@ async function viewProfile(content, index, r) {
   };
   const changed = () => JSON.stringify([model, ipsetModel, mode, modeListModel, modeAllModel]) !== orig;
 
+  const offBtn = () => p.source && btn('Выключить обучение', () => learnOff(p), 'small', null, changed() ? { disabled: true, title: 'Сначала сохраните или отмените свои правки' } : {});
+
   // circular → learn: the server edits the text in place (comments and line breaks stay), puts the module into the
   // nfqws2 lua folder and adds --lua-init; then a restart with a check, as after any save
   async function toLearn() {
@@ -542,7 +544,7 @@ async function viewProfile(content, index, r) {
     const sub = o === 'learn' ? 'learn запоминает для каждого сайта стратегию, которая его открывает' : o ? 'circular перебирает стратегии 1, 2, … при сбоях' : 'шаги выполняются сверху вниз';
     return h('section', { class: 'zy-box ph-box pf-box z-fit' },
       h('div', { class: 'zy-h' }, h('h2', { text: 'Что делает' }), h('span', { text: sub }),
-        o === 'circular' ? [btn('Перевести на обучение', () => toLearn(), 'small', null, changed() ? { disabled: true, title: 'Сначала сохраните или отмените свои правки' } : {}), newTag('learn:convert')] : null),
+        o === 'circular' ? [btn('Перевести на обучение', () => toLearn(), 'small', null, changed() ? { disabled: true, title: 'Сначала сохраните или отмените свои правки' } : {}), newTag('learn:convert')] : o === 'learn' ? offBtn() : null),
       rows.length ? h('div', { class: 'scroll' }, h('table', { class: 'tbl pf-t pf-steps' }, h('tbody', {}, rows))) : null,
       h('div', { class: 'zy-foot' }, addStepSelect(), zpLegend()));
   }
@@ -617,7 +619,7 @@ async function viewProfile(content, index, r) {
     });
     const addStep = addStepSelect();
     return h('div', { class: 'group' }, h('div', { class: 'group-h' }, h('h3', { text: 'Что делает' }),
-      orchFn === 'learn' ? h('span', { class: 'sm muted', text: 'learn запоминает для каждого сайта стратегию, которая его открывает' })
+      orchFn === 'learn' ? h('span', { class: 'row', style: 'gap:8px' }, h('span', { class: 'sm muted', text: 'learn запоминает для каждого сайта стратегию, которая его открывает' }), offBtn())
         : hasCircular ? h('span', { class: 'row', style: 'gap:8px' }, h('span', { class: 'sm muted', text: 'circular перебирает стратегии 1, 2, … при сбоях' }),
           btn('Перевести на обучение', () => toLearn(), 'small', null, changed() ? { disabled: true, title: 'Сначала сохраните или отмените свои правки' } : {}), newTag('learn:convert')) : h('span', { class: 'sm muted', text: 'шаги выполняются сверху вниз' })),
     h('div', { class: 'seq' }, items, addStep));

@@ -293,6 +293,29 @@ function learnConvert(string $var, int $n): string
   return $text;
 }
 
+// Switch learning off: learn → circular in one profile (its variable; its part of NFQWS_ARGS_CUSTOM) or, without a
+// variable, everywhere. Only the word changes: circular takes the same args, ranges and strategies, the module stays
+// loaded and what was learned stays in the file, so switching it on again goes on from there. null — nothing to change
+function learnOff(string $text, ?string $var = null, int $part = 0): ?string
+{
+  if ($var !== null && (!in_array($var, ARG_VARS, true) || $var === 'NFQWS_BASE_ARGS')) {
+    fail('Неверная переменная');
+  }
+  $n = 0;
+  foreach ($var === null ? ARG_VARS : [$var] as $v) {
+    $cur = 1;
+    foreach (tokens(confRawVars($text)[$v] ?? '') as $i => $t) {
+      if (isNewArg($t)) {
+        $cur++;
+      } elseif (($part === 0 || $cur === $part) && preg_match('/^--lua-desync=learn(:|$)/', $t)) {
+        $text = editTokenInText($text, $v, $i, '--lua-desync=circular' . substr($t, strlen('--lua-desync=learn')));
+        $n++;
+      }
+    }
+  }
+  return $n ? $text : null;
+}
+
 // the spaces in front of the i-th argument of a variable when it starts its own line; null — it shares a line
 function tokenIndent(string $text, string $var, int $i): ?string
 {
