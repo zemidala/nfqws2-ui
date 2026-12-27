@@ -53,10 +53,10 @@ try {
   file_put_contents(CONF_FILE, "TCP_PORTS=80\n");
   file_put_contents($list, 'c');
   file_put_contents(HIST_DIR . "/.state-$start-2", json_encode([CONF_FILE => md5_file(CONF_FILE), $list => md5('c')]));
-  file_put_contents($log, "{\"file\":\"interrupted\"}\n{\"file\":", FILE_APPEND);
-  if (historyScan('auto') !== 2 || count(file($log)) !== 5 || count(iterator_to_array(histLog())) !== 5
+  file_put_contents($log, json_encode(['file' => 'user.list', 'path' => $list, 'from' => md5('a'), 'to' => md5('c')]) . "\n{\"file\":", FILE_APPEND);
+  if (historyScan('auto') !== 1 || count(file($log)) !== 5 || count(iterator_to_array(histLog())) !== 5
     || histObjGet(histState()[$list]) !== 'c') {
-    throw new RuntimeException('Retry a partial batch without losing previous events');
+    throw new RuntimeException('Keep the recorded half of a batch and add the other half');
   }
   // The log knows the last version, so an edit made while the index was broken is not lost.
   file_put_contents($index, "\0\0");
@@ -80,7 +80,30 @@ try {
       throw new RuntimeException("History stopped by a leftover, case $k");
     }
   }
-  $n = count(file($log));
+  // A leftover naming more events than there are must not empty the log.
+  $events = file($log);
+  file_put_contents(HIST_DIR . '/.state-0-' . (count($events) + 1), '{}');
+  if (historyScan('auto') !== 0 || file($log) !== $events || glob(HIST_DIR . '/.state-*')) {
+    throw new RuntimeException('A leftover emptied the log');
+  }
+  // The event is in the log, but the staged index is damaged: do not record it twice.
+  $before = file_get_contents($index);
+  file_put_contents($list, 'once');
+  historyScan('auto');
+  $events = file($log);
+  file_put_contents($index, $before);
+  file_put_contents(HIST_DIR . '/.state-' . strlen(implode('', array_slice($events, 0, -1))) . '-1', "\0\0");
+  if (historyScan('auto') !== 0 || file($log) !== $events || histState()[$list] !== md5('once')) {
+    throw new RuntimeException('A finished event was recorded twice');
+  }
+  // History began anew: what was logged before that is not the last version.
+  unlink($index);
+  file_put_contents($list, 'anew');
+  historyScan('auto');
+  file_put_contents($index, "\0");
+  if (historyScan('auto') !== 0 || histState()[$list] !== md5('anew')) {
+    throw new RuntimeException('Events before a restart of history are not its state');
+  }
   rename($log, "$log.old");
   file_put_contents(HIST_DIR . '/.state-5-1', '{}');
   file_put_contents($list, 'no log');

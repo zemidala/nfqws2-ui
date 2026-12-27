@@ -46,7 +46,18 @@ function storedUiSettings(&$raw = null): ?array
     return [];
   }
   $s = json_decode((string)$raw, true);
-  return is_array($s) ? $s : null;
+  return is_array($s) && settingsFit($s, uiSettingsDefaults()) ? $s : null;
+}
+
+// A list in place of a value, or a value in place of a list, is damage too.
+function settingsFit(array $s, array $defaults): bool
+{
+  foreach ($defaults as $k => $d) {
+    if (isset($s[$k], $d) && (is_array($s[$k]) !== is_array($d) || (is_array($d) && !settingsFit($s[$k], $d)))) {
+      return false;
+    }
+  }
+  return true;
 }
 
 function uiSettings(?bool &$unreadable = null): array
@@ -1203,7 +1214,7 @@ function historyScan(string $source, string $note = '', ?callable $profiles = nu
     return 0;
   }
   clearstatcache();
-  if (!histRecover()) {
+  if (!histRecover($stale)) {
     return 0;
   }
   $state = histState();
@@ -1216,16 +1227,16 @@ function historyScan(string $source, string $note = '', ?callable $profiles = nu
       $cur[$f] = $h;
     }
   }
-  if ($state === null && file_exists(HIST_DIR . '/state.json')) {
-    // The index is damaged. The log has the last version of every edited file; the rest count as unchanged.
-    $known = [];
-    foreach (histLog() as $e) {
-      if (isset($e['path']) && array_key_exists('to', $e)) {
-        $known[$e['path']] = $e['to'];
-      }
+  if ($stale ? $state !== null : ($state === null && file_exists(HIST_DIR . '/state.json'))) {
+    $state = histRebuild($state ?? $cur);
+    if ($state === null) {
+      return 0;
     }
-    $state = array_filter($known + $cur, 'is_string');
-    $rebuilt = true;
+  }
+  foreach ($stale as $f) {
+    if (!@unlink($f)) {
+      return 0;
+    }
   }
   // One file that cannot be read keeps its last version and does not stop the others.
   $cur += array_intersect_key($state ?? [], $skip);
@@ -1255,9 +1266,6 @@ function historyScan(string $source, string $note = '', ?callable $profiles = nu
   }
   $changed = array_diff_assoc($cur, $state ?? []) + array_diff_key($state ?? [], $cur);
   if ($state !== null && !$changed) {
-    if (!empty($rebuilt)) {
-      putSafe(HIST_DIR . '/state.json', json_encode($cur, JSON_UNESCAPED_SLASHES));
-    }
     return 0;
   }
   $log = @fopen(HIST_DIR . '/log.jsonl', 'a+b');
@@ -1283,39 +1291,77 @@ function historyScan(string $source, string $note = '', ?callable $profiles = nu
   return @rename($pending, HIST_DIR . '/state.json') && $state !== null ? $count : 0;
 }
 
-// A scan stopped between staging and rename. Finish a complete batch or discard just its partial tail.
-// What does not match the log is dropped: history goes on from the last index. false: a write failed, try again later.
-function histRecover(): bool
+// A scan stopped between staging and rename: finish a complete batch. Any other leftover goes to $stale,
+// the events already in the log stay. false: a write failed, try again later.
+function histRecover(?array &$stale = null): bool
 {
-  $files = glob(HIST_DIR . '/.state-*-*') ?: [];
-  if (!$files) {
+  $stale = glob(HIST_DIR . '/.state-*-*') ?: [];
+  if (!$stale) {
     return true;
   }
-  $drop = fn() => !in_array(false, array_map(fn($f) => @unlink($f), $files), true);
-  if (count($files) !== 1 || !preg_match('/^\.state-(\d+)-(\d+)$/', basename($files[0]), $m) || !file_exists(HIST_DIR . '/log.jsonl')) {
-    return $drop();
+  if (count($stale) === 1 && preg_match('/^\.state-(\d+)-(\d+)$/', basename($stale[0]), $m)
+    && histState($stale[0]) !== null && histBatchWhole((int)$m[1], (int)$m[2])) {
+    $pending = array_pop($stale);
+    return @rename($pending, HIST_DIR . '/state.json');
   }
-  $pending = $files[0];
-  $start = (int)$m[1];
-  $left = (int)$m[2];
-  $log = @fopen(HIST_DIR . '/log.jsonl', 'r+b');
+  return histMend();
+}
+
+function histBatchWhole(int $start, int $count): bool
+{
+  $log = @fopen(HIST_DIR . '/log.jsonl', 'rb');
+  if (!$log || fstat($log)['size'] < $start || fseek($log, $start) !== 0) {
+    return false;
+  }
+  while (($line = fgets($log)) !== false) {
+    if (--$count < 0 || !str_ends_with($line, "\n") || !is_array(json_decode($line, true))) {
+      return false;
+    }
+  }
+  return $count === 0;
+}
+
+// The next event must start on its own line. Only a line cut off by a stopped write is removed.
+function histMend(): bool
+{
+  $file = HIST_DIR . '/log.jsonl';
+  if (!file_exists($file)) {
+    return true;
+  }
+  $log = @fopen($file, 'r+b');
   if (!$log || !flock($log, LOCK_EX)) {
     return false;
   }
-  if (fstat($log)['size'] < $start || fseek($log, $start) !== 0) {
-    return $drop();
+  $end = 0;
+  $last = "\n";
+  while (($line = fgets($log)) !== false) {
+    $end = str_ends_with($line, "\n") ? ftell($log) : $end;
+    $last = $line;
   }
-  $whole = true;
-  while ($whole && ($line = fgets($log)) !== false) {
-    $whole = str_ends_with($line, "\n") && is_array(json_decode($line, true));
-    if ($whole && --$left < 0) {
-      return $drop();
+  if (!feof($log)) {
+    return false;
+  }
+  if (str_ends_with($last, "\n")) {
+    return true;
+  }
+  return is_array(json_decode($last, true)) ? fseek($log, 0, SEEK_END) === 0 && @fwrite($log, "\n") === 1 : @ftruncate($log, $end);
+}
+
+// The index is damaged or older than the log. The log has the last version of every edited file,
+// the rest are taken from $base.
+function histRebuild(array $base): ?array
+{
+  $known = [];
+  foreach (histLog() as $e) {
+    if (($e['file'] ?? '') === '*') {
+      $known = []; // History began anew here.
+    } elseif (isset($e['path']) && array_key_exists('to', $e)) {
+      $known[$e['path']] = $e['to'];
     }
   }
-  if ($whole && $left === 0) {
-    return histState($pending) === null ? $drop() : @rename($pending, HIST_DIR . '/state.json');
-  }
-  return @ftruncate($log, $start) && $drop();
+  $state = array_filter($known + $base, 'is_string');
+  $json = json_encode($state, JSON_UNESCAPED_SLASHES);
+  return $json !== false && putSafe(HIST_DIR . '/state.json', $json) ? $state : null;
 }
 
 function histWriteChanges($log, array $changed, ?array $state, array $cur, string $source, string $note): bool

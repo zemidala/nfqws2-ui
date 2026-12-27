@@ -759,9 +759,9 @@ function dnsSetNodes() {
   const offset = Date.now() / 1000 - S.state.now;
   const left = () => Math.max(0, Math.round(d.deadline - (Date.now() / 1000 - offset)));
   const timer = h('b', { class: 'num' });
-  const tick = () => { const s = left(); timer.textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; if (!s) { clearInterval(dnsSetTimer); loadState().catch(() => {}); } };
-  tick();
+  const tick = () => { const s = left(); timer.textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; if (!s) { clearInterval(dnsSetTimer); dnsSetTimer = setInterval(() => { loadState().catch(() => {}); }, 3000); } };
   dnsSetTimer = setInterval(tick, 1000);
+  tick();
   return [h('div', { class: 'pending warn' }, h('div', { class: 'pending-in' },
     h('div', { class: 'item-main' }, h('b', { text: 'DNS роутера изменён — DNS отвечает' }), h('span', { class: 'sm' }, 'Если не подтвердить, через ', timer, ' изменения откатятся сами.')),
     btn('Всё работает — оставить', async () => { if (await guarded(() => api('dns_set_confirm'))) { await loadState(); route(true); } }, 'small primary'),
