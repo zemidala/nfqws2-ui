@@ -57,12 +57,15 @@ new MutationObserver(() => ddScan()).observe(document.documentElement, { childLi
 // drawn by CSS), so nothing scrolls sideways. Tables with a phone layout of their own are left alone.
 const CARD_SKIP = '.mon-tbl, .conn-tbl, .devs, .dv-t, .as-t, .cfg-tbl, .dnsx-tbl, .learn-tbl, .ph-tbl, .ph-st-tbl, .au-tbl, .cm-tbl, .pf-tbl, .pf-steps, .pf-lists, .ls-t, .ls-ent, .ls-who';
 function cardTable(t) {
-  if (t.matches(CARD_SKIP)) return;
-  const names = [...t.querySelectorAll(':scope > thead th')].map((th) => th.textContent.trim());
-  if (names.length < 4) return;
-  t.classList.add('cardy');
+  const heads = t.matches(CARD_SKIP) ? [] : [...t.querySelectorAll(':scope > thead th')].map((th) => th.textContent.trim());
+  const names = heads.length < 4 ? [] : heads;
+  if (!names.length && !t.classList.contains('cardy')) return;
+  t.classList.toggle('cardy', !!names.length);
   for (const tr of t.querySelectorAll(':scope > tbody > tr')) {
-    [...tr.children].forEach((td, i) => { if (td.colSpan === 1 && names[i]) td.dataset.th = names[i]; });
+    [...tr.children].forEach((td, i) => {
+      if (td.colSpan === 1 && names[i]) td.dataset.th = names[i];
+      else delete td.dataset.th;
+    });
   }
 }
 // A heading row (heading + date, count or buttons) that does not fit in one line gets .wrapped: the heading takes the
@@ -70,8 +73,10 @@ function cardTable(t) {
 // Measured without the class each time, so a wider window brings the row back to one line.
 const WRAP_ROWS = '.panel-h, .blk-h, .vh, main .row, .conn-sum';
 function markWraps() {
-  const rows = [...document.querySelectorAll(WRAP_ROWS)].filter((row) => row.firstElementChild && row.children.length >= 2 && row.offsetParent);
-  for (const row of rows) {
+  const all = [...document.querySelectorAll(WRAP_ROWS)];
+  const rows = all.filter((row) => row.firstElementChild && row.children.length >= 2 && row.offsetParent);
+  for (const row of all) {
+    if (row.children.length >= 2 && !row.offsetParent) continue;
     row.classList.remove('wrapped');
     for (const k of row.children) k.classList.remove('ml');
   }

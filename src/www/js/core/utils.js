@@ -19,6 +19,8 @@ function h(tag, attrs, ...kids) {
   return e;
 }
 
+const DRAWN_CLASSES = ['cardy', 'wrapped', 'ml'];
+const DRAWN_ATTRS = ['data-th', 'data-fit'];
 // Bring a block drawn earlier to the look of a freshly drawn one, touching only what differs: a page that polls the
 // router redraws its blocks every few seconds, and replacing them made everything blink, closed open <details>, lost
 // text selection and restarted spinners. Nodes match by position, tag and data-key (give list rows a key so a row is
@@ -45,6 +47,8 @@ function morph(old, fresh) {
     old.replaceWith(fresh);
     return fresh;
   }
+  for (const c of DRAWN_CLASSES) if (old.classList.contains(c)) fresh.classList.add(c);
+  for (const a of DRAWN_ATTRS) if (old.hasAttribute(a) && !fresh.hasAttribute(a)) fresh.setAttribute(a, old.getAttribute(a));
   for (const a of [...old.attributes]) if (a.name !== 'open' && !fresh.hasAttribute(a.name)) old.removeAttribute(a.name);
   for (const a of fresh.attributes) if (a.name !== 'open' && old.getAttribute(a.name) !== a.value) old.setAttribute(a.name, a.value);
   if ('disabled' in old && old.disabled !== fresh.disabled) old.disabled = fresh.disabled;
