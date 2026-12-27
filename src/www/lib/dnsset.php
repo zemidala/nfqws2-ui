@@ -60,11 +60,13 @@ function dnsSetKind(): array
   return ['kind' => 'openwrt'];
 }
 
-function dnsSetKeeneticLines(): array
+function dnsSetKeeneticLines(?bool &$read = null): array
 {
   $in = false;
   $lines = [];
-  foreach (dnsSetNdmc('show running-config')['lines'] as $l) {
+  $config = dnsSetNdmc('show running-config');
+  $read = $config['ok'] && !empty($config['lines']);
+  foreach ($config['lines'] as $l) {
     $l = rtrim($l);
     if ($l === 'dns-proxy') {
       $in = true;
@@ -129,12 +131,16 @@ function dnsSetData(): ?array
   return is_array($d) ? $d : null;
 }
 
-function dnsSetSave(array $d): void
+function dnsSetSave(array $d): bool
 {
   @mkdir(dirname(DNSSET_FILE), 0755, true);
-  $tmp = DNSSET_FILE . '.tmp' . getmypid();
-  file_put_contents($tmp, json_encode($d, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
-  rename($tmp, DNSSET_FILE);
+  $json = json_encode($d, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+  return $json !== false && putSafe(DNSSET_FILE, $json);
+}
+
+function dnsSetFailed(array $d, string $error): void
+{
+  dnsSetSave(['state' => 'failed', 'name' => $d['name'], 'kind' => $d['kind'], 'error' => $error, 'finished' => time()]);
 }
 
 function dnsSetView(?array $d = null): ?array
@@ -142,6 +148,12 @@ function dnsSetView(?array $d = null): ?array
   $d ??= dnsSetData();
   if (!$d) {
     return null;
+  }
+  if (($d['state'] ?? '') === 'working') {
+    $progress = checkCache('dnsset');
+    if (isset($progress['started'], $progress['step']) && $progress['started'] === ($d['started'] ?? null)) {
+      $d['step'] = $progress['step'];
+    }
   }
   return array_intersect_key($d, array_flip(['state', 'step', 'name', 'kind', 'deadline', 'error', 'finished']));
 }
@@ -176,20 +188,23 @@ function dnsSetStart(string $name, array $remove): void
   }
   $lines = $k['kind'] === 'keenetic' ? dnsSetKeeneticLines() : [];
   $remove = array_values(array_intersect(array_map('strval', $remove), $lines));
-  $busy = dnsSetLocked(function () use ($name, $k, $t, $remove) {
+  $err = dnsSetLocked(function () use ($name, $k, $t, $remove) {
     $cur = dnsSetData();
     if (dnsSetStale($cur)) {
       dnsSetRecover($cur);
       $cur = dnsSetData();
     }
-    if ($cur && in_array($cur['state'] ?? '', ['working', 'pending'], true)) {
-      return true;
+    if (!$cur && file_exists(DNSSET_FILE)) {
+      return 'Не удалось прочитать данные отката DNS';
     }
-    dnsSetSave(['state' => 'working', 'step' => 'запуск', 'name' => $name, 'kind' => $k['kind'], 'target' => $t, 'remove' => $remove, 'started' => time()]);
-    return false;
+    if ($cur && in_array($cur['state'] ?? '', ['working', 'pending'], true)) {
+      return 'DNS роутера уже меняется — дождитесь окончания или подтвердите прошлое изменение';
+    }
+    return dnsSetSave(['state' => 'working', 'step' => 'запуск', 'name' => $name, 'kind' => $k['kind'], 'target' => $t, 'remove' => $remove, 'started' => time()])
+      ? null : 'Не удалось сохранить задание смены DNS';
   });
-  if ($busy) {
-    fail('DNS роутера уже меняется — дождитесь окончания или подтвердите прошлое изменение');
+  if ($err) {
+    fail($err);
   }
   dnsSetCli('dnsset');
 }
@@ -247,18 +262,22 @@ function dnsSetJob(): void
 {
   set_time_limit(600);
   $d = dnsSetData();
-  if (!$d || ($d['state'] ?? '') !== 'working') {
+  if (!$d || ($d['state'] ?? '') !== 'working' || isset($d['before']) || isset($d['undo'])) {
     return;
   }
-  $step = function (string $s) use (&$d) { $d['step'] = $s; dnsSetSave($d); };
+  // Only rollback data must survive a reboot. Progress never rewrites the UCI export.
+  $step = fn(string $s) => saveCheckCache('dnsset', ['started' => $d['started'], 'step' => $s]);
   $t = $d['target'];
   $undo = [];
   $ok = true;
   $err = '';
   $installed = true;
   if ($d['kind'] === 'keenetic') {
-    $before = dnsSetKeeneticLines();
-    $d['before'] = $before;
+    $before = dnsSetKeeneticLines($read);
+    if (!$read || !dnsSetSave($d + ['before' => $before])) {
+      dnsSetFailed($d, 'Не удалось подготовить откат DNS. Настройки не изменены.');
+      return;
+    }
     $step('меняю серверы Keenetic');
     $cmds = [];
     $have = array_filter(array_map('dnsSetLineInfo', $before));
@@ -281,13 +300,26 @@ function dnsSetJob(): void
       }
     }
     $undo = dnsSetKeeneticUndo($before);
+    if ($undo === null) {
+      return; // Keep 'before' for recovery when the router answers again.
+    }
   } else {
     $installed = is_file('/etc/init.d/https-dns-proxy');
     $o = [];
-    exec('uci -q export https-dns-proxy 2>/dev/null', $o);
+    if ($installed) {
+      exec('uci -q export https-dns-proxy 2>/dev/null', $o, $rc);
+      if ($rc !== 0 || !$o) {
+        dnsSetFailed($d, 'Не удалось прочитать настройки https-dns-proxy для отката');
+        return;
+      }
+    }
     $backup = implode("\n", $o);
     $o = [];
-    exec('uci -q export dhcp 2>/dev/null', $o);
+    exec('uci -q export dhcp 2>/dev/null', $o, $rc);
+    if ($rc !== 0 || !$o) {
+      dnsSetFailed($d, 'Не удалось прочитать настройки DHCP для отката');
+      return;
+    }
     $dhcp = implode("\n", $o);
     $enabled = (bool)glob('/etc/rc.d/S*https-dns-proxy');
     $undo[] = ['uci', 'dhcp', $dhcp];
@@ -301,8 +333,10 @@ function dnsSetJob(): void
       }
     }
     $undo[] = ['sh', '/etc/init.d/dnsmasq restart'];
-    $d['undo'] = $undo;
-    $d['pkg_new'] = !$installed;
+    if (!dnsSetSave($d + ['undo' => $undo, 'pkg_new' => !$installed])) {
+      dnsSetFailed($d, 'Не удалось сохранить данные отката DNS. Настройки не изменены.');
+      return;
+    }
     if (!$installed) {
       $step('ставлю пакет https-dns-proxy');
       $pm = is_file('/usr/bin/apk') || is_file('/sbin/apk') ? 'apk update >/dev/null 2>&1; apk add https-dns-proxy' : 'opkg update >/dev/null 2>&1; opkg install https-dns-proxy';
@@ -338,20 +372,26 @@ function dnsSetJob(): void
       [$ok, $err] = [false, 'После изменения сервер не ответил — всё возвращено как было.'];
     }
   }
-  if (!$ok) {
-    dnsSetUndo($undo);
-    dnsSetSave(['state' => 'failed', 'name' => $d['name'], 'kind' => $d['kind'], 'error' => $err . dnsSetPkgNote(['pkg_new' => !$installed]), 'finished' => time()]);
-    return;
+  if ($ok) {
+    if (dnsSetSave(['state' => 'pending', 'name' => $d['name'], 'kind' => $d['kind'], 'undo' => $undo, 'deadline' => time() + DNSSET_WAIT,
+      'started' => $d['started'], 'pkg_new' => !$installed])) {
+      dnsSetCli('dnsset_expire', DNSSET_WAIT + 2);
+      return;
+    }
+    $err = 'Не удалось сохранить ожидание подтверждения DNS. Запущен откат.';
   }
-  dnsSetSave(['state' => 'pending', 'name' => $d['name'], 'kind' => $d['kind'], 'undo' => $undo, 'deadline' => time() + DNSSET_WAIT, 'started' => $d['started'],
-    'pkg_new' => !$installed]);
-  dnsSetCli('dnsset_expire', DNSSET_WAIT + 2);
+  if (dnsSetUndo($undo)) {
+    dnsSetFailed($d, $err . dnsSetPkgNote(['pkg_new' => !$installed]));
+  }
 }
 
-function dnsSetKeeneticUndo(array $before): array
+function dnsSetKeeneticUndo(array $before): ?array
 {
   $undo = [];
-  $after = dnsSetKeeneticLines();
+  $after = dnsSetKeeneticLines($read);
+  if (!$read) {
+    return null;
+  }
   foreach (array_diff($after, $before) as $line) {
     if ($i = dnsSetLineInfo($line)) {
       $undo[] = ['ndmc', $i['del']];
@@ -370,24 +410,37 @@ function dnsSetStale(?array $d): bool
 
 function dnsSetRecover(array $d): void
 {
-  dnsSetUndo(isset($d['before']) ? dnsSetKeeneticUndo($d['before']) : ($d['undo'] ?? []));
+  $undo = isset($d['before']) ? dnsSetKeeneticUndo($d['before']) : ($d['undo'] ?? []);
+  if ($undo === null || !dnsSetUndo($undo)) {
+    return;
+  }
   dnsSetSave(['state' => 'failed', 'name' => $d['name'] ?? '', 'kind' => $d['kind'] ?? '', 'error' => 'Изменение прервалось на середине (перезагрузка или нехватка памяти) — DNS роутера возвращён как был.' . dnsSetPkgNote($d), 'finished' => time()]);
 }
 
-function dnsSetUndo(array $undo): void
+function dnsSetUndo(array $undo): bool
 {
+  $ok = true;
   foreach ($undo as $u) {
     if ($u[0] === 'ndmc') {
-      dnsSetNdmc($u[1]);
+      $ok = dnsSetNdmc($u[1])['ok'] && $ok;
     } elseif ($u[0] === 'uci' && in_array($u[1], ['dhcp', 'https-dns-proxy'], true)) {
       $f = '/tmp/nfqws-ui-dnsset.uci';
-      file_put_contents($f, $u[2] . "\n");
-      exec('uci -q import ' . $u[1] . ' < ' . escapeshellarg($f) . ' 2>/dev/null; uci commit ' . $u[1]);
+      if (!putSafe($f, $u[2] . "\n")) {
+        return false;
+      }
+      exec('uci -q import ' . $u[1] . ' < ' . escapeshellarg($f) . ' 2>/dev/null && uci commit ' . $u[1], $out, $rc);
+      $ok = $rc === 0 && $ok;
       @unlink($f);
     } elseif ($u[0] === 'sh') {
-      exec($u[1] . ' >/dev/null 2>&1');
+      // The package may never have been installed.
+      if (str_starts_with($u[1], '/etc/init.d/https-dns-proxy stop;') && !is_file('/etc/init.d/https-dns-proxy')) {
+        continue;
+      }
+      exec($u[1] . ' >/dev/null 2>&1', $out, $rc);
+      $ok = $rc === 0 && $ok;
     }
   }
+  return $ok;
 }
 
 function dnsSetExpire(): void
@@ -401,7 +454,9 @@ function dnsSetExpire(): void
     if (dnsSetStale($d)) {
       dnsSetRecover($d);
     } elseif ($d && ($d['state'] ?? '') === 'pending' && time() >= (int)$d['deadline']) {
-      dnsSetUndo($d['undo'] ?? []);
+      if (!dnsSetUndo($d['undo'] ?? [])) {
+        return;
+      }
       dnsSetSave(['state' => 'rolled', 'name' => $d['name'], 'kind' => $d['kind'], 'error' => 'Изменение не подтвердили за 3 минуты — DNS роутера возвращён как был.' . dnsSetPkgNote($d), 'finished' => time()]);
     }
   });
@@ -420,8 +475,8 @@ function dnsSetConfirm(): void
         return 'Keenetic не сохранил настройки: ' . $r['text'];
       }
     }
-    dnsSetSave(['state' => 'done', 'name' => $d['name'], 'kind' => $d['kind'], 'finished' => time()]);
-    return null;
+    return dnsSetSave(['state' => 'done', 'name' => $d['name'], 'kind' => $d['kind'], 'finished' => time()])
+      ? null : 'Не удалось сохранить подтверждение DNS. Автоматический откат остаётся включён.';
   });
   if ($err) {
     fail($err);
@@ -435,9 +490,11 @@ function dnsSetRollback(): void
     if (!$d || ($d['state'] ?? '') !== 'pending') {
       return 'Нечего откатывать';
     }
-    dnsSetUndo($d['undo'] ?? []);
-    dnsSetSave(['state' => 'rolled', 'name' => $d['name'], 'kind' => $d['kind'], 'error' => 'DNS роутера возвращён как был.' . dnsSetPkgNote($d), 'finished' => time()]);
-    return null;
+    if (!dnsSetUndo($d['undo'] ?? [])) {
+      return 'Не удалось вернуть прежние настройки DNS. Данные отката сохранены.';
+    }
+    return dnsSetSave(['state' => 'rolled', 'name' => $d['name'], 'kind' => $d['kind'], 'error' => 'DNS роутера возвращён как был.' . dnsSetPkgNote($d), 'finished' => time()])
+      ? null : 'Не удалось сохранить результат отката DNS';
   });
   if ($err) {
     fail($err);

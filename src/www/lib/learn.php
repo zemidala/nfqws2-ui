@@ -353,18 +353,29 @@ function learnChoicesChanged(string $tmp): bool
   return feof($current) && fgets($saved) !== false;
 }
 
+const LEARN_SAVE_EVERY = 6 * 3600;
+
 function learnKeep(string $tmp = LEARN_TMP): void
 {
   if (!is_file($tmp) || is_link($tmp)) {
     return;
   }
   $lock = configWriteLock();
-  if (!$lock || uiSettings()['learn_persistent'] !== true || @filemtime($tmp) < (@filemtime(LEARN_KEEP) ?: 0)
-    || !learnChoicesChanged($tmp)) {
+  clearstatcache();
+  $settings = uiSettings($unreadable);
+  $saved = (int)@filemtime(LEARN_KEEP);
+  if (!$lock || $unreadable || $settings['learn_persistent'] !== true || @filemtime($tmp) < $saved) {
+    return;
+  }
+  // The saved copy survives a reboot. Only failed attempts need a separate timestamp, in RAM.
+  $last = max($saved, (int)(checkCache('learn-failed')['at'] ?? 0));
+  $now = time();
+  if (($last && $now >= $last && $now - $last < LEARN_SAVE_EVERY) || !learnChoicesChanged($tmp)) {
     return;
   }
   $new = LEARN_KEEP . '.new';
-  if (!@copy($tmp, $new) || !@chmod($new, 0644) || !@rename($new, LEARN_KEEP)) {
+  if (!@copy($tmp, $new) || @filesize($new) !== @filesize($tmp) || !@chmod($new, 0644) || !@rename($new, LEARN_KEEP)) {
     @unlink($new);
+    saveCheckCache('learn-failed', ['at' => $now]);
   }
 }

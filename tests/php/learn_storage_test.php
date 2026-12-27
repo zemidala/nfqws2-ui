@@ -1,8 +1,10 @@
 <?php
 // The full file remains readable by older Lua modules. Statistics alone must not trigger a write.
 define('API_FILE', __FILE__);
+const UI_VERSION = '1.51.0';
 define('CONF_DIR', sys_get_temp_dir() . '/nfqws-ui-learn-' . bin2hex(random_bytes(6)));
 define('UI_CONF_DIR', CONF_DIR);
+define('CACHE_DIR', CONF_DIR . '/cache');
 define('UI_SETTINGS', UI_CONF_DIR . '/settings.json');
 require __DIR__ . '/../../src/www/lib/snapshots.php';
 require __DIR__ . '/../../src/www/lib/learn.php';
@@ -46,6 +48,25 @@ try {
   if (file_get_contents(LEARN_KEEP) !== "one\n") {
     throw new RuntimeException('Missing first copy');
   }
+  file_put_contents($tmp, "next\n");
+  learnKeep($tmp);
+  if (file_get_contents(LEARN_KEEP) !== "one\n") {
+    throw new RuntimeException('Do not replace a recent copy');
+  }
+  touch(LEARN_KEEP, time() - 6 * 3600);
+  mkdir(LEARN_KEEP . '.new');
+  learnKeep($tmp);
+  rmdir(LEARN_KEEP . '.new');
+  learnKeep($tmp);
+  if (file_get_contents(LEARN_KEEP) !== "one\n" || !checkCache('learn-failed')) {
+    throw new RuntimeException('Pause after a failed save even when the next attempt would work');
+  }
+  saveCheckCache('learn-failed', ['at' => time() - 6 * 3600]);
+  learnKeep($tmp);
+  if (file_get_contents(LEARN_KEEP) !== "next\n") {
+    throw new RuntimeException('Retry after six hours without another change');
+  }
+  file_put_contents(LEARN_KEEP, "one\n");
   foreach ([["one\n", 1, "one\n"], ["two\n", -1, "one\n"], ["two\n", 1, "two\n"], ['', 1, '']] as [$data, $delta, $expected]) {
     touch(LEARN_KEEP, 1000000000);
     file_put_contents($tmp, $data);
@@ -82,7 +103,22 @@ try {
   if (file_get_contents(LEARN_KEEP) !== '') {
     throw new RuntimeException('Forget all must clear the saved copy');
   }
+  $broken = '{"learn_persistent":false,';
+  file_put_contents(UI_SETTINGS, $broken);
+  touch(LEARN_KEEP, 1000000000);
+  seenInfo($warning);
+  learnKeep($tmp);
+  if (!$warning || saveUiSettings(uiSettings()) || file_get_contents(UI_SETTINGS) !== $broken || file_get_contents(LEARN_KEEP) !== '') {
+    throw new RuntimeException('Do not persist defaults over damaged settings or resume saving learning');
+  }
+  file_put_contents(UI_SETTINGS, '{"provider":"old","learn_persistent":false}');
+  seenInfo($warning);
+  if ($warning || uiSettings()['provider'] !== 'old' || uiSettings()['learn_persistent'] !== false || !uiSettings()['seen']) {
+    throw new RuntimeException('Keep migrating valid legacy settings');
+  }
 } finally {
+  @unlink(CACHE_DIR . '/learn-failed.json');
+  @rmdir(CACHE_DIR);
   foreach (glob(CONF_DIR . '/*') as $f) {
     unlink($f);
   }
