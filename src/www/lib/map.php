@@ -357,6 +357,18 @@ return array (
       6 => 'state',
       7 => 'learn',
     ),
+    'learn_off' => array (
+      0 => 'conf',
+      1 => 'lists',
+      2 => 'check',
+      3 => 'adapt',
+      4 => 'fixes',
+      5 => 'diag',
+      6 => 'dns',
+      7 => 'dnsx',
+      8 => 'state',
+      9 => 'learn',
+    ),
     'learn_set' => array (
     ),
     'leftovers' => array (

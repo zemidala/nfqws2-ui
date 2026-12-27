@@ -276,6 +276,7 @@ function state(): array
   $seen = seenInfo();   // первым: до того, как состояние само создаст файлы, по которым видно «уже пользовались»
   $pid = findPid();
   $proc = $pid ? processInfo($pid) : null;
+  $rev = @md5_file(CONF_FILE);
   $values = confValues();
   $expected = expectedProfiles($values);
   $globals = [];
@@ -296,6 +297,7 @@ function state(): array
     'restart_why' => $pid ? restartWhy($proc, $expected, $profiles) : [],
     'pid_lost' => pidLost($pid),
     'conf_mtime' => @filemtime(CONF_FILE),
+    'conf_rev' => $rev && @md5_file(CONF_FILE) === $rev ? $rev : '',
     'profiles' => $profiles,
     'lists' => listsInventory($profiles),
     'iptables' => iptablesCounters(),

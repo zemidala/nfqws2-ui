@@ -18,7 +18,7 @@ async function viewSettings(main, r) {
   if (m) {
     // «Профили»: слева список профилей, справа выбранный
     const nav = h('nav', { class: 'nav lnav scrollable', 'aria-label': 'Профили' });
-    main.append(h('div', { class: 'vh' }, h('h1', { text: 'Профили' })), h('div', { class: 'split settings' }, nav, content));
+    main.append(h('div', { class: 'vh' }, h('h1', { class: 'grow', text: 'Профили' }), learnBar()), h('div', { class: 'split settings' }, nav, content));
     drawSettingsNav(nav, pane);
     return viewProfile(content, Number(m[1]), r);
   }
@@ -42,7 +42,7 @@ function drawSettingsNav(nav, current) {
       const isCustom = p.source?.source === 'NFQWS_ARGS_CUSTOM';
       const off = p.state === 'off';
       const a = item('p' + p.index, [h('span', { class: 'pn ' + (lvl === 'error' && !off ? 'err' : p.state), text: p.index }), h('span', { class: 'nm' + (off ? ' muted' : ''), text: profName(p), title: off ? 'Выключен' : null })],
-        [lvl === 'error' ? h('span', { class: 'errdot', title: 'Есть ошибки' }) : lvl === 'warning' ? h('span', { class: 'warndot', title: 'Есть предупреждения' }) : null, isCustom ? h('span', { class: 'grip', title: 'Перетащите, чтобы изменить порядок', text: '⋮⋮' }) : h('span', { title: 'Порядок задаёт скрипт запуска', text: '🔒︎' })]);
+        [(p.desync || []).some((d) => d.fn === 'learn') ? h('span', { class: 'proto-tag learn-tag', title: 'Обучение включено' }, h('span', { text: 'Обучение' })) : null, lvl === 'error' ? h('span', { class: 'errdot', title: 'Есть ошибки' }) : lvl === 'warning' ? h('span', { class: 'warndot', title: 'Есть предупреждения' }) : null, isCustom ? h('span', { class: 'grip', title: 'Перетащите, чтобы изменить порядок', text: '⋮⋮' }) : h('span', { title: 'Порядок задаёт скрипт запуска', text: '🔒︎' })]);
       if (isCustom && customs.length > 1) {
         a.draggable = true;
         a.addEventListener('dragstart', () => { dragFrom = p.source.part; });

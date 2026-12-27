@@ -75,7 +75,7 @@
 :root[data-palette="zd"] .hint > .btn { display: flex; width: fit-content; margin-top: 8px; }
 @container main (min-width: 760px) {
   :root[data-palette="zd"] .pf-tbl td.c-ports, :root[data-palette="zd"] .pf-tbl td.c-lists { min-width: 140px; }
-  :root[data-palette="zd"] .pf-tbl td.c-strat { min-width: 180px; }
+  :root[data-palette="zd"] .pf-tbl td.c-strat { min-width: 160px; }
 }
 @container monbox (max-width: 880px) {
   :root[data-palette="zd"] .mtl :is(.ch-ticks, .ch-cols, .ch-axis) { max-width: none; }

@@ -614,6 +614,58 @@ async function safeRestart() {
   return ok;
 }
 
+// ---------- learning: where it is on, and off in one press ----------
+
+const learnProfiles = () => (S.state?.conf_profiles || []).filter((p) => p.source && (p.desync || []).some((d) => d.fn === 'learn'));
+// nfqws2 builds several profiles from one text of the config (NFQWS_ARGS: the IP lists and the sites): their strategies change together
+const sourceMates = (p) => (p.source ? (S.state?.conf_profiles || []).filter((q) => q.source?.source === p.source.source && q.source.part === p.source.part) : [p]);
+const learnMates = (p) => { const all = learnProfiles(); return sourceMates(p).filter((q) => all.includes(q)); };
+const learnNums = (arr) => arr.map((p) => '#' + p.index).join(' и ');
+const learnGroups = () => learnProfiles().map(learnMates).filter((g, i, all) => all.findIndex((x) => x[0] === g[0]) === i);
+
+// p — one profile, without it everywhere. Only the word changes, so a plain restart: nothing to confirm in 3 minutes.
+// Edits not in effect yet go with the usual check
+// rev — the config the page was drawn from: a background refresh of S.state must not vouch for an old part number
+async function learnOff(rev, p = null) {
+  if (S.dirty) { toast('Сначала сохраните или отмените свои правки', { err: true }); return; }
+  if (pendingActive()) { toast('Сначала подтвердите или откатите прошлый перезапуск', { err: true }); return; }
+  const nums = (p ? learnMates(p) : learnProfiles()).map((x) => '#' + x.index).join(', ');
+  const checked = restartNeed(S.state);
+  const r = await guarded(() => api('learn_off', { rev, ...(p ? { var: p.source.source, part: p.source.part || 0 } : {}) }));
+  S.conf = null;
+  await loadState().catch(() => {});
+  if (!r) { route(); return; }
+  const done = `Обучение выключено: ${nums}`;
+  if (!S.state.running) { toast(done); route(); return; }
+  if (checked) { if (await safeRestart()) toast(done + '. Проверяю сайты…'); route(); return; }
+  await service('restart');
+  if (S.state.running) toast(done);
+}
+
+async function learnOffAsk(rev, p) {
+  if (await ask(`Выключить обучение в профиле #${p.index}?\n\nРоутер снова будет перебирать стратегии по кругу. Стратегии и всё выученное останутся.${S.state.running ? ' nfqws2 перезапустится, сам роутер нет.' : ''}`, 'Выключить')) await learnOff(rev, p);
+}
+
+// a button only where it switches off exactly this profile; with shared strategies it is a mark
+const learnTag = (p) => {
+  const rev = S.state.conf_rev;
+  const mates = learnMates(p);
+  const word = h('span', { text: 'Обучение' });
+  if (mates.length > 1) return h('span', { class: 'proto-tag learn-tag', title: `Стратегии у ${learnNums(mates)} общие, обучение выключается сразу в них: кнопка «Выключить» над таблицей` }, word);
+  return h('button', { type: 'button', class: 'proto-tag learn-tag', title: `Выключить обучение в профиле #${p.index}`, 'aria-label': `Обучение включено, профиль #${p.index}. Выключить`,
+    onclick: (e) => { e.stopPropagation(); learnOffAsk(rev, p); } }, word);
+};
+
+const learnBar = () => {
+  const groups = learnGroups();
+  const rev = S.state?.conf_rev;
+  const link = (p) => h('a', { href: '#/settings/p' + p.index, title: profName(p), text: '#' + p.index });
+  return groups.length ? h('div', { class: 'learn-bar' },
+    h('span', {}, 'Обучение включено: ', groups.map((g, i) => [i ? ', ' : '', g.map((p, k) => [k ? ' и ' : '', link(p)]),
+      g.length < 2 ? '' : groups.length > 1 ? ' (стратегии общие)' : ', стратегии общие'])),
+    btn('Выключить', () => learnOff(rev), 'small', null, { 'aria-label': 'Выключить обучение', disabled: !!S.svcAction })) : null;
+};
+
 async function rollbackToWorking() {
   const rb = S.state?.rollback;
   if (!rb?.files.length) return;
