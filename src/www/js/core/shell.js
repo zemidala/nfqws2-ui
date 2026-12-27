@@ -617,8 +617,9 @@ async function safeRestart() {
 // ---------- learning: where it is on, and off in one press ----------
 
 const learnProfiles = () => (S.state?.conf_profiles || []).filter((p) => p.source && (p.desync || []).some((d) => d.fn === 'learn'));
-// nfqws2 builds several profiles from one text of the config (NFQWS_ARGS: the IP lists and the sites): their learning goes off together
-const learnMates = (p) => learnProfiles().filter((q) => q.source.source === p.source.source && q.source.part === p.source.part);
+// nfqws2 builds several profiles from one text of the config (NFQWS_ARGS: the IP lists and the sites): their strategies change together
+const sourceMates = (p) => (p.source ? (S.state?.conf_profiles || []).filter((q) => q.source?.source === p.source.source && q.source.part === p.source.part) : [p]);
+const learnMates = (p) => { const all = learnProfiles(); return sourceMates(p).filter((q) => all.includes(q)); };
 const learnNums = (arr) => arr.map((p) => '#' + p.index).join(' и ');
 const learnGroups = () => learnProfiles().map(learnMates).filter((g, i, all) => all.findIndex((x) => x[0] === g[0]) === i);
 

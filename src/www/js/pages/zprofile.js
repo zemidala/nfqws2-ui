@@ -111,6 +111,7 @@ function zpRow(p, nCustom) {
     : h('span', { class: 'pf-grip lock', title: p.builtin ? 'Порядок задаёт скрипт запуска: исключения идут после своих профилей и UDP' : 'Порядок задаёт скрипт запуска' }, icon('lock'));
   const ord = cu ? [btn('', () => moveCustom(p.source.part, p.source.part - 1, true), 'small icon ghost', 'up', { title: 'Выше', 'aria-label': 'Выше', disabled: p.source.part === 1 }),
     btn('', () => moveCustom(p.source.part, p.source.part + 1, true), 'small icon ghost', 'down', { title: 'Ниже', 'aria-label': 'Ниже', disabled: p.source.part === nCustom })] : null;
+  const mates = sourceMates(p).filter((q) => q !== p);
   const tr = h('tr', { class: 'pf-row-hit' + (p.skip ? ' off' : '') + (cu ? ' pf-drag' : ''), 'data-key': 'p' + p.index, 'data-part': cu ? String(p.source.part) : null,
     onclick: (e) => { if (!e.target.closest('.ph-acts, a, .pf-grip, .learn-tag')) open(); } },
     h('td', { class: 'c-grip' }, grip),
@@ -121,7 +122,7 @@ function zpRow(p, nCustom) {
       p.l7?.length ? h('span', { class: 'pf-sub', text: p.l7.join(', ') }) : null,
       p.starved?.length ? h('span', { class: 'warn-t', text: p.starved.map((x) => `${STARVE_KIND[x.payload] || x.payload} на ${x.ports} забирает #${x.by.join(', #')}`).join('; ') }) : null)),
     h('td', { class: 'c-lists' }, zpListCell(p)),
-    h('td', { class: 'c-strat' }, h('div', { class: 'pf-cell' }, h('span', { class: 'pf-mono', text: p.builtin ? 'мимо всех профилей ниже' : s.main }), s.sub ? h('span', { class: 'pf-sub', text: s.sub }) : null,
+    h('td', { class: 'c-strat' }, h('div', { class: 'pf-cell' }, h('span', { class: 'pf-mono', text: p.builtin ? 'мимо всех профилей ниже' : s.main }), mates.length ? h('span', { class: 'pf-sub', text: 'общие с ' + learnNums(mates) }) : null, s.sub ? h('span', { class: 'pf-sub', text: s.sub }) : null,
       tk.length ? h('span', { class: 'pf-sub', text: `забирает ${zpKindsOf(tk.flatMap((q) => q.starved.filter((x) => x.by.includes(p.index))))} у ${tk.map((q) => '#' + q.index).join(', ')}` }) : null)),
     h('td', { class: 'c-act' }, h('div', { class: 'ph-acts' }, ord)));
   if (cu) zpDrag(tr);

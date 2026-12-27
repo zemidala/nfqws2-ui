@@ -120,6 +120,7 @@ async function viewProfile(content, index, r) {
   const changed = () => JSON.stringify([model, ipsetModel, mode, modeListModel, modeAllModel]) !== orig;
 
   const rev = S.state.conf_rev;
+  const toLearnText = sourceMates(p).length > 1 ? `Перевести ${learnNums(sourceMates(p))} на обучение` : 'Перевести на обучение';
   const offBtn = () => p.source && btn('Выключить обучение' + (learnMates(p).length > 1 ? ' в ' + learnNums(learnMates(p)) : ''), () => learnOff(rev, p), 'small', null, changed() ? { disabled: true, title: 'Сначала сохраните или отмените свои правки' } : {});
 
   // circular → learn: the server edits the text in place (comments and line breaks stay), puts the module into the
@@ -127,19 +128,18 @@ async function viewProfile(content, index, r) {
   async function toLearn() {
     const isCirc = (t) => /^--lua-desync=circular(:|$)/.test(t);
     const n = isCustom ? customParts.slice(0, s.part - 1).reduce((a, x) => a + x.filter(isCirc).length, 0) : 0;
-    const shared = !isCustom ? (S.state.conf_profiles || []).filter((x) => x.source?.source === s.source).length : 1;
+    const mates = sourceMates(p);
     const args = p.args || [];
     const udp = args.filter((t) => t.startsWith('--filter-udp=')).map((t) => t.slice(13));
     const l7 = args.filter((t) => t.startsWith('--filter-l7=')).map((t) => t.slice(12));
     const has443 = udp.some((v) => v.split(',').some((r) => { const [a, b = a] = r.split('-').map(Number); return a <= 443 && 443 <= b; }));
     const noNames = udp.length > 0 && !args.some((t) => t.startsWith('--filter-tcp')) && !args.some((t) => /^--(filter-l7|payload)=.*quic/.test(t))
       && (!has443 || l7.length > 0);
-    if (!await ask(`Перевести профиль на обучение?\n\nВместо круговой смены стратегий роутер будет запоминать для каждого сайта, какая стратегия его открывает, и брать лучшую. Стратегии профиля не меняются, меняется одно слово: circular → learn.` +
-      (shared > 1 ? `\n\nЭта переменная (${s.source}) общая для ${shared} профилей — обучение включится во всех.` : '') +
+    if (!await ask(`Перевести ${mates.length > 1 ? learnNums(mates) : 'профиль'} на обучение?\n\n${mates.length > 1 ? 'Стратегии у них общие, поэтому обучение включится сразу во всех названных профилях. ' : ''}Вместо круговой смены стратегий роутер будет запоминать для каждого сайта, какая стратегия его открывает, и брать лучшую. Стратегии профиля не меняются, меняется одно слово: circular → learn.` +
       (noNames ? '\n\nВ этом профиле только UDP без QUIC: у таких соединений нет имени сайта. Обучение ничего не запомнит: каждый раз возьмёт первую стратегию, подходящую пакету, и не перейдёт на другую при неудаче. Для игр, голоса и торрентов лучше оставить circular.' : '') +
       (p.starved?.length ? `\n\nСейчас ${starvedText(p, S.state.conf_profiles, false)}: этих соединений обучение тоже не получит.` : '') +
-      '\n\nПосле сохранения nfqws2 перезапустится с проверкой: если сайты перестанут открываться или вы не подтвердите за 3 минуты, всё вернётся как было.', 'Перевести')) return;
-    const res = await guarded(() => api('learn_convert', { var: s.source, n }), 'Профиль переведён на обучение');
+      (restartChecks() ? '\n\nПосле сохранения nfqws2 перезапустится с проверкой: если сайты перестанут открываться или вы не подтвердите за 3 минуты, всё вернётся как было.' : '\n\nПосле сохранения nfqws2 перезапустится.'), 'Перевести')) return;
+    const res = await guarded(() => api('learn_convert', { var: s.source, n }), mates.length > 1 ? `Обучение включено: ${mates.map((x) => '#' + x.index).join(', ')}` : 'Профиль переведён на обучение');
     if (!res) return;
     await loadState();
     await loadConf();
@@ -545,7 +545,7 @@ async function viewProfile(content, index, r) {
     const sub = o === 'learn' ? 'learn запоминает для каждого сайта стратегию, которая его открывает' : o ? 'circular перебирает стратегии 1, 2, … при сбоях' : 'шаги выполняются сверху вниз';
     return h('section', { class: 'zy-box ph-box pf-box z-fit' },
       h('div', { class: 'zy-h' }, h('h2', { text: 'Что делает' }), h('span', { text: sub }),
-        o === 'circular' ? [btn('Перевести на обучение', () => toLearn(), 'small', null, changed() ? { disabled: true, title: 'Сначала сохраните или отмените свои правки' } : {}), newTag('learn:convert')] : o === 'learn' ? offBtn() : null),
+        o === 'circular' ? [btn(toLearnText, () => toLearn(), 'small', null, changed() ? { disabled: true, title: 'Сначала сохраните или отмените свои правки' } : {}), newTag('learn:convert')] : o === 'learn' ? offBtn() : null),
       rows.length ? h('div', { class: 'scroll' }, h('table', { class: 'tbl pf-t pf-steps' }, h('tbody', {}, rows))) : null,
       h('div', { class: 'zy-foot' }, addStepSelect(), zpLegend()));
   }
@@ -622,7 +622,7 @@ async function viewProfile(content, index, r) {
     return h('div', { class: 'group' }, h('div', { class: 'group-h' }, h('h3', { text: 'Что делает' }),
       orchFn === 'learn' ? h('span', { class: 'row', style: 'gap:8px' }, h('span', { class: 'sm muted', text: 'learn запоминает для каждого сайта стратегию, которая его открывает' }), offBtn())
         : hasCircular ? h('span', { class: 'row', style: 'gap:8px' }, h('span', { class: 'sm muted', text: 'circular перебирает стратегии 1, 2, … при сбоях' }),
-          btn('Перевести на обучение', () => toLearn(), 'small', null, changed() ? { disabled: true, title: 'Сначала сохраните или отмените свои правки' } : {}), newTag('learn:convert')) : h('span', { class: 'sm muted', text: 'шаги выполняются сверху вниз' })),
+          btn(toLearnText, () => toLearn(), 'small', null, changed() ? { disabled: true, title: 'Сначала сохраните или отмените свои правки' } : {}), newTag('learn:convert')) : h('span', { class: 'sm muted', text: 'шаги выполняются сверху вниз' })),
     h('div', { class: 'seq' }, items, addStep));
   }
 
