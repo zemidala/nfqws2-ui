@@ -429,7 +429,11 @@ async function zPaneRollback(content, r, tab0) {
         : h('div', { class: 'zf-form' }, h('p', { class: 'zf-hint', text: snaps.items.length ? 'Под этот выбор снимков нет.' : 'Снимков пока нет.' })));
   }
 
+  const lanes = {};
+  let drawn = null;
   function drawLeft() {
+    if (left.querySelector('.scroll.sb-lane')) lanes[drawn] = innerWidth + 'x' + innerHeight;
+    drawn = tab;
     const hash = tab === 'snaps' ? '#/settings/backup' : '#/settings/hist';
     if (location.hash.split('?')[0] !== hash) { history.replaceState(null, '', hash); S.shownHash = location.hash; }
     left.replaceChildren(h('nav', { class: 'subtabs st-tabs', role: 'tablist', 'aria-label': 'Что показать' },
@@ -437,6 +441,7 @@ async function zPaneRollback(content, r, tab0) {
         h('a', { href, role: 'tab', 'aria-selected': String(v === tab), class: v === tab ? 'on' : null, onclick: (e) => { e.preventDefault(); tab = v; drawLeft(); } },
           t, n ? h('span', { class: 'st-tab-n', text: n }) : null))),
     tab === 'snaps' ? snapsCard() : editsCard());
+    if (lanes[tab] === innerWidth + 'x' + innerHeight) left.querySelector('.scroll')?.classList.add('sb-keep');
   }
 
   function nasCard() {

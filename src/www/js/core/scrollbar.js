@@ -195,7 +195,7 @@
         const el = s.el, c = styles(s), had = el.classList.contains('sb-lane'), top = el.scrollTop, left = el.scrollLeft;
         s.lane = false;
         if (had) el.classList.remove('sb-lane');
-        s.lane = c.y && el.scrollHeight > el.clientHeight + 1;
+        s.lane = c.y && (el.scrollHeight > el.clientHeight + 1 || el.classList.contains('sb-keep'));
         if (s.lane) el.classList.add('sb-lane');
         if (had || s.lane) { mo.takeRecords(); if (el.scrollTop !== top) el.scrollTop = top; if (el.scrollLeft !== left) el.scrollLeft = left; }
       }
@@ -230,7 +230,7 @@
   }, { capture: true, passive: true });
 
   const ro = typeof ResizeObserver === 'function' ? new ResizeObserver(() => { stale = all = true; sched(); }) : null;
-  addEventListener('resize', () => { stale = all = true; sched(); });
+  addEventListener('resize', () => { for (const s of list) s.el.classList.remove('sb-keep'); stale = all = true; sched(); });
   document.addEventListener('sbar-show', () => { for (const s of list) if (needs(s)) show(s); });
   document.addEventListener('input', (e) => { const s = e.target?._sbar; if (s) touch(s); }, true);
   document.addEventListener('transitionend', (e) => { if (!e.target?.classList?.contains('sbar')) { all = true; sched(); } }, true);

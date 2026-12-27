@@ -469,7 +469,7 @@ function luaShadowed(string $args): array
   $res = [];
   foreach (tokens($args) as $t) {
     $f = str_starts_with($t, '--lua-init=@') ? substr($t, 12) : '';
-    if (!str_ends_with($f, '.lua') || !is_file($f) || !is_file("$f.gz") || realpath(dirname($f)) !== realpath(LUA_DIR)) {
+    if (!preg_match('~/[A-Za-z0-9_][A-Za-z0-9_.-]*\.lua$~D', $f) || !is_file($f) || !is_file("$f.gz") || realpath(dirname($f)) !== realpath(LUA_DIR)) {
       continue;
     }
     $name = basename($f);

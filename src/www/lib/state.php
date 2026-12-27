@@ -310,7 +310,7 @@ function state(): array
     'offload' => offloadInfo(false),
     'devices' => devicesEnsure(),   // null — bypass for the whole network; false — rules could not be put in place
     'learn_tmp_locked' => !learnTmpOk() && learnOwners(),   // a «learn» profile whose module cannot write to /tmp
-    'lua_shadowed' => luaShadowed(implode(' ', array_intersect_key($values, array_flip(ARG_VARS)))),
+    'lua_shadowed' => luaShadowed(implode(' ', array_intersect_key($values, array_flip([...ARG_VARS, 'NFQWS_EXTRA_ARGS'])))),
     'leftovers' => array_column(pkgLeftovers(), 'name'),
     'nfq_update' => (function () { $u = nfqUpdateInfo(); return ['latest' => $u['latest'], 'available' => $u['available'], 'running' => $u['running'], 'rollback' => $u['rollback']]; })(),
     'curl' => curlCmdError(),

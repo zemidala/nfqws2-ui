@@ -1108,7 +1108,6 @@
  "src/www/css/looks/zemidala.css | @container main (max-width: 560px) > .ph-tbl tr | gap | 4px 8px": 1,
  "src/www/css/looks/zemidala.css | @container main (max-width: 560px) > .ph-tbl tr | padding | 12px var(--sp-3)": 1,
  "src/www/css/looks/zemidala.css | @container main (max-width: 560px) > :root:root .ph-tbl tr.lmore > td | padding | 8px 12px 12px": 1,
- "src/www/css/looks/zemidala.css | @container main (max-width: 599px) > .st-iss.st-iss | padding-top | 6px": 1,
  "src/www/css/looks/zemidala.css | @container main (max-width: 640px) > .zr-r > * | min-height | 24px": 1,
  "src/www/css/looks/zemidala.css | @container main (max-width: 640px) > .zr-r > .zr-t | min-height | 16px": 1,
  "src/www/css/looks/zemidala.css | @container main (max-width: 759px) > .pf-tbl tr | gap | 4px 8px": 1,

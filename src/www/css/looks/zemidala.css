@@ -1688,7 +1688,7 @@ button.ls-navh[aria-expanded="true"] svg { transform: rotate(90deg); }
 .st-tools .grow { flex: 1; }
 :root:root:root .st-page .seg > button { flex: none; min-width: max-content; }
 :root:root:root .st-t td.st-cmp { min-width: 160px; }
-@container main (max-width: 599px) { .st-iss.st-iss { grid-template-columns: 16px minmax(0, 1fr); align-items: start; padding-top: 6px; } .st-iss > .st-acts { grid-column: 2; justify-content: flex-start; } }
+@container main (max-width: 599px) { .st-iss.st-iss { grid-template-columns: 16px minmax(0, 1fr); align-items: start; padding-top: var(--sp-2); } .st-iss > .st-acts { grid-column: 2; justify-content: flex-start; } }
 
 /* interfaces */
 .st-if td:first-child { width: 20px; padding-right: 0; }

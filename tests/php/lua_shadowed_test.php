@@ -19,6 +19,7 @@ $put = function (string $name, ?string $plain, ?string $packed) use ($dir) {
   }
 };
 $put('old.lua', 'return 1', 'return 2');
+$put('odd$(id).lua', 'return 1', 'return 2');
 $put('same.lua', 'return 1', 'return 1');
 $put('own.lua', 'return 1', null);
 $put('packed.lua', null, 'return 1');
@@ -38,6 +39,7 @@ $check = function (string $what, array $files, array $want) use ($dir) {
   }
 };
 $check('differs from the package', ["$dir/old.lua"], ["$dir/old.lua"]);
+$check('a name the shell would run', ["$dir/odd$(id).lua"], []);
 $check('the same content', ["$dir/same.lua"], []);
 $check('no packed file', ["$dir/own.lua"], []);
 $check('only the packed file', ["$dir/packed.lua"], []);
