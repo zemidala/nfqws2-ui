@@ -253,6 +253,9 @@ function reportText(array $sites, bool $hide, string $build): string
     $L[] = "$v=" . ($v === 'NFQWS_EXTRA_ARGS' ? (confRawVars((string)file_get_contents(CONF_FILE))[$v] ?? '') : $exp[$v]);
   }
   $L[] = 'параметры запуска: ' . implode(' ', tokens($exp['NFQWS_BASE_ARGS']));
+  if ($st['lua_shadowed']) {
+    $L[] = 'обычные .lua вместо сжатых из пакета, содержимое отличается: ' . implode(', ', array_map('basename', $st['lua_shadowed']));
+  }
   // для разбора «в подборе открывается, а в мониторинге нет»: есть ли IPv6 от провайдера и ловят ли правила пакеты
   $v6 = [];
   exec('ip -6 route show default 2>/dev/null', $v6);

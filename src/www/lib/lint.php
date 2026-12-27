@@ -464,5 +464,22 @@ function luaFiles(): array
   return $res;
 }
 
+function luaShadowed(string $args): array
+{
+  $res = [];
+  foreach (tokens($args) as $t) {
+    $f = str_starts_with($t, '--lua-init=@') ? substr($t, 12) : '';
+    if (!str_ends_with($f, '.lua') || !is_file($f) || !is_file("$f.gz") || realpath(dirname($f)) !== realpath(LUA_DIR)) {
+      continue;
+    }
+    $name = basename($f);
+    $crc = bin2hex(strrev((string)@file_get_contents("$f.gz", false, null, max(0, filesize("$f.gz") - 8), 4)));
+    if ($crc !== hash_file('crc32b', $f) && $crc === @hash_file('crc32b', "compress.zlib://$f.gz")) {
+      $res[$name] = LUA_DIR . "/$name";
+    }
+  }
+  return array_values($res);
+}
+
 // Проверка переменных с аргументами. $raw — значения как в форме (для привязки к номеру аргумента),
 // $text — полный текст кандидата конфига. Возвращает список замечаний.

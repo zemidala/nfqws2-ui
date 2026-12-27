@@ -276,7 +276,8 @@ function state(): array
   $seen = seenInfo();   // первым: до того, как состояние само создаст файлы, по которым видно «уже пользовались»
   $pid = findPid();
   $proc = $pid ? processInfo($pid) : null;
-  $expected = expectedProfiles(confValues());
+  $values = confValues();
+  $expected = expectedProfiles($values);
   $globals = [];
   $profiles = loadProfiles($pid, $expected, $globals, $cut);
   historyScan('auto', profiles: fn() => $profiles);
@@ -309,6 +310,7 @@ function state(): array
     'offload' => offloadInfo(false),
     'devices' => devicesEnsure(),   // null — bypass for the whole network; false — rules could not be put in place
     'learn_tmp_locked' => !learnTmpOk() && learnOwners(),   // a «learn» profile whose module cannot write to /tmp
+    'lua_shadowed' => luaShadowed(implode(' ', array_intersect_key($values, array_flip(ARG_VARS)))),
     'leftovers' => array_column(pkgLeftovers(), 'name'),
     'nfq_update' => (function () { $u = nfqUpdateInfo(); return ['latest' => $u['latest'], 'available' => $u['available'], 'running' => $u['running'], 'rollback' => $u['rollback']]; })(),
     'curl' => curlCmdError(),

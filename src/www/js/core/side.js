@@ -393,6 +393,17 @@ function problemItems() {
     items.push({ level: 'info', title: `Вышла nfqws2 ${st.nfq_update.latest}`, text: `Установлена ${st.version}. Обновление ставит пакет из выпуска на GitHub, перед ним делается снимок, после — проверка сайтов; прежнюю версию можно вернуть кнопкой.`,
       href: PAGES.about[0], fix: [btn('Обновить…', openNfqUpdate, 'small', 'download'), newTag('over:nfqupdate')] });
   }
+  if (st.lua_shadowed?.length) {
+    const many = st.lua_shadowed.length > 1;
+    const init = st.ui.platform === 'Keenetic' ? '/opt/etc/init.d/S51nfqws2' : '/etc/init.d/nfqws2-keenetic';
+    const cmd = [...st.lua_shadowed.map((f) => `mv ${f} ${f}.old-$(date +%s)`), `${init} restart`].join(' && ');
+    items.push({ level: 'warning', title: 'nfqws2 берёт скрипты не из пакета',
+      text: st.lua_shadowed.map((f) => f.replace(/^.*\//, '')).join(', ')
+        + (many ? ': в папке lua лежат обычные файлы, а рядом сжатые из пакета, с другим содержимым. nfqws2 загружает обычные, и обновления пакета до них не доходят. '
+          : ': в папке lua лежит обычный файл, а рядом сжатый из пакета, с другим содержимым. nfqws2 загружает обычный, и обновления пакета до него не доходят. ')
+        + `Если вы не меняли ${many ? 'их' : 'его'} сами, скопируйте команду и выполните её на роутере: она переименует ${many ? 'файлы' : 'файл'} и перезапустит nfqws2.`,
+      href: PAGES.raw[0], fix: btn('Копировать команду', () => copyText(cmd), 'small', 'copy', { title: cmd }) });
+  }
   if (st.leftovers?.length) {
     items.push({ level: 'info', title: 'Остались файлы от обновления nfqws2', text: `${plural(st.leftovers.length, 'файл', 'файла', 'файлов')} с новой стандартной версией конфига или списков (${st.leftovers.slice(0, 3).map((x) => x.replace(/^lists\//, '')).join(', ')}${st.leftovers.length > 3 ? ', …' : ''}). nfqws2 их не читает — можно сравнить со своими и удалить.`,
       href: PAGES.raw[0], fix: [btn('Посмотреть', openLeftovers, 'small', 'search'), newTag('over:leftovers')] });
