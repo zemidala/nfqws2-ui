@@ -9,10 +9,12 @@ defined('API_FILE') || exit;
 
 define('AUTO_FILE', UI_CONF_DIR . '/auto.json');
 
-function autoSaved(): array
+function autoSaved(?bool &$unreadable = null): array
 {
   $d = json_decode((string)@file_get_contents(AUTO_FILE), true);
-  return (is_array($d) ? $d : []) + ['queue' => [], 'sites' => [], 'offers' => [], 'log' => []];
+  $empty = ['queue' => [], 'sites' => [], 'offers' => [], 'log' => []];
+  $unreadable = file_exists(AUTO_FILE) && (!is_array($d) || !settingsFit($d, $empty));
+  return !$unreadable && is_array($d) ? $d + $empty : $empty;
 }
 
 function autoData(): array
@@ -22,26 +24,38 @@ function autoData(): array
   return $d;
 }
 
-function autoSave(array $d): bool
+// Return the combined result. Callers changing the queue or offers only need the persistent part.
+function autoSave(array $d, ?bool &$stored = null): bool
 {
-  $saved = autoSaved();
+  $saved = autoSaved($unreadable);
   $log = array_slice($d['log'], 0, 60);
   // Keep the old log until the cache has accepted it. Never spill new events to flash.
   $cached = checkCache('auto-log')['log'] ?? [];
-  $d['log'] = [];
-  $ok = $log === $cached || saveCheckCache('auto-log', ['log' => $log]);
-  if (!$ok) {
-    $d['log'] = $saved['log'];
-  }
-  if ($d === $saved) {
-    return $ok;
-  }
-  $json = json_encode($d, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
-  if ($json !== false) {
+  $logSaved = $log === $cached || saveCheckCache('auto-log', ['log' => $log]);
+  $d['log'] = $logSaved ? [] : $saved['log'];
+  $stored = !$unreadable && $d === $saved;
+  if (!$unreadable && !$stored) {
+    $json = json_encode($d, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
     @mkdir(UI_CONF_DIR, 0755, true);
-    putSafe(AUTO_FILE, $json);
+    $stored = $json !== false && putSafe(AUTO_FILE, $json);
   }
-  return $ok;
+  if (!$stored && $logSaved) {
+    // Don't leave a start or a new offer in the log as if the operation had succeeded.
+    if ($log && $log !== $cached) {
+      $log[0]['text'] = $log[0]['kind'] === 'start' ? 'Подбор не запущен: не удалось сохранить очередь автоподбора.'
+        : $log[0]['text'] . ' Не удалось сохранить данные автоподбора.';
+      $log[0]['kind'] = 'fail';
+      saveCheckCache('auto-log', ['log' => $log]);
+    } elseif ($d['queue'] !== $saved['queue']) {
+      $text = 'Не удалось сохранить очередь автоподбора.';
+      $host = $d['queue'][0] ?? $saved['queue'][0] ?? '';
+      if (($log[0]['text'] ?? '') !== $text || $log[0]['host'] !== $host) {
+        array_unshift($log, ['ts' => time(), 'host' => $host, 'kind' => 'fail', 'text' => $text]);
+        saveCheckCache('auto-log', ['log' => array_slice($log, 0, 60)]);
+      }
+    }
+  }
+  return $stored && $logSaved;
 }
 
 function autoLog(array &$d, string $host, string $kind, string $text): void
@@ -59,21 +73,43 @@ function autoStreak(array $hist): array
   return [$n, $i >= 0];
 }
 
-// false — another job is running or just starting: the callers' own check and this launch are not one step, and two
-// requests in the same second (two tabs, a click and the auto-pick from cron) would both start a job on one test queue
-function testLaunch(array $job): bool
+// The launch lock covers the busy check and the queue change. A second tab or cron can get here at the same time.
+function testLaunch(array $job, ?array $auto = null): bool
 {
   @mkdir(TEST_DIR, 0777, true);
   @chmod(TEST_DIR, 0777);
   $lock = @fopen(TEST_DIR . '/launch.lock', 'ce');   // released when the function returns
-  if ($lock) {
-    flock($lock, LOCK_EX);
-  }
-  if (testRunning()) {
+  if (!$lock || !flock($lock, LOCK_EX)) {
+    if ($auto === null) {
+      fail('Не удалось заблокировать очередь проверок в /tmp');
+    }
     return false;
   }
+  if (testRunning()) {
+    if ($auto !== null) {
+      autoSave($auto); // A manual job got in first. Keep the site queued without a new pause.
+    }
+    return false;
+  }
+  $json = json_encode($job);
+  if ($json === false || !putSafe(TEST_DIR . '/job.json', $json)) {
+    if ($auto === null) {
+      fail('Не удалось записать задание проверки в /tmp');
+    }
+    return false;
+  }
+  if ($auto !== null) {
+    // Reserve the site under the launch lock before the worker can finish and save an offer.
+    $h = array_shift($auto['queue']);
+    $auto['sites'][$h]['last'] = time();
+    autoLog($auto, $h, 'start', 'Перестал открываться — запущен подбор стратегии.');
+    autoSave($auto, $stored);
+    if (!$stored) {
+      @unlink(TEST_DIR . '/job.json');
+      return false;
+    }
+  }
   @unlink(TEST_DIR . '/stop');
-  file_put_contents(TEST_DIR . '/job.json', json_encode($job));
   touch(TEST_DIR . '/trace.log');
   chmod(TEST_DIR . '/trace.log', 0666);
   testSaveStatus(['state' => 'starting', 'type' => $job['type'], 'host' => $job['host'], 'started' => time()] + (isset($job['pick']) ? ['pick' => $job['pick']] : []));
@@ -176,21 +212,16 @@ function autoTick(): void
   }
   $p = pendingGet();
   if ($d['queue'] && !testRunning() && !diagBusy() && !($p && in_array($p['state'], ['checking', 'waiting'], true))) {
-    $h = array_shift($d['queue']);
+    $h = $d['queue'][0];
     if (($ce = curlCmdError()) !== null) {
+      array_shift($d['queue']);
       $d['sites'][$h]['last'] = time();
       autoLog($d, $h, 'skip', 'Пропущен: не запускается программа curl (' . $ce . '), подбор не смог бы проверить ни одной стратегии.');
       autoSave($d);
       return;
     }
-    if (!testLaunch(['type' => 'pick', 'host' => $h, 'proto' => 'https', 'sets' => ['config', 'std', 'hist', 'other', 'community'], 'repeats' => 3, 'refine' => false, 'auto' => true])) {
-      array_unshift($d['queue'], $h);   // a pick from the page got in first: this site waits for the next pass
-      autoSave($d);
-      return;
-    }
-    $d['sites'][$h]['last'] = time();
-    autoLog($d, $h, 'start', 'Перестал открываться — запущен подбор стратегии.');
-    autoSave($d);
+    testLaunch(['type' => 'pick', 'host' => $h, 'proto' => 'https', 'sets' => ['config', 'std', 'hist', 'other', 'community'],
+      'repeats' => 3, 'refine' => false, 'auto' => true], $d);
     return;
   }
   if ($changed) {
@@ -240,9 +271,11 @@ function autoFinish(): void
     }
     autoLog($d, $h, 'found', 'Найдена рабочая стратегия: ' . $best['name'] . ($list ? " — она уже стоит в профиле #{$list['profile']}, достаточно добавить сайт в {$list['name']}." : '.'));
   }
-  autoSave($d);
-  // Apply reads the saved offer and commits its own result.
-  if (isset($best)) {
+  // Never apply an unsaved offer or announce an older one as the new result.
+  autoSave($d, $stored);
+  if (isset($best) && !$stored) {
+    $msg = "🔎 $h: найдена стратегия «{$best['name']}», но сохранить её не удалось. Проверьте свободное место на роутере.";
+  } elseif (isset($best)) {
     if (uiSettings()['auto']['apply']) {
       $r = $list ? autoApplyList($h, $best['steps'], $list, 'автоподбор') : ['ok' => false];
       $viaList = $r['ok'];
@@ -252,6 +285,9 @@ function autoFinish(): void
       }
       $msg = $r['ok'] ? "🔧 $h: найдена и применена стратегия «{$best['name']}» — " . ($viaList ? "сайт добавлен в {$list['name']} (профиль #{$list['profile']})." : 'отдельный профиль только для этого сайта.')
         : "🔎 $h: найдена стратегия «{$best['name']}», но применить не удалось — {$r['text']}";
+      if ($r['ok'] && isset($r['warning'])) {
+        $msg .= ' ' . $r['warning'];
+      }
     } else {
       $msg = "🔎 $h: найдена рабочая стратегия «{$best['name']}». Применить можно в интерфейсе: «Автоподбор».";
     }
@@ -286,6 +322,17 @@ function autoListTarget(string $host, string $from): ?array
   return null;
 }
 
+// A strategy may already be active. A failed offer update must not trigger a second application.
+function autoApplyResult(array $d, bool $ok, string $text): array
+{
+  autoSave($d, $stored);
+  if (!$stored) {
+    $warning = 'Не удалось обновить список предложений автоподбора.';
+    return ['ok' => $ok, 'stop' => true, 'text' => $text . ' ' . $warning, 'warning' => $warning];
+  }
+  return ['ok' => $ok, 'text' => $text];
+}
+
 // Запись сайта в список профиля: без перезапуска (nfqws2 перечитывает списки сам). Сайт должен открыться —
 // иначе запись убирается, а предложение остаётся уже как «отдельный профиль»
 function autoApplyList(string $host, array $steps, array $list, string $who): array
@@ -298,8 +345,7 @@ function autoApplyList(string $host, array $steps, array $list, string $who): ar
     } else {
       unset($d['offers'][$host]['list']);
     }
-    autoSave($d);
-    return ['ok' => $ok, 'text' => $text];
+    return autoApplyResult($d, $ok, $text);
   };
   $path = LISTS_DIR . '/' . basename((string)($list['name'] ?? ''));
   $n = (int)($list['profile'] ?? 0);
@@ -344,8 +390,7 @@ function autoApply(string $host, array $steps, string $who): array
     if ($ok) {
       unset($d['offers'][$host]);
     }
-    autoSave($d);
-    return ['ok' => $ok, 'text' => $text];
+    return autoApplyResult($d, $ok, $text);
   };
   $p = pendingGet();
   if ($p && in_array($p['state'], ['checking', 'waiting'], true)) {

@@ -1481,14 +1481,18 @@ switch ($cmd) {
     $host = cleanHost($str('host'));
     $d = autoData();
     unset($d['offers'][$host]);
-    autoSave($d);
+    autoSave($d, $stored);
+    if (!$stored) {
+      fail('Не удалось отклонить предложение: проверьте свободное место на роутере', 500);
+    }
     respond(['ok' => true]);
 
   case 'auto_clear':
     $d = autoData();
     $d['log'] = [];
-    if (!autoSave($d)) {
-      fail('Журнал не очищен: не удалось записать в /tmp (возможно, там нет места)');
+    if (!autoSave($d, $stored)) {
+      fail($stored ? 'Журнал не очищен: не удалось записать в /tmp (возможно, там нет места)'
+        : 'Не удалось очистить сохранённый журнал автоподбора', 500);
     }
     respond(['ok' => true]);
 

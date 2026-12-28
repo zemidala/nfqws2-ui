@@ -140,10 +140,24 @@ function nfqUpdData(): array
     + array_diff_key(checkCache('nfq-update'), NFQ_UPDATE_STATE);
 }
 
-function nfqUpdSave(array $d): void
+function nfqUpdSave(array $d): bool
 {
   $state = array_intersect_key($d, NFQ_UPDATE_STATE);
-  putSafe(NFQ_UPDATE_FILE, json_encode($state, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
+  $json = json_encode($state, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+  if ($json === false) {
+    return false;
+  }
+  $old = @file_get_contents(NFQ_UPDATE_FILE);
+  if ($old === $json) {
+    return true;
+  }
+  if (file_exists(NFQ_UPDATE_FILE)) {
+    $saved = json_decode((string)$old, true);
+    if (!is_array($saved) || !settingsFit($saved, ['job' => [], 'result' => []])) {
+      return false; // Do not replace an unreadable rollback record with a new job.
+    }
+  }
+  return putSafe(NFQ_UPDATE_FILE, $json);
 }
 
 // «1.3.1-1», «1.3.1-r1» → «1.3.1»
@@ -293,8 +307,12 @@ function nfqUpdateStart(string $ver, bool $rollback): void
   $d = nfqUpdData();
   $d['job'] = ['from' => $cur, 'to' => $ver, 'rollback' => $rollback, 'name' => $name, 'sum' => nfqAssetSum($ver, $name),
     'snap' => $rollback ? ($d['result']['snap'] ?? null) : null, 'started' => time()];
-  nfqUpdSave($d);
-  file_put_contents(NFQ_UPDATE_LOG, '');
+  if (!nfqUpdSave($d)) {
+    fail('Не удалось сохранить задание обновления nfqws2. Проверьте файл nfq-update.json и свободное место на роутере.', 500);
+  }
+  if (@file_put_contents(NFQ_UPDATE_LOG, '') === false) {
+    fail('Не удалось открыть журнал обновления nfqws2 в /tmp', 500);
+  }
   exec('(env -i PATH=' . JOB_PATH . ' NFQWS_UI_CLI=nfqupd php-cgi -q -f ' . escapeshellarg(API_FILE) . ' >/dev/null 2>&1 &)');
 }
 
@@ -336,35 +354,52 @@ function nfqExec(string $cmd, int $timeout): ?int
   return null;
 }
 
+// The package may already be installed. Report a failed result write without retrying the installation.
+function nfqUpdFinish(array $d, ?string $error = null): void
+{
+  $d['job']['done'] = time();
+  if ($error !== null) {
+    $d['job']['error'] = $error;
+    nfqLog('ОШИБКА: ' . $error);
+  }
+  if (!nfqUpdSave($d)) {
+    nfqLog('ОШИБКА: не удалось сохранить результат обновления nfqws2. Проверьте установленную версию и свободное место на роутере.');
+    nfqLog('[exit 1]');
+    return;
+  }
+  nfqLog($error === null ? '[exit 0]' : '[exit 1]');
+}
+
 // Фоновое задание: снимок → скачать пакет → сверить сумму → поставить → nfqws2 работает? → проверить сайты
 function nfqUpdateJob(): void
 {
   set_time_limit(900);
   $d = nfqUpdData();
   $job = $d['job'] ?? null;
-  if (!$job || !empty($job['done'])) {
+  if (!is_array($job) || !$job) {
+    nfqLog('ОШИБКА: не удалось прочитать задание обновления nfqws2. Установка не начата.');
+    nfqLog('[exit 1]');
+    return;
+  }
+  if (!empty($job['done'])) {
     return;
   }
   $d['job']['pid'] = getmypid();
-  nfqUpdSave($d);
-  // задание оборвалось (fail() внутри восстановления, нехватка памяти) — окно не должно ждать вечно
-  register_shutdown_function(function (): void {
-    $d = nfqUpdData();
-    if (!empty($d['job']) && empty($d['job']['done'])) {
-      $d['job']['done'] = time();
-      $d['job']['error'] = fatalText() ?? 'задание прервано';
-      nfqUpdSave($d);
-      nfqLog('ОШИБКА: ' . $d['job']['error']);
-      nfqLog('[exit 1]');
+  if (!nfqUpdSave($d)) {
+    nfqLog('ОШИБКА: не удалось сохранить состояние задания. Установка nfqws2 не начата.');
+    nfqLog('[exit 1]');
+    return;
+  }
+  // An explicit failure, including a failed final save, must not trigger a second write on shutdown.
+  $finished = false;
+  register_shutdown_function(function () use ($d, &$finished): void {
+    if (!$finished) {
+      nfqUpdFinish($d, fatalText() ?? 'задание прервано');
     }
   });
-  $fail = function (string $msg) use ($job): void {
-    nfqLog('ОШИБКА: ' . $msg);
-    $d = nfqUpdData();
-    $d['job']['done'] = time();
-    $d['job']['error'] = $msg;
-    nfqUpdSave($d);
-    nfqLog('[exit 1]');
+  $fail = function (string $msg) use ($d, &$finished): void {
+    $finished = true;
+    nfqUpdFinish($d, $msg);
     exit(0);
   };
   $from = $job['from'];
@@ -488,15 +523,13 @@ function nfqUpdateJob(): void
     $checks[] = ['host' => $h, 'ok' => $pr['ok'], 'was_ok' => $was, 'reason' => $pr['ok'] ? null : $pr['reason']];
     nfqLog(($pr['ok'] ? '✓ ' : '✗ ') . $h . ($pr['ok'] ? '' : ' — ' . $pr['reason']));
   }
-  $d = nfqUpdData();
-  $d['job']['done'] = time();
   $d['result'] = ['from' => $from, 'to' => $to, 'rollback' => $job['rollback'], 'ts' => time(), 'running' => (bool)$pid,
     'snap' => $job['rollback'] ? null : ($snap['id'] ?? null), 'checks' => $checks,
     'worse' => array_values(array_column(array_filter($checks, fn($c) => !$c['ok'] && $c['was_ok']), 'host')),
     'leftovers' => count(pkgLeftovers()), 'post' => $job['rollback'] ? [] : $postSums];
-  nfqUpdSave($d);
+  $finished = true;
+  nfqUpdFinish($d);
   historyScan('auto');
-  nfqLog('[exit 0]');
 }
 
 // ---------- журналы nfqws2 в /var/log ----------

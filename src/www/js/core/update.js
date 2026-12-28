@@ -169,7 +169,7 @@ async function openNfqUpdate() {
     back.onclick = () => run(u.rollback, true);
     if (u.running) poll();
     // итог прошлого обновления — пока можно вернуть прежнюю версию (после возврата он уже не нужен)
-    else if (u.result && u.rollback) status.replaceChildren(h('p', { class: 'sm muted', text: `Обновление ${u.result.from} → ${u.result.to}, ${fmtDate(u.result.ts)}:` }), result(u.result));
+    else if (log.hidden && u.result && u.rollback) status.replaceChildren(h('p', { class: 'sm muted', text: `Обновление ${u.result.from} → ${u.result.to}, ${fmtDate(u.result.ts)}:` }), result(u.result));
     else if (log.hidden) status.replaceChildren();   // with the log on screen the status holds the outcome of this run
     if (!force && u.stale && !u.running) draw('fresh');
   };
@@ -192,11 +192,14 @@ async function openNfqUpdate() {
     const r = await api('nfq_update_status').catch(() => null);
     if (!dlg.isConnected) return;
     if (r) {
-      drawLog(log, r.log.trim().split('\n').filter(Boolean), 'Запускаю…');
+      const lines = r.log.trim().split('\n').filter(Boolean);
+      drawLog(log, lines, 'Запускаю…');
       log.scrollTop = log.scrollHeight;
       if (r.exit !== null && !r.running) {
         go.disabled = back.disabled = false;
-        status.replaceChildren(r.exit === 0 && r.result ? result(r.result) : notice('bad', 'Не получилось', (r.job?.error || 'Подробности — в журнале ниже.') + ' Установленная версия не менялась, если пакет не успел встать.'));
+        // A failed save can leave the error only in the log, just before the exit marker.
+        const error = r.job?.error || lines[lines.length - 2]?.match(/^ОШИБКА: (.+)/)?.[1];
+        status.replaceChildren(r.exit === 0 && r.result ? result(r.result) : notice('bad', 'Не получилось', error || 'Подробности — в журнале ниже.'));
         await loadState().catch(() => {});
         route();
         draw();
