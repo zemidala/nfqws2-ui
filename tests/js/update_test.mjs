@@ -21,7 +21,7 @@ for (const saved of [true, false]) {
     async api(cmd) {
       assert.equal(cmd, 'nfq_update_status');
       return { running: ++polls === 1, checked: 1, installed: true, rollback: previous.from, result: previous,
-        exit: 1, job: saved ? { error } : {}, log: saved ? '[exit 1]' : 'ОШИБКА: ' + error + '\n[exit 1]\n' };
+        exit: 1, job: saved ? { error } : {}, log: saved ? '[exit 1]' : 'ОШИБКА: ' + error + '\nОШИБКА: не удалось сохранить итог\n[exit 1]\n' };
     },
   };
   runInNewContext(source, ui);

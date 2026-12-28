@@ -150,20 +150,114 @@ try {
   if (autoSave($d, $queueSaved) || $queueSaved || file_get_contents(AUTO_FILE) !== $old) {
     throw new RuntimeException('An encoding failure must preserve the queue');
   }
-  file_put_contents(AUTO_FILE, '{"queue":');
+  unlink(AUTO_FILE);
+  mkdir(AUTO_FILE);
   $d['queue'] = [$host];
   $idle = true;
   $pending = null;
   unlink(TEST_DIR . '/job.json');
-  if (testLaunch(['host' => $host, 'type' => 'pick', 'auto' => true], $d)
-    || is_file(TEST_DIR . '/job.json') || autoData()['log'][0]['kind'] !== 'fail') {
-    throw new RuntimeException('Do not launch without a saved queue and pause');
+  $full = [];
+  for ($i = 0; $i < 60; $i++) {
+    $full[] = ['ts' => $i, 'host' => 'old.test', 'kind' => 'none', 'text' => (string)$i];
+  }
+  saveCheckCache('auto-log', ['log' => $full]);
+  foreach ([1, 2, 3] as $pass) {
+    $d['log'] = autoData()['log'];
+    if (testLaunch(['host' => $host, 'type' => 'pick', 'auto' => true], $d)
+      || is_file(TEST_DIR . '/job.json') || autoData()['log'][0]['kind'] !== 'skip') {
+      throw new RuntimeException('Do not launch without a saved queue and pause');
+    }
+  }
+  if (array_slice(autoData()['log'], 1) !== array_slice($full, 0, 59)) {
+    throw new RuntimeException('A launch that keeps failing the same way is one log event');
+  }
+  mkdir(TEST_DIR . '/job.json');
+  foreach ([1, 2, 3] as $pass) {
+    $d['log'] = autoData()['log'];
+    testLaunch(['host' => $host, 'type' => 'pick', 'auto' => true], $d);
+  }
+  rmdir(TEST_DIR . '/job.json');
+  if (array_slice(autoData()['log'], 2) !== array_slice($full, 0, 58) || !str_contains(autoData()['log'][0]['text'], 'задание')) {
+    throw new RuntimeException('One log event also when neither the job nor the queue can be saved');
+  }
+  saveCheckCache('auto-log', ['log' => [['ts' => 1, 'host' => $host, 'kind' => 'skip', 'text' => 'nfqws2']]]);
+  foreach ([1, 2] as $pass) {
+    $d['log'] = autoData()['log'];
+    autoSave($d);
+  }
+  if (count(autoData()['log']) !== 2 || !str_contains(autoData()['log'][0]['text'], 'сохранить')) {
+    throw new RuntimeException('An older skip for another reason must not hide a failed save');
+  }
+  $d['log'] = autoData()['log'];
+  autoLog($d, $host, 'skip', 'nfqws2');
+  autoSave($d);
+  $d['log'] = autoData()['log'];
+  autoLog($d, $host, 'skip', 'nfqws2');
+  autoSave($d);
+  if (count(autoData()['log']) !== 4) {
+    throw new RuntimeException('A new outage with the same reason is a new log event');
+  }
+  $d['log'] = autoData()['log'];
+  autoLog($d, $host, 'applied', 'done');
+  autoSave($d);
+  $top = autoData()['log'][0];
+  if ($top['kind'] !== 'applied' || !str_contains($top['text'], 'сохранить')) {
+    throw new RuntimeException('An applied strategy stays applied when its offer could not be removed');
   }
   $status['results'][0]['name'] = 'unsaved';
   file_put_contents(TEST_DIR . '/job.json', json_encode(['auto' => true, 'host' => $host]));
   autoFinish();
-  if (file_get_contents(AUTO_FILE) !== '{"queue":' || !str_contains(autoData()['log'][0]['text'], 'сохранить')) {
+  if (!is_dir(AUTO_FILE) || !str_contains(autoData()['log'][0]['text'], 'сохранить')) {
     throw new RuntimeException('Do not apply or advertise an offer that could not be saved');
+  }
+  rmdir(AUTO_FILE);
+
+  foreach (['{"queue":', '', '{"queue":"x","offers":{}}'] as $damaged) {
+    file_put_contents(AUTO_FILE, $damaged);
+    $d = autoData();
+    $d['queue'] = [$host];
+    autoLog($d, $host, 'start', 'launch');
+    if (!autoSave($d, $queueSaved) || !$queueSaved || autoSaved($unreadable)['queue'] !== [$host] || $unreadable
+      || file_get_contents(AUTO_FILE . '.bad') !== $damaged || !str_contains(autoData()['log'][0]['text'], 'auto.json.bad')) {
+      throw new RuntimeException('A damaged file must be set aside, not block automatic picks');
+    }
+    $d = autoData();
+    $d['queue'] = [];
+    if (!autoSave($d) || file_get_contents(AUTO_FILE . '.bad') !== $damaged) {
+      throw new RuntimeException('A good file must not be set aside');
+    }
+  }
+  $kept = file_get_contents(AUTO_FILE . '.bad');
+  if (setAside(AUTO_FILE, 'an older copy') || file_get_contents(AUTO_FILE . '.bad') !== $kept) {
+    throw new RuntimeException('Do not set aside a file another process has already repaired');
+  }
+  unlink(AUTO_FILE . '.bad');
+  mkdir(AUTO_FILE . '.bad');
+  file_put_contents(AUTO_FILE, 'damaged');
+  $d = autoData();
+  $d['queue'] = [$host];
+  if (autoSave($d, $queueSaved) || $queueSaved || file_get_contents(AUTO_FILE) !== 'damaged') {
+    throw new RuntimeException('Do not replace a damaged file before its copy is kept');
+  }
+  rmdir(AUTO_FILE . '.bad');
+  autoSave(autoData(), $queueSaved);
+  if (!$queueSaved || autoSaved($unreadable)['queue'] || $unreadable) {
+    throw new RuntimeException('An unchanged empty state must replace a damaged file too');
+  }
+
+  file_put_contents(AUTO_FILE, $old);
+  @unlink(TEST_DIR . '/job.json');
+  mkdir(TEST_DIR . '/job.json');
+  foreach ([1, 2] as $pass) {
+    $d = autoData();
+    $d['queue'] = ['new.test'];
+    $events = count($d['log']);
+    testLaunch(['host' => 'new.test', 'type' => 'pick', 'auto' => true], $d);
+  }
+  rmdir(TEST_DIR . '/job.json');
+  if (autoSaved()['queue'] !== ['new.test'] || count(autoData()['log']) !== $events || autoData()['log'][0]['host'] !== 'new.test'
+    || (autoData()['log'][1]['host'] ?? '') === 'new.test') {
+    throw new RuntimeException('Keep the queue and say once why the job did not start');
   }
   file_put_contents(AUTO_FILE, $old);
   $d = autoData();
@@ -182,6 +276,7 @@ try {
   rmdir(TEST_DIR);
   @unlink(monitorFile(false));
   @unlink(AUTO_FILE);
+  @unlink(AUTO_FILE . '.bad');
   @unlink(UI_SETTINGS);
   rmdir(CACHE_DIR);
   rmdir(UI_CONF_DIR);

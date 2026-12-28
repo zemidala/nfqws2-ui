@@ -141,6 +141,15 @@ function putSafe(string $path, string $data, bool $preserve = false): bool
   return false;
 }
 
+function setAside(string $path, string|false $damaged): bool
+{
+  clearstatcache(true, $path);
+  if ($damaged === false || !is_file($path) || filesize($path) !== strlen($damaged) || @file_get_contents($path) !== $damaged) {
+    return false;
+  }
+  return @file_get_contents("$path.bad") === $damaged || putSafe("$path.bad", $damaged);
+}
+
 // Release metadata includes package checksums. Only use the panel's private cache directory.
 function checkCacheDir(): bool
 {

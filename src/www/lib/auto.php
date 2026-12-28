@@ -9,9 +9,10 @@ defined('API_FILE') || exit;
 
 define('AUTO_FILE', UI_CONF_DIR . '/auto.json');
 
-function autoSaved(?bool &$unreadable = null): array
+function autoSaved(?bool &$unreadable = null, string|false|null &$raw = null): array
 {
-  $d = json_decode((string)@file_get_contents(AUTO_FILE), true);
+  $raw = @file_get_contents(AUTO_FILE);
+  $d = json_decode((string)$raw, true);
   $empty = ['queue' => [], 'sites' => [], 'offers' => [], 'log' => []];
   $unreadable = file_exists(AUTO_FILE) && (!is_array($d) || !settingsFit($d, $empty));
   return !$unreadable && is_array($d) ? $d + $empty : $empty;
@@ -27,35 +28,56 @@ function autoData(): array
 // Return the combined result. Callers changing the queue or offers only need the persistent part.
 function autoSave(array $d, ?bool &$stored = null): bool
 {
-  $saved = autoSaved($unreadable);
+  $saved = autoSaved($unreadable, $raw);
   $log = array_slice($d['log'], 0, 60);
   // Keep the old log until the cache has accepted it. Never spill new events to flash.
   $cached = checkCache('auto-log')['log'] ?? [];
+  $event = $log && $log !== $cached;
+  $log = autoLogOnce($log, $cached);
+  $aside = $unreadable && setAside(AUTO_FILE, $raw);
+  if ($aside && $event) {
+    $log[0]['text'] .= ' Прежние данные автоподбора были повреждены: файл отложен как auto.json.bad, очередь начата заново.';
+  }
   $logSaved = $log === $cached || saveCheckCache('auto-log', ['log' => $log]);
   $d['log'] = $logSaved ? [] : $saved['log'];
   $stored = !$unreadable && $d === $saved;
-  if (!$unreadable && !$stored) {
+  if (!$stored && (!$unreadable || $aside)) {
     $json = json_encode($d, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
     @mkdir(UI_CONF_DIR, 0755, true);
     $stored = $json !== false && putSafe(AUTO_FILE, $json);
   }
   if (!$stored && $logSaved) {
     // Don't leave a start or a new offer in the log as if the operation had succeeded.
-    if ($log && $log !== $cached) {
-      $log[0]['text'] = $log[0]['kind'] === 'start' ? 'Подбор не запущен: не удалось сохранить очередь автоподбора.'
-        : $log[0]['text'] . ' Не удалось сохранить данные автоподбора.';
-      $log[0]['kind'] = 'fail';
-      saveCheckCache('auto-log', ['log' => $log]);
-    } elseif ($d['queue'] !== $saved['queue']) {
-      $text = 'Не удалось сохранить очередь автоподбора.';
-      $host = $d['queue'][0] ?? $saved['queue'][0] ?? '';
-      if (($log[0]['text'] ?? '') !== $text || $log[0]['host'] !== $host) {
-        array_unshift($log, ['ts' => time(), 'host' => $host, 'kind' => 'fail', 'text' => $text]);
-        saveCheckCache('auto-log', ['log' => array_slice($log, 0, 60)]);
+    $text = 'Пропущен: не удалось сохранить очередь автоподбора, проверьте свободное место на роутере.';
+    if ($event) {
+      if ($log[0]['kind'] === 'start') {
+        $log[0] = ['kind' => 'skip', 'text' => $text] + $log[0];
+      } elseif ($log[0]['kind'] !== 'skip') {
+        $log[0]['text'] .= ' Не удалось сохранить данные автоподбора.';
+        if ($log[0]['kind'] === 'found') {
+          $log[0]['kind'] = 'fail';
+        }
       }
+      saveCheckCache('auto-log', ['log' => autoLogOnce($log, $cached)]);
+    } elseif ($d['queue'] !== $saved['queue']) {
+      array_unshift($log, ['ts' => time(), 'host' => $d['queue'][0] ?? $saved['queue'][0] ?? '', 'kind' => 'skip', 'text' => $text]);
+      saveCheckCache('auto-log', ['log' => autoLogOnce(array_slice($log, 0, 60), $cached)]);
     }
   }
   return $stored && $logSaved;
+}
+
+function autoLogOnce(array $log, array $cached): array
+{
+  $repeat = $log && $cached && $log[0]['kind'] === 'skip' && str_starts_with($log[0]['text'], 'Пропущен: не удалось') && ['ts' => $cached[0]['ts']] + $log[0] == $cached[0]
+    && array_slice($log, 1) === array_slice($cached, 0, count($log) - 1);
+  return $repeat ? $cached : $log;
+}
+
+function autoNotLaunched(array $d, string $why): void
+{
+  autoLog($d, $d['queue'][0], 'skip', 'Пропущен: ' . $why);
+  autoSave($d);
 }
 
 function autoLog(array &$d, string $host, string $kind, string $text): void
@@ -83,6 +105,7 @@ function testLaunch(array $job, ?array $auto = null): bool
     if ($auto === null) {
       fail('Не удалось заблокировать очередь проверок в /tmp');
     }
+    autoNotLaunched($auto, 'не удалось заблокировать очередь проверок в /tmp.');
     return false;
   }
   if (testRunning()) {
@@ -96,6 +119,7 @@ function testLaunch(array $job, ?array $auto = null): bool
     if ($auto === null) {
       fail('Не удалось записать задание проверки в /tmp');
     }
+    autoNotLaunched($auto, 'не удалось записать задание проверки в /tmp.');
     return false;
   }
   if ($auto !== null) {

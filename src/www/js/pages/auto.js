@@ -73,7 +73,7 @@ const AU_KIND = { start: ['info', 'запущен подбор'], found: ['ok', 
   rolled: ['warn', 'применена и откачена'], fail: ['warn', 'не применилась'], skip: ['skip', 'пропущен'] };
 const AU_HEAD = { start: 'Перестал открываться — запущен подбор', found: 'Найдена рабочая стратегия', applied: 'Применено', none: 'Стратегия не нашлась',
   rolled: 'Применено и откачено', fail: 'Не применено', skip: 'Пропущен' };
-const AU_CUT = { found: 'Найдена рабочая стратегия: ', rolled: 'Применено и откачено: ', skip: 'Пропущен: ' };
+const AU_CUT = { start: 'Перестал открываться — запущен подбор стратегии.', found: 'Найдена рабочая стратегия: ', rolled: 'Применено и откачено: ', skip: 'Пропущен: ' };
 
 // the auto-picks of the journal (newest first): a start and the end that followed it, or a skip on its own
 function auRuns(log, running) {
@@ -155,7 +155,7 @@ function zViewAuto(main, a, c) {
     h('div', { class: 'zy-foot' }, h('p', { class: 'sm', text: '«Применить» создаст отдельный профиль только для этого сайта, перезапустит nfqws2 и проверит мониторинг; если сайт не откроется или сломается другой — конфиг вернётся как был.' }))) : null;
   const legend = h('div', { class: 'au-legend' }, [['info', 'запущен подбор'], ['ok', 'найдена или применена'], ['warn', 'откачена или не применилась'], ['bad', 'стратегия не нашлась'], ['skip', 'пропущен']]
     .map(([k, t]) => h('span', {}, h('i', { class: 'zlamp ' + k }), t)));
-  const rest = (e) => e.kind === 'start' ? null : AU_CUT[e.kind] && e.text.startsWith(AU_CUT[e.kind]) ? e.text.slice(AU_CUT[e.kind].length) : e.text;
+  const rest = (e) => AU_CUT[e.kind] && e.text.startsWith(AU_CUT[e.kind]) ? e.text.slice(AU_CUT[e.kind].length).trim() : e.text;
   const journal = h('section', { class: 'zy-box au-box z-fit' },
     h('div', { class: 'zy-h' }, h('h2', { text: a.log.length ? `Журнал, ${a.log.length}` : 'Журнал' }),
       a.log.length ? btn('Очистить', async () => { if (await guarded(() => api('auto_clear'))) route(true); }, 'small ghost') : null),

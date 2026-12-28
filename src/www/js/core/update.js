@@ -197,8 +197,8 @@ async function openNfqUpdate() {
       log.scrollTop = log.scrollHeight;
       if (r.exit !== null && !r.running) {
         go.disabled = back.disabled = false;
-        // A failed save can leave the error only in the log, just before the exit marker.
-        const error = r.job?.error || lines[lines.length - 2]?.match(/^ОШИБКА: (.+)/)?.[1];
+        // A failed save can leave the error only in the log. The first one is the cause.
+        const error = r.job?.error || lines.find((l) => l.startsWith('ОШИБКА: '))?.slice(8);
         status.replaceChildren(r.exit === 0 && r.result ? result(r.result) : notice('bad', 'Не получилось', error || 'Подробности — в журнале ниже.'));
         await loadState().catch(() => {});
         route();

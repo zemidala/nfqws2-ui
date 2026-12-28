@@ -136,12 +136,13 @@ const NFQ_UPDATE_STATE = ['job' => true, 'result' => true];
 function nfqUpdData(): array
 {
   $saved = json_decode((string)@file_get_contents(NFQ_UPDATE_FILE), true);
-  return array_intersect_key(is_array($saved) ? $saved : [], NFQ_UPDATE_STATE)
+  return array_filter(array_intersect_key(is_array($saved) ? $saved : [], NFQ_UPDATE_STATE), 'is_array')
     + array_diff_key(checkCache('nfq-update'), NFQ_UPDATE_STATE);
 }
 
-function nfqUpdSave(array $d): bool
+function nfqUpdSave(array $d, ?bool &$aside = null): bool
 {
+  $aside = false;
   $state = array_intersect_key($d, NFQ_UPDATE_STATE);
   $json = json_encode($state, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
   if ($json === false) {
@@ -154,7 +155,10 @@ function nfqUpdSave(array $d): bool
   if (file_exists(NFQ_UPDATE_FILE)) {
     $saved = json_decode((string)$old, true);
     if (!is_array($saved) || !settingsFit($saved, ['job' => [], 'result' => []])) {
-      return false; // Do not replace an unreadable rollback record with a new job.
+      $aside = setAside(NFQ_UPDATE_FILE, $old);
+      if (!$aside) {
+        return false;
+      }
     }
   }
   return putSafe(NFQ_UPDATE_FILE, $json);
@@ -307,10 +311,10 @@ function nfqUpdateStart(string $ver, bool $rollback): void
   $d = nfqUpdData();
   $d['job'] = ['from' => $cur, 'to' => $ver, 'rollback' => $rollback, 'name' => $name, 'sum' => nfqAssetSum($ver, $name),
     'snap' => $rollback ? ($d['result']['snap'] ?? null) : null, 'started' => time()];
-  if (!nfqUpdSave($d)) {
+  if (!nfqUpdSave($d, $aside)) {
     fail('Не удалось сохранить задание обновления nfqws2. Проверьте файл nfq-update.json и свободное место на роутере.', 500);
   }
-  if (@file_put_contents(NFQ_UPDATE_LOG, '') === false) {
+  if (@file_put_contents(NFQ_UPDATE_LOG, $aside ? "Запись о прошлом обновлении была повреждена, файл отложен как nfq-update.json.bad\n" : '') === false) {
     fail('Не удалось открыть журнал обновления nfqws2 в /tmp', 500);
   }
   exec('(env -i PATH=' . JOB_PATH . ' NFQWS_UI_CLI=nfqupd php-cgi -q -f ' . escapeshellarg(API_FILE) . ' >/dev/null 2>&1 &)');
