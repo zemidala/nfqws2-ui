@@ -8,6 +8,7 @@ let routeSeq = 0;
 async function route(refresh = false) {
   if (!S.auth) return;
   const seq = ++routeSeq;
+  S.lostPage = false;
   let r = parseRoute();
   if (!r.tab && overviewCol()) {
     // обзор уже виден в колонке слева — открываем первую вкладку
@@ -34,7 +35,15 @@ async function route(refresh = false) {
   };
   if (!S.state || refresh) {
     if (!S.state) main.replaceChildren(skel(2, 5));
-    try { await loadState(); } catch (e) { main.replaceChildren(notice('bad', 'Не удалось получить состояние', e.message)); return; }
+    const had = S.stateAt;
+    try { await loadState(); } catch (e) {
+      if (seq !== routeSeq) return;
+      if (S.stateAt === had) {
+        S.lostPage = true;
+        main.replaceChildren(notice('bad', 'Не удалось получить состояние', e.message));
+        return;
+      }
+    }
   }
   if (seq !== routeSeq) return;
   if (r.tab !== 'settings' || r.arg !== 'raw') setFocus(false);

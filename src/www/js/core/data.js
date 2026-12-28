@@ -6,10 +6,13 @@
 
 // the 30 s timer and a save may ask at once: a slower older answer must not put back the state from before the save
 let stateSeq = 0;
+let stateGot = 0;
+let stateBusy = 0;
+const STATE_LIMIT = 180000;
 let stateEarly = null;
 function askStateEarly() {
   const stop = new AbortController();
-  const ask = api('state', {}, { quiet: true, signal: stop.signal });
+  const ask = api('state', {}, { quiet: true, signal: stop.signal, limit: STATE_LIMIT });
   ask.catch(() => {});
   stateEarly = { ask, stop };
 }
@@ -25,12 +28,15 @@ async function takeState() {
   } catch (e) {
     if (e instanceof ApiError && e.data?.error !== 'auth') throw e;
   }
-  return api('state');
+  return api('state', {}, { limit: STATE_LIMIT });
 }
 async function loadState() {
   const my = ++stateSeq;
-  const st = await takeState();
-  if (my !== stateSeq) return S.state;
+  let st;
+  stateBusy++;
+  try { st = await takeState(); } finally { stateBusy--; }
+  if (S.state && (my < stateGot || (my !== stateSeq && !S.lostPage))) return S.state;
+  stateGot = my;
   openMark('state', { took: st.took || null });
   S.state = st;
   S.stateAt = Date.now();
@@ -43,6 +49,7 @@ async function loadState() {
     }
   }
   updateChrome();
+  if (S.lostPage) route();
   return S.state;
 }
 async function loadCatalog() {

@@ -264,25 +264,36 @@ function openReport() {
 document.addEventListener('visibilitychange', () => { if (OPEN.over === null) OPEN.hidden = true; });
 window.addEventListener('hashchange', () => { OPEN.closed = true; if (OPEN.over === null) openOver(true); });
 
-async function api(cmd, data = {}, { quiet = false, signal } = {}) {
+async function api(cmd, data = {}, { quiet = false, signal, limit = 0 } = {}) {
   const q = openReq(cmd, data);
   await apiTake();
   q.sent = performance.now();
+  const cutter = limit ? new AbortController() : null;
+  const cutTimer = cutter && setTimeout(() => cutter.abort(), limit);
+  if (cutter && signal) {
+    if (signal.aborted) cutter.abort();
+    signal.addEventListener('abort', () => cutter.abort(), { once: true });
+  }
+  const notLate = () => { if (cutter?.signal.aborted && !signal?.aborted) throw new ApiError(`Роутер не ответил за ${limit / 60000} мин`, {}); };
   let r;
   try {
     r = await fetch('api.php', {
-      method: 'POST', credentials: 'same-origin', signal,
+      method: 'POST', credentials: 'same-origin', signal: cutter?.signal ?? signal,
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ cmd, ...data }),
     });
   } catch (e) {
     openEnd(q, signal, 'fail');
+    clearTimeout(cutTimer);
+    notLate();
     throw e;
   } finally { apiGive(); }
   let j = null;
   let cut = false;
   const raw = await r.text().catch(() => { cut = true; return ''; });
+  clearTimeout(cutTimer);
   openEnd(q, signal, cut ? 'fail' : r.ok ? '' : 'err');
+  if (cut) notLate();
   if (r.headers.has('X-Took')) q.srv = Number(r.headers.get('X-Took'));
   try { j = JSON.parse(raw); } catch { /* не JSON */ }
   if (r.status === 401 && cmd !== 'login' && !quiet) {

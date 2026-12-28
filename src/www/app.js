@@ -32,7 +32,7 @@ async function start() {
 
 setInterval(() => {
   // во время проверки после перезапуска состояние опрашивает плашка — лёгким pending_get
-  if (S.auth && !pendingActive() && document.visibilityState === 'visible' && !document.querySelector('.modal-bg') && !document.activeElement?.matches('textarea, input, select')) {
+  if (S.auth && !stateBusy && !pendingActive() && document.visibilityState === 'visible' && !document.querySelector('.modal-bg') && !document.activeElement?.matches('textarea, input, select')) {
     loadState().catch(() => {});
   }
 }, 30000);
