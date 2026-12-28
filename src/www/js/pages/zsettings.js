@@ -87,7 +87,7 @@ async function zPaneBasic(content) {
         : h('div', { class: 'zf-form' }, h('p', { class: 'zf-hint', text: 'Список интерфейсов роутера не получен. Текущее значение: ' + (vals.ISP_INTERFACE || 'не задано') })),
       h('div', { class: 'zy-foot' },
         rest.length ? btn(showAll ? 'Скрыть ' + plural(rest.length, 'интерфейс', 'интерфейса', 'интерфейсов') : 'Ещё ' + plural(rest.length, 'интерфейс', 'интерфейса', 'интерфейсов'), () => { showAll = !showAll; draw(); }, 'small ghost') : null,
-        a.length ? btn('Определить автоматически', () => { vals.ISP_INTERFACE = a.join(' '); draw(); }, 'small', null, { title: 'Интерфейс маршрута по умолчанию: ' + a.join(', ') }) : null,
+        a.length ? btn('Определить', () => { vals.ISP_INTERFACE = a.join(' '); draw(); }, 'small', 'wand', { title: 'Интерфейс маршрута по умолчанию: ' + a.join(', ') }) : null,
         h('span', { class: 'st-sub', text: a.length ? 'Обычно это интерфейс с маршрутом по умолчанию. Два провайдера — можно отметить оба.' : 'Маршрута по умолчанию нет — интернет на роутере не настроен?' })),
       hints('ISP_INTERFACE').length ? h('div', { class: 'zf-form' }, hints('ISP_INTERFACE')) : null);
 
@@ -334,8 +334,8 @@ async function zPaneRollback(content, r, tab0) {
   const editWhen = lastEdit ? `Последняя правка — ${fmtDay(lastEdit.ts).toLowerCase()}, ${ZS_SRC[lastEdit.source] || lastEdit.source}.` : 'Правок конфига и списков пока не было.';
   const snapWhen = lastSnap ? ` Снимок делается каждый день и перед каждой правкой${R.on ? ', все уходят на NAS' : ''}; последний — ${fmtDay(lastSnap.ts).toLowerCase()} в ${fmtTime(lastSnap.ts)}.` : ' Снимков пока нет.';
   const vd = nasBad ? zCheckVerdict('warn', 'откат и копии', 'Вернуться есть куда, но NAS не отвечает', `Последняя отправка не удалась${st.error_ts ? ' ' + fmtAgo(now - st.error_ts) : ''}: ${st.error}. Снимки делаются и копятся на роутере. ` + editWhen, [btn('Проверить связь', testNas)])
-    : !lastSnap && !lastEdit ? zCheckVerdict('info', 'откат и копии', 'Возвращаться пока не к чему', 'Правок ещё не было, снимков тоже. Первый снимок появится перед первой правкой и каждую ночь.', [btn('Создать снимок сейчас', snapNow, '', 'plus')])
-      : zCheckVerdict('ok', 'откат и копии', 'Есть к чему вернуться', editWhen + snapWhen, [btn('Создать снимок сейчас', snapNow, '', 'plus')]);
+    : !lastSnap && !lastEdit ? zCheckVerdict('info', 'откат и копии', 'Возвращаться пока не к чему', 'Правок ещё не было, снимков тоже. Первый снимок появится перед первой правкой и каждую ночь.', [btn('Создать снимок', snapNow, '', 'plus')])
+      : zCheckVerdict('ok', 'откат и копии', 'Есть к чему вернуться', editWhen + snapWhen, [btn('Создать снимок', snapNow, '', 'plus')]);
 
   const u = S.state.undo, rb = S.state.rollback;
   const way = (n, k, title, text, b) => h('div', { class: 'st-way' }, h('small', { text: n + ' · ' + k }), h('b', { text: title }), h('span', {}, ...[].concat(text)), b);
@@ -424,7 +424,7 @@ async function zPaneRollback(content, r, tab0) {
     }
     return h('section', { class: 'zy-box z-fit' }, h('div', { class: 'zy-h' }, h('h2', { text: snaps.items.length ? 'Снимки, ' + snaps.items.length : 'Снимки' }), newTag('backup:delete'),
       h('span', { text: `${snaps.local} на роутере${R.stored ? ` · ${R.stored} на NAS` : ''}` })),
-      tools(segOf('Какие', [['all', 'Все'], ['before', 'Перед правками'], ['daily', 'Ежедневные']], kindF, (v) => { kindF = v; }), h('span', { class: 'grow' }), btn('Создать снимок сейчас', snapNow, 'small', 'plus')),
+      tools(segOf('Какие', [['all', 'Все'], ['before', 'Перед правками'], ['daily', 'Ежедневные']], kindF, (v) => { kindF = v; }), h('span', { class: 'grow' }), btn('Создать снимок', snapNow, 'small', 'plus')),
       rows.length ? tblOf([['Время'], ['Почему', 'st-why'], ['По сравнению с текущим', 'c-hide st-grow'], ['Где', 'c-hide st-where'], ['Размер', 'c-hide st-size'], ['']], rows)
         : h('div', { class: 'zf-form' }, h('p', { class: 'zf-hint', text: snaps.items.length ? 'Под этот выбор снимков нет.' : 'Снимков пока нет.' })));
   }
@@ -536,7 +536,7 @@ function zsRemoteForm(data) {
             if (await guarded(() => api('remote_key_del'), 'Ключ удалён')) route();
           }, 'small ghost', 'trash'), newTag('backup:keydel')),
         h('p', { class: 'zf-hint', text: 'Этим ключом роутер сам заходит на NAS и кладёт туда снимки. Войти по нему на роутер нельзя.' })]
-      : [h('div', { class: 'row' }, btn('Создать ключ роутера', async () => { if (await guarded(() => api('remote_key'), 'Ключ создан')) route(); }, 'small', 'plus', { disabled: !R.tool })),
+      : [h('div', { class: 'row' }, btn('Создать ключ', async () => { if (await guarded(() => api('remote_key'), 'Ключ создан')) route(); }, 'small', 'plus', { disabled: !R.tool })),
         h('p', { class: 'zf-hint', text: 'Нужен, только чтобы отправлять снимки на NAS. Войти по нему на роутер нельзя.' })]),
     R.pub ? zsLine(true, 'Команда для NAS', R.setup
       ? [h('details', { open: !(R.on && st.ok && !st.error) }, h('summary', { class: 'zf-hint', text: 'Выполнить один раз под этим пользователем на NAS (по ssh): кладёт скрипт приёма снимков и разрешает ключ роутера только для него.' }),

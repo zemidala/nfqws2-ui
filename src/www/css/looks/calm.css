@@ -1,62 +1,64 @@
-/* Interface styles: style Z with «Меньше рамок» on (data-calm): quieter frames, the accent only on the main action and the selection. Loaded by index.html in a fixed order (see the list there) — the order matters. */
+/* Interface styles: style Z: the quiet layer over zemidala.css and zcontrols.css: grey frames, the accent only on the main action and the selection. Loaded by index.html in a fixed order (see the list there) — the order matters. */
 
-:root:root:root:root:root[data-palette="zd"][data-calm] {
+:root:root:root:root:root:root[data-palette="zd"] {
   --bg: #e8eaed; --surface: #fefefe; --soft: #f0f2f5; --line: #d1d5dc; --fg: #1a1e26; --muted: #454c5a; --faint: #454c5a;
   --k-field: #838a97;
   --ag-surface: #f5f6f8; --ag-soft: #eaedf0; --ag-line: #d1d5dc; --ag-fg: #1a1e26; --ag-muted: #454c5a;
   --calm-cell: color-mix(in srgb, var(--muted) 70%, transparent); --calm-ic: #286780; --calm-side: #d1d5dc; --calm-hint: #5c6475; --calm-on: #247ba1;
   --pop-line: #c2c7d0; --pop-soft: #f0f2f5;
 }
-:root:root:root:root:root[data-palette="zd"][data-calm][data-mode="dark"] {
+:root:root:root:root:root:root[data-palette="zd"][data-mode="dark"] {
   --bg: #15181e; --surface: #232730; --soft: #323843; --line: #353a45; --fg: #e9edf4; --muted: #d5dbe5; --faint: #d5dbe5;
   --k-field: #7b8494;
   --ag-surface: #191c23; --ag-soft: #282d36; --ag-line: #353a45; --ag-fg: #e9edf4; --ag-muted: #d5dbe5;
   --calm-cell: color-mix(in srgb, var(--muted) 56%, transparent); --calm-ic: #83bed3; --calm-side: #404652; --calm-hint: #aeb7c5; --calm-on: #0b77b0;
-  --pop: #2b303a; --pop-line: #464c58; --pop-soft: #383e4a;
+  --accent-ink: #92ebff; --pop: #2b303a; --pop-line: #464c58; --pop-soft: #383e4a;
 }
 @media (prefers-color-scheme: dark) {
-  :root:root:root:root:root[data-palette="zd"][data-calm]:not([data-mode="light"]) {
+  :root:root:root:root:root:root[data-palette="zd"]:not([data-mode="light"]) {
     --bg: #15181e; --surface: #232730; --soft: #323843; --line: #353a45; --fg: #e9edf4; --muted: #d5dbe5; --faint: #d5dbe5;
     --k-field: #7b8494;
     --ag-surface: #191c23; --ag-soft: #282d36; --ag-line: #353a45; --ag-fg: #e9edf4; --ag-muted: #d5dbe5;
     --calm-cell: color-mix(in srgb, var(--muted) 56%, transparent); --calm-ic: #83bed3; --calm-side: #404652; --calm-hint: #aeb7c5; --calm-on: #0b77b0;
-    --pop: #2b303a; --pop-line: #464c58; --pop-soft: #383e4a;
+    --accent-ink: #92ebff; --pop: #2b303a; --pop-line: #464c58; --pop-soft: #383e4a;
   }
 }
-:root:root:root:root:root[data-palette="zd"][data-calm] .ov .blk { border-color: var(--line); }
-:root:root:root:root:root[data-palette="zd"][data-calm] #side { border-right-color: var(--calm-side); }
-:root:root:root:root:root[data-palette="zd"][data-calm] .zk .zk-card { border-color: transparent; background: none; }
-:root:root:root:root:root[data-palette="zd"][data-calm] .zk .zk-head { color: var(--fg); }
-:root:root:root:root:root[data-palette="zd"][data-calm] .zk .zk-head > svg { color: var(--calm-ic); }
+:root:root:root:root:root:root[data-palette="zd"] .ov .blk { border-color: var(--line); }
+:root:root:root:root:root:root[data-palette="zd"] #side { border-right-color: var(--calm-side); }
+:root:root:root:root:root:root[data-palette="zd"] .zk .zk-card { border-color: transparent; background: none; }
+:root:root:root:root:root:root[data-palette="zd"] .zk .zk-head { color: var(--fg); }
+:root:root:root:root:root:root[data-palette="zd"] .zk .zk-head > svg { color: var(--calm-ic); }
 
-:root:root:root:root:root[data-palette="zd"][data-calm] :is(.zmon-cells i.none, .ch-hours i.none, .ch-blocks i.none, .ch-hmini i.none, .mtl.ch-fixed .ch-ticks.hsq i.none, .pk-cells i:not([class]), .pk-prev i:not([class]), .ph-runs > i.skip, .cf-mx td.c i.skip, .cf-legend i.skip) { background: transparent; box-shadow: inset 0 0 0 1px var(--calm-cell); }
-:root:root:root:root:root[data-palette="zd"][data-calm] :is(.zs-bar, .zs-lg > span) > i.skip { box-shadow: inset 0 0 0 1px var(--calm-cell); }
-:root:root:root:root:root[data-palette="zd"][data-calm] :is(.ch-ticks:not(.hsq) i.none, .ch-cols i.none, .zv-spark > i.none, .zv-spark > i.z) { background: var(--calm-cell); }
-:root:root:root:root:root[data-palette="zd"][data-calm] .mtl-legend .none::before { background: var(--calm-cell); }
-:root:root:root:root:root[data-palette="zd"][data-calm] .zlamp.skip { box-shadow: inset 0 0 0 1.5px var(--calm-cell); }
-:root:root:root:root:root[data-palette="zd"][data-calm] .tbl.zmon .mst.none::before { box-shadow: inset 0 0 0 1.5px var(--calm-cell); }
-:root:root:root:root:root[data-palette="zd"][data-calm] .zv-spark > :is(i.none, i.z) { border-radius: 0; }
-:root:root:root:root:root[data-palette="zd"][data-calm] .zv-spark.zv-ticks > i.none { height: var(--sp-1); align-self: center; }
-:root:root:root:root:root[data-palette="zd"][data-calm] .zv-spark > i > s { box-shadow: 0 -1px 0 var(--surface); border-radius: 0; }
-:root:root:root:root:root[data-palette="zd"][data-calm] :is(.zs-bar, .zs-lg > span) > i.mid { --zs-c: var(--k-field); }
-:root:root:root:root:root[data-palette="zd"][data-calm] .ph-runs > i.mid { background: var(--k-field); }
-:root:root:root:root:root[data-palette="zd"][data-calm] .pf-steps tr:not(.cond, [data-fam="cut"], [data-fam="fake"]) .sn { background: color-mix(in srgb, var(--ag-soft) 80%, var(--ag-surface)); }
-:root:root:root:root:root[data-palette="zd"][data-calm] :is(.svc-m, .pk-bar, .pk-top3 .bar, .dg-prog, .zy-bar, .zv-track) { box-shadow: inset 0 0 0 1px var(--calm-cell); }
-:root:root:root:root:root[data-palette="zd"][data-calm] .svc-cell span { overflow: clip; overflow-clip-margin: 4px; }
+:root:root:root:root:root:root[data-palette="zd"] :is(.zmon-cells i.none, .ch-hours i.none, .ch-blocks i.none, .ch-hmini i.none, .mtl.ch-fixed .ch-ticks.hsq i.none, .pk-cells i:not([class]), .pk-prev i:not([class]), .ph-runs > i.skip, .cf-mx td.c i.skip, .cf-legend i.skip) { background: transparent; box-shadow: inset 0 0 0 1px var(--calm-cell); }
+:root:root:root:root:root:root[data-palette="zd"] :is(.zs-bar, .zs-lg > span) > i.skip { box-shadow: inset 0 0 0 1px var(--calm-cell); }
+:root:root:root:root:root:root[data-palette="zd"] :is(.ch-ticks:not(.hsq) i.none, .ch-cols i.none, .zv-spark > i.none, .zv-spark > i.z) { background: var(--calm-cell); }
+:root:root:root:root:root:root[data-palette="zd"] .mtl-legend .none::before { background: var(--calm-cell); }
+:root:root:root:root:root:root[data-palette="zd"] .zlamp.skip { box-shadow: inset 0 0 0 1.5px var(--calm-cell); }
+:root:root:root:root:root:root[data-palette="zd"] .tbl.zmon .mst.none::before { box-shadow: inset 0 0 0 1.5px var(--calm-cell); }
+:root:root:root:root:root:root[data-palette="zd"] .zv-spark > :is(i.none, i.z) { border-radius: 0; }
+:root:root:root:root:root:root[data-palette="zd"] .zv-spark.zv-ticks > i.none { height: var(--sp-1); align-self: center; }
+:root:root:root:root:root:root[data-palette="zd"] .zv-spark > i > s { box-shadow: 0 -1px 0 var(--surface); border-radius: 0; }
+:root:root:root:root:root:root[data-palette="zd"] :is(.zs-bar, .zs-lg > span) > i.mid { --zs-c: var(--k-field); }
+:root:root:root:root:root:root[data-palette="zd"] .ph-runs > i.mid { background: var(--k-field); }
+:root:root:root:root:root:root[data-palette="zd"] .pf-steps tr:not(.cond, [data-fam="cut"], [data-fam="fake"]) .sn { background: color-mix(in srgb, var(--ag-soft) 80%, var(--ag-surface)); }
+:root:root:root:root:root:root[data-palette="zd"] :is(.svc-m, .pk-bar, .pk-top3 .bar, .dg-prog, .zy-bar, .zv-track) { box-shadow: inset 0 0 0 1px var(--calm-cell); }
+:root:root:root:root:root:root[data-palette="zd"] .svc-cell span { overflow: clip; overflow-clip-margin: 4px; }
 
-:root:root:root:root:root[data-palette="zd"][data-calm] .dg-k:has(> .ph-runs) { grid-template-rows: auto auto 1fr; align-content: stretch; }
-:root:root:root:root:root[data-palette="zd"][data-calm] .dg-k > .ph-runs { align-self: end; }
-:root:root:root:root:root[data-palette="zd"][data-calm] .dg-k.bad:not(.zc-f:hover, .zc-f[aria-pressed="true"]) { border-color: color-mix(in srgb, var(--bad) 50%, transparent); }
+:root:root:root:root:root:root[data-palette="zd"] .dg-k:has(> .ph-runs) { grid-template-rows: auto auto 1fr; align-content: stretch; }
+:root:root:root:root:root:root[data-palette="zd"] .dg-k > .ph-runs { align-self: end; }
+:root:root:root:root:root:root[data-palette="zd"] .dg-k:has(> .ph-runs) > span:not(.ph-runs) { align-self: start; }
+:root:root:root:root:root:root[data-palette="zd"] .dg-k.bad:not(.zc-f:hover, .zc-f[aria-pressed="true"]) { border-color: color-mix(in srgb, var(--bad) 50%, transparent); }
 
-:root:root:root:root:root[data-palette="zd"][data-calm] :is(input, textarea)::placeholder { color: var(--calm-hint); opacity: 1; }
-:root:root:root:root:root[data-palette="zd"][data-calm] .sw { background: transparent; box-shadow: inset 0 0 0 1px var(--calm-cell); }
-:root:root:root:root:root[data-palette="zd"][data-calm] .sw::after { background: var(--calm-cell); }
-:root:root:root:root:root[data-palette="zd"][data-calm] .sw[aria-checked="true"] { background: var(--calm-on); box-shadow: none; }
-:root:root:root:root:root[data-palette="zd"][data-calm] .sw[aria-checked="true"]::after { background: #fff; }
-:root:root:root:root:root[data-palette="zd"][data-calm] .sw:hover:not(:disabled) { box-shadow: 0 0 0 1px var(--accent); }
+:root:root:root:root:root:root[data-palette="zd"] :is(input, textarea)::placeholder { color: var(--calm-hint); opacity: 1; }
+:root:root:root:root:root:root[data-palette="zd"] .sw { background: transparent; box-shadow: inset 0 0 0 1px var(--calm-cell); }
+:root:root:root:root:root:root[data-palette="zd"] .sw::after { background: var(--calm-cell); }
+:root:root:root:root:root:root[data-palette="zd"] .sw[aria-checked="true"] { background: var(--calm-on); box-shadow: none; }
+:root:root:root:root:root:root[data-palette="zd"] .sw[aria-checked="true"]::after { background: #fff; }
+:root:root:root:root:root:root[data-palette="zd"] .sw:hover:not(:disabled) { box-shadow: 0 0 0 1px var(--accent); }
 
-:root:root:root:root:root[data-palette="zd"][data-calm] :is(main, .modal, .banner, .pending, #side, .svc-ctl) .btn:not(.primary, .danger, .warn, .on, .ghost.icon, #calm) { border-color: var(--k-field); color: var(--fg); }
-:root:root:root:root:root[data-palette="zd"][data-calm] :is(main, .modal, .banner, .pending, #side, .svc-ctl) .btn:not(.primary, .danger, .warn, .on, .ghost.icon, :disabled, #calm):is(:hover, :focus-visible) { background: var(--soft); border-color: var(--accent); }
-:root:root:root:root:root[data-palette="zd"][data-calm] :is(main, .modal, .banner, .pending, #side, .svc-ctl) .btn:not(.primary, .danger, .warn, .on, .ghost.icon, :disabled, #calm):active { background: var(--z-press); }
-:root:root:root:root:root[data-palette="zd"][data-calm] :is(main, .modal, .banner, .pending, #side, .svc-ctl) .btn:not(.primary, .danger, .warn, .on, #calm):disabled:hover { background: var(--surface); }
-:root:root:root:root:root[data-palette="zd"][data-calm] :is(main, .modal, .banner, .pending, #side, .svc-ctl) .btn.ghost.icon:not(.primary, .danger, .warn, .on, #calm):disabled:hover { background: transparent; color: var(--muted); }
+:root:root:root:root:root:root[data-palette="zd"] :is(main, .modal, .banner, .pending, #side, .svc-ctl) .btn:not(.primary, .danger, .warn, .on, .ghost.icon, #calm) { border-color: var(--k-field); color: var(--fg); }
+:root:root:root:root:root:root[data-palette="zd"] :is(main, .modal, .banner, .pending, #side, .svc-ctl) .btn:not(.primary, .danger, .warn, .on, .ghost.icon, :disabled, #calm):is(:hover, :focus-visible) { background: var(--soft); border-color: var(--accent); }
+:root:root:root:root:root:root[data-palette="zd"] :is(main, .modal, .banner, .pending, #side, .svc-ctl) .btn:not(.primary, .danger, .warn, .on, .ghost.icon, :disabled, #calm):active { background: var(--z-press); }
+:root:root:root:root:root:root[data-palette="zd"] :is(main, .modal, .banner, .pending, #side, .svc-ctl) .btn:not(.primary, .danger, .warn, .on, #calm):disabled:hover { background: var(--surface); }
+:root:root:root:root:root:root[data-palette="zd"] :is(main, .modal, .banner, .pending, #side, .svc-ctl) .btn.ghost.icon:not(.primary, .danger, .warn, .on, #calm):disabled:hover { background: transparent; color: var(--muted); }
+:root:root:root:root:root:root[data-palette="zd"] .proto-tag.learn-tag { --pt: var(--accent-ink); }

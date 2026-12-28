@@ -76,7 +76,7 @@ async function paneBackup(content) {
   sync();   // fill the hidden bar now, so it already has its final width
   content.append(
     h('div', { class: 'vh' }, h('h1', { text: 'Резервные копии' }), h('span', { class: 'grow' }),
-      btn('Создать снимок сейчас', async () => { const note = await askText('Создать снимок', { hint: 'Подпись к снимку (необязательно):', ok: 'Создать', empty: true }); if (note === null) return; if (await guarded(() => api('snapshot_create', { note }), 'Снимок создан')) route(true); }, 'primary', 'plus')),
+      btn('Создать снимок', async () => { const note = await askText('Создать снимок', { hint: 'Подпись к снимку (необязательно):', ok: 'Создать', empty: true }); if (note === null) return; if (await guarded(() => api('snapshot_create', { note }), 'Снимок создан')) route(true); }, 'primary', 'plus')),
     h('div', { class: 'cards2' },
       panel('На роутере', chip(`${plural(data.local, 'снимок', 'снимка', 'снимков')} · ${fmtBytes(data.total)}`, 'num'),
         h('p', { class: 'sm muted', text: 'Снимок — конфиг, все списки, блобы и настройки интерфейса. Создаётся перед изменениями через интерфейс (не чаще раза в 15 минут), раз в сутки в 04:05 и вручную.' }),
@@ -186,7 +186,7 @@ function remotePanel(data) {
           h('div', { class: 'row' }, btn('Копировать команду', () => copyText(R.setup), 'small', 'copy')))
           : h('p', { class: 'sm muted', text: 'Укажите папку на NAS и сохраните — здесь появится команда для NAS.' }))
         : h('div', { class: 'stack lines' },
-          h('div', { class: 'row' }, btn('Создать ключ роутера', async () => { if (await guarded(() => api('remote_key'), 'Ключ создан')) route(); }, '', 'plus', { disabled: !R.tool })),
+          h('div', { class: 'row' }, btn('Создать ключ', async () => { if (await guarded(() => api('remote_key'), 'Ключ создан')) route(); }, '', 'plus', { disabled: !R.tool })),
           h('span', { class: 'sm muted', text: 'Нужен, только чтобы отправлять снимки на NAS. Войти по нему на роутер нельзя.' }))));
 }
 

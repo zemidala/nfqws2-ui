@@ -81,7 +81,6 @@ function applyLook(look = getLook()) {
   document.documentElement.toggleAttribute('data-navmini', !!look.navmini);
   document.documentElement.toggleAttribute('data-nooutline', !!look.nooutline);
   document.documentElement.toggleAttribute('data-noanim', !!look.noanim);
-  document.documentElement.toggleAttribute('data-calm', !!look.calm);
 }
 function setLook(patch) {
   try { localStorage.setItem('nfqws-ui-look', JSON.stringify({ ...lookStored(), ...patch })); } catch { /* нет хранилища */ }

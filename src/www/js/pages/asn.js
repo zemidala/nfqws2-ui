@@ -29,7 +29,7 @@ async function viewAsn(main) {
           if (!c) return;
           await loadState().catch(() => {});
           go('#/sites/' + encodeURIComponent(c.name));
-        }, 'primary', 'ok')) : null));
+        }, 'primary', r.exists ? 'refresh' : 'plus')) : null));
   };
   main.append(
     h('div', { class: 'vh' }, h('h1', { text: 'IP-списки по ASN' })),
@@ -105,7 +105,7 @@ function zViewAsn(main, saved) {
           if (!c) return;
           await loadState().catch(() => {});
           go('#/sites/' + encodeURIComponent(c.name));
-        }, 'primary', 'ok')) : null);
+        }, 'primary', r.exists ? 'refresh' : 'plus')) : null);
   };
   const table = () => {
     if (!items.length) return null;

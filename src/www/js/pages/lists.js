@@ -406,7 +406,7 @@ async function drawList(content, name, opts = {}) {
           const url = await askText('Обновлять по ссылке', { value: 'https://', ok: 'Подключить', hint: 'Ссылка на список. Он будет обновляться по ней раз в сутки, в 04:05.' });
           if (!url || url === 'https://') return;
           if (await setUrl(url)) { toast('Скачиваю…'); await runSub(); }
-        }, 'small', 'download')));
+        }, 'small', 'link')));
     zSide.replaceChildren(zlWhoCard(meta), subCard, zlHelpCard(isIp));
   }
   if (z) drawZSide();

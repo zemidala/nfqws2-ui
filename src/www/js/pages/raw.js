@@ -237,7 +237,7 @@ async function paneRaw(content) {
     ed.ta.focus();
   };
   // «Save» and «Compare» work only when the text differs from the saved file
-  const diffBtn = btn('Сравнить с сохранённым', () => openDiff('nfqws2.conf: изменения', conf.content, ed.ta.value), 'small', null,
+  const diffBtn = btn('Сравнить', () => openDiff('nfqws2.conf: изменения', conf.content, ed.ta.value), 'small', null,
     { disabled: true, title: 'Что изменилось в редакторе по сравнению с файлом на роутере. Доступно, когда есть изменения' });
   const saveBtn = btn('Сохранить', () => save(), 'primary small', null, { disabled: true, title: 'Доступно, когда в тексте есть изменения. Ctrl+S' });
   const mark = (v) => { setDirty(v); saveBtn.disabled = diffBtn.disabled = !v; };

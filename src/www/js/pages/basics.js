@@ -105,7 +105,7 @@ function ifacePicker(ifaces, get, set, inputId) {
     const other = ifaces.filter((x) => !x.usable);
     box.replaceChildren(
       h('div', { class: 'row' },
-        a.length ? btn('Определить автоматически', () => { set(a.join(' ')); draw(); }, 'small', 'wand', { title: 'Интерфейс маршрута по умолчанию: ' + a.join(', ') }) : h('span', { class: 'sm status-bad', text: 'Маршрута по умолчанию нет — интернет на роутере не настроен?' }),
+        a.length ? btn('Определить', () => { set(a.join(' ')); draw(); }, 'small', 'wand', { title: 'Интерфейс маршрута по умолчанию: ' + a.join(', ') }) : h('span', { class: 'sm status-bad', text: 'Маршрута по умолчанию нет — интернет на роутере не настроен?' }),
         a.length && a.join(' ') === cur.join(' ') ? h('span', { class: 'sm status-ok', text: '✓ совпадает с маршрутом по умолчанию' }) : null),
       missing.length ? h('div', { class: 'sm status-bad', text: 'Нет на этом роутере: ' + missing.join(', ') + ' — nfqws2 не будет видеть трафик. Выберите интерфейс ниже.' }) : null,
       h('div', { class: 'iface-list' }, good.map(item)),

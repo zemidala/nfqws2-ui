@@ -67,7 +67,7 @@ function shareProfile(index, args) {
   draw();
   modal(`Профиль #${index} — для чата`, h('div', { class: 'stack modal-b' },
     h('div', { class: 'row' }, h('span', { class: 'sm muted', text: 'Провайдер' }), prov,
-      btn('Определить', async () => { const r = await guarded(() => api('provider_detect')); if (r) { prov.value = r.provider; draw(); keep(); } }, 'small', 'search', { title: 'Роутер спросит у RIPEstat, чьей сети принадлежит ваш внешний адрес. Сам адрес в текст не попадает.' })),
+      btn('Определить', async () => { const r = await guarded(() => api('provider_detect')); if (r) { prov.value = r.provider; draw(); keep(); } }, 'small', 'wand', { title: 'Роутер спросит у RIPEstat, чьей сети принадлежит ваш внешний адрес. Сам адрес в текст не попадает.' })),
     ta, h('p', { class: 'sm faint', text: 'В тексте только параметры профиля и подпись. Пути к спискам остаются как у вас — получателю их поправит «Вставить чужой».' })),
     btn('Скопировать', () => { keep(); copyText(ta.value); }, 'primary', 'copy'));
 }
@@ -97,8 +97,8 @@ function pasteProfile(text) {
       !res.steps.length ? notice('bad', res.tokens.length ? 'В профиле не осталось стратегии' : 'Параметров профиля в тексте не нашлось', res.tokens.length ? 'Без шагов --lua-desync профиль ничего не делает.' : '') : null,
       !bad ? notice('ok', 'nfqws2 принимает этот профиль', 'Можно испытать его стратегию на сайте или сразу добавить.') : null,
       !bad ? h('div', { class: 'row' },
-        res.steps.length ? [site, btn('Проверить на сайте', test, 'small', 'play', { title: 'Стратегия профиля прогоняется отдельным nfqws2 на проверочных соединениях роутера — ваш трафик не затрагивается' })] : null,
-        h('span', { class: 'grow' }), btn('Добавить профилем', add, 'small primary', 'ok')) : null);
+        res.steps.length ? [site, btn('Проверить', test, 'small', 'play', { title: 'Стратегия профиля прогоняется отдельным nfqws2 на проверочных соединениях роутера — ваш трафик не затрагивается' })] : null,
+        h('span', { class: 'grow' }), btn('Добавить', add, 'small primary', 'plus')) : null);
   };
   const test = async () => {
     if (!site.value.trim()) { toast('Укажите сайт', { err: true }); return; }
@@ -118,7 +118,7 @@ function pasteProfile(text) {
   };
   const bg = modal('Вставить чужой профиль', h('div', { class: 'stack modal-b' },
     h('p', { class: 'sm muted', text: 'Вставьте текст профиля из чата как есть — подписи, кавычки и переносы уберутся сами. Останутся только параметры, которые знает nfqws2 на этом роутере.' }),
-    ta, h('div', { class: 'row' }, btn('Разобрать и проверить', check, 'primary small')), out));
+    ta, h('div', { class: 'row' }, btn('Разобрать', check, 'primary small')), out));
   if (ta.value) check();
 }
 

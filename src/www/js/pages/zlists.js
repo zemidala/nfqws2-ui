@@ -164,7 +164,7 @@ function zlPageVerdict(d) {
     ...zlJoin(Object.values(grp).map((g) => h('span', {}, `${g.ds.join(' и ')} — в `, ...zlJoin(g.e.map(zlLink)), ' и ', ...zlJoin(g.o.map(zlLink)))), '; '),
     `. Какой список сработает, решает порядок профилей: соединение берёт первый подходящий сверху. Ещё ${plural(dup, 'сайт повторяется', 'сайта повторяются', 'сайтов повторяются')} в двух списках, ${cov} покрыты доменом из другого списка.`);
   return zCheckVerdict('warn', `${plural(con.length, 'сайт', 'сайта', 'сайтов')} в двух ролях`, `${plural(con.length, 'сайт стоит', 'сайта стоят', 'сайтов стоят')} и в исключениях, и в списках обхода`, null,
-    [btn('Дубликаты и конфликты', () => go('#/sites/~dups'), '', 'chev')], desc);
+    [btn('Дубликаты и конфликты', () => go('#/sites/~dups'), '', 'dup')], desc);
 }
 
 function zlPageShares(d) {
@@ -242,7 +242,7 @@ function zlListVerdict(l, pr, prText, fixBtn, d) {
   if (pr.error) return zCheckVerdict('bad', 'ошибки в списке', prText[0].toUpperCase() + prText.slice(1), fixDesc, fixBtn ? [fixBtn] : null);
   if (!l.used.length) return zCheckVerdict('skip', 'не подключён', 'Ни один профиль не читает этот список', 'Правки в нём ничего не меняют. Записи проверяются, когда список подключён к профилю.', [attachMenu(l)]);
   if (prText) return zCheckVerdict('warn', 'замечания в списке', prText[0].toUpperCase() + prText.slice(1), fixDesc, fixBtn ? [fixBtn] : null);
-  if (con.length) return zCheckVerdict('warn', 'читают ' + zlWho(l), `${plural(con.length, 'сайт стоит', 'сайта стоят', 'сайтов стоят')} и здесь, и в списках с другой ролью`, null, [btn('Дубликаты и конфликты', () => go('#/sites/~dups'), '', 'chev')],
+  if (con.length) return zCheckVerdict('warn', 'читают ' + zlWho(l), `${plural(con.length, 'сайт стоит', 'сайта стоят', 'сайтов стоят')} и здесь, и в списках с другой ролью`, null, [btn('Дубликаты и конфликты', () => go('#/sites/~dups'), '', 'dup')],
     h('p', { class: 'dg-desc' }, ...zlJoin(con.map((x) => h('span', {}, `${x.domain} — ещё в `, ...zlJoin(Object.keys(x.where).filter((k) => k !== l.name).map(zlLink)))), '; '), '. Какой список сработает, решает порядок профилей.'));
   return zCheckVerdict('ok', 'читают ' + zlWho(l), 'Список в порядке', `${plural(l.entries || 0, 'запись', 'записи', 'записей')}, ошибок нет${it.length ? `, ${plural(it.length, 'запись встречается', 'записи встречаются', 'записей встречаются')} и в других списках` : ''}. nfqws2 перечитывает список сам, перезапуск не нужен.`);
 }
@@ -307,7 +307,7 @@ function zlFindVerdict(res, k = false) {
   const how = (g) => { const x = g.hits.find((y) => y.k < 2); return x.k === 1 ? h('span', {}, zlLink(g.name), ` (как поддомен ${x.parent})`) : zlLink(g.name); };
   const ex = full.filter((g) => zlExc(meta(g.name))), by = full.filter((g) => !zlExc(meta(g.name)) && meta(g.name).used.length);
   if (ex.length && by.length) return out('warn', 'конфликт', `${h0} стоит и в исключениях, и в списке обхода`,
-    ['Исключение — ', ...zlJoin(ex.map(how)), ', обход — ', ...zlJoin(by.map(how)), '. Какой список сработает, решает порядок профилей: соединение берёт первый подходящий сверху.'], [btn('Дубликаты и конфликты', () => go('#/sites/~dups'), k ? 'small' : '', 'chev')]);
+    ['Исключение — ', ...zlJoin(ex.map(how)), ', обход — ', ...zlJoin(by.map(how)), '. Какой список сработает, решает порядок профилей: соединение берёт первый подходящий сверху.'], [btn('Дубликаты и конфликты', () => go('#/sites/~dups'), k ? 'small' : '', 'dup')]);
   if (ex.length) return out('skip', 'в исключениях', `${h0} обходить не будут`, ['Он в ', ...zlJoin(ex.map(how)), `: профили ${zlWho(meta(ex[0].name))} пропускают его, соединения идут напрямую.`]);
   if (!by.length) return out('warn', 'список не подключён', `${h0} есть только в неподключённом списке`, ['Он в ', ...zlJoin(full.map(how)), ', но этот список не читает ни один профиль.']);
   return out('ok', 'читают ' + [...new Set(by.map((g) => zlWho(meta(g.name))))].join(', '), `${h0} обходится по списку`, ['Стоит в ', ...zlJoin(by.map(how)), '.']);

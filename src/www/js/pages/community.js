@@ -75,7 +75,7 @@ function shareRelayDialog(x, s, el, info, { fail, body, send, bg }) {
       await api('share_send', { kind, steps: x.steps, proto, host: s.host || '', net: info.target_asn || null });
     } catch (e) {
       // the relay did not take it: the GitHub form is the way that still works
-      err.replaceChildren(notice('warn', 'Не отправилось', e.message, btn('Открыть форму на GitHub', () => { bg.close(); shareGithub(x, s, info, null); }, 'small', 'share')));
+      err.replaceChildren(notice('warn', 'Не отправилось', e.message, btn('Через GitHub', () => { bg.close(); shareGithub(x, s, info, null); }, 'small', 'github')));
       send.disabled = false;
       return;
     }
@@ -103,8 +103,8 @@ function shareGithub(x, s, info, ui) {
   const proto = s.proto === 'http' ? 'http' : 'tls';
   const fail = !!x.community && !pickFull(x);
   const body = ui?.body || h('div', { class: 'stack modal-b' });
-  const send = ui?.send || btn('Открыть форму на GitHub', null, 'primary', 'share');
-  send.replaceChildren(icon('share'), h('btn-l', {}, 'Открыть форму на GitHub'));
+  const send = ui?.send || btn('Открыть форму', null, 'primary', 'ext');
+  send.replaceChildren(icon('ext'), h('btn-l', {}, 'Открыть форму'));
   send.disabled = true;
   const bg = ui?.bg || modal(fail ? 'Стратегия не сработала' : x.community ? 'Подтвердить стратегию' : 'Поделиться стратегией', body, send);
   const asn = h('input', { class: 'input mono', value: info.asn || '', placeholder: '12389', style: 'max-width:120px', 'aria-label': 'AS провайдера' });
@@ -214,7 +214,7 @@ function asnEditor(cur, saved, detect, cancel) {
   input.addEventListener('keydown', (e) => { if (e.key === 'Enter') { clearTimeout(t); check().then(() => save.click()); } else if (e.key === 'Escape') cancel(); });
   setTimeout(() => { input.focus(); if (input.value) check(); }, 0);
   return [h('div', { class: 'row' }, h('span', { class: 'sm muted', text: 'AS' }), input, save,
-    btn('Определить заново', detect, 'small ghost', 'search'), btn('Отмена', cancel, 'small ghost')),
+    btn('Определить', detect, 'small ghost', 'wand'), btn('Отмена', cancel, 'small ghost')),
   found,
   h('p', { class: 'sm muted', text: 'Нужен только номер — название сети подставится само. Номер видно на bgp.he.net или 2ip.ru, если открыть их с телефона или компьютера дома без VPN. Он сохранится на роутере и пойдёт в подбор и в базу вместо найденного.' })];
 }
@@ -253,13 +253,13 @@ async function viewCommunity(main) {
     const edit = () => headBox.replaceChildren(...asnEditor(d.asn, () => load({ force: true }), () => load({ redetect: true }), () => headBox.replaceChildren(...view())));
     const view = () => [!d.asn
       ? notice('warn', 'Провайдер не определён', 'Стратегии в базе разложены по провайдерам (номер AS). Роутер может узнать его по своему адресу у провайдера или через RIPEstat — сам адрес никуда не сохраняется. Или впишите номер сами.',
-        h('div', { class: 'vc-act' }, btn('Определить', () => load({ detect: true }), 'small', 'search'), btn('Указать вручную', edit, 'small ghost', 'edit')))
+        h('div', { class: 'vc-act' }, btn('Определить', () => load({ detect: true }), 'small', 'wand'), btn('Указать вручную', edit, 'small ghost', 'edit')))
       : h('div', { class: 'row' }, h('b', { text: `AS${d.asn}` }), d.provider ? h('span', { class: 'muted', text: d.provider }) : null, h('span', { class: 'grow' }),
         h('span', { class: 'sm muted', text: d.fetched ? 'база загружена ' + fmtDate(d.fetched) : '' }),
         btn('Изменить', edit, 'small ghost', 'edit'), newTag('comm:asn'),
         btn('Обновить', () => load({ force: true }), 'small', 'refresh')),
       d.asn && d.hosting ? notice('warn', 'Похоже, это не провайдер, а VPN или туннель', 'Запросы роутера уходят в интернет через сеть хостинга, поэтому здесь показаны стратегии для неё, а не для вашего провайдера, и ваши находки ушли бы в базу под этой сетью. Укажите номер AS вашего провайдера — название подставится само.',
-        h('div', { class: 'vc-act' }, btn('Указать провайдера', edit, 'small', 'edit'))) : null];
+        h('div', { class: 'vc-act' }, btn('Указать', edit, 'small', 'edit'))) : null];
     headBox.replaceChildren(...view());
     const head = headBox;
     const link = (href, text) => h('a', { href, target: '_blank', rel: 'noopener', text });
@@ -270,7 +270,7 @@ async function viewCommunity(main) {
       panel(null, null, head,
         d.error ? notice('warn', 'База не загрузилась', d.error + ' — попробуйте позже.') : null,
         // проверять нечего — поле и кнопку не показываем: серая кнопка без объяснения выглядит как поломка
-        d.asn && !d.error && d.items.length ? h('div', { class: 'row' }, site, btn('Проверить все на сайте', () => test(null), 'primary', 'play'),
+        d.asn && !d.error && d.items.length ? h('div', { class: 'row' }, site, btn('Проверить', () => test(null), 'primary', 'play'),
           h('span', { class: 'sm muted grow note-wide', text: 'Подбор только по стратегиям из базы — до восьми, сначала открывавшие этот сайт или его сеть. Ваш трафик не затрагивается.' })) : null,
         whole),
       d.asn && !d.error && !d.items.length ? panel(null, null, h('p', { class: 'muted', text: `Для AS${d.asn} в базе пока ничего нет${d.total ? ` (всего в базе ${plural(d.total, 'стратегия', 'стратегии', 'стратегий')})` : ''}. Станьте первым: после удачного подбора нажмите «Поделиться».` })) : null,
@@ -365,13 +365,13 @@ async function zViewCommunity(main) {
     const vdBox = h('div', { style: 'display:contents' });
     const edit = () => vdBox.replaceChildren(zCheckVerdict('skip', head, 'Номер AS вашего провайдера', null, null,
       ...asnEditor(d.asn, () => load({ force: true }), () => load({ redetect: true }), () => vdBox.replaceChildren(verdict()))));
-    const tools = () => [btn('Обновить', () => load({ force: true }), '', 'refresh'), btn('Изменить провайдера', edit, 'ghost', 'edit'), newTag('comm:asn')].filter(Boolean);
+    const tools = () => [btn('Обновить', () => load({ force: true }), '', 'refresh'), btn('Изменить', edit, 'ghost', 'edit'), newTag('comm:asn')].filter(Boolean);
     const verdict = () => {
       if (!d.asn) return zCheckVerdict('warn', head, 'Провайдер не определён', 'Стратегии в базе разложены по провайдерам (номер AS). Роутер может узнать его по своему адресу у провайдера или через RIPEstat — сам адрес никуда не сохраняется. Или впишите номер сами.',
-        [btn('Определить', () => load({ detect: true }), 'primary', 'search'), btn('Указать вручную', edit, '', 'edit')]);
+        [btn('Определить', () => load({ detect: true }), 'primary', 'wand'), btn('Указать вручную', edit, '', 'edit')]);
       if (d.error) return zCheckVerdict('bad', head, 'База не загрузилась', `${d.error} — попробуйте позже.`, tools());
       if (d.hosting) return zCheckVerdict('warn', head, 'Похоже, это не провайдер, а VPN или туннель', 'Запросы роутера уходят в интернет через сеть хостинга, поэтому здесь показаны стратегии для неё, а не для вашего провайдера, и ваши находки ушли бы в базу под этой сетью. Укажите номер AS вашего провайдера — название подставится само.',
-        [btn('Указать провайдера', edit, 'primary', 'edit'), btn('Обновить', () => load({ force: true }), '', 'refresh')]);
+        [btn('Указать', edit, 'primary', 'edit'), btn('Обновить', () => load({ force: true }), '', 'refresh')]);
       if (!items.length) return zCheckVerdict('skip', head, `Для AS${d.asn} в базе пока ничего нет`, `${d.total ? `Всего в базе ${plural(d.total, 'стратегия', 'стратегии', 'стратегий')}. ` : ''}Станьте первым: после удачного подбора нажмите «Поделиться».${based}`, tools());
       const fresh = items.filter((x) => x.fresh && !x.skipped).length;
       return zCheckVerdict(fresh ? 'ok' : 'warn', head, `Для вашего провайдера ${plural(items.length, 'стратегия', 'стратегии', 'стратегий')}`,
@@ -388,7 +388,7 @@ async function zViewCommunity(main) {
       ['', 'Во всей базе', String(d.total || 0), 'для ' + plural(d.providers || 0, 'провайдера', 'провайдеров', 'провайдеров')],
     ]) : null;
     const check = ok && items.length ? h('section', { class: 'zy-box cm-box' }, h('div', { class: 'zy-h' }, h('h2', { text: 'Проверить на своём сайте' })),
-      h('div', { class: 'cm-row' }, site, btn('Проверить все на сайте', () => test(null), 'primary', 'play')),
+      h('div', { class: 'cm-row' }, site, btn('Проверить', () => test(null), 'primary', 'play')),
       h('p', { class: 'cm-note', text: 'Подбор только по стратегиям из базы — до восьми, сначала открывавшие этот сайт или его сеть. Ваш трафик не затрагивается.' })) : null;
     const table = (title, list) => h('section', { class: 'zy-box cm-box z-fit' }, h('div', { class: 'zy-h' }, h('h2', { text: `${title}, ${list.length}` })),
       h('div', { class: 'scroll' }, h('table', { class: 'tbl cm-tbl' },

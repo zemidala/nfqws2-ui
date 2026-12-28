@@ -682,7 +682,7 @@ async function resetInitial() {
   const r = await guarded(() => api('initial_get'));
   if (!r) return;
   if (!r.files.length) { toast('С начала истории конфиг и списки не менялись — возвращать нечего'); return; }
-  const go = btn('Вернуть и перезапустить с проверкой', async () => {
+  const go = btn('Вернуть', async () => {
     go.disabled = true;
     const x = await guarded(() => api('initial_reset'));
     bg.close();
@@ -730,8 +730,8 @@ function renderPending() {
         p.mem_low ? h('span', { class: 'sm', text: `На роутере мало свободной памяти (${p.mem} МБ). Пока идёт проверка, лучше не открывать другие страницы интерфейса.` }) : null,
         checks.length ? h('div', { class: 'chips' }, checks.map((c) => chip((c.ok ? '✓ ' : '✗ ') + c.host, c.ok ? 'ok' : 'bad'))) : null),
       p.state === 'checking' ? h('span', { class: 'spin' }) : null,
-      btn('Всё работает — оставить', async () => { if (await guarded(() => api('safe_confirm'), 'Изменения подтверждены')) loadState(); }, regressed.length ? 'small' : 'small primary', 'ok'),
-      btn('Откатить сейчас', async () => { if (await guarded(() => api('safe_rollback'), 'Изменения откачены')) { S.conf = null; await loadState(); route(true); } }, regressed.length ? 'small warn' : 'small danger', 'undo'))), ...dnsSetNodes());
+      btn('Оставить', async () => { if (await guarded(() => api('safe_confirm'), 'Изменения подтверждены')) loadState(); }, regressed.length ? 'small' : 'small primary', 'ok'),
+      btn('Откатить', async () => { if (await guarded(() => api('safe_rollback'), 'Изменения откачены')) { S.conf = null; await loadState(); route(true); } }, regressed.length ? 'small warn' : 'small danger', 'undo'))), ...dnsSetNodes());
     return;
   }
   let dismissed = '';
@@ -764,8 +764,8 @@ function dnsSetNodes() {
   tick();
   return [h('div', { class: 'pending warn' }, h('div', { class: 'pending-in' },
     h('div', { class: 'item-main' }, h('b', { text: 'DNS роутера изменён — DNS отвечает' }), h('span', { class: 'sm' }, 'Если не подтвердить, через ', timer, ' изменения откатятся сами.')),
-    btn('Всё работает — оставить', async () => { if (await guarded(() => api('dns_set_confirm'))) { await loadState(); route(true); } }, 'small primary'),
-    btn('Откатить сейчас', async () => { if (await guarded(() => api('dns_set_rollback'))) { await loadState(); route(true); } }, 'small')))];
+    btn('Оставить', async () => { if (await guarded(() => api('dns_set_confirm'))) { await loadState(); route(true); } }, 'small primary', 'ok'),
+    btn('Откатить', async () => { if (await guarded(() => api('dns_set_rollback'))) { await loadState(); route(true); } }, 'small', 'undo')))];
 }
 
 // Кнопка автоисправления замечания проверки конфига

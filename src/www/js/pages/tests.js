@@ -468,7 +468,7 @@ async function viewNotify(main) {
       return;
     }
     found.replaceChildren(h('span', { class: 'sm muted', text: 'Кто писал боту за последние сутки — нажмите нужный чат:' }),
-      h('div', { class: 'chips' }, r.chats.map((c) => h('button', { type: 'button', class: 'chip add', title: 'Подставить этот ID', onclick: () => { tgChat.value = c.id; found.hidden = true; toast(`ID чата: ${c.id}. Нажмите «Отправить проверочное».`); } },
+      h('div', { class: 'chips' }, r.chats.map((c) => h('button', { type: 'button', class: 'chip add', title: 'Подставить этот ID', onclick: () => { tgChat.value = c.id; found.hidden = true; toast(`ID чата: ${c.id}. Нажмите «Отправить тест».`); } },
         `${c.name || (c.username ? '@' + c.username : 'без имени')} · ${TG_TYPE[c.type] || c.type} · `, h('b', { class: 'mono', text: c.id })))));
   };
   // Какой бот подключён и куда он пишет: по точкам вместо токена и числу ID этого не понять
@@ -502,7 +502,7 @@ async function viewNotify(main) {
           found)),
       who,
       h('div', { class: 'row' }, btn('Сохранить', async () => { if (await save()) { toast('Сохранено'); drawWho(); } }, 'primary'),
-        btn('Отправить проверочное', async () => {
+        btn('Отправить тест', async () => {
           if (!await save()) return;
           drawWho();
           const r = await guarded(() => api('notify_test'));
@@ -566,15 +566,15 @@ function zViewNotify(main, m, c) {
       const q = queue[0];
       return zCheckVerdict('warn', who, `${plural(queue.length, 'сообщение ждёт', 'сообщения ждут', 'сообщений ждут')} отправки`,
         `Telegram не отвечает с ${fmtDate(q.ts)}${q.error ? ': ' + q.error : ''}. Роутер повторяет при каждой проверке мониторинга, раз в ${cfg.interval} минут, и хранит сообщение сутки. Если api.telegram.org закрыт у провайдера, отправляйте через туннель или прокси: «Отправлять» в карточке ниже.`,
-        [btn('Отправить проверочное', test)]);
+        [btn('Отправить тест', test)]);
     }
     if (!mon) return zCheckVerdict('warn', who, 'Сообщать не о чем: мониторинг выключен', 'Сообщения приходят, когда сайт из мониторинга перестаёт или снова начинает открываться. Пока мониторинг выключен, сайты никто не проверяет.', [h('a', { class: 'btn', href: PAGES.mon[0] }, icon('chev'), h('btn-l', { text: 'Мониторинг' }))]);
-    if (!log.length) return zCheckVerdict('ok', who, 'Уведомления настроены', 'Журнал пока пуст. Уведомления приходят, когда сайт перестаёт или снова начинает открываться.', [btn('Отправить проверочное', test)]);
+    if (!log.length) return zCheckVerdict('ok', who, 'Уведомления настроены', 'Журнал пока пуст. Уведомления приходят, когда сайт перестаёт или снова начинает открываться.', [btn('Отправить тест', test)]);
     const last = log.at(-1), e = tgEvents(last.text)[0], days = Math.max(1, Math.round((T - log[0].at) / 86400));
     const lost = log.filter((x) => !x.ok).length;
     return zCheckVerdict('ok', who, 'Уведомления доходят',
       `Последнее — ${fmtDate(last.at)}: ${e.host ? e.host + ' ' : ''}${e.k === 'ok' ? 'снова открывается' : e.k === 'bad' ? 'перестал открываться' : e.k === 'info' ? '— автоподбор' : e.head}. За ${plural(days, 'день', 'дня', 'дней')} ${plural(log.length, 'сообщение', 'сообщения', 'сообщений')}, ${lost ? `не ушло ${lost}` : 'ни одно не потерялось'}.`,
-      [btn('Отправить проверочное', test)]);
+      [btn('Отправить тест', test)]);
   };
   let vd = verdict(null);
 
@@ -642,7 +642,7 @@ function zViewNotify(main, m, c) {
     line(true, 'Чат', h('div', { class: 'tg-field' }, c.tgChat, btn('Найти', c.findChats, '', 'search', { title: 'Показать чаты, из которых боту недавно писали' })), chatNote, c.found),
     line(true, 'Отправлять', h('div', { class: 'row' }, c.via), h('small', { text: 'Если api.telegram.org у провайдера закрыт и проверочное сообщение не уходит, отправляйте через туннель или прокси.' })),
     viaIface, viaProxy,
-    h('div', { class: 'zf-foot' }, btn('Сохранить', async () => { if (await c.save()) { toast('Сохранено'); route(); } }, 'primary'), btn('Отправить проверочное', test),
+    h('div', { class: 'zf-foot' }, btn('Сохранить', async () => { if (await c.save()) { toast('Сохранено'); route(); } }, 'primary'), btn('Отправить тест', test),
       h('span', { text: 'Сообщение приходит, когда сайт из мониторинга перестаёт или снова начинает открываться, и когда автоподбор нашёл стратегию.' }))));
   main.append(h('div', { class: 'vh' }, h('h1', { text: 'Уведомления' })), vd, zSnap(tiles, '.cf-tc'), ...(conf ? [journal, settings] : [settings, journal]));
   if (!m.tg.token_set) return;
@@ -896,7 +896,7 @@ async function viewTests(main, r, bare = false) {
     if (multi && !dnsMode && !mHosts.value) fillMulti();
   }
   const out = h('div', { class: 'stack' });
-  const startBtn = btn(tab === 'trace' ? 'Запустить трассировку' : 'Запустить тест', start, 'primary', 'play');
+  const startBtn = btn(tab === 'trace' ? 'Запустить' : 'Запустить тест', start, 'primary', 'play');
   let routeInfo = null;
   let routeLoading = null;
   let lastStatus = null;
@@ -971,7 +971,7 @@ async function viewTests(main, r, bare = false) {
         h('span', { text: [{ http: 'HTTP', quic: 'QUIC' }[s.proto] || 'HTTPS', s.total > 1 ? plural(s.total - 1, 'стратегия', 'стратегии', 'стратегий') : null, s.repeats ? plural(s.repeats, 'повтор', 'повтора', 'повторов') : null].filter(Boolean).join(', ') }));
       zFold(mine && !zUser && !ownOut.children.length && (zStarted || ['running', 'starting'].includes(s.state)));
     }
-    const zIdle = () => put(...(zt ? [keyed(zCheckVerdict('skip', 'Итог', 'Трассировка ещё не запускалась', 'Впишите сайт и нажмите «Запустить трассировку». Здесь появится, открылся ли он через текущую конфигурацию, какой профиль его взял, что сделала стратегия и полный журнал nfqws2.', null), 'idle')] : []));
+    const zIdle = () => put(...(zt ? [keyed(zCheckVerdict('skip', 'Итог', 'Трассировка ещё не запускалась', 'Впишите сайт и нажмите «Запустить». Здесь появится, открылся ли он через текущую конфигурацию, какой профиль его взял, что сделала стратегия и полный журнал nfqws2.', null), 'idle')] : []));
     if (s.state === 'idle') { zIdle(); return; }
     if (s.type === 'freeze') { put(keyed(running ? notice('info', 'Идёт проверка «DPI-детектор»', 'Подбор можно запустить, когда она закончится.', h('a', { class: 'btn small', href: PAGES.frz[0] }, 'Открыть')) : null, 'other')); return; }
     if (s.type === 'cfg') { put(keyed(running ? notice('info', 'Идёт проверка готовых конфигов', 'Подбор можно запустить, когда она закончится.', h('a', { class: 'btn small', href: PAGES.cfg[0] }, 'Открыть')) : null, 'other')); return; }
@@ -1471,7 +1471,7 @@ async function viewTests(main, r, bare = false) {
     return h('div', { class: 'notice warn' }, icon('alert'),
       h('div', { class: 'grow' }, h('b', { text: 'Рекомендация: применить лучшую стратегию только для этого сайта' }),
         h('div', { class: 't', text: `${why} Отдельный профиль для ${s.host} ничего не сломает у других сайтов. После применения nfqws2 перезапустится с проверкой и сам откатит изменения, если что-то пойдёт не так.` })),
-      h('div', { class: 'notice-actions' }, btn('Применить только для этого сайта', () => addSiteProfile(best.steps, s), 'small primary', 'ok', { title: 'Только для ' + s.host }), applyMenu(best, s, '', 'Другие варианты…')));
+      h('div', { class: 'notice-actions' }, btn('Применить', () => addSiteProfile(best.steps, s), 'small primary', 'ok', { title: 'Только для ' + s.host }), applyMenu(best, s, '', 'Другие варианты…')));
   }
 
   const ZGROUPS = [['own', 'свои'], ['config', 'ваш конфиг'], ['hist', 'что работало раньше'], ['community', 'сообщество'], ['freeze', 'проба обрыва'], ['std', 'стандартный набор'], ['catalog', 'каталог zapret2']];
@@ -1576,7 +1576,7 @@ async function viewTests(main, r, bare = false) {
     }
     if (best) {
       return zHero('warn', `Примените лучшую для ${s.host}`, `${rp ? `Сейчас сайт идёт через профиль #${rp}${p ? ' ' + profName(p) : ''}, но его стратегия в тесте не помогла.` : 'Сейчас nfqws2 этот сайт не обрабатывает.'} Отдельный профиль для ${s.host} ничего не сломает у других сайтов. После применения nfqws2 перезапустится с проверкой и сам откатит изменения, если что-то пойдёт не так.`, null,
-        btn('Применить только для этого сайта', () => addSiteProfile(best.steps, s), 'primary', 'ok', { title: 'Только для ' + s.host }), applyMenu(best, s, '', 'Другие варианты…'));
+        btn('Применить', () => addSiteProfile(best.steps, s), 'primary', 'ok', { title: 'Только для ' + s.host }), applyMenu(best, s, '', 'Другие варианты…'));
     }
     if (!res.length) return null;
     return zHero('bad', 'Ни одна стратегия не помогла', isFreeze(b?.reason) ? FREEZE_HINT : 'Попробуйте больше повторов, протокол HTTP или другой сайт. Если без обхода соединение не устанавливается вовсе — возможно, заблокирован IP, тогда nfqws2 не поможет.');

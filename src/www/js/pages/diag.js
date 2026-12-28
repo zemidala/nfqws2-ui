@@ -186,7 +186,7 @@ async function viewDiag(main, r, bare = false) {
   const makeActs = (host, v, quicBlocked, old) => {
     const prof = v.profile;
     return h('div', { class: z ? 'dg-acts' : 'notice-actions' },
-      prof && v.code === 'broken_by_nfqws' ? btn(`Исключить из профиля #${prof}`, () => excludeDialog(host, prof), 'small primary') : null,
+      prof && v.code === 'broken_by_nfqws' ? btn('Исключить из профиля', () => excludeDialog(host, prof), 'small primary') : null,
       prof && v.code === 'broken_by_nfqws' ? newTag('diag:exclude') : null,
       v.pick ? btn('Подобрать стратегию', () => go(tlsHref(pickHref(host), old)), 'small primary', 'tests', old ? { title: 'Подбор тоже по TLS 1.2 — как для старых устройств' } : {}) : null,
       quicBlocked ? btn('Подобрать для QUIC', () => go('#/tests?host=' + encodeURIComponent(host) + '&proto=quic'), 'small', 'tests', { title: 'По QUIC (HTTP/3) сайт не отвечает ни без обхода, ни через nfqws2 — подобрать стратегию для UDP 443' }) : null,

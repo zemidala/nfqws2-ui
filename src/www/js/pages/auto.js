@@ -117,7 +117,7 @@ function zViewAuto(main, a, c) {
   const nSites = plural(sites.length, 'сайтом', 'сайтами', 'сайтами');
   const blocked = policyOnly() ? ['Автоподбор не запускается', 'nfqws2 обрабатывает только устройства политики доступа, а мониторинг ходит с самого роутера — мимо nfqws2. Он не видит, работает ли обход, и поломку от нормы не отличит.']
     : !a.monitor.enabled || !a.monitor.sites ? ['Мониторинг выключен или пуст', 'Автоподбор узнаёт о поломке от мониторинга: включите его и добавьте сайты, за которыми нужно следить.'] : null;
-  const turnOn = btn('Включить', () => { c.enabled.checked = true; c.save(); }, 'primary', 'play');
+  const turnOn = btn('Включить', () => { c.enabled.checked = true; c.save(); }, 'primary', 'power');
   const o0 = a.offers[0];
   const vd = a.running ? zCheckVerdict('now', 'Идёт автоподбор', `${a.running} перестал открываться — подбираю стратегию`, 'Сначала пробуется то, что для этого сайта уже работало.', [h('a', { class: 'btn', href: pickHref(a.running) }, 'Открыть')])
     : o0 ? zCheckVerdict('ok', fmtDate(o0.ts), `Для ${o0.host} нашлась стратегия — ждёт решения`, o0.list ? `«${o0.name}» уже стоит в профиле #${o0.list.profile} — достаточно добавить сайт в ${o0.list.name}: без нового профиля и без перезапуска.` : `«${o0.name}» открыла сайт каждый раз. «Применить» — отдельный профиль только для этого сайта, с проверкой и откатом.`,

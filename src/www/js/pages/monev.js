@@ -157,5 +157,5 @@ function monEvCard(g) {
     items.slice(0, 8).map((e) => row(fmtDate(e.ts), lampOf(e), e.note || 'изменён вне интерфейса', h('small', {}, h('code', { text: e.file })))),
     h('div', { class: 'ev-foot' },
       h('span', { text: items.length > 8 ? `Показаны последние 8 из ${items.length}` : plural(g.files.length, 'файл', 'файла', 'файлов') + ': ' + g.files.join(', ') }),
-      btn('Открыть «Откат и копии»', () => go(PAGES.hist[0]), 'small')));
+      btn('К копиям', () => go(PAGES.hist[0]), 'small')));
 }

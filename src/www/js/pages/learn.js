@@ -4,7 +4,7 @@
 
 // ============ Что выучил роутер ============
 // A row per site: the strategy the router takes now, how sure it is, successes / failures; a row opens to show every
-// strategy of the profile, «Закрепить для сайта» and «Забыть». The module writes the file once a minute.
+// strategy of the profile, «Закрепить» and «Забыть». The module writes the file once a minute.
 
 // hosts whose row is unfolded — kept outside the view: the page may be drawn again (state reload, the side rail)
 const LEARN_OPEN = new Set();
@@ -124,7 +124,7 @@ async function viewLearn(main) {
           h('span', { class: 'sm' + (tried(x) ? '' : ' muted'), text: tried(x) ? `${x.ok} / ${x.fail}` : 'не пробовалась' })];
       })),
       h('div', { class: 'row', style: 'margin-top:var(--sp-3)' },
-        btn('Закрепить для сайта', () => pin(it), 'small', null, { disabled: !s.steps.length }),
+        btn('Закрепить', () => pin(it), 'small', 'pin', { disabled: !s.steps.length }),
         btn('Забыть', () => forget(it), 'small ghost'),
         h('span', { class: 'sm muted grow', text: `«Закрепить» — отдельный профиль только для ${it.host} с этой стратегией, как «Применить» в подборе.` }))));
     return [main, more];
@@ -242,7 +242,7 @@ async function zViewLearn(main) {
           h('span', { class: 'sm' + (lnTried(x) ? '' : ' muted'), text: lnTried(x) ? `${lnNum(x.ok)} / ${lnNum(x.fail)}` : 'не пробовалась' })];
       })),
       h('div', { class: 'row', style: 'margin-top:var(--sp-3)' },
-        btn('Закрепить для сайта', () => learnPin(it), 'small', 'pin', { disabled: !s.steps.length }),
+        btn('Закрепить', () => learnPin(it), 'small', 'pin', { disabled: !s.steps.length }),
         btn('Забыть', () => forget(it), 'small ghost', 'trash'),
         h('span', { class: 'sm muted grow', text: `«Закрепить» — отдельный профиль только для ${it.host} с этой стратегией, как «Применить» в подборе.` }))));
   }

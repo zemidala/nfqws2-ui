@@ -614,7 +614,7 @@ function dnsSpoofNotice(sp) {
     `Роутер получил ${sys}, а защищённый DNS отвечает ${real}. Так отвечают DNS-серверы с фильтром рекламы и фишинга и списки блокировки. `
     + (sp.real_ok ? `По настоящему адресу сайт через nfqws2 открывается (HTTP ${sp.real_code}, ${sp.real_ms} мс). ` : '')
     + 'Дело в DNS, а не в nfqws2: уберите имя из блокировки или смените DNS-сервер.',
-    h('div', { class: 'row' }, h('a', { class: 'btn small', href: PAGES.dns[0] }, 'Какой DNS у вас работает')));
+    h('div', { class: 'row' }, h('a', { class: 'btn small', href: PAGES.dns[0] }, 'Проверить DNS')));
   // адрес не из сети провайдера: это не подмена, а другой сервер того же сайта, закрытый по IP
   if (sp.fake === false) return notice('warn', 'Не открывается по адресу, который дал роутер',
     `Роутер получил ${sys}, а защищённый DNS отвечает ${real}. Это не подмена: адрес не из сети провайдера, просто большие сети (Meta, Google, CDN) отдают разным DNS разные серверы. `
@@ -624,8 +624,8 @@ function dnsSpoofNotice(sp) {
     + (sp.real_ok ? `По настоящему адресу сайт через nfqws2 открывается (HTTP ${sp.real_code}, ${sp.real_ms} мс), так что стратегия ни при чём. Устройства, которые берут адреса у роутера, тоже получают неверный адрес.`
       : `По настоящему адресу тоже не открывается: ${sp.real_reason}. Сначала включите защищённый DNS и проверьте ещё раз; не откроется — подберите стратегию.`)
     + ' Включите в роутере DNS-over-HTTPS или DNS-over-TLS.',
-    h('div', { class: 'row' }, h('a', { class: 'btn small', href: wikiDns(), target: '_blank', rel: 'noopener' }, 'Как включить защищённый DNS'),
-      h('a', { class: 'btn small', href: PAGES.dns[0] }, 'Какой DNS у вас работает')));
+    h('div', { class: 'row' }, h('a', { class: 'btn small', href: wikiDns(), target: '_blank', rel: 'noopener' }, 'Как включить'),
+      h('a', { class: 'btn small', href: PAGES.dns[0] }, 'Проверить DNS')));
 }
 
 const httpRefused = (ht) => !!ht.refused && (!ht.profile || !ht.direct || !!ht.direct.unknown || !!ht.direct.refused);
@@ -673,10 +673,10 @@ function probeVerdict(res, pr, ht = null, askedHttp = false) {
   return notice('bad', 'Не открывается: ' + pr.reason, `Профиль #${p.index} (${strategyText(p)}) не помогает. Подберите стратегию тестом или исключите сайт из этого профиля.`);
 }
 
-// Сайт не заблокирован, а профиль его ломает: итог с кнопкой «Исключить из профиля #N»
+// Сайт не заблокирован, а профиль его ломает: итог с кнопкой «Исключить из профиля»
 function brokenNotice(host, p, text) {
   return notice('warn', `Сайт не заблокирован — его ломает профиль #${p.index}`, text,
-    h('div', { class: 'notice-actions full' }, btn(`Исключить из профиля #${p.index}`, () => excludeDialog(host, p.index), 'primary small'), newTag('over:exclude'),
+    h('div', { class: 'notice-actions full' }, btn('Исключить из профиля', () => excludeDialog(host, p.index), 'primary small'), newTag('over:exclude'),
       btn('Подобрать стратегию', () => go(pickHref(host)), 'ghost small', 'tests')));
 }
 
@@ -703,7 +703,7 @@ async function excludeDialog(host, index) {
     h('input', { type: 'radio', name: 'ex-mode', value: o.mode, checked: k === 0, onchange: () => { mode = o.mode; drawChanges(); } }),
     h('span', {}, h('b', { text: o.title }), h('br'), h('span', { class: 'sm muted', text: o.hint }))));
   drawChanges();
-  const go = btn('Исключить и перезапустить с проверкой', async () => {
+  const go = btn('Исключить', async () => {
     go.disabled = true;
     const x = await guarded(() => api('exclude_apply', { host, profile: index, mode }));
     bg.close();
@@ -754,7 +754,7 @@ function actionsBlock(res) {
       S.check.run(res.host);
     };
     let control;
-    if (!has) control = btn(isExclude ? 'Исключить' : 'Добавить', () => change('list_add', res.host), 'small', 'plus');
+    if (!has) control = btn(isExclude ? 'Исключить' : 'Добавить', () => change('list_add', res.host), 'small', isExclude ? null : 'plus');
     else if (has.entry === res.host) control = btn('Убрать', () => change('list_remove', res.host), 'small danger', 'x');
     else control = btn(`Убрать ${has.entry}`, async () => { if (await ask(`Убрать ${has.entry} целиком?\n\nСайт входит в список через ${has.entry}. Это затронет и другие его поддомены.`, 'Убрать', 'danger')) change('list_remove', has.entry); }, 'small danger', 'x');
     return h('div', { class: 'act' }, h('div', { class: 'item-main' }, h('b', { text: listName(l.name) }), h('span', { class: 'sm muted', text: listEffect(l) })), control);

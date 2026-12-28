@@ -115,10 +115,10 @@ async function viewVoice(main, r) {
   const canEnable = (s) => s.state === 'done' && ['found', 'none'].includes(s.verdict) && !!(best(s) || s.tcp?.best);
 
   function actList(s) {
-    return s.state === 'idle' ? [btn('Проверить голос', () => start(true), 'primary', 'play')]
-      : canEnable(s) ? [btn('Включить для голоса Discord', () => enable(best(s), s), 'primary', 'ok'), btn('Проверить ещё раз', () => start(true), '', 'refresh')]
-      : ['blocked', 'harm', 'tcp_blocked'].includes(s.verdict) && s.state === 'done' ? [btn('Подобрать настройку', () => start(true), 'primary', 'tests'), btn('Проверить ещё раз', () => start(false), '', 'refresh')]
-      : [btn('Проверить ещё раз', () => start(true), '', 'refresh')];
+    return s.state === 'idle' ? [btn('Проверить', () => start(true), 'primary', 'play')]
+      : canEnable(s) ? [btn('Включить', () => enable(best(s), s), 'primary', 'power'), btn('Проверить', () => start(true), '', 'refresh')]
+      : ['blocked', 'harm', 'tcp_blocked'].includes(s.verdict) && s.state === 'done' ? [btn('Подобрать настройку', () => start(true), 'primary', 'tests'), btn('Проверить', () => start(false), '', 'refresh')]
+      : [btn('Проверить', () => start(true), '', 'refresh')];
   }
 
   function profNoteText(s) {

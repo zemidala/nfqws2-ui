@@ -116,7 +116,7 @@
 /* a field's explanation goes under its control, in the same column: as a card in a column of its own on the right it
    stretched the label's row and the box fell away from its label (Обрабатывать IPv6 / Отладочный журнал) */
 :root:root:root[data-palette="zd"] .frow > .hint:not(:empty) { grid-column: 1 / -1; grid-row: auto; order: 2; align-self: start; justify-self: stretch; max-width: 560px; }
-/* the status under «Определить автоматически» in whole lines: trimmed to its capitals it was 10.5 px and put
+/* the status under «Определить» in whole lines: trimmed to its capitals it was 10.5 px and put
    everything below on half a pixel */
 :root:root:root[data-palette="zd"] .iface-pick > .row > span { text-box: none; }
 /* the DNS legend: the same card, no icon; it stays a wrapping row of entries with gaps — as a block its entries ran

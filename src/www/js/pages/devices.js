@@ -283,7 +283,7 @@ function zViewDevices(main, data) {
   const offTile = () => z && h('button', { type: 'button', class: 'dg-k zc-f' + (z.lv === 'bad' ? ' bad' : z.x.unsure ? ' warn' : ''), title: 'Перейти к блоку «Ускорение потоков»', onclick: toOff },
     h('small', { text: 'Ускорение потоков' }), h('b', { text: z.short }), h('span', { text: z.sub }),
     zdCells(z.x.rows.map(([l, t, r]) => [ZD_LVL[l] === 'warn' ? 'bad' : ZD_LVL[l] || 'info', `${t}: ${r}`])));
-  const offFix = () => z && z.lv === 'bad' ? z.x.waits ? btn('К ускорению потоков', toOff) : offloadAct(o, z.x) : null;
+  const offFix = () => z && z.lv === 'bad' ? z.x.waits ? btn('К ускорению', toOff) : offloadAct(o, z.x) : null;
   if (data.keenetic) {
     main.append(head,
       zCheckVerdict('info', 'выбор в прошивке Keenetic', 'Устройства выбираются политикой доступа Keenetic',
@@ -338,7 +338,7 @@ function zViewDevices(main, data) {
       vd = zCheckVerdict('bad', 'обход для устройств не работает', 'Разгрузка потоков забирает соединения раньше nfqws2',
         `${data.active ? `Выбор устройств стоит (${on} из ${n} с обходом), но телефоны` : 'Телефоны'} и компьютеры nfqws2 почти не видит. Работает только обход самого роутера.`, [offFix()].filter(Boolean));
     } else if (z && z.x.unsure) {
-      vd = zCheckVerdict('warn', 'ускорение потоков', z.x.head[0], z.x.head[1], [btn('К ускорению потоков', toOff)]);
+      vd = zCheckVerdict('warn', 'ускорение потоков', z.x.head[0], z.x.head[1], [btn('К ускорению', toOff)]);
     } else if (!data.active) {
       vd = zCheckVerdict('ok', 'выбор не задан', 'Сейчас обход действует для всей сети', 'Выключите обход у устройства, чтобы оно ходило напрямую, мимо nfqws2. Устройство узнаётся по MAC, смена его адреса ничего не ломает.');
     } else {

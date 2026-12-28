@@ -147,7 +147,7 @@ function lookStyleFs(after) {
     card('b', 'B · Карточки', 'Мягкие карточки и воздух. Удобнее на телефоне.', h('span', { class: 'thumb th-b' }, h('span', { class: 'tl' }, i(), i(), i('acc')), h('span', { class: 'tr' }, i(), i()))),
     card('c', 'C · Схема', 'Путь соединения через профили — главный объект.', h('span', { class: 'thumb th-c' }, h('span', { class: 'tl' }, i(), i(), i()), h('span', { class: 'tr' }, [0, 1, 2].map((k) => h('span', { class: 'pl' }, h('span', { class: 'nd' }), i(k === 0 ? 'acc' : '')))))),
     card('k', 'K · Keenetic', 'Как веб-интерфейс Keenetic: светлое меню с разделами, белые карточки, синие кнопки.', h('span', { class: 'thumb th-k' }, h('span', { class: 'tl' }, i('acc'), i(), i(), i('acc'), i()), h('span', { class: 'tr' }, i('card'), i('card')))),
-    h('div', { class: 'look-new' }, card('z', 'Z · zemidala', 'Экспериментальный: на нём пробуются новые решения, вид может меняться от версии к версии. Сине-серый фон, стальные рамки, голубые кнопки и отметки. Раскладка как у K.', h('span', { class: 'thumb th-z' }, h('span', { class: 'tl' }, i('acc'), i(), i(), i('acc'), i()), h('span', { class: 'tr' }, i('card'), i('card')))), newTag('look:zd')));
+    h('div', { class: 'look-new' }, card('z', 'Z · zemidala', 'Экспериментальный: на нём пробуются новые решения, вид может меняться от версии к версии. Серый фон и рамки, синим выделены главная кнопка и то, что выбрано. Раскладка как у K.', h('span', { class: 'thumb th-z' }, h('span', { class: 'tl' }, i('acc'), i(), i(), i('acc'), i()), h('span', { class: 'tr' }, i('card'), i('card')))), newTag('look:zd')));
 }
 // Компоновка: где показаны переходы между страницами. Страницы и их адреса одни и те же.
 function lookLayoutFs() {
@@ -188,8 +188,7 @@ function zPaneLook(content) {
   content.append(zsPage('Оформление', h('div', { class: 'st-wide' },
     h('div', { class: 'st-col' },
       zsCard('Стиль интерфейса', 'в этом браузере', h('div', { class: 'st-looks' }, styleFs),
-        h('div', { class: 'zy-foot' }, h('span', { class: 'st-sub st-sub-lbl', text: 'Тема' }), theme, h('span', { class: 'st-sub', text: 'На телефоне и компьютере можно выбрать разное.' })),
-        h('div', { class: 'st-sw-list st-sw-top' }, swRow('Меньше рамок', null, 'Серые кнопки и рамки, приглушённый фон. Синим выделены только главная кнопка и то, что выбрано.', !!look.calm, (v) => setLook({ calm: v })))),
+        h('div', { class: 'zy-foot' }, h('span', { class: 'st-sub st-sub-lbl', text: 'Тема' }), theme, h('span', { class: 'st-sub', text: 'На телефоне и компьютере можно выбрать разное.' }))),
       zsCard('Раскладка', 'в этом браузере', h('div', { class: 'st-looks' }, lookLayoutFs()),
         h('div', { class: 'st-sw-list st-sw-top' }, swRow('Упрощённый вид', null, 'Шесть разделов в меню, страницы раздела — вкладками над страницей; «Обзор» по умолчанию «Кратко». Функции те же.', !!look.simple, (v) => { setLook({ simple: v }); renderShell(); route(); })))),
     h('div', { class: 'st-col' },

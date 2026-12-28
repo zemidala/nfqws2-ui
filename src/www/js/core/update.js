@@ -133,7 +133,7 @@ async function openNfqUpdate() {
   const body = h('div', { class: 'modal-b stack' }, head, status, copyBox(log));
   const go = btn('Обновить', null, 'primary', 'download', { hidden: true });
   const back = btn('Вернуть', null, 'warn', 'undo', { hidden: true });
-  const recheck = btn('Проверить снова', () => draw(true), 'ghost', 'refresh');
+  const recheck = btn('Проверить', () => draw(true), 'ghost', 'refresh');
   const dlg = modal('Обновление nfqws2', body, [recheck, back, go]);
   let timer = null;
   let u = null;
@@ -232,7 +232,7 @@ function openDiff(title, a, b) {
 async function openHistory(name, onRestored, template) {
   const isConf = name === 'nfqws2.conf';
   const body = h('div', { class: 'modal-b' }, skel(1, 4));
-  const restoreBtn = btn('Восстановить эту версию', null, 'warn', 'undo', { disabled: true });
+  const restoreBtn = btn('Восстановить', null, 'warn', 'undo', { disabled: true });
   const bg = modal('История: ' + name, body, restoreBtn);
   const [hist, cur] = await Promise.all([api('history', { name }), isConf ? api('conf_get') : api('list_get', { name })]).catch((e) => { body.replaceChildren(notice('bad', e.message)); return []; });
   if (!hist) return;
@@ -310,7 +310,7 @@ async function openLeftovers() {
       h('span', { class: 'item-title', text: x.name }),
       h('span', { class: 'sm muted', text: [x.mtime ? fmtDate(x.mtime) : null, fmtBytes(x.size), state].filter(Boolean).join(' · ') }),
       h('div', { class: 'row' },
-        editable && x.own && !x.same ? btn('Сравнить', () => { bg.close(); openHistory(x.base, () => route(), x.name); }, 'small', 'history', { title: `Открыть историю ${x.base} — там шаблон можно сравнить с вашим файлом` }) : null,
+        editable && x.own && !x.same ? btn('Сравнить', () => { bg.close(); openHistory(x.base, () => route(), x.name); }, 'small', null, { title: `Открыть историю ${x.base} — там шаблон можно сравнить с вашим файлом` }) : null,
         btn('Удалить', () => del([x.name]), 'small', 'trash'))));
   };
   const draw = async () => {
