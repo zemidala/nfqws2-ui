@@ -358,7 +358,7 @@ async function viewDns(main) {
   }
   function progress() {
     const [text, pct] = progText();
-    return { head: [h('span', { class: 'sm muted dnsx-step' }, h('span', { class: 'spin xs' }), text), h('span', { class: 'grow' }), btn('Остановить', () => guarded(() => api('dnsx_stop')), 'small')],
+    return { head: [h('span', { class: 'sm muted dnsx-step' }, h('span', { class: 'spin xs' }), text), h('span', { class: 'grow' }), btn('Остановить', () => guarded(() => api('dnsx_stop')), 'small', 'stop')],
       bar: h('div', { class: 'dnsx-prog', 'data-key': 'bar' }, h('i', { style: `width:${Math.round(pct)}%` })) };
   }
   // Plain DNS to other servers intercepted: the red in the table is about port 53, not about the servers — said once

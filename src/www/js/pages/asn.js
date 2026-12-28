@@ -58,7 +58,7 @@ function zViewAsn(main, saved) {
   const vdBox = h('div', { class: 'as-head' });
   const resBox = h('div', { class: 'as-cards' });
   const q = h('input', { class: 'input', placeholder: 'AS24940 или имя сайта', autocapitalize: 'off', spellcheck: 'false', 'aria-label': 'Номер AS или сайт' });
-  const go1 = btn('Найти', null, 'primary', null, { type: 'submit' });
+  const go1 = btn('Найти', null, 'primary', 'search', { type: 'submit' });
   const cells = () => run.cells.map((c, i) => {
     if (c[0] !== 'now') return c;
     const sec = Math.round((Date.now() - run.t0) / 1000);

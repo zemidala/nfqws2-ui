@@ -490,8 +490,8 @@ function updateChrome() {
   const hp = st.ui?.https_port;
   const httpsUrl = location.protocol === 'http:' && hp ? `https://${location.hostname}:${hp}/${location.hash}` : null;
   document.getElementById('https-slot')?.replaceChildren(httpsUrl && !simple()
-    ? h('a', { class: 'btn ghost small https-link', href: httpsUrl, title: 'Открыть по HTTPS: пароль и данные идут в зашифрованном виде', 'aria-label': 'Открыть по HTTPS' }, '🔒', h('span', { text: ' Открыть по HTTPS' }))
-    : simple() && httpsUrl ? h('a', { href: httpsUrl, role: 'menuitem', title: 'Пароль и данные идут в зашифрованном виде' }, h('span', { class: 'mi', text: '🔒' }), 'Открыть по HTTPS') : []);
+    ? h('a', { class: 'btn ghost small https-link', href: httpsUrl, title: 'Открыть по HTTPS: пароль и данные идут в зашифрованном виде', 'aria-label': 'Открыть по HTTPS' }, icon('lock'), h('span', { text: 'Открыть по HTTPS' }))
+    : simple() && httpsUrl ? h('a', { href: httpsUrl, role: 'menuitem', title: 'Пароль и данные идут в зашифрованном виде' }, icon('lock'), 'Открыть по HTTPS') : []);
   const svc = document.getElementById('svc');
   const [svcLvl, svcText] = svcState(st);
   svc.className = 'pill ' + svcLvl;
@@ -662,7 +662,7 @@ const learnBar = () => {
   return groups.length ? h('div', { class: 'learn-bar' },
     h('span', {}, 'Обучение включено: ', groups.map((g, i) => [i ? ', ' : '', g.map((p, k) => [k ? ' и ' : '', link(p)]),
       g.length < 2 ? '' : groups.length > 1 ? ' (стратегии общие)' : ', стратегии общие'])),
-    btn('Выключить', () => learnOff(rev), 'small', null, { 'aria-label': 'Выключить обучение' })) : null;
+    btn('Выключить', () => learnOff(rev), 'small', 'power', { 'aria-label': 'Выключить обучение' })) : null;
 };
 
 async function rollbackToWorking() {
@@ -691,7 +691,7 @@ async function resetInitial() {
     S.conf = null;
     await safeRestart();
     route(true);
-  }, 'warn');
+  }, 'warn', 'undo');
   const bg = modal('Вернуть как при установке', h('div', { class: 'modal-b' },
     h('p', { text: `Конфиг nfqws2 и списки станут такими, какими были ${fmtDate(r.at)}, когда интерфейс начал вести историю (обычно это и есть установка). Что вернётся:` }),
     h('ul', {}, r.files.map((f) => h('li', {}, h('span', { class: 'mono', text: f.file }),

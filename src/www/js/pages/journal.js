@@ -21,13 +21,13 @@ async function zViewLog(main, data) {
     await safeRestart();
     route();
   };
-  const toDiag = btn('Диагноз блокировки', () => { location.hash = '#/diag'; }, 'ghost');
+  const toDiag = btn('Диагноз', () => { location.hash = '#/diag'; }, 'ghost');
   const vd = dbg
-    ? zCheckVerdict('warn', 'журнал nfqws2', 'Отладочный журнал включён', 'nfqws2 пишет каждое соединение: журнал растёт, роутер занят. Выключите, когда найдёте причину.', [btn('Выключить', () => setDebug(false))])
+    ? zCheckVerdict('warn', 'журнал nfqws2', 'Отладочный журнал включён', 'nfqws2 пишет каждое соединение: журнал растёт, роутер занят. Выключите, когда найдёте причину.', [btn('Выключить', () => setDebug(false), '', 'power')])
     : zCheckVerdict('info', 'журнал nfqws2',
       sys && sys.length ? `В системном журнале ${plural(sys.length, 'строка', 'строки', 'строк')} nfqws2` : 'Ошибок нет: nfqws2 пишет в журнал только ошибки',
       (sys && sys.length ? 'Подробный вывод выключен: здесь ошибки и сообщения о запуске. ' : 'Подробный вывод выключен. ') + 'Ищете, почему не открывается сайт, — включите отладочный журнал на время проверки или начните с «Диагноза блокировки».',
-      [btn('Включить отладку', () => setDebug(true)), toDiag]);
+      [btn('Включить отладку', () => setDebug(true), '', 'power'), toDiag]);
   const ipt = (st.iptables || []).slice().sort((a, b) => b.pkts - a.pkts);
   const pk = ipt.reduce((a, x) => a + x.pkts, 0), by = ipt.reduce((a, x) => a + x.bytes, 0);
   const started = st.running && st.process?.started ? 'с запуска ' + fmtAgo(st.now - st.process.started) : 'с запуска nfqws2';

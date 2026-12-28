@@ -190,7 +190,7 @@ function asnEditor(cur, saved, detect, cancel) {
     if (!r) return;
     if (S.state?.ui) S.state.ui.provider = r.provider;
     saved();
-  }, 'small primary', 'ok', { disabled: true });
+  }, 'small primary', null, { disabled: true });
   const check = async () => {
     const v = input.value.trim().replace(/^AS/i, '');
     const my = ++seq;
@@ -248,12 +248,12 @@ async function viewCommunity(main) {
         h('td', { class: 'date', text: x.last || '—' }),
         h('td', {}, h('div', { class: 'row acts-row' },
           btn('Проверить', () => test(x.steps, x.targets.find((t) => t.host)?.host), 'small', 'play', { title: 'Прогнать эту стратегию на сайте из поля выше (или на сайте, где она работала)' }),
-          btn('', () => copyText(x.steps.join('\n')), 'small ghost', 'copy', { title: 'Скопировать', 'aria-label': 'Скопировать' }))))))));
+          btn('', () => copyText(x.steps.join('\n')), 'small ghost', 'copy', { title: 'Копировать', 'aria-label': 'Копировать' }))))))));
     const headBox = h('div', { style: 'display:contents' });
     const edit = () => headBox.replaceChildren(...asnEditor(d.asn, () => load({ force: true }), () => load({ redetect: true }), () => headBox.replaceChildren(...view())));
     const view = () => [!d.asn
       ? notice('warn', 'Провайдер не определён', 'Стратегии в базе разложены по провайдерам (номер AS). Роутер может узнать его по своему адресу у провайдера или через RIPEstat — сам адрес никуда не сохраняется. Или впишите номер сами.',
-        h('div', { class: 'vc-act' }, btn('Определить', () => load({ detect: true }), 'small', 'wand'), btn('Указать вручную', edit, 'small ghost', 'edit')))
+        h('div', { class: 'vc-act' }, btn('Определить', () => load({ detect: true }), 'small', 'wand'), btn('Указать', edit, 'small ghost', 'edit')))
       : h('div', { class: 'row' }, h('b', { text: `AS${d.asn}` }), d.provider ? h('span', { class: 'muted', text: d.provider }) : null, h('span', { class: 'grow' }),
         h('span', { class: 'sm muted', text: d.fetched ? 'база загружена ' + fmtDate(d.fetched) : '' }),
         btn('Изменить', edit, 'small ghost', 'edit'), newTag('comm:asn'),
@@ -368,7 +368,7 @@ async function zViewCommunity(main) {
     const tools = () => [btn('Обновить', () => load({ force: true }), '', 'refresh'), btn('Изменить', edit, 'ghost', 'edit'), newTag('comm:asn')].filter(Boolean);
     const verdict = () => {
       if (!d.asn) return zCheckVerdict('warn', head, 'Провайдер не определён', 'Стратегии в базе разложены по провайдерам (номер AS). Роутер может узнать его по своему адресу у провайдера или через RIPEstat — сам адрес никуда не сохраняется. Или впишите номер сами.',
-        [btn('Определить', () => load({ detect: true }), 'primary', 'wand'), btn('Указать вручную', edit, '', 'edit')]);
+        [btn('Определить', () => load({ detect: true }), 'primary', 'wand'), btn('Указать', edit, '', 'edit')]);
       if (d.error) return zCheckVerdict('bad', head, 'База не загрузилась', `${d.error} — попробуйте позже.`, tools());
       if (d.hosting) return zCheckVerdict('warn', head, 'Похоже, это не провайдер, а VPN или туннель', 'Запросы роутера уходят в интернет через сеть хостинга, поэтому здесь показаны стратегии для неё, а не для вашего провайдера, и ваши находки ушли бы в базу под этой сетью. Укажите номер AS вашего провайдера — название подставится само.',
         [btn('Указать', edit, 'primary', 'edit'), btn('Обновить', () => load({ force: true }), '', 'refresh')]);
@@ -405,7 +405,7 @@ async function zViewCommunity(main) {
             h('td', { class: 'date', text: cmDay(x.last) }),
             h('td', {}, h('div', { class: 'cm-acts' },
               btn('Проверить', () => test(x.steps, x.targets.find((t) => t.host)?.host), 'small', 'play', { title: 'Прогнать эту стратегию на сайте из поля выше или на сайте, где она работала' }),
-              btn('', () => copyText(x.steps.join('\n')), 'small ghost', 'copy', { title: 'Скопировать', 'aria-label': 'Скопировать' }))));
+              btn('', () => copyText(x.steps.join('\n')), 'small ghost', 'copy', { title: 'Копировать', 'aria-label': 'Копировать' }))));
         })))));
     const link = (href, text) => h('a', { href, target: '_blank', rel: 'noopener', text });
     body.replaceChildren(vdBox, tiles, check,

@@ -116,7 +116,7 @@ async function paneRaw(content) {
       notes.length ? h('button', { type: 'button', class: 'chip', title: 'Не ошибка, а пояснение. Нажмите — курсор встанет на место, текст появится под редактором', onclick: toNote }, plural(notes.length, 'замечание', 'замечания', 'замечаний')) : null,
       hidN ? h('button', { type: 'button', class: 'chip', title: 'Замечания, скрытые кнопкой «Не показывать». Нажмите — список, вернуть любое', onclick: hiddenNotesDialog }, `Скрыто: ${hidN}`) : null,
       getLook().rawNoWarn ? h('a', { class: 'chip', href: '#/settings/look', title: 'Показаны только ошибки. Включить предупреждения — «Оформление»' }, 'предупреждения выключены') : null,
-      !z && (e || w) ? btn('К ошибке ↓', toFirst, 'small') : null);
+      !z && (e || w) ? btn(e ? 'К ошибке' : 'К замечанию', toFirst, 'small') : null);
   }
   function drawStatus() {
     const lines = ed.ta.value.split('\n').length;

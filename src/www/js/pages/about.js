@@ -21,7 +21,7 @@ function zPaneAbout(content) {
   const ver = st.ui?.version || '?';
   const build = BUILD.includes('-') ? BUILD.split('-').pop() : '';
   const checked = u.checked ? 'Последняя проверка — ' + fmtAgo(routerNow() - u.checked) + '.' : 'Проверок ещё не было.';
-  const checkBtn = (cls = '') => btn('Проверить сейчас', aboutCheck, cls, 'refresh');
+  const checkBtn = (cls = '') => btn('Проверить', aboutCheck, cls, 'refresh');
   const vd = u.available
     ? zCheckVerdict('info', 'обновления', `Вышла версия ${u.latest}`, `У вас ${ver}. Обновление ставит пакет с GitHub с проверкой контрольной суммы. nfqws2, конфиг, списки и снимки не затрагиваются.`,
       [u.can_update ? btn(`Обновить до ${u.latest}`, () => openUpdate(u, true), 'primary', 'download', { disabled: u.running }) : null, btn('Что нового', () => openUpdate(u), 'ghost')].filter(Boolean))
@@ -49,9 +49,9 @@ function zPaneAbout(content) {
   const cons = zsCard('Из консоли роутера', 'прежнее имя nfqws-ui тоже работает', h('div', { class: 'scroll' }, h('table', { class: 'tbl st-t' },
     h('thead', {}, h('tr', {}, h('th', { class: 'st-grow', text: 'Команда' }), h('th', { class: 'c-hide st-grow', text: 'Что делает' }), h('th', {}))),
     h('tbody', {}, ABOUT_CMDS.map(([c, w]) => h('tr', { class: 'has-btn' }, h('td', { class: 'mono', text: c }), h('td', { class: 'mut c-hide', text: w }),
-      h('td', { class: 'c-act' }, h('div', { class: 'st-acts' }, btn('', () => copyText(c), 'small ghost icon', 'copy', { 'aria-label': 'Скопировать: ' + c, title: 'Скопировать' })))))))));
+      h('td', { class: 'c-act' }, h('div', { class: 'st-acts' }, btn('', () => copyText(c), 'small ghost icon', 'copy', { 'aria-label': 'Копировать: ' + c, title: 'Копировать' })))))))));
   const nfq = st.version ? h('div', { class: 'row' }, h('span', { class: 'st-sub', text: st.nfq_update?.available ? `nfqws2: вышла ${st.nfq_update.latest}` : 'nfqws2 v' + st.version }),
-    btn(st.nfq_update?.available ? 'Обновить nfqws2' : 'Проверить nfqws2', () => openNfqUpdate(), 'small ghost')) : null;
+    btn(st.nfq_update?.available ? 'Обновить nfqws2' : 'Проверить nfqws2', () => openNfqUpdate(), 'small ghost', st.nfq_update?.available ? 'download' : 'refresh')) : null;
   const upd = zsCard('Обновления', null, h('div', { class: 'st-x' },
     h('p', { text: u.available ? `Вышла ${u.latest}, у вас ${ver}.` : u.error ? 'Последняя проверка не удалась: ' + u.error : u.latest ? 'У вас последняя версия.' : 'Проверок ещё не было.' }),
     h('p', { class: 'muted', text: 'Проверка — раз в 12 часов и раз в сутки по расписанию. Когда выйдет новая версия, сверху появится полоса с кнопкой «Обновить». ' + (u.checked ? checked : '') }), nfq),
@@ -101,7 +101,7 @@ async function paneAbout(content) {
         : u.error ? notice('warn', 'Не удалось проверить обновления', `${u.error}. Попробуйте позже или посмотрите «все релизы».`)
         : u.latest ? notice('ok', 'У вас последняя версия', null) : null,
       row('Последняя проверка', u.checked ? fmtAgo(routerNow() - u.checked) : 'ещё не было', u.error ? h('span', { class: 'status-bad', text: ' — ' + u.error }) : null),
-      h('div', { class: 'row' }, btn('Проверить сейчас', check, 'small', 'refresh'), link(u.url || REPO + '/releases', 'все релизы')),
+      h('div', { class: 'row' }, btn('Проверить', check, 'small', 'refresh'), link(u.url || REPO + '/releases', 'все релизы')),
       h('p', { class: 'sm muted', text: 'Интерфейс сам проверяет обновления раз в 12 часов и раз в сутки по расписанию. Если вышла новая версия, сверху появится плашка.' })),
     panel('Из консоли роутера', null,
       cmd('nfqws2-ui update', 'обновить до последней версии'),

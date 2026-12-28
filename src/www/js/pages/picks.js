@@ -82,7 +82,7 @@ function historyActions(g, host) {
   return [
     g.full ? btn('Создать профиль', () => addSiteProfile(g.steps, site), 'small', 'plus') : null,
     g.full ? shareBtn({ steps: g.steps, ok: g.rep, name: g.name }, site) : null,
-    btn('Скопировать', () => copyText(g.steps.join('\n')), 'small', 'copy'),
+    btn('Копировать', () => copyText(g.steps.join('\n')), 'small', 'copy'),
   ];
 }
 
@@ -98,7 +98,7 @@ async function viewPickHistSite(main, host, bare) {
     !runs.length ? panel(null, null, h('p', { class: 'muted', text: `Для ${host} подбор ещё не запускался.` }), h('div', { class: 'row' }, h('a', { class: 'btn primary', href: pickHref(host) }, icon('tests'), h('btn-l', {}, 'Подобрать стратегию')))) : [
       panel(null, null, h('div', { class: 'row' },
         runs.some(pickWorked) ? btn('Проверить', () => pickAgain(host, runs), 'primary', 'refresh') : null,
-        h('a', { class: 'btn', href: pickHref(host) }, 'Полный подбор'), h('a', { class: 'btn', href: diagHref(host) }, 'Диагноз'), h('span', { class: 'grow' }),
+        h('a', { class: 'btn', href: pickHref(host) }, icon('tests'), h('btn-l', {}, 'Полный подбор')), h('a', { class: 'btn', href: diagHref(host) }, 'Диагноз'), h('span', { class: 'grow' }),
         btn('Удалить историю', async () => { if (await ask(`Удалить историю подборов для ${host}?`, 'Удалить', 'danger', 'trash') && await guarded(() => api('picks_delete', { host }), 'Удалено')) { if (bare) route(true); else go(PAGES.phist[0]); } }, 'small danger', 'trash')),
         h('p', { class: 'sm muted', text: '«Проверить» пробует только то, что для этого сайта уже работало, — это секунды, а не минуты. Чтобы применить стратегию только для этого сайта, нажмите «Создать профиль».' }),
         applied ? h('p', { class: 'sm' }, 'Применена ', h('b', { text: fmtDate(applied.ts) }), ': ', h('span', { class: 'mono', text: applied.name }), applied.target ? ` — ${applied.target}` : '') : null),
@@ -242,7 +242,7 @@ function zPickHistSite(main, host, runs, bare) {
   const delBtn = btn('Удалить историю', async () => { if (await ask(`Удалить историю подборов для ${host}?`, 'Удалить', 'danger', 'trash') && await guarded(() => api('picks_delete', { host }), 'Удалено')) { if (bare) route(true); else go(PAGES.phist[0]); } }, 'danger', 'trash');
   const verdict = zCheckVerdict(k === 'skip' ? 'warn' : k, fmtDate(last.ts) + (last.auto ? ', автоподбор' : ''), title,
     '«Проверить» пробует только то, что для этого сайта уже работало, — это секунды, а не минуты. Чтобы применить стратегию только для этого сайта, нажмите «Создать профиль».',
-    [runs.some(pickWorked) ? btn('Проверить', () => pickAgain(host, runs), 'primary', 'refresh') : null, h('a', { class: 'btn', href: pickHref(host) }, 'Полный подбор'),
+    [runs.some(pickWorked) ? btn('Проверить', () => pickAgain(host, runs), 'primary', 'refresh') : null, h('a', { class: 'btn', href: pickHref(host) }, icon('tests'), h('btn-l', {}, 'Полный подбор')),
       h('a', { class: 'btn', href: diagHref(host) }, 'Диагноз'), delBtn].filter(Boolean));
   const tiles = zCheckTiles([
     ['', 'Запусков', String(runs.length), '-'],

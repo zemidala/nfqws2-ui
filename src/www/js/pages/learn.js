@@ -113,7 +113,7 @@ async function viewLearn(main) {
       h('td', { class: 'c-sure', 'data-h': 'Уверенность' }, bar(s.score), ' ', h('span', { class: 'sm', text: pct(s.score) + ' %' })),
       h('td', { class: 'num hide-narrow', text: `${s.ok} / ${s.fail}` }),   // of the strategy taken now, as in the mockup
       h('td', { class: 'sm muted hide-narrow', text: lf ? fmtDate(lf) : '—' }),
-      h('td', { class: 'num hide-narrow' }, btn('Забыть', () => forget(it), 'small ghost')));
+      h('td', { class: 'num hide-narrow' }, btn('Забыть', () => forget(it), 'small ghost', 'trash')));
     if (!isOpen) return [main];
     const more = h('tr', { class: 'lmore', 'data-key': 'more:' + it.key + ':' + it.host }, h('td', { colspan: 6 },
       h('div', { class: 'lstrat' }, it.strategies.map((x) => {
@@ -125,7 +125,7 @@ async function viewLearn(main) {
       })),
       h('div', { class: 'row', style: 'margin-top:var(--sp-3)' },
         btn('Закрепить', () => pin(it), 'small', 'pin', { disabled: !s.steps.length }),
-        btn('Забыть', () => forget(it), 'small ghost'),
+        btn('Забыть', () => forget(it), 'small ghost', 'trash'),
         h('span', { class: 'sm muted grow', text: `«Закрепить» — отдельный профиль только для ${it.host} с этой стратегией, как «Применить» в подборе.` }))));
     return [main, more];
   }
@@ -141,7 +141,7 @@ async function viewLearn(main) {
       morphKids(out, [...starvedNotes(), ...learnPartialNotes(), ...learnSkippedNotes(data),keyed(panel(null, null,
         h('p', { text: 'Пока ничего не выучено.' }),
         h('p', { class: 'sm muted', text: 'Обучение работает в профилях, где вместо круговой смены стратегий (circular) стоит learn. Профиль с circular переводится одной кнопкой «Перевести на обучение» на его странице.' }),
-        circ.length ? h('div', { class: 'row' }, circ.map((p) => btn(`#${p.index} «${profName(p)}»`, () => go('#/settings/p' + p.index), 'small', 'chev'))) : null,
+        circ.length ? h('div', { class: 'row' }, circ.map((p) => btn(`#${p.index} «${profName(p)}»`, () => go('#/settings/p' + p.index), 'small', null))) : null,
         !data.module ? notice('warn', 'Модуля обучения на роутере нет', 'Файл nfqws-ui.lua не найден — переустановите nfqws2-ui.') : null), 'empty')]);
       return;
     }
@@ -150,7 +150,7 @@ async function viewLearn(main) {
       h('div', { class: 'row' },
         h('span', { class: 'sm muted grow' }, plural(items.length, 'сайт', 'сайта', 'сайтов'), profiles.length ? ' · ' + (profiles.length > 1 ? 'профили ' : 'профиль ') + profiles.join(', ') : '',
           data.updated ? ' · обновлено ' + fmtAgo(routerNow() - data.updated) : ''),
-        btn('Забыть всё', () => forget(null), 'small danger')),
+        btn('Забыть всё', () => forget(null), 'small danger', 'trash')),
       h('div', { class: 'scroll', 'data-whole': '' }, h('table', { class: 'tbl learn-tbl' },
         h('thead', {}, h('tr', {}, h('th', { text: 'Сайт' }), h('th', { text: 'Сейчас' }), h('th', { text: 'Уверенность' }),
           h('th', { class: 'num hide-narrow', text: 'Удачи / неудачи' }), h('th', { class: 'hide-narrow', text: 'Последняя неудача' }), h('th', { class: 'hide-narrow' }))),
@@ -196,7 +196,7 @@ function lnCat(it, now) {
   return 'fail';
 }
 const lnBar = (x) => h('span', { class: 'lbar' }, h('i', { class: x >= 0.7 ? '' : x >= 0.45 ? 'mid' : 'low', style: `width:${lnPct(x)}%` }));
-const lnLink = (i, cls = 'small') => h('a', { class: 'btn ' + cls, href: '#/settings/p' + i }, icon('chev'), h('btn-l', {}, `Профиль #${i}`));
+const lnLink = (i, cls = 'small') => h('a', { class: 'btn ' + cls, href: '#/settings/p' + i }, h('btn-l', {}, `Профиль #${i}`));
 
 const lnSlot = () => {
   const a = document.createComment('');

@@ -69,7 +69,7 @@ function shareProfile(index, args) {
     h('div', { class: 'row' }, h('span', { class: 'sm muted', text: 'Провайдер' }), prov,
       btn('Определить', async () => { const r = await guarded(() => api('provider_detect')); if (r) { prov.value = r.provider; draw(); keep(); } }, 'small', 'wand', { title: 'Роутер спросит у RIPEstat, чьей сети принадлежит ваш внешний адрес. Сам адрес в текст не попадает.' })),
     ta, h('p', { class: 'sm faint', text: 'В тексте только параметры профиля и подпись. Пути к спискам остаются как у вас — получателю их поправит «Вставить чужой».' })),
-    btn('Скопировать', () => { keep(); copyText(ta.value); }, 'primary', 'copy'));
+    btn('Копировать', () => { keep(); copyText(ta.value); }, 'primary', 'copy'));
 }
 
 // Чужой профиль из чата: разбираем текст, отбрасываем лишнее, проверяем у nfqws2, даём испытать на сайте

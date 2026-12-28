@@ -117,7 +117,7 @@ async function viewVoice(main, r) {
   function actList(s) {
     return s.state === 'idle' ? [btn('Проверить', () => start(true), 'primary', 'play')]
       : canEnable(s) ? [btn('Включить', () => enable(best(s), s), 'primary', 'power'), btn('Проверить', () => start(true), '', 'refresh')]
-      : ['blocked', 'harm', 'tcp_blocked'].includes(s.verdict) && s.state === 'done' ? [btn('Подобрать настройку', () => start(true), 'primary', 'tests'), btn('Проверить', () => start(false), '', 'refresh')]
+      : ['blocked', 'harm', 'tcp_blocked'].includes(s.verdict) && s.state === 'done' ? [btn('Подобрать', () => start(true), 'primary', 'tests'), btn('Проверить', () => start(false), '', 'refresh')]
       : [btn('Проверить', () => start(true), '', 'refresh')];
   }
 

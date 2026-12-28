@@ -9,7 +9,7 @@ async function viewFreeze(main) {
   const sites = h('input', { class: 'input mono grow', placeholder: 'king.hr, 203.0.113.5:8443 — через запятую, до трёх (необязательно)', autocapitalize: 'off', spellcheck: 'false', 'aria-label': 'Свои сайты и адреса' });
   const only = h('input', { type: 'checkbox' });
   const out = h('div', { class: 'stack' }, skel(1, 4));
-  const startBtn = btn('Запустить пробу', start, 'primary', 'play');
+  const startBtn = btn('Запустить', start, 'primary', 'play');
   const z = getLook().variant === 'z';
   if (z) main.append(
     h('div', { class: 'vh' }, h('h1', { text: 'DPI-детектор' })),
@@ -111,7 +111,7 @@ async function viewFreeze(main) {
   function netActs(n) {
     return n.found && n.asn && !n.found.via && (n.pad?.port ?? 443) !== 443 ? h('span', { class: 'sm muted', text: `Найдено для порта ${n.pad.port}: профилем на сеть ставится только 443 — добавьте порт в профиль вручную` }) : n.found && n.asn && !n.found.via ? [
       inConfWorks(n) || !n.in_conf?.join ? null : [btn(`В профиль #${n.in_conf.join}`, () => joinNet(n), 'small primary', 'ok', { title: `Список адресов AS${n.asn} — строкой --ipset в профиль ${profLabel(n.in_conf.join)} с той же стратегией, без нового профиля` }), newTag('frz:join')],
-      inConfWorks(n) ? null : btn(n.in_conf?.join ? 'Отдельным профилем' : 'Применить для сети', () => applyNet(n), n.in_conf?.join ? 'small' : 'small primary', n.in_conf?.join ? null : 'ok', { title: `Список адресов AS${n.asn} и профиль с найденным именем — для всех сайтов этой сети` }),
+      inConfWorks(n) ? null : btn(n.in_conf?.join ? 'Отдельным профилем' : 'Применить', () => applyNet(n), n.in_conf?.join ? 'small' : 'small primary', n.in_conf?.join ? 'plus' : 'ok', { title: `Список адресов AS${n.asn} и профиль с найденным именем — для всех сайтов этой сети` }),
       shareBtn({ steps: n.found.steps, ok: 3, tries: 3, name: n.found.strategy }, { host: '', proto: 'https', asn: n.asn })] : null;
   }
 

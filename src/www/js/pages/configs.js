@@ -80,7 +80,7 @@ async function viewCfg(main) {
       h('section', { class: 'zy-box cf-box' }, h('div', { class: 'zy-h' }, h('h2', { text: 'Что проверить' })), h('div', { class: 'zf-form' },
         h('p', { class: 'muted', text: 'Роутер запустит каждый конфиг отдельным nfqws2 на проверочных соединениях, откроет одни и те же сайты и сравнит с вашим текущим. Ваш конфиг и трафик при этом не меняются.' }),
         h('div', { class: 'cf-line' }, h('span', { class: 'cf-lbl', text: 'Конфиги' }), chips, newTag('cfg:file'),
-          btn('Текстом', addText, 'small', 'plus'), btn('По ссылке', addUrl, 'small', 'plus'),
+          btn('Вставить', addText, 'small', 'paste'), btn('По ссылке', addUrl, 'small', 'link'),
           btn('Из файла', () => fileInput.click(), 'small', 'upload', { title: 'Файл .conf или .txt с компьютера или телефона, можно несколько' }), fileInput),
         h('div', { class: 'cf-line' }, h('span', { class: 'cf-lbl', text: 'Сайты' }), sites),
         h('div', { class: 'cf-line' }, h('span', { class: 'cf-lbl', text: 'Сравнение' }), h('span', { class: 'cf-sw grow' }, mineSw, 'проверить и текущий конфиг', newTag('cfg:mine'))),
@@ -95,7 +95,7 @@ async function viewCfg(main) {
     panel(null, null,
       h('p', { text: 'Проверьте конфиг из чата раньше, чем ставить его вместо своего. Роутер запустит каждый отдельным nfqws2 на проверочных соединениях, откроет одни и те же сайты и сравнит с вашим текущим конфигом (если галочка «Сравнение» стоит). Ваш конфиг и трафик при этом не меняются.' }),
       h('div', { class: 'row cfg-add' }, h('b', { class: 'grow', text: 'Конфиги для проверки' }), newTag('cfg:file'),
-        h('span', { class: 'cfg-btns' }, btn('Текстом', addText, 'small', 'plus'), btn('По ссылке', addUrl, 'small', 'plus'),
+        h('span', { class: 'cfg-btns' }, btn('Вставить', addText, 'small', 'paste'), btn('По ссылке', addUrl, 'small', 'link'),
           btn('Из файла', () => fileInput.click(), 'small', 'upload', { title: 'Файл .conf или .txt с компьютера или телефона, можно несколько' })), fileInput),
       chips,
       h('div', { class: 'frow' }, h('span', { class: 'lbl', text: 'Сайты' }), sites),
@@ -179,7 +179,7 @@ async function viewCfg(main) {
         h('span', { class: 'sm muted num', text: s.total ? `${s.done} из ${s.total}` : 'запуск…' }), btn('Остановить', () => api('test_stop'), 'small danger', 'stop')),
         s.current ? h('p', { class: 'sm muted', text: 'Сейчас: ' + s.current }) : null) : null, 'run'),
       keyed(all.length ? panel('Итог', h('span', { class: 'row' }, h('span', { class: 'sm muted', text: (s.finished ? fmtDate(s.finished) + ' · ' : '') + plural(total, 'сайт', 'сайта', 'сайтов') }),
-        btn(detail ? 'Скрыть таблицу' : 'Подробно по сайтам', () => { detail = !detail; draw(last); }, 'small ghost')),
+        btn(detail ? 'Свернуть' : 'По сайтам', () => { detail = !detail; draw(last); }, 'small ghost', detail ? 'up' : 'down')),
       h('div', { class: 'stack' }, ...theirs.map(card), mine ? card(mine) : null),
       detail ? table() : null,
       h('p', { class: 'sm faint', text: 'Сайт считается открытым, если открылся каждый раз. «Применить» ставит конфиг целиком: снимок, перезапуск с проверкой мониторинга и откат, если сайты перестанут открываться или вы не подтвердите за 3 минуты. «Профили…» — взять из конфига отдельный профиль, остальное у вас не меняется.', 'data-key': 'note' })) : null, 'result')]);
@@ -313,7 +313,7 @@ async function viewCfg(main) {
     const bg = modal(`Профили «${c.name}»`, h('div', { class: 'stack modal-b' },
       h('p', { class: 'sm muted', text: 'Возьмите профиль, который открыл нужный сайт: он добавится в ваши «свои профили» первым, остальное у вас не изменится.' }),
       ...c.profiles.map((pt, i) => h('div', { class: 'row', style: 'flex-wrap:nowrap' }, h('span', { class: 'mono sm grow', style: 'min-width:0;overflow-wrap:anywhere', text: `#${i + 1} ${label(pt)}` }),
-        btn('Взять', () => { bg.close(); pasteProfile(pt.join('\n')); }, 'small')))));
+        btn('Взять', () => { bg.close(); pasteProfile(pt.join('\n')); }, 'small', 'plus')))));
   }
 
   poll();

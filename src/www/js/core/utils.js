@@ -133,8 +133,8 @@ function copyBtn(get, label = 'Копировать', cls = 'small ghost') {
     b.title = 'Скопировано';
     b.querySelector('svg')?.replaceWith(icon('ok'));
     clearTimeout(b.tm);
-    b.tm = setTimeout(() => { b.classList.remove('copied'); b.title = label ? '' : 'Скопировать'; b.querySelector('svg')?.replaceWith(icon('copy')); }, 1500);
-  }, cls + (label ? '' : ' icon'), 'copy', { 'data-whole': '1', ...(label ? {} : { title: 'Скопировать', 'aria-label': 'Скопировать' }) });   // it changes itself
+    b.tm = setTimeout(() => { b.classList.remove('copied'); b.title = label ? '' : 'Копировать'; b.querySelector('svg')?.replaceWith(icon('copy')); }, 1500);
+  }, cls + (label ? '' : ' icon'), 'copy', { 'data-whole': '1', ...(label ? {} : { title: 'Копировать', 'aria-label': 'Копировать' }) });   // it changes itself
   return b;
 }
 // Text of a <pre>: log views draw one <div> per line

@@ -219,7 +219,7 @@ async function viewDevices(main) {
     h('p', { class: 'muted dev-lead', text: 'Кто в домашней сети идёт через nfqws2. Устройство узнаётся по MAC-адресу, поэтому смена его IP ничего не ломает. Проверки самого роутера всегда идут через nfqws2.' }),
     offloadPanel(data.offload),
     data.active && data.ok === false && data.running ? notice('warn', 'Выбор устройств сейчас не действует', 'Правила не стоят — все устройства идут через nfqws2. Обычно так бывает, если nfqws2 перезапустили не из интерфейса; правила вернутся сами в течение 10 минут.',
-      btn('Вернуть сейчас', async () => { if (await guarded(() => api('devices_get'))) rerouteHere(); }, 'small')) : null,
+      btn('Вернуть', async () => { if (await guarded(() => api('devices_get'))) rerouteHere(); }, 'small', 'undo')) : null,
     !data.active ? notice('tip', 'Сейчас обход действует для всей сети', 'Выключите обход у устройства, чтобы оно ходило напрямую, мимо nfqws2.') : null,
     panel(null, null, h('div', { class: 'row' },
       h('label', { class: 'swl' }, toggle(newOn, 'Новые устройства — с обходом', (v) => { newOn = v; sync(); }), 'Новые устройства — с обходом'),
@@ -227,7 +227,7 @@ async function viewDevices(main) {
       h('p', { class: 'sm muted', text: 'Касается только устройств, которых ещё нет в списке ниже: у каждого из списка свой переключатель.' })),
     panel(null, null,
       items.length ? h('div', { class: 'scroll' }, h('table', { class: 'tbl devs' }, thead, tbody)) : h('p', { class: 'muted', text: 'Роутер пока не видит устройств: нет аренд DHCP и соседей в сети. Устройство можно вписать по MAC.' }),
-      h('form', { class: 'row', onsubmit: (e) => { e.preventDefault(); add(); } }, mac, h('button', { class: 'btn small', type: 'submit' }, 'Добавить вручную'))),
+      h('form', { class: 'row', onsubmit: (e) => { e.preventDefault(); add(); } }, mac, h('button', { class: 'btn small', type: 'submit' }, icon('plus'), h('btn-l', {}, 'Добавить вручную')))),
     bar);
 }
 
@@ -332,8 +332,8 @@ function zViewDevices(main, data) {
     if (!n) vd = zCheckVerdict('info', 'устройств нет', 'Роутер пока не видит устройств', 'Нет аренд DHCP и соседей в сети. Устройство появится здесь, как только подключится. Можно вписать его по MAC вручную.');
     else if (data.active && data.ok === false && data.running) {
       vd = zCheckVerdict('warn', 'выбор не действует', 'Правила выбора не стоят: все устройства идут через nfqws2',
-        'Обычно так бывает, если nfqws2 перезапустили не из интерфейса: правила вернутся сами в течение 10 минут. Или нажмите «Вернуть сейчас».',
-        [btn('Вернуть сейчас', async () => { if (await guarded(() => api('devices_get'))) rerouteHere(); })]);
+        'Обычно так бывает, если nfqws2 перезапустили не из интерфейса: правила вернутся сами в течение 10 минут. Или нажмите «Вернуть».',
+        [btn('Вернуть', async () => { if (await guarded(() => api('devices_get'))) rerouteHere(); }, '', 'undo')]);
     } else if (z && z.lv === 'bad') {
       vd = zCheckVerdict('bad', 'обход для устройств не работает', 'Разгрузка потоков забирает соединения раньше nfqws2',
         `${data.active ? `Выбор устройств стоит (${on} из ${n} с обходом), но телефоны` : 'Телефоны'} и компьютеры nfqws2 почти не видит. Работает только обход самого роутера.`, [offFix()].filter(Boolean));

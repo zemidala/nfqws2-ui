@@ -57,7 +57,7 @@ async function viewProfile(content, index, r) {
   if (p?.builtin === 'exclude' && z) {
     content.replaceChildren(zpCrumb(index), h('div', { class: 'pf-head' }, h('h1', { text: `#${index} ${profName(p)}` })),
       zCheckVerdict('info', `Профиль #${index}`, 'Этот профиль добавляет скрипт запуска nfqws2', 'Его нет в конфиге: nfqws2-keenetic 1.4 и новее ставит его сам, если заданы IP-списки. Сайты из exclude.list идут мимо всех профилей ниже, даже по IP. Свои профили и UDP стоят выше и его не касаются. Изменить его можно только через сам список.',
-        [btn('Открыть exclude.list', () => go('#/sites/exclude.list'), '', 'chev')]),
+        [btn('Открыть exclude.list', () => go('#/sites/exclude.list'), '', null)]),
       h('section', { class: 'zy-box' }, h('div', { class: 'zy-h' }, h('h2', { text: 'Аргументы' }), h('span', { text: 'как их передаёт скрипт запуска' })), h('pre', { class: 'pf-pre', text: p.args.join('\n') })));
     return;
   }
@@ -121,7 +121,7 @@ async function viewProfile(content, index, r) {
 
   const rev = S.state.conf_rev;
   const toLearnText = sourceMates(p).length > 1 ? `Перевести ${learnNums(sourceMates(p))} на обучение` : 'Перевести на обучение';
-  const offBtn = () => p.source && btn('Выключить обучение' + (learnMates(p).length > 1 ? ' в ' + learnNums(learnMates(p)) : ''), () => learnOff(rev, p), 'small', null, changed() ? { disabled: true, title: 'Сначала сохраните или отмените свои правки' } : {});
+  const offBtn = () => p.source && btn('Выключить обучение' + (learnMates(p).length > 1 ? ' в ' + learnNums(learnMates(p)) : ''), () => learnOff(rev, p), 'small', 'power', changed() ? { disabled: true, title: 'Сначала сохраните или отмените свои правки' } : {});
 
   // circular → learn: the server edits the text in place (comments and line breaks stay), puts the module into the
   // nfqws2 lua folder and adds --lua-init; then a restart with a check, as after any save
@@ -166,7 +166,7 @@ async function viewProfile(content, index, r) {
         h('div', { class: 'acts' },
           isCustom ? [btn('', () => moveCustom(s.part, s.part - 1), 'small icon', 'up', { title: 'Выше', 'aria-label': 'Переместить выше', disabled: s.part === 1 }),
             btn('', () => moveCustom(s.part, s.part + 1), 'small icon', 'down', { title: 'Ниже', 'aria-label': 'Переместить ниже', disabled: s.part === customParts.length }),
-            btn('Копия', dupCustom, 'small', 'clone'), btn('Удалить', delCustom, 'small danger', 'trash')] : null,
+            btn('Дублировать', dupCustom, 'small', 'clone'), btn('Удалить', delCustom, 'small danger', 'trash')] : null,
           btn('Для чата', () => shareProfile(index, p.args), 'small', 'chat', { title: 'Текст профиля с подписью: версия nfqws2, провайдер, система — чтобы поделиться в чате' }),
           h('div', { class: 'seg', role: 'group', 'aria-label': 'Способ правки' },
             h('button', { type: 'button', class: view === 'build' ? 'on' : '', text: 'Конструктор', onclick: () => setView('build') }),
@@ -190,7 +190,7 @@ async function viewProfile(content, index, r) {
         h('span', { class: 'grow' }),
         isCustom ? [btn('', () => moveCustom(s.part, s.part - 1), 'small icon', 'up', { title: 'Выше', 'aria-label': 'Переместить выше', disabled: s.part === 1 }),
           btn('', () => moveCustom(s.part, s.part + 1), 'small icon', 'down', { title: 'Ниже', 'aria-label': 'Переместить ниже', disabled: s.part === customParts.length }),
-          btn('Копия', dupCustom, 'small', 'clone'), btn('Удалить', delCustom, 'small danger', 'trash')] : null,
+          btn('Дублировать', dupCustom, 'small', 'clone'), btn('Удалить', delCustom, 'small danger', 'trash')] : null,
         btn(model.skip ? 'Выключен' : 'Включён', toggleSkip, 'small tog' + (model.skip ? '' : ' on'), null,
           { 'aria-pressed': String(!model.skip), title: model.skip ? 'Включить профиль: строка --skip уберётся' : 'Выключить профиль, не удаляя: строка --skip, nfqws2 пропустит профиль' }),
         newTag('prof:off'),
@@ -668,7 +668,7 @@ async function viewProfile(content, index, r) {
         const ex = it.params.find((x) => x.k === 'blob');
         if (ex) ex.v = sel.value; else it.params.unshift({ k: 'blob', v: sel.value });
         touch(); draw();
-      }, 'small primary')];
+      }, 'small primary', 'wand')];
     }
     return btn(`Добавить ${key}`, () => { it.params.push({ k: key, v: '' }); touch(); draw(); }, 'small');
   }

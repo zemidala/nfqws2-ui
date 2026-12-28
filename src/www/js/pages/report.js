@@ -85,7 +85,7 @@ async function paneReport(content) {
     if (!r) return;
     ta.value = r.text; ta.hidden = false; acts.hidden = false;
     acts.scrollIntoView({ block: 'start', behavior: 'smooth' });
-  }, 'primary', 'play');
+  }, 'primary', null);
   content.append(
     h('div', { class: 'vh' }, h('h1', { text: 'Отчёт для помощи' })),
     panel(null, null,

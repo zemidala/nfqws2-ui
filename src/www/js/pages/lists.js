@@ -270,7 +270,7 @@ async function viewDups(content, r) {
       h('label', { class: 'row sm' }, h('input', { type: 'checkbox', checked: !onlyUsed, onchange: (e) => go('#/sites/~dups' + (e.target.checked ? '?all=1' : '')) }), 'включая неиспользуемые списки')),
     h('p', { class: 'sm muted', text: 'Поиск по всем спискам сайтов. Повторы внутри одного списка показывает сам список («Исправить автоматически»). Каждое удаление можно отменить.' }),
     Object.keys(coveredByList).length ? h('div', { class: 'row' }, h('span', { class: 'sm muted', text: 'Лишние записи:' }),
-      Object.entries(coveredByList).map(([ln, entries]) => btn(`убрать ${entries.length} из ${listName(ln)}`, async () => {
+      Object.entries(coveredByList).map(([ln, entries]) => btn(`Убрать ${entries.length} из ${listName(ln)}`, async () => {
         if (!await ask(`Убрать из ${ln} ${plural(entries.length, 'запись', 'записи', 'записей')}, которые уже покрыты доменами из других списков?`, 'Убрать', 'danger')) return;
         if (!await guarded(() => api('list_remove', { name: ln, items: entries }))) return;
         toast(`Убрано из ${listName(ln)}: ${entries.length}`, { undo: () => undoLast(false) });
@@ -320,7 +320,7 @@ async function drawList(content, name, opts = {}) {
   // переключатель «Списком / Текстом» и число записей рисует draw()
   const viewSlot = h('span', { class: 'row' });
   const moreList = h('div', { class: 'menu-list', hidden: true, role: 'menu', style: 'right:0;left:auto' });
-  const more = h('span', { class: 'menu' }, btn('', () => { moreList.hidden = !moreList.hidden; }, 'small icon', 'down', { 'aria-haspopup': 'menu', title: 'Ещё: переименовать, копия, очистить, удалить', 'aria-label': 'Ещё' }), moreList);
+  const more = h('span', { class: 'menu' }, btn('', () => { moreList.hidden = !moreList.hidden; }, 'small icon', 'more', { 'aria-haspopup': 'menu', title: 'Ещё: переименовать, копия, очистить, удалить', 'aria-label': 'Ещё' }), moreList);
   const moreItem = (label, fn, attrs = {}) => h('button', { type: 'button', role: 'menuitem', text: label, onclick: () => { moreList.hidden = true; fn(); }, ...attrs });
   // недоступный пункт — серый, причина прямо в нём: подсказку при наведении на телефоне не увидеть
   const offItem = (label, why) => h('button', { type: 'button', role: 'menuitem', disabled: true },
@@ -361,8 +361,8 @@ async function drawList(content, name, opts = {}) {
       h('span', { class: 'muted', text: 'Обновляется по ссылке:' }), h('a', { class: 'mono ellipsis', style: 'max-width:40ch', href: sub.url, target: '_blank', rel: 'noopener', text: sub.url }),
       h('span', { class: sub.status === 'error' ? 'status-bad' : 'muted', text: sub.last ? `${fmtDate(sub.last)} · ` + (sub.status === 'ok' ? `${plural(sub.count || 0, 'запись', 'записи', 'записей')}` + (sub.changed ? ` (+${sub.changed.added} −${sub.changed.removed})` : ', без изменений') : sub.error || '') : 'после запуска ещё не проверялся' }),
       btn('Обновить сейчас', runSub, 'small', 'refresh'),
-      btn('Изменить', async () => { const url = await askText('Ссылка на список', { value: sub.url, ok: 'Сохранить', hint: 'Список обновляется по ней раз в сутки, в 04:05.' }); if (url && url !== sub.url && await setUrl(url)) route(); }, 'small ghost'),
-      btn('Отключить', async () => { if (await ask('Больше не обновлять список по ссылке? Сами записи останутся.', 'Отключить') && await setUrl('')) route(); }, 'small ghost'));
+      btn('Изменить', async () => { const url = await askText('Ссылка на список', { value: sub.url, ok: 'Сохранить', hint: 'Список обновляется по ней раз в сутки, в 04:05.' }); if (url && url !== sub.url && await setUrl(url)) route(); }, 'small ghost', 'edit'),
+      btn('Отключить', async () => { if (await ask('Больше не обновлять список по ссылке? Сами записи останутся.', 'Отключить') && await setUrl('')) route(); }, 'small ghost', 'power'));
   }
   async function runSub() {
     const r = await guarded(() => api('sub_run', { list: name }));
@@ -400,8 +400,8 @@ async function drawList(content, name, opts = {}) {
         : h('p', { text: 'Список правится только здесь. Можно подключить ссылку: роутер будет скачивать список по ней раз в сутки, в 04:05.' })),
       h('div', { class: 'zy-foot' }, sub
         ? [btn('Обновить сейчас', runSub, 'small', 'refresh'),
-          btn('Изменить', async () => { const url = await askText('Ссылка на список', { value: sub.url, ok: 'Сохранить', hint: 'Список обновляется по ней раз в сутки, в 04:05.' }); if (url && url !== sub.url && await setUrl(url)) route(); }, 'small ghost'),
-          btn('Отключить', async () => { if (await ask('Больше не обновлять список по ссылке? Сами записи останутся.', 'Отключить') && await setUrl('')) route(); }, 'small ghost')]
+          btn('Изменить', async () => { const url = await askText('Ссылка на список', { value: sub.url, ok: 'Сохранить', hint: 'Список обновляется по ней раз в сутки, в 04:05.' }); if (url && url !== sub.url && await setUrl(url)) route(); }, 'small ghost', 'edit'),
+          btn('Отключить', async () => { if (await ask('Больше не обновлять список по ссылке? Сами записи останутся.', 'Отключить') && await setUrl('')) route(); }, 'small ghost', 'power')]
         : btn('Обновлять по ссылке', async () => {
           const url = await askText('Обновлять по ссылке', { value: 'https://', ok: 'Подключить', hint: 'Ссылка на список. Он будет обновляться по ней раз в сутки, в 04:05.' });
           if (!url || url === 'https://') return;
@@ -558,7 +558,7 @@ async function drawList(content, name, opts = {}) {
         targetMenu('Переместить в…', (to) => moveTo(items, to, false)),
         targetMenu('Копировать в…', (to) => moveTo(items, to, true)),
         btn('Удалить', () => removeLines(picked), 'small danger', 'trash'),
-        h('span', { class: 'grow' }), btn('Снять выделение', () => { selected.clear(); drawEntries(); drawBulk(); }, 'small ghost'));
+        h('span', { class: 'grow' }), btn('Снять выбор', () => { selected.clear(); drawEntries(); drawBulk(); }, 'small ghost'));
     };
     const removeLines = async (idx) => {
       const r = await guarded(() => api('list_remove_lines', { name, lines: idx.map((i) => ({ n: i, t: all[i] })) }));

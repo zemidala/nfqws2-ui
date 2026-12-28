@@ -163,7 +163,7 @@ async function viewYoutube(main) {
     return k === 'idle' ? [btn('Проверить', () => start(true), 'primary', 'play')]
       : canEnable ? [k === 'slow' ? btn('Всё равно включить', () => enable(s), '', 'power') : btn(listOnly(s) ? 'Добавить адреса' : 'Включить', () => enable(s), 'primary', listOnly(s) ? 'plus' : 'power'), again]
       : k === 'freeze' ? [btn('К DPI-детектору', () => { location.hash = PAGES.frz[0]; }, 'primary'), again]
-      : k === 'blocked' || k === 'harmb' ? [btn('Подобрать настройку', () => start(true), 'primary', 'tests'), btn('Проверить', () => start(false), '', 'refresh')]
+      : k === 'blocked' || k === 'harmb' ? [btn('Подобрать', () => start(true), 'primary', 'tests'), btn('Проверить', () => start(false), '', 'refresh')]
       : k === 'works' && ownProf() && !s.manual ? [again, btn('Убрать профиль', () => remove(), 'danger', 'trash')]
       : [again];
   }
@@ -238,7 +238,7 @@ async function viewYoutube(main) {
       : s.targets?.length && fresh.length ? h('div', { class: 'zy-foot' }, h('p', { text: `В записи ${plural(fresh.length, 'узел', 'узла', 'узлов')} видео, ещё не проверены. Проверка возьмёт их вместе с постоянными адресами YouTube.` }),
         btn('Проверить узлы', () => start(true), 'small', 'refresh'))
       : !rec ? h('div', { class: 'zy-foot' }, h('p', { text: 'Чтобы проверить серверы, с которых идёт видео, запишите соединения устройства, пока смотрите ролик, и вернитесь сюда.' }),
-        btn('К соединениям', () => { location.hash = PAGES.conns[0]; }, 'small', 'pulse')) : null;
+        btn('К соединениям', () => { location.hash = PAGES.conns[0]; }, 'small', null)) : null;
     return h('section', { class: 'zy-box' }, h('div', { class: 'zy-h' }, h('h2', { text: `Адреса YouTube, ${t.length}` }), h('span', { text: rec ? `из них ${rec} из записи соединений` : 'постоянные, узлов видео из записи нет' })),
       h('div', { class: 'zy-a h', 'aria-hidden': 'true' }, h('span', { text: 'Адрес' }), h('span', { text: 'Без обхода' }), h('span', { text: 'Через конфиг' })),
       t.map((x) => h('div', { class: 'zy-a', 'data-key': x.ip || x.host }, h('span', { class: 'zy-host' }, h('b', { text: x.host }),
@@ -291,7 +291,7 @@ async function viewYoutube(main) {
     const profNote = pn ? h('p', { class: 'sm muted', text: pn }) : null;
     const hint = !running && k !== 'tunnel' && !(s.recorded?.nodes || []).length
       ? [notice('info', 'Узлов видео из записи нет', 'Проверены только постоянные адреса YouTube. Чтобы проверить серверы, с которых идёт видео: «Соединения устройства» → устройство, с которого смотрите YouTube → «Записать» и смотрите ролик, пока идёт запись. Потом вернитесь сюда и нажмите «Проверить»: узлы из записи проверятся вместе с остальными.'),
-        h('div', { class: 'vc-act' }, btn('К соединениям', () => { location.hash = PAGES.conns[0]; }, '', 'pulse'))] : [];
+        h('div', { class: 'vc-act' }, btn('К соединениям', () => { location.hash = PAGES.conns[0]; }, '', null))] : [];
     const checked = new Set((s.targets || []).map((t) => t.ip));
     const fresh = (s.recorded?.nodes || []).filter((n) => !checked.has(n.ip));
     const freshNote = !running && s.targets?.length && fresh.length

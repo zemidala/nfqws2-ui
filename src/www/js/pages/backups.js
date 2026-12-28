@@ -68,7 +68,7 @@ async function paneBackup(content) {
         if (!await ask(`Вернуть конфиг и списки к снимку от ${fmtDate(e.ts)}? Текущее состояние сохранится отдельным снимком.${gone}`, 'Восстановить')) return;
         const r = await guarded(() => api('snapshot_restore', { id: e.id }));
         if (r) { toast(restoredText(r, 'Снимок совпадает с текущим состоянием')); route(true); }
-      }, 'small ghost', null, { disabled: e.available === false || e.partial || e.differs !== null && !e.differs.length }),
+      }, 'small ghost', 'undo', { disabled: e.available === false || e.partial || e.differs !== null && !e.differs.length }),
       e.available === false ? null : h('a', { class: 'btn small ghost icon', href: 'api.php?download=' + e.id, title: 'Скачать', 'aria-label': 'Скачать снимок' }, icon('download')),
       btn('', async () => { await guarded(() => api('snapshot_pin', { id: e.id, pinned: !e.pinned })); route(); }, 'small ghost icon' + (e.pinned ? ' primary' : ''), 'pin', { title: e.pinned ? 'Закреплён — не удаляется с роутера' : 'Закрепить: оставить на роутере', 'aria-label': 'Закрепить', disabled: !e.local }))));
     boxes.set(e.id, [box, tr]);
@@ -166,7 +166,7 @@ function remotePanel(data) {
         const r = await guarded(() => api('remote_test'));
         if (r) toast('Связь есть' + (r.count != null ? ` · на NAS ${plural(r.count, 'снимок', 'снимка', 'снимков')}` : ''));
       }, '', null, { disabled: !R.pub }),
-      btn('Отправить сейчас', async () => {
+      btn('Отправить', async () => {
         const r = await guarded(() => api('remote_push'));
         if (r) { r.error ? toast((r.sent ? `Отправлено снимков: ${r.sent}. ` : 'Не отправлено: ') + r.error, { err: true }) : toast(r.busy ? 'Отправка уже идёт' : `Отправлено снимков: ${r.sent}`); route(); }
       }, '', null, { disabled: !R.on })),
@@ -264,7 +264,7 @@ async function paneHistory(content, r) {
       e.file !== '*' && e.path ? btn('Откатить', async () => {
         if (!await ask(`Вернуть ${e.file} к состоянию до этого изменения (${fmtDate(e.ts)})? Текущая версия останется в истории.`, 'Откатить')) return;
         if (await guarded(() => api('history_revert', { id: e.id }), 'Изменение откачено')) route(true);
-      }, 'small') : h('span')));
+      }, 'small', 'undo') : h('span')));
   }
   content.append(h('div', { class: 'vh' }, h('h1', { text: 'История изменений' }), h('span', { class: 'grow' }),
     S.state.undo ? btn('Отменить последнее', () => undoLast(true), 'small', 'undo', { title: S.state.undo.note }) : null,

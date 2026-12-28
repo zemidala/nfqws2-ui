@@ -568,7 +568,7 @@ function zViewNotify(main, m, c) {
         `Telegram не отвечает с ${fmtDate(q.ts)}${q.error ? ': ' + q.error : ''}. Роутер повторяет при каждой проверке мониторинга, раз в ${cfg.interval} минут, и хранит сообщение сутки. Если api.telegram.org закрыт у провайдера, отправляйте через туннель или прокси: «Отправлять» в карточке ниже.`,
         [btn('Отправить тест', test)]);
     }
-    if (!mon) return zCheckVerdict('warn', who, 'Сообщать не о чем: мониторинг выключен', 'Сообщения приходят, когда сайт из мониторинга перестаёт или снова начинает открываться. Пока мониторинг выключен, сайты никто не проверяет.', [h('a', { class: 'btn', href: PAGES.mon[0] }, icon('chev'), h('btn-l', { text: 'Мониторинг' }))]);
+    if (!mon) return zCheckVerdict('warn', who, 'Сообщать не о чем: мониторинг выключен', 'Сообщения приходят, когда сайт из мониторинга перестаёт или снова начинает открываться. Пока мониторинг выключен, сайты никто не проверяет.', [h('a', { class: 'btn', href: PAGES.mon[0] }, h('btn-l', { text: 'Мониторинг' }))]);
     if (!log.length) return zCheckVerdict('ok', who, 'Уведомления настроены', 'Журнал пока пуст. Уведомления приходят, когда сайт перестаёт или снова начинает открываться.', [btn('Отправить тест', test)]);
     const last = log.at(-1), e = tgEvents(last.text)[0], days = Math.max(1, Math.round((T - log[0].at) / 86400));
     const lost = log.filter((x) => !x.ok).length;
@@ -867,7 +867,7 @@ async function viewTests(main, r, bare = false) {
     return chk.items.map((x) => x.steps);
   }
   const multiLbl = h('span', { class: 'lbl', text: 'Сайты' });
-  const multiExtra = [h('div', { class: 'row' }, mList, btn('Другие случайные', () => fillMulti(), 'small', 'refresh')), mNote,
+  const multiExtra = [h('div', { class: 'row' }, mList, btn('Другие сайты', () => fillMulti(), 'small', 'refresh')), mNote,
     h('span', { class: 'sm muted', text: 'Сначала каждый сайт открывается без обхода: что открывается и так или закрыто по IP, в подборе не участвует. Потом каждая стратегия проверяется на всех оставшихся сайтах; пять лучших и все свои — перепроверяются по одной. Каталог zapret2 и уточнение здесь не участвуют — на десяти сайтах это заняло бы часы. Обычно 3–8 минут.' })];
   const multiRow = h('div', { class: 'frow', hidden: true }, multiLbl,
     h('div', { class: 'stack items' }, multiExtra[0], mHosts, multiExtra[1], multiExtra[2]));
@@ -896,7 +896,7 @@ async function viewTests(main, r, bare = false) {
     if (multi && !dnsMode && !mHosts.value) fillMulti();
   }
   const out = h('div', { class: 'stack' });
-  const startBtn = btn(tab === 'trace' ? 'Запустить' : 'Запустить тест', start, 'primary', 'play');
+  const startBtn = btn(tab === 'trace' ? 'Запустить' : 'Подобрать', start, 'primary', tab === 'trace' ? 'play' : 'tests');
   let routeInfo = null;
   let routeLoading = null;
   let lastStatus = null;
@@ -999,7 +999,7 @@ async function viewTests(main, r, bare = false) {
       const multi = s.type === 'multi';
       const who = (r) => s.dns ? [h('span', { class: 'mono', text: r.host.replace(/:853$/, '') }), r.host.endsWith(':853') ? ' (DoT)' : ' (DoH)'] : [h('span', { class: 'mono', text: r.host })];
       const rows = multi && s.sites?.length ? h('div', { class: 'stack lines' }, s.sites.map((r) => h('div', { class: 'sm' }, ...who(r), ' — ' + (r.skip || 'закрыт, без обхода не открывается')))) : null;
-      put(keyed(notice(s.all_open ? 'ok' : 'bad', s.title || 'Тест не удался', s.error || '', !multi && s.host && s.title ? btn('Подробный диагноз', () => go(diagHref(s.host)), 'small', 'search') : null), 'error'),
+      put(keyed(notice(s.all_open ? 'ok' : 'bad', s.title || 'Тест не удался', s.error || '', !multi && s.host && s.title ? btn('Диагноз', () => go(diagHref(s.host)), 'small', null) : null), 'error'),
         keyed(rows ? panel(null, null, rows) : null, 'error-sites'));
       return;
     }
@@ -1047,7 +1047,7 @@ async function viewTests(main, r, bare = false) {
         h('b', { text: `Работают ${good.length} из ${res.length}. Быстрее всех — ${best.name}, ${best.ms} мс.` }),
         h('div', { class: 't', text: (best.kbps ? `Скачивание до 1 МБ: ${fmtSpeed(best.kbps)}. ` : '') + best.from }), h('code', { class: 'sm', style: 'word-break:break-all', text: best.steps.join(' ') }),
         needsTs(best.steps) ? h('div', { class: 't', text: `На компьютерах с Windows эта стратегия сработает, только если включены временные метки TCP: ${WIN_TS_HINT}.` }) : null),
-        h('div', { class: 'notice-actions' }, applyMenu(best, s, 'primary'), btn('Скопировать', () => copyText(best.steps.join('\n')), 'small', 'copy'), shareBtn(best, s, true), newTag('pick:share'))) : null,
+        h('div', { class: 'notice-actions' }, applyMenu(best, s, 'primary'), btn('Копировать', () => copyText(best.steps.join('\n')), 'small', 'copy'), shareBtn(best, s, true), newTag('pick:share'))) : null,
       communityNote(s, best),
       !running && best ? slowNote(s) : null,
       !running && !best && res.length ? notice('bad', 'Ни одна стратегия не помогла', isFreeze(baseline?.reason) ? FREEZE_HINT : 'Попробуйте больше повторов, протокол HTTP или другой сайт. Если без обхода соединение не устанавливается вовсе — возможно, заблокирован IP, тогда nfqws2 не поможет.') : null,
@@ -1251,7 +1251,7 @@ async function viewTests(main, r, bare = false) {
     const actions = (x, primary) => h('div', primary ? { class: 'notice-actions' } : { class: 'row acts-row' },
       btn(primary ? (s.dns ? 'Профилем «DNS (DoT/DoH)»' : `Профилем на ${target}`) : 'Применить…', () => (s.dns ? addDnsProfile : addListProfile)(x.steps, s), 'small' + (primary ? ' primary' : ''), primary ? 'ok' : null,
         { title: s.dns ? 'Новый профиль первым: эта стратегия только для DoT и DoH этих серверов; с проверкой и откатом' : `Новый профиль первым: эта стратегия для ${s.list ? 'всех сайтов из ' + s.list.name : 'этих сайтов'}; с проверкой и откатом` }),
-      btn(primary ? 'Скопировать' : '', () => copyText(x.steps.join('\n')), 'small' + (primary ? '' : ' ghost'), 'copy', { title: 'Скопировать', 'aria-label': 'Скопировать' }));
+      btn(primary ? 'Копировать' : '', () => copyText(x.steps.join('\n')), 'small' + (primary ? '' : ' ghost'), 'copy', { title: 'Копировать', 'aria-label': 'Копировать' }));
     const verdict = !best
       ? notice('bad', 'Ни одна стратегия не открыла эти сайты', 'Попробуйте обычный подбор для каждого сайта отдельно — с каталогом zapret2 и уточнением: возможно, сайтам нужны разные стратегии.')
       : best.opened === M
@@ -1620,7 +1620,7 @@ async function viewTests(main, r, bare = false) {
     const bestEl = h('section', { class: 'panel' },
       best ? h('div', { class: 'pk-best' }, h('small', {}, 'Лучшая', h('span', { class: 'from', text: best.from })), h('b', { text: best.name }), h('code', { text: best.steps.join(' ') }),
         needsTs(best.steps) ? h('span', { class: 'sm muted', text: `На компьютерах с Windows эта стратегия сработает, только если включены временные метки TCP: ${WIN_TS_HINT}.` }) : null) : null,
-      best ? h('div', { class: 'pk-act' }, btn('Скопировать', () => copyText(best.steps.join('\n')), 'small', 'copy'), shareBtn(best, s, true), newTag('pick:share')) : null,
+      best ? h('div', { class: 'pk-act' }, btn('Копировать', () => copyText(best.steps.join('\n')), 'small', 'copy'), shareBtn(best, s, true), newTag('pick:share')) : null,
       ...zCells(s, false));
     const top = good.slice(0, 3);
     const maxK = Math.max(0, ...top.map((x) => x.kbps || 0));
@@ -1633,7 +1633,7 @@ async function viewTests(main, r, bare = false) {
     const msOf = (xs) => { const v = xs.map((x) => x.ms).filter(Boolean); return v.length ? (Math.min(...v) === Math.max(...v) ? `${Math.min(...v)} мс` : `${Math.min(...v)}–${Math.max(...v)} мс`) : ''; };
     const table = part('table');
     if (table) table.hidden = !zTableOpen;
-    const tblBtn = btn(zTableOpen ? 'Свернуть таблицу' : `Все ${plural(res.length, 'стратегия', 'стратегии', 'стратегий')}`, () => { zTableOpen = !zTableOpen; drawStatus(lastStatus); }, 'small');
+    const tblBtn = btn(zTableOpen ? 'Свернуть' : `Все ${plural(res.length, 'стратегия', 'стратегии', 'стратегий')}`, () => { zTableOpen = !zTableOpen; drawStatus(lastStatus); }, 'small', zTableOpen ? 'up' : 'down');
     const topEl = res.length ? h('section', { class: 'panel' }, h('div', { class: 'panel-h' }, h('h2', { text: good.length ? 'Что открыло сайт' : 'Что проверено' }), tblBtn),
       h('div', { class: 'pk-top3' },
         top.map((x) => [h('span', { class: 'nm' }, x.name, h('small', { text: x.from })),
@@ -1679,7 +1679,7 @@ async function viewTests(main, r, bare = false) {
     zTlsRow,
     oneRow(zRow('Уточнение', h('label', { class: 'chk' }, refine, 'искать вариант полегче, даже если рабочая найдена'), PICK_HINT.refine)),
     ownRow);
-  const zParamsBtn = !z ? null : btn('Параметры', () => { zParams.hidden = !zParams.hidden; zParamsBtn.setAttribute('aria-expanded', String(!zParams.hidden)); }, 'small', null, { 'aria-expanded': 'false' });
+  const zParamsBtn = !z ? null : btn('Параметры', () => { zParams.hidden = !zParams.hidden; zParamsBtn.setAttribute('aria-expanded', String(!zParams.hidden)); zParamsBtn.querySelector('svg').replaceWith(icon(zParams.hidden ? 'down' : 'up')); }, 'small', 'down', { 'aria-expanded': 'false' });
   zBar = z ? h('div', { class: 'pk-bar3' }, modeSeg, host, proto, startBtn) : null;
   if (z) portsLbl.removeAttribute('title');
   const zForm = z ? panel(null, null,
@@ -1689,7 +1689,7 @@ async function viewTests(main, r, bare = false) {
     zParams,
     h('div', { class: 'pk-safe' }, icon('shield'), h('span', { text: PICK_HINT.how + PICK_HINT.safe }))) : null;
   const zMiniT = h('div', { class: 'pk-mini-t' });
-  const zMini = z ? h('section', { class: 'panel pk-mini', hidden: true }, h('div', { class: 'pk-mini-in' }, zMiniT, btn('Изменить', () => { zUser = true; zFold(false); }, 'small'))) : null;
+  const zMini = z ? h('section', { class: 'panel pk-mini', hidden: true }, h('div', { class: 'pk-mini-in' }, zMiniT, btn('Изменить', () => { zUser = true; zFold(false); }, 'small', 'edit'))) : null;
   function zFold(fold) {
     if (!z) return;
     zForm.hidden = fold;

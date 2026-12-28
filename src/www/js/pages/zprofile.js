@@ -13,7 +13,7 @@ const zpStratCount = (m) => Math.max(0, ...m.seq.filter((x) => x.type === 'desyn
 const zpPorts = (ports) => [ports?.tcp && 'TCP ' + ports.tcp.replace(/,/g, ', '), ports?.udp && 'UDP ' + ports.udp.replace(/,/g, ', ')].filter(Boolean);
 const zpCells = (arr) => h('span', { class: 'ph-runs' }, arr.map(([k, t]) => h('i', { class: k, title: t })));
 const zpTile = (lvl, label, value, sub, cells) => h('div', { class: 'dg-k' + (lvl ? ' ' + lvl : '') }, h('small', { text: label }), h('b', { text: value }), h('span', { text: sub }), zpCells(cells));
-const zpOpen = (i) => btn(`Профиль #${i}`, () => go('#/settings/p' + i), 'small', 'chev');
+const zpOpen = (i) => btn(`Профиль #${i}`, () => go('#/settings/p' + i), 'small');
 
 function zpKind(p) {
   if (p.skip) return 'skip';

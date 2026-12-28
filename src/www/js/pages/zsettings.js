@@ -86,7 +86,7 @@ async function zPaneBasic(content) {
         h('tbody', {}, missRows, (showAll ? [...main, ...rest] : main).map(ifRow))))
         : h('div', { class: 'zf-form' }, h('p', { class: 'zf-hint', text: 'Список интерфейсов роутера не получен. Текущее значение: ' + (vals.ISP_INTERFACE || 'не задано') })),
       h('div', { class: 'zy-foot' },
-        rest.length ? btn(showAll ? 'Скрыть ' + plural(rest.length, 'интерфейс', 'интерфейса', 'интерфейсов') : 'Ещё ' + plural(rest.length, 'интерфейс', 'интерфейса', 'интерфейсов'), () => { showAll = !showAll; draw(); }, 'small ghost') : null,
+        rest.length ? btn(showAll ? 'Свернуть' : 'Ещё ' + plural(rest.length, 'интерфейс', 'интерфейса', 'интерфейсов'), () => { showAll = !showAll; draw(); }, 'small ghost', showAll ? 'up' : 'down') : null,
         a.length ? btn('Определить', () => { vals.ISP_INTERFACE = a.join(' '); draw(); }, 'small', 'wand', { title: 'Интерфейс маршрута по умолчанию: ' + a.join(', ') }) : null,
         h('span', { class: 'st-sub', text: a.length ? 'Обычно это интерфейс с маршрутом по умолчанию. Два провайдера — можно отметить оба.' : 'Маршрута по умолчанию нет — интернет на роутере не настроен?' })),
       hints('ISP_INTERFACE').length ? h('div', { class: 'zf-form' }, hints('ISP_INTERFACE')) : null);
@@ -218,7 +218,7 @@ async function zPaneBase(content) {
     const vd = missing.length
       ? zCheckVerdict('bad', 'параметры запуска', missing.length === 1 ? 'Нет файла ' + fileOf(missing[0]) : `Нет ${plural(missing.length, 'файла', 'файлов', 'файлов')}: ${missing.map(fileOf).join(', ')}`,
         'nfqws2 не запустится с этим конфигом: при запуске он загружает ' + (missing.length === 1 ? 'файл, которого' : 'файлы, которых') + ' нет на роутере. Уберите ' + (missing.length === 1 ? 'строку' : 'строки') + ' или верните ' + (missing.length === 1 ? 'файл' : 'файлы') + '.',
-        [btn(missing.length === 1 ? 'Убрать строку' : 'Убрать строки', () => setText(tokensOf(ed.ta.value).filter((t) => !missing.some((m) => m[0] === t)).join('\n')))])
+        [btn(missing.length === 1 ? 'Убрать строку' : 'Убрать строки', () => setText(tokensOf(ed.ta.value).filter((t) => !missing.some((m) => m[0] === t)).join('\n')), '', 'x')])
       : !sys ? zCheckVerdict('skip', 'параметры запуска', 'Файлы не проверены', 'Список файлов роутера не получен. Здесь меняют редко: при обновлении nfqws2 или по совету из чата.')
         : zCheckVerdict(n ? 'ok' : 'warn', 'параметры запуска', n ? 'Скрипты и блобы на месте' : 'Lua-скрипты не подключены',
           (!n ? 'Стратегии --lua-desync без них работать не будут.' : n === 1 ? 'Файл, который nfqws2 загружает при запуске, есть на роутере.' : `Все ${plural(n, 'файл', 'файла', 'файлов')}, которые nfqws2 загружает при запуске, есть на роутере.`) + ' Здесь меняют редко: при обновлении nfqws2 или по совету из чата.');
@@ -345,11 +345,11 @@ async function zPaneRollback(content, r, tab0) {
     way(1, 'Одну правку', 'Отменить последнюю правку', u ? [u.note || 'последнее изменение', u.files?.length ? ' · ' : '', u.files?.length ? h('code', { text: u.files.join(', ') }) : ''] : 'Отменять нечего: правок через интерфейс ещё не было.',
       btn('Отменить', () => undoLast(true), '', 'undo', { disabled: !u })),
     way(2, 'Всё после проверки', 'Вернуть рабочее состояние', rb?.files.length ? [`Как было на ${fmtDate(rb.since)}, до правок после последней проверки: `, h('code', { text: rb.files.join(', ') })] : 'После последнего перезапуска правок не было — возвращать нечего. Кнопка появится после правки.',
-      btn('Вернуть', rollbackToWorking, 'ghost', null, { disabled: !rb?.files.length })),
+      btn('Вернуть', rollbackToWorking, 'ghost', 'undo', { disabled: !rb?.files.length })),
     way(3, 'На любой день', 'Восстановить снимок', `Конфиг, списки и блобы целиком — на момент снимка. ${snaps.local} на роутере${R.stored ? `, ${R.stored} на NAS` : ''}${snaps.items.length ? ', с ' + fmtDay(snaps.items.at(-1).ts).toLowerCase() : ''}.`,
       btn('Выбрать снимок', () => { tab = 'snaps'; drawLeft(); left.scrollIntoView({ block: 'start', behavior: 'smooth' }); }, 'ghost', null, { disabled: !snaps.items.length })),
     way(4, 'С нуля', 'Вернуть как при установке', `Конфиг и списки — как ${firstTs ? fmtDay(firstTs).toLowerCase() : 'в начале истории'}, когда интерфейс начал вести историю. Свои новые списки останутся.`,
-      btn('Вернуть…', resetInitial, 'danger ghost'))));
+      btn('Вернуть…', resetInitial, 'danger ghost', 'undo'))));
 
   const tools = (...kids) => h('div', { class: 'st-tools' }, ...kids);
   const segOf = (label, opts, cur, set) => h('div', { class: 'seg', role: 'radiogroup', 'aria-label': label }, opts.map(([v, t]) => h('button', { type: 'button', role: 'radio', 'aria-checked': String(v === cur), class: v === cur ? 'on' : null, text: t, onclick: () => { set(v); drawLeft(); } })));
@@ -370,11 +370,11 @@ async function zPaneRollback(content, r, tab0) {
         h('td', {}, h('div', { class: 'st-nm' }, h('b', { text: editText(e) }), hasFile ? h('small', { class: 'mono', text: e.file }) : null, diff)),
         h('td', { class: 'mut c-hide', text: ZS_SRC[e.source] || e.source }),
         h('td', { class: 'c-hide' }, e.n_added || e.n_removed ? h('span', { class: 'st-pm' }, h('span', { class: 'p', text: '+' + (e.n_added || 0) }), ' ', h('span', { class: 'm', text: '−' + (e.n_removed || 0) })) : null),
-        h('td', { class: 'c-act' }, h('div', { class: 'st-acts' }, hasFile ? btn(open.has(e.id) ? 'Скрыть' : 'Что изменилось', () => { open.has(e.id) ? open.delete(e.id) : open.add(e.id); drawLeft(); }, 'small ghost') : null,
+        h('td', { class: 'c-act' }, h('div', { class: 'st-acts' }, hasFile ? btn(open.has(e.id) ? 'Свернуть' : 'Что изменилось', () => { open.has(e.id) ? open.delete(e.id) : open.add(e.id); drawLeft(); }, 'small ghost', open.has(e.id) ? 'up' : 'down') : null,
           hasFile && e.path ? btn('Откатить', async () => {
             if (!await ask(`Вернуть ${e.file} к состоянию до этого изменения (${fmtDate(e.ts)})? Текущая версия останется в истории.`, 'Откатить')) return;
             if (await guarded(() => api('history_revert', { id: e.id }), 'Изменение откачено')) route(true);
-          }, 'small ghost') : null))));
+          }, 'small ghost', 'undo') : null))));
     }
     const fileSel = h('select', { class: 'select', 'aria-label': 'Файл', onchange: async (ev) => { fileF = ev.target.value; await guarded(() => loadFile(fileF)); drawLeft(); } },
       h('option', { value: '', text: 'Все файлы' }), files.map((f) => h('option', { value: f, text: f, selected: f === fileF })));
@@ -415,7 +415,7 @@ async function zPaneRollback(content, r, tab0) {
       h('td', { class: 'num c-hide st-size', text: fmtBytes(e.size) }),
       h('td', { class: 'c-act' }, h('div', { class: 'st-acts' },
         btn('Сравнить', () => compareSnapshot(e), 'small ghost', null, { disabled: e.available === false || e.partial || !e.differs?.length }),
-        btn('Восстановить', () => restore(e), 'small ghost', null, { disabled: e.available === false || e.partial || e.differs !== null && !e.differs.length }),
+        btn('Восстановить', () => restore(e), 'small ghost', 'undo', { disabled: e.available === false || e.partial || e.differs !== null && !e.differs.length }),
         zsRowMenu('Скачать, закрепить, удалить', () => [
           ['Скачать', () => { location.href = 'api.php?download=' + e.id; }, { disabled: e.available === false, title: e.available === false ? 'Снимка нет на роутере, а его копия на NAS сейчас недоступна' : null }],
           [e.pinned ? 'Открепить' : 'Закрепить на роутере', async () => { await guarded(() => api('snapshot_pin', { id: e.id, pinned: !e.pinned })); route(); }],
@@ -455,11 +455,11 @@ async function zPaneRollback(content, r, tab0) {
       h('div', { class: 'st-x' }, h('p', {}, ...state), on && c.host ? h('p', { class: 'st-mut mono st-addr' }, `${c.user}@${c.host}:${c.port}`, h('br'), c.dir) : null),
       h('div', { class: 'zy-foot' },
         on ? btn('Проверить связь', testNas, 'small', null, { disabled: !R.pub }) : null,
-        on ? btn('Отправить сейчас', async () => {
+        on ? btn('Отправить', async () => {
           const x = await guarded(() => api('remote_push'));
           if (x) { x.error ? toast('Не отправлено: ' + x.error, { err: true }) : toast(x.busy ? 'Отправка уже идёт' : `Отправлено снимков: ${x.sent}`); route(); }
         }, 'small ghost', null, { disabled: !R.on }) : null,
-        btn(S.zsNasEdit ? 'Скрыть настройку' : on ? 'Изменить' : 'Подключить NAS', () => { S.zsNasEdit = !S.zsNasEdit; drawRight(); }, on ? 'small ghost' : 'small', null, { disabled: !R.tool, 'aria-expanded': String(!!S.zsNasEdit) })),
+        btn(S.zsNasEdit ? 'Свернуть' : on ? 'Изменить' : 'Подключить NAS', () => { S.zsNasEdit = !S.zsNasEdit; drawRight(); }, on ? 'small ghost' : 'small', S.zsNasEdit ? 'up' : on ? 'edit' : null, { disabled: !R.tool, 'aria-expanded': String(!!S.zsNasEdit) })),
       S.zsNasEdit ? zsRemoteForm(snaps) : h('div', { class: 'st-x' }, h('p', { class: 'st-sub', text: 'Ключ роутера и команда для NAS нужны один раз, при подключении: они откроются по «' + (on ? 'Изменить' : 'Подключить NAS') + '».' })));
   }
 
@@ -549,5 +549,5 @@ function zsRemoteForm(data) {
         const r = await guarded(() => api('remote_test'));
         if (r) toast('Связь есть' + (r.count != null ? ` · на NAS ${plural(r.count, 'снимок', 'снимка', 'снимков')}` : ''));
       }, 'small ghost', null, { disabled: !R.pub }),
-      on ? btn('Выключить отправку', () => save(false, false), 'small ghost') : null));
+      on ? btn('Выключить отправку', () => save(false, false), 'small ghost', 'power') : null));
 }

@@ -59,7 +59,7 @@ async function viewAuto(main) {
       h('div', { class: 'frow' }, h('span', { class: 'lbl', text: 'Считать поломкой' }), h('div', { class: 'row' }, fails, h('span', { class: 'sm muted', text: 'неудачных, после того как сайт открывался' }))),
       h('div', { class: 'frow' }, h('span', { class: 'lbl', text: 'Повторять не чаще' }), h('div', { class: 'row' }, h('span', { class: 'sm muted', text: 'раз в' }), pause, ownBox, h('span', { class: 'sm muted', text: 'для одного сайта' }))),
       h('p', { class: 'sm faint', text: 'Автоподбор не запускается, если не открывается больше половины сайтов мониторинга (похоже на обрыв связи), если nfqws2 остановлен или сайт идёт через podkop. За один проход — один сайт.' + (a.tg ? '' : ' Чтобы узнавать о находках сразу, настройте Telegram в «Уведомлениях».') })),
-    panel('Журнал', a.log.length ? btn('Очистить', async () => { if (await guarded(() => api('auto_clear'))) route(true); }, 'small ghost') : null,
+    panel('Журнал', a.log.length ? btn('Очистить', async () => { if (await guarded(() => api('auto_clear'))) route(true); }, 'small ghost', 'trash') : null,
       a.queue.length ? h('p', { class: 'sm', text: 'В очереди: ' + a.queue.join(', ') }) : null,
       a.log.length ? h('div', { class: 'stack', style: 'gap:0' }, a.log.map((e) => h('div', { class: 'act' }, levelIcon(AUTO_KIND[e.kind] || 'info'),
         h('div', { class: 'item-main' }, h('span', {}, h('a', { class: 'mono', href: pickHistHref(e.host), text: e.host }), h('span', { class: 'sm faint', text: ' · ' + fmtDate(e.ts) })),
@@ -158,7 +158,7 @@ function zViewAuto(main, a, c) {
   const rest = (e) => AU_CUT[e.kind] && e.text.startsWith(AU_CUT[e.kind]) ? e.text.slice(AU_CUT[e.kind].length).trim() : e.text;
   const journal = h('section', { class: 'zy-box au-box z-fit' },
     h('div', { class: 'zy-h' }, h('h2', { text: a.log.length ? `Журнал, ${a.log.length}` : 'Журнал' }),
-      a.log.length ? btn('Очистить', async () => { if (await guarded(() => api('auto_clear'))) route(true); }, 'small ghost') : null),
+      a.log.length ? btn('Очистить', async () => { if (await guarded(() => api('auto_clear'))) route(true); }, 'small ghost', 'trash') : null),
     a.queue.length ? h('div', { class: 'au-q' }, h('span', { text: 'В очереди' }), a.queue.map((q) => h('span', { class: 'mono', text: q }))) : null,
     a.log.length ? h('div', { class: 'scroll' }, h('table', { class: 'tbl au-tbl' },
       h('thead', {}, h('tr', {}, h('th', {}), h('th', { text: 'Когда' }), h('th', { text: 'Сайт' }), h('th', { text: 'Что произошло' }))),

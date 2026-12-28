@@ -282,7 +282,7 @@ async function viewConns(main) {
     const list = h('div', { class: 'zc-list' }, shown.map((f) => h('div', { class: ('zc-sr ' + pc(f)).trim(), 'data-key': key(f) },
       h('b', { class: top(f) ? null : 'mono', text: top(f) || f.dst }), st(f),
       h('span', {}, top(f) ? h('span', { class: 'zc-ip', text: f.dst + ', ' }) : '', `${f.proto.toUpperCase()} ${f.dport}, ${kb(f.ob)} / ${kb(f.rb)}`), act(f))));
-    const moreRow = rows.length > shown.length ? h('div', { class: 'zc-more' }, btn(`Ещё ${nfl(rows.length - shown.length)}`, () => { more = true; draw(s); }, 'small')) : null;
+    const moreRow = rows.length > shown.length ? h('div', { class: 'zc-more' }, btn(`Ещё ${nfl(rows.length - shown.length)}`, () => { more = true; draw(s); }, 'small', 'down')) : null;
     const box = h('section', { class: 'zy-box zc-box z-fit' },
       h('div', { class: 'zy-h' }, h('h2', { text: `Соединения ${dev || s.ip}, ${flows.length}` }),
         h('span', { text: s.running ? 'запись идёт' : [dev ? s.ip : '', s.finished ? fmtDate(s.finished) : ''].filter(Boolean).join(', ') })),

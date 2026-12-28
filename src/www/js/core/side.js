@@ -212,7 +212,7 @@ function renderSideService(el) {
     h('p', { class: 'muted sm num', text: [st.version && 'nfqws2 v' + st.version, st.running && st.process.started && 'запущен ' + fmtAgo(st.now - st.process.started), st.running && st.process.rss_kb && (st.process.rss_kb / 1024).toFixed(1).replace('.', ',') + ' МБ'].filter(Boolean).join(' · ') }),
     !st.running && st.stop ? stopNote(st.stop) : null,
     need && !pendingActive() ? notice('warn', 'Нужен перезапуск', 'Конфиг изменён после запуска nfqws2.' + (restartChecks() ? ' После перезапуска интерфейс проверит сайты и откатит изменения, если вы их не подтвердите.' : '')
-      + (st.restart_why?.length ? ' Что отличается: ' + st.restart_why.join('; ') + '.' : ''), btn(restartLabel(), safeRestart, 'small warn')) : null,
+      + (st.restart_why?.length ? ' Что отличается: ' + st.restart_why.join('; ') + '.' : ''), btn(restartLabel(), safeRestart, 'small warn', 'restart')) : null,
     st.rollback?.files.length && !pendingActive() ? h('div', { class: 'row sm' },
       h('span', { class: 'muted', text: `С ${fmtDate(st.rollback.since)} изменено: ${st.rollback.files.join(', ')}` }),
       btn('Вернуть рабочее состояние', rollbackToWorking, 'small ghost', 'undo', { title: 'Вернуть файлы к моменту последнего запуска или подтверждения и перезапустить nfqws2' })) : null]);
@@ -221,7 +221,7 @@ function renderSideService(el) {
 // Почему nfqws2 не работает и что с этим сделать
 function stopNote(sp) {
   const act = sp.kind === 'conf' ? h('a', { class: 'btn small', href: PAGES.raw[0] }, 'Открыть конфиг')
-    : sp.kind === 'disabled' ? btn('Включить автозапуск', async () => { if (await guarded(() => api('service', { action: 'enable' }), 'Автозапуск включён')) { await loadState().catch(() => {}); route(true); } }, 'small')
+    : sp.kind === 'disabled' ? btn('Включить автозапуск', async () => { if (await guarded(() => api('service', { action: 'enable' }), 'Автозапуск включён')) { await loadState().catch(() => {}); route(true); } }, 'small', 'power')
       : sp.kind === 'manual' ? h('a', { class: 'btn small', href: PAGES.log[0] }, 'Журнал') : null;
   return h('div', { class: 'notice bad' }, icon('bad'), h('div', { class: 'grow' },
     h('b', { text: 'Почему не работает' }), h('div', { class: 't', text: sp.text }),
@@ -320,7 +320,7 @@ function problemItems() {
   }
   if (launchUnknown(st) && st.stale_init) {
     items.push({ level: 'warning', title: 'nfqws2 запущен прежним скриптом запуска', text: 'В работе нет служебного профиля исключений, который ставит установленный скрипт запуска nfqws2. Так бывает, если пакет nfqws2 обновили, а процесс остался от прежней версии. Перезапустите nfqws2.',
-      href: PAGES.log[0], fix: btn(restartLabel(), safeRestart, 'small warn') });
+      href: PAGES.log[0], fix: btn(restartLabel(), safeRestart, 'small warn', 'restart') });
   } else if (launchUnknown(st)) {
     const why = (st.restart_why?.[0] || '').replace(/^(.{160}).+$/s, '$1…');
     items.push({ level: 'info', title: 'Интерфейс не узнаёт, как запущен nfqws2', text: `Конфиг не менялся с запуска, но запущенные профили отличаются от того, что интерфейс ждёт по конфигу${why ? ': ' + why : ''}. Обычно так бывает после обновления nfqws2, которое интерфейс ещё не знает. Обход при этом работает, перезапуск не нужен.`,
@@ -412,7 +412,7 @@ function problemItems() {
   }
   if (st.leftovers?.length) {
     items.push({ level: 'info', title: 'Остались файлы от обновления nfqws2', text: `${plural(st.leftovers.length, 'файл', 'файла', 'файлов')} с новой стандартной версией конфига или списков (${st.leftovers.slice(0, 3).map((x) => x.replace(/^lists\//, '')).join(', ')}${st.leftovers.length > 3 ? ', …' : ''}). nfqws2 их не читает — можно сравнить со своими и удалить.`,
-      href: PAGES.raw[0], fix: [btn('Посмотреть', openLeftovers, 'small', 'search'), newTag('over:leftovers')] });
+      href: PAGES.raw[0], fix: [btn('Посмотреть', openLeftovers, 'small', null), newTag('over:leftovers')] });
   }
   if (!st.running && st.stop) items.push({ level: 'error', title: 'nfqws2 остановлен', text: st.stop.text, href: st.stop.kind === 'conf' ? PAGES.raw[0] : '#/' });
   for (const o of st.auto?.offers || []) {
@@ -463,7 +463,7 @@ function logActions(name, debug) {
       if (!(await saveVars({ LOG_LEVEL: '0' }, 'выключен отладочный журнал'))) return;
       toast('Отладка выключена в конфиге — перезапускаю nfqws2 с проверкой');
       safeRestart();
-    }, 'small ghost', null, { title: 'LOG_LEVEL=0 и перезапуск nfqws2 с проверкой' }) : null);
+    }, 'small ghost', 'power', { title: 'LOG_LEVEL=0 и перезапуск nfqws2 с проверкой' }) : null);
 }
 
 const problemKey = (x) => {
@@ -497,9 +497,9 @@ function renderSideProblems(el) {
     h('div', { class: 'blk-h' }, h('h2', { text: 'Проблемы' }),
       counts.error ? chip(counts.error, 'bad num') : null, counts.warning ? chip(counts.warning, 'warn num') : null, counts.info ? chip(counts.info, 'num') : null),
     items.length ? h('div', { class: 'problems' }, items.slice(0, el.dataset.all ? items.length : LIMIT).map((x) => row(x, 'hide'))) : h('div', { class: 'row sm' }, levelIcon('ok'), 'Проблем не найдено'),
-    items.length > LIMIT && !el.dataset.all ? btn(`Показать все (${items.length})`, () => { el.dataset.all = '1'; renderSideProblems(el); }, 'small ghost') : null,
+    items.length > LIMIT && !el.dataset.all ? btn(`Показать все (${items.length})`, () => { el.dataset.all = '1'; renderSideProblems(el); }, 'small ghost', 'down') : null,
     hidden.length ? h('div', { class: 'row sm muted' }, h('span', { text: `Скрыто: ${hidden.length}` }),
-      btn(el.dataset.hid ? 'Свернуть' : 'Показать', () => { if (el.dataset.hid) delete el.dataset.hid; else el.dataset.hid = '1'; renderSideProblems(el); }, 'small ghost')) : null,
+      btn(el.dataset.hid ? 'Свернуть' : 'Показать', () => { if (el.dataset.hid) delete el.dataset.hid; else el.dataset.hid = '1'; renderSideProblems(el); }, 'small ghost', el.dataset.hid ? 'up' : 'down')) : null,
     hidden.length && el.dataset.hid ? h('div', { class: 'problems' }, hidden.map((x) => row(x, 'back'))) : null]);
 }
 
@@ -558,7 +558,7 @@ function createCheck() {
       h('div', {}, h('h3', { text: res.host }), h('div', { class: 'sm muted', text: res.ips.length ? 'IP: ' + res.ips.slice(0, 3).join(', ') + (res.ips.length > 3 ? ` +${res.ips.length - 3}` : '') : 'IP не определился' })),
       res.podkop?.proxy ? notice('info', 'Идёт через podkop (прокси на VPS)', 'Для клиентов сети этот сайт уходит в туннель podkop, nfqws2 видит только соединение до сервера прокси. Проверка ниже — с самого роутера, мимо podkop.') : null,
       probeBox, routesEl, actionsBlock(res),
-      h('div', { class: 'row' }, btn('Подробный диагноз', () => go(askHttpHref(diagHref(res.host), askedHttp)), 'small', 'search', { title: 'По шагам: DNS, блокировка по имени или по адресу, заморозка — и поможет ли подбор' }),
+      h('div', { class: 'row' }, btn('Диагноз', () => go(askHttpHref(diagHref(res.host), askedHttp)), 'small', null, { title: 'По шагам: DNS, блокировка по имени или по адресу, заморозка — и поможет ли подбор' }),
         btn('Подобрать стратегию', () => go(pickHref(res.host)), 'small', 'tests'),
         h('span', { class: 'grow' }), btn('Свернуть', () => { collapse(); input.value = ''; }, 'small ghost', 'up')));
     shown = res.host;
