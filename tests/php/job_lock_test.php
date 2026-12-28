@@ -49,7 +49,7 @@ function diagDns(string $host): array
 
 function note(string $line): void { file_put_contents(UI_CONF_DIR . '/events', $line . "\n", FILE_APPEND | LOCK_EX); }
 function events(): array { return file(UI_CONF_DIR . '/events', FILE_IGNORE_NEW_LINES) ?: []; }
-function rules(): bool { return is_file(UI_CONF_DIR . '/chain'); }
+function rules(): bool { clearstatcache(); return is_file(UI_CONF_DIR . '/chain'); }
 
 function spawn(string ...$role): array
 {
