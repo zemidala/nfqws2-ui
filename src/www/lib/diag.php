@@ -12,6 +12,7 @@ defined('API_FILE') || exit;
 const DIAG_DOH = [['Яндекс', 'common.dot.dns.yandex.net', '77.88.8.8'], ['Google', 'dns.google', '8.8.8.8']];
 // Заведомо разрешённое имя: с ним проверяем, режут соединение по имени сайта или по адресу
 const DIAG_SNI = 'ya.ru';
+const DIAG_WAIT = 60;
 const DIAG_UA = 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/130 Safari/537.36';
 // Признаки страницы-заглушки провайдера: в адресе перенаправления и в тексте короткой страницы
 const DIAG_REDIRECT_MARKS = ['warning.rt.ru', 'lawfilter', 'zapret-info', 'rkn.gov.ru', 'eais.rkn', 'blocked', 'blackhole', 'access-denied'];
@@ -252,14 +253,14 @@ function diagOther(string $host, array $tried): array
   $checked = [];
   foreach (array_slice(array_keys($cand), 0, 4) as $a) {
     $up = diagTcp([$a])[0]['ok'];
-    $r = $up ? diagBypass(fn() => diagDirect($host, $a)) : null;
-    $checked[] = ['ip' => $a, 'from' => $cand[$a], 'tcp' => $up, 'open' => $r && $r['ok'] && !$r['isp_page']];
+    $r = $up ? diagBypass(fn() => diagDirect($host, $a), true) : null;
+    $checked[] = ['ip' => $a, 'from' => $cand[$a], 'tcp' => $up, 'open' => $r ? $r['ok'] && !$r['isp_page'] : null];
     if ($up) {
       break;
     }
   }
   $good = array_values(array_filter($checked, fn($c) => $c['tcp']));
-  return ['checked' => $checked, 'ok' => (bool)$good, 'ip' => $good[0]['ip'] ?? null, 'from' => $good[0]['from'] ?? null, 'open' => $good[0]['open'] ?? false];
+  return ['checked' => $checked, 'ok' => (bool)$good, 'ip' => $good[0]['ip'] ?? null, 'from' => $good[0]['from'] ?? null, 'open' => $good ? $good[0]['open'] : false];
 }
 
 // Ступень 2: устанавливается ли соединение с адресами сайта
@@ -280,14 +281,17 @@ function diagTcp(array $ips, int $port = 443): array
 
 // Запросы «мимо nfqws2»: правила подбора пропускают проверочные соединения роутера мимо основной очереди.
 // Правила общие с подбором стратегии, поэтому одновременно с ним диагноз не работает.
-function diagBypass(callable $fn)
+function diagBypass(callable $fn, bool $soft = false)
 {
-  if (testRunning()) {
-    fail('Сейчас идёт подбор стратегии — диагноз использует те же проверочные правила. Дождитесь окончания подбора.');
+  $lock = testRunning() ? null : rulesLock(DIAG_WAIT, 'testRunning');
+  $busy = testRunning();
+  if (!$lock || $busy) {
+    if ($soft) {
+      return null;
+    }
+    fail($busy ? 'Сейчас идёт подбор стратегии — диагноз использует те же проверочные правила. Дождитесь окончания подбора.'
+      : 'Сейчас идёт другая проверка. Повторите через несколько секунд.');
   }
-  @mkdir(TEST_DIR, 0777, true);
-  $lock = fopen(TEST_DIR . '/diag.lock', 'c');
-  flock($lock, LOCK_EX);
   $iface = explode(' ', trim(confValues()['ISP_INTERFACE']))[0] ?: 'eth1';
   testRules('bypass', $iface);
   try {
@@ -472,7 +476,7 @@ function diagVerdict(array $r, bool $byIp = false): array
   if (!$tcpOk) {
     // адрес от своего DNS закрыт, а по адресу от другого DNS сайт открывается
     if (!empty($r['other']['ok'])) {
-      return $v('dns_other', empty($r['other']['open']));   // и по другому адресу мимо nfqws2 не открылся — нужен и обход
+      return $v('dns_other', ($r['other']['open'] ?? null) === false);   // и по другому адресу мимо nfqws2 не открылся — нужен и обход
     }
     return $v(!empty($r['http']['ok']) ? 'port_block' : 'ip_block');
   }

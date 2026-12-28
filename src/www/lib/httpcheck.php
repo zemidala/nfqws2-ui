@@ -95,13 +95,13 @@ function httpCheck(string $host, bool $force = false): ?array
   if ($r['ok'] || $r['unknown'] || !$r['profile']) {
     return $r;
   }
-  if (testRunning()) {
+  [$lo, $hi] = array_map('intval', explode(':', TEST_PORTS));
+  $from = mt_rand($lo, $hi - 50);
+  $r['direct'] = diagBypass(fn() => httpTry($host, $r['ip'], [CURLOPT_LOCALPORT => $from, CURLOPT_LOCALPORTRANGE => $hi - $from + 1]), true);
+  if (!$r['direct']) {
     $r['busy'] = true;
     return $r;
   }
-  [$lo, $hi] = array_map('intval', explode(':', TEST_PORTS));
-  $from = mt_rand($lo, $hi - 50);
-  $r['direct'] = diagBypass(fn() => httpTry($host, $r['ip'], [CURLOPT_LOCALPORT => $from, CURLOPT_LOCALPORTRANGE => $hi - $from + 1]));
   $r['cause'] = httpBlame($r, $marked || (interceptInfo()['policy']['mode'] ?? '') !== 'only');
   return $r;
 }

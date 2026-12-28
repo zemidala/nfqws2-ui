@@ -147,6 +147,16 @@ function testLaunch(array $job, ?array $auto = null): bool
     }
     return false;
   }
+  $rules = rulesLock(TEST_LAUNCH_WAIT);
+  if (!$rules) {
+    if ($auto === null && !testRunning()) {
+      fail('Сейчас идёт диагноз сайта или заканчивается прошлая проверка. Повторите через несколько секунд.');
+    }
+    if ($auto !== null) {
+      autoSave($auto);
+    }
+    return false;
+  }
   $json = json_encode($job);
   if ($json === false || !putSafe(TEST_DIR . '/job.json', $json)) {
     if ($auto === null) {
@@ -181,18 +191,23 @@ function launchJob(array $job): void
   testLaunch($job) || fail('Сейчас идёт подбор или другая проверка — дождитесь окончания или остановите её');
 }
 
-function diagBusy(): bool
+const TEST_LAUNCH_WAIT = 3;
+
+function rulesLock(float $wait, ?callable $stop = null)
 {
-  $l = @fopen(TEST_DIR . '/diag.lock', 'c');
+  @mkdir(TEST_DIR, 0777, true);
+  $l = @fopen(TEST_DIR . '/diag.lock', 'ce');
   if (!$l) {
-    return false;
+    return null;
   }
-  $busy = !flock($l, LOCK_EX | LOCK_NB);
-  if (!$busy) {
-    flock($l, LOCK_UN);
+  $end = hrtime(true) + $wait * 1e9;
+  while (!flock($l, LOCK_EX | LOCK_NB)) {
+    if (hrtime(true) >= $end || ($stop && $stop())) {
+      return null;
+    }
+    usleep(100000);
   }
-  fclose($l);
-  return $busy;
+  return $l;
 }
 
 // Проход cron: перепроверить только что упавшие сайты, поставить сломавшиеся в очередь, запустить подбор для одного
@@ -280,7 +295,7 @@ function autoTick(): void
     $changed = true;
   }
   $p = pendingGet();
-  if ($d['queue'] && !testRunning() && !diagBusy() && !($p && in_array($p['state'], ['checking', 'waiting'], true))) {
+  if ($d['queue'] && !testRunning() && !($p && in_array($p['state'], ['checking', 'waiting'], true))) {
     $h = $d['queue'][0];
     if ($curl !== null) {
       array_shift($d['queue']);
@@ -299,10 +314,10 @@ function autoTick(): void
 }
 
 // Конец автоподбора: записать итог, предложить или применить найденное, сообщить в Telegram
-function autoFinish(): void
+function autoFinish(?array $job = null, ?array $st = null): void
 {
-  $job = json_decode((string)@file_get_contents(TEST_DIR . '/job.json'), true);
-  $st = testStatus();
+  $job ??= json_decode((string)@file_get_contents(TEST_DIR . '/job.json'), true);
+  $st ??= testStatus();
   if (empty($job['auto']) || ($st['host'] ?? '') !== $job['host'] || in_array($st['state'] ?? '', ['running', 'starting'], true)) {
     return;
   }

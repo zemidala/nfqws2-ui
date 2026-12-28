@@ -134,8 +134,9 @@ function uiCodeTime(): int
 $cli = getenv('NFQWS_UI_CLI');
 if ($cli !== false && !isset($_SERVER['REQUEST_METHOD'])) {
   if ($cli === 'test') {
-    testJob();
-    autoFinish();
+    if ($r = testJob()) {
+      autoFinish(...$r);
+    }
     exit(0);
   }
   if ($cli === 'guard') {
@@ -890,15 +891,6 @@ switch ($cmd) {
     if (testRunning()) {
       fail('Тест уже идёт — дождитесь окончания или остановите его');
     }
-    @mkdir(TEST_DIR, 0777, true);
-    $diagLock = fopen(TEST_DIR . '/diag.lock', 'c');
-    if ($diagLock && !flock($diagLock, LOCK_EX | LOCK_NB)) {
-      fail('Сейчас идёт диагноз сайта — он использует те же проверочные правила. Повторите через несколько секунд.');
-    }
-    if ($diagLock) {
-      flock($diagLock, LOCK_UN);
-      fclose($diagLock);
-    }
     $sets = array_values(array_intersect(is_array($in['sets'] ?? null) ? $in['sets'] : ['config', 'std'], ['config', 'ports', 'std', 'hist', 'other', 'community', 'ext', 'full']));
     $own = array_values(array_filter(is_array($in['steps'] ?? null) ? $in['steps'] : [], fn($t) => is_string($t) && preg_match('/^--lua-desync=[^\s"`$\\\\]+$/', $t)));
     // свои стратегии из формы подбора: до OWN_MAX штук, у каждой — только шаги --lua-desync
@@ -914,9 +906,6 @@ switch ($cmd) {
     // подбор одной стратегии для нескольких сайтов (2–10), например из списка профиля
     if (testRunning()) {
       fail('Тест уже идёт — дождитесь окончания или остановите его');
-    }
-    if (diagBusy()) {
-      fail('Сейчас идёт диагноз сайта — он использует те же проверочные правила. Повторите через несколько секунд.');
     }
     $dnsJob = !empty($in['dns']);
     $hosts = [];
@@ -951,9 +940,6 @@ switch ($cmd) {
     // проверить найденную стратегию на других сайтах (до 10)
     if (testRunning()) {
       fail('Сейчас идёт подбор или другая проверка — дождитесь окончания');
-    }
-    if (diagBusy()) {
-      fail('Сейчас идёт диагноз сайта — он использует те же проверочные правила. Повторите через несколько секунд.');
     }
     $steps = array_values(array_filter(is_array($in['steps'] ?? null) ? $in['steps'] : [], fn($t) => is_string($t) && preg_match('/^--lua-desync=[^\s"`$\\\\]+$/', $t)));
     if (!$steps) {
@@ -1007,9 +993,6 @@ switch ($cmd) {
     if (testRunning()) {
       fail('Сейчас идёт подбор или другая проверка — дождитесь окончания');
     }
-    if (diagBusy()) {
-      fail('Сейчас идёт диагноз сайта — он использует те же проверочные правила. Повторите через несколько секунд.');
-    }
     // the current config for comparison — unless the form unticked it (saves one config's time, no «better/worse»)
     $withMine = !array_key_exists('mine', $in) || !empty($in['mine']);
     $cfgs = $withMine ? [['name' => 'мой (сейчас)', 'text' => (string)file_get_contents(CONF_FILE), 'mine' => true]] : [];
@@ -1057,9 +1040,6 @@ switch ($cmd) {
     if (testRunning()) {
       fail('Сейчас идёт подбор или другая проверка — дождитесь окончания');
     }
-    if (diagBusy()) {
-      fail('Сейчас идёт диагноз сайта — он использует те же проверочные правила. Повторите через несколько секунд.');
-    }
     // свои сайты и адреса (IPv4, можно с портом — например, свой VPS): до трёх
     $extra = [];
     $ips = [];
@@ -1089,9 +1069,6 @@ switch ($cmd) {
     if (testRunning()) {
       fail('Сейчас идёт подбор или другая проверка — дождитесь окончания');
     }
-    if (diagBusy()) {
-      fail('Сейчас идёт диагноз сайта — он использует те же проверочные правила. Повторите через несколько секунд.');
-    }
     $server = trim((string)($in['server'] ?? '')) ?: VOICE_SERVER;
     if (!preg_match('/^(\d{1,3}(?:\.\d{1,3}){3}):(\d{1,5})$/', $server, $m) || !isIp4($m[1]) || ipReserved($m[1]) || (int)$m[2] < 1 || (int)$m[2] > 65535) {
       fail('Сервер голоса: нужен внешний адрес IPv4 с портом, например ' . VOICE_SERVER);
@@ -1105,9 +1082,6 @@ switch ($cmd) {
   case 'yt_start':
     if (testRunning()) {
       fail('Сейчас идёт подбор или другая проверка — дождитесь окончания');
-    }
-    if (diagBusy()) {
-      fail('Сейчас идёт диагноз сайта — он использует те же проверочные правила. Повторите через несколько секунд.');
     }
     curlRequire();
     launchJob(['type' => 'youtube', 'host' => 'YouTube', 'sets' => [], 'pick' => !empty($in['pick'])]);

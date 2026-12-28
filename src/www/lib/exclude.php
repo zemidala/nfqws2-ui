@@ -14,10 +14,10 @@ const EXCLUDE_IP_LIST = 'ipset_exclude_ui.list';
 function probeDirect(string $host, array $ips): ?array
 {
   $ip = array_values(array_filter($ips, fn($x) => isIp4($x) && !ipReserved($x)))[0] ?? null;
-  if (!$ip || testRunning()) {
+  $r = $ip ? diagBypass(fn() => diagDirect($host, $ip), true) : null;
+  if (!$r) {
     return null;
   }
-  $r = diagBypass(fn() => diagDirect($host, $ip));
   return ['ok' => $r['ok'] && !$r['isp_page'], 'code' => $r['code'], 'ms' => $r['ms'], 'kind' => $r['kind'], 'ip' => $ip];
 }
 

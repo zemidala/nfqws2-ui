@@ -293,19 +293,53 @@ const TEST_START_WAIT = 20;
 function testRunning(): bool
 {
   $s = testStatus();
-  if (($s['state'] ?? '') === 'starting') {
+  if (($s['state'] ?? '') === 'starting' && empty($s['pid'])) {
     return time() - (int)($s['started'] ?? 0) < TEST_START_WAIT;
   }
-  return ($s['state'] ?? '') === 'running' && !empty($s['pid']) && file_exists('/proc/' . $s['pid']);
+  return in_array($s['state'] ?? '', ['running', 'starting'], true) && !empty($s['pid']) && file_exists('/proc/' . $s['pid']);
+}
+
+function testClaim(&$rules, ?bool &$late): ?array
+{
+  $rules = @fopen(TEST_DIR . '/diag.lock', 'ce');
+  if (!$rules || !flock($rules, LOCK_EX)) {
+    return null;
+  }
+  $s = testStatus();
+  $job = json_decode((string)@file_get_contents(TEST_DIR . '/job.json'), true);
+  if (($s['state'] ?? '') !== 'starting' || !is_array($job)) {
+    return null;
+  }
+  if (time() - (int)($s['started'] ?? 0) >= TEST_START_WAIT) {
+    testSaveStatus(['state' => 'error', 'error' => 'задание не запустилось'] + $s);
+    $late = true;
+    return $job;
+  }
+  testSaveStatus(['pid' => getmypid()] + $s);
+  return $job;
 }
 
 // Фоновое задание (запускается через cron-режим CLI): подбор стратегии или трассировка
-function testJob(): void
+function testJob(): ?array
 {
-  $job = json_decode((string)@file_get_contents(TEST_DIR . '/job.json'), true);
-  if (!is_array($job)) {
-    return;
+  $job = testClaim($rules, $late);
+  if (!$job) {
+    return null;
   }
+  if ($late) {
+    return [$job, testStatus()];
+  }
+  $clean = null;
+  try {
+    testJobRun($job, $clean);
+  } finally {
+    $clean && $clean();
+  }
+  return [$job, testStatus()];
+}
+
+function testJobRun(array $job, ?callable &$clean): void
+{
   $exp = confValues();
   $iface = explode(' ', trim($exp['ISP_INTERFACE']))[0] ?: 'eth1';
   $baseArgs = tokens($exp['NFQWS_BASE_ARGS']);
@@ -335,9 +369,16 @@ function testJob(): void
     $status['podkop'] = $podkop;
   }
   $nfq = null;
-  register_shutdown_function(function () use (&$nfq, $iface, &$status) {
-    testNfqwsStop($nfq);
-    testRules('off', $iface);
+  $clean = function () use (&$nfq, $iface) {
+    static $done = false;
+    if (!$done) {
+      $done = true;
+      testNfqwsStop($nfq);
+      testRules('off', $iface);
+    }
+  };
+  register_shutdown_function(function () use ($clean, &$status) {
+    $clean();
     if ($status['state'] === 'running') {
       $status['state'] = 'error';
       $status['error'] = $status['error'] ?? fatalText() ?? 'задание прервано';

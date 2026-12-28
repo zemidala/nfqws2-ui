@@ -641,7 +641,7 @@ function httpFailText(ht) {
   else if (d?.isp_page) out.push('Мимо nfqws2 приходит страница провайдера о блокировке.');
   else if (d?.unknown) out.push('Проверить мимо nfqws2 не удалось.');
   else if (d) out.push(`Мимо nfqws2 тоже не открывается: ${d.reason}.`);
-  else if (ht.busy) out.push('Сравнить с запросом мимо nfqws2 нельзя: идёт подбор стратегии.');
+  else if (ht.busy) out.push('Сравнить с запросом мимо nfqws2 нельзя: идёт подбор или другая проверка.');
   return out.join(' ');
 }
 
