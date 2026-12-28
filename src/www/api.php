@@ -1517,8 +1517,7 @@ switch ($cmd) {
   case 'community_get':
     session_write_close();
     $asn = !empty($in['redetect']) ? (int)(providerDetect(true)['asn'] ?? myAsn(false)) : myAsn(!empty($in['detect']));
-    $d = $asn ? communityLoad($asn, !empty($in['force'])) : ['items' => [], 'fetched' => 0, 'error' => null];
-    $idx = communityIndex(!empty($in['force']));
+    [$d, $idx] = communityPage($asn, !empty($in['force']));
     $items = $d['items'];
     foreach ($items as &$x) {
       $x['name'] = strategyName($x['steps']);

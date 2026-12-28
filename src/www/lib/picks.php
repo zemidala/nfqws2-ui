@@ -283,34 +283,71 @@ const COMMUNITY_STEP = '/^--lua-desync=[a-z][a-z0-9_]{0,40}(:[A-Za-z0-9_.,=+%-]{
 // на секунду пропал при перезапуске AdGuard) — ещё одна попытка через 3 секунды.
 function communityFetch(string $path): array
 {
-  for ($try = 0; $try < 2; $try++) {
+  return communityFetchAll([$path])[0];
+}
+
+function communityFetchAll(array $paths): array
+{
+  $out = [];
+  for ($try = 0; $try < 2 && $paths; $try++) {
     if ($try) {
       sleep(3);
     }
-    $ch = curl_init(COMMUNITY_RAW . $path);
-    curl_setopt_array($ch, [CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 20, CURLOPT_CONNECTTIMEOUT => 8, CURLOPT_NOSIGNAL => 1,
-      CURLOPT_HTTPHEADER => ['User-Agent: nfqws2-ui/' . UI_VERSION]]);
-    $res = curl_exec($ch);
-    $code = curl_getinfo($ch, CURLINFO_HTTP_CODE);
-    $err = curl_error($ch);
-    curl_close($ch);
-    if ($code !== 0) {
-      break;
+    $mh = curl_multi_init();
+    $live = [];
+    foreach ($paths as $key => $path) {
+      $ch = curl_init(COMMUNITY_RAW . $path);
+      curl_setopt_array($ch, [CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 20, CURLOPT_CONNECTTIMEOUT => 8, CURLOPT_NOSIGNAL => 1,
+        CURLOPT_HTTPHEADER => ['User-Agent: nfqws2-ui/' . UI_VERSION]]);
+      $st = curl_multi_add_handle($mh, $ch);
+      if ($st !== CURLM_OK) {
+        $out[$key] = [0, '', (string)curl_multi_strerror($st)];
+        curl_close($ch);
+        continue;
+      }
+      $live[$key] = $ch;
     }
+    while ($live) {
+      $st = curl_multi_exec($mh, $running);
+      while ($info = curl_multi_info_read($mh)) {
+        $key = array_search($info['handle'], $live, true);
+        $ch = $live[$key];
+        $code = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
+        $out[$key] = $info['result'] === CURLE_OK ? [$code, (string)curl_multi_getcontent($ch), '']
+          : [0, '', curl_error($ch) ?: (string)curl_strerror($info['result'])];
+        if ($code !== 0) {
+          unset($paths[$key]);
+        }
+        curl_multi_remove_handle($mh, $ch);
+        curl_close($ch);
+        unset($live[$key]);
+      }
+      if ($live && ($st !== CURLM_OK || !$running)) {
+        foreach ($live as $key => $ch) {
+          $out[$key] = [0, '', (string)curl_multi_strerror($st)];
+          curl_multi_remove_handle($mh, $ch);
+          curl_close($ch);
+        }
+        break;
+      }
+      if ($live) {
+        curl_multi_select($mh, 0.2);
+      }
+    }
+    curl_multi_close($mh);
   }
-  return [$code, (string)$res, $err];
+  return $out;
 }
 
 // Стратегии своего провайдера: удачный ответ помним сутки, неудачу — 10 минут (как проверку обновлений).
 // Файла провайдера нет (404) — значит, для него в базе пока ничего нет; это не ошибка.
-function communityLoad(int $asn, bool $force = false): array
+function communityLoad(int $asn, bool $force = false, ?array $got = null): array
 {
-  $c = json_decode((string)@file_get_contents(COMMUNITY_FILE), true);
-  $c = is_array($c) && ($c['asn'] ?? 0) === $asn ? $c + ['fetched' => 0, 'error' => null, 'items' => []] : ['asn' => $asn, 'fetched' => 0, 'error' => null, 'items' => [], 'checked' => 0];
-  if (!$force && time() - ($c['checked'] ?? 0) < ($c['error'] ? 600 : 86400)) {
+  $c = communityCached($asn);
+  if (!$force && communityUpToDate($c)) {
     return $c;
   }
-  [$code, $res, $err] = communityFetch("data/AS$asn.json");
+  [$code, $res, $err] = $got ?? communityFetch("data/AS$asn.json");
   $j = json_decode($res, true);
   $c['checked'] = time();
   if ($code === 404) {
@@ -346,13 +383,13 @@ function communityLoad(int $asn, bool $force = false): array
 }
 
 // Сводка по всей базе — только для строки «во всей базе N стратегий для M провайдеров»; не удалась — без неё
-function communityIndex(bool $force = false): ?array
+function communityIndex(bool $force = false, ?array $got = null): ?array
 {
-  $c = json_decode((string)@file_get_contents(COMMUNITY_INDEX), true);
-  if (!$force && is_array($c) && time() - ($c['checked'] ?? 0) < 86400) {
+  $c = communityIndexCached();
+  if (!$force && communityIndexUpToDate($c)) {
     return $c;
   }
-  [$code, $res] = communityFetch('index.json');
+  [$code, $res] = $got ?? communityFetch('index.json');
   $j = json_decode($res, true);
   if ($code !== 200 || !is_array($j['providers'] ?? null)) {
     return is_array($c) ? $c : null;
@@ -360,6 +397,43 @@ function communityIndex(bool $force = false): ?array
   $c = ['checked' => time(), 'total' => max(0, (int)($j['total'] ?? 0)), 'providers' => count($j['providers'])];
   @file_put_contents(COMMUNITY_INDEX, json_encode($c));
   return $c;
+}
+
+function communityCached(int $asn): array
+{
+  $c = json_decode((string)@file_get_contents(COMMUNITY_FILE), true);
+  return is_array($c) && ($c['asn'] ?? 0) === $asn ? $c + ['fetched' => 0, 'error' => null, 'items' => []] : ['asn' => $asn, 'fetched' => 0, 'error' => null, 'items' => [], 'checked' => 0];
+}
+
+function communityUpToDate(array $c): bool
+{
+  return time() - ($c['checked'] ?? 0) < ($c['error'] ? 600 : 86400);
+}
+
+function communityIndexCached(): ?array
+{
+  $c = json_decode((string)@file_get_contents(COMMUNITY_INDEX), true);
+  return is_array($c) ? $c : null;
+}
+
+function communityIndexUpToDate(?array $c): bool
+{
+  return $c !== null && time() - ($c['checked'] ?? 0) < 86400;
+}
+
+function communityPage(int $asn, bool $force): array
+{
+  $empty = ['items' => [], 'fetched' => 0, 'error' => null];
+  $c = $asn ? communityCached($asn) : $empty;
+  if (!$force && $asn && communityUpToDate($c)) {
+    return [$c, communityIndex(false, $c['error'] ? [0, '', ''] : null)];
+  }
+  $want = $asn ? ['base' => "data/AS$asn.json"] : [];
+  if ($force || !communityIndexUpToDate(communityIndexCached())) {
+    $want['index'] = 'index.json';
+  }
+  $got = communityFetchAll($want);
+  return [$asn ? communityLoad($asn, $force, $got['base']) : $empty, communityIndex($force, $got['index'] ?? null)];
 }
 
 const HOSTING_RE = '/\b(CLOUD|HOSTING|VPS|DATA ?CENT(?:ER|RE)|SERVERS?|COLO(?:CATION)?|DEDICATED|COMPUTE|VPN)\b/i';

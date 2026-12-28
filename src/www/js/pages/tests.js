@@ -726,11 +726,11 @@ async function addSiteProfile(steps, s) {
 }
 
 async function viewTests(main, r, bare = false) {
+  if (r.arg === 'community') { stopTestPoll(); return viewCommunity(main); }
   await loadCatalog();
   stopTestPoll();
   if (r.arg === 'history') return viewPickHist(main, r);
   if (r.arg === 'auto') return viewAuto(main);
-  if (r.arg === 'community') return viewCommunity(main);
   if (r.arg === 'freeze') return viewFreeze(main);
   if (r.arg === 'dns') return viewDns(main);
   if (r.arg === 'conns') return viewConns(main);

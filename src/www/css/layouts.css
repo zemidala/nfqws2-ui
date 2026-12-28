@@ -211,6 +211,9 @@ a.over-row:hover { background: var(--soft); }
 /* «Ваш вклад» on the community page, mockup local/design/share.html, variant A */
 .contrib { display: flex; flex-wrap: wrap; gap: 12px 28px; margin-bottom: 12px; }
 .contrib-n { min-width: 110px; }
+.cm-wait { display: grid; gap: var(--sp-3); align-content: start; min-height: calc(100vh - 10 * var(--sp-3)); }
+.cm-wait-share > :not(:first-child) { visibility: hidden; }
+.cm-wait-share .spin { margin: 0 var(--sp-1); }
 .contrib-n b { display: block; font-size: var(--fs-2xl); font-weight: 500; --lh: 1.1; }
 .contrib-n span { font-size: var(--fs-sm); color: var(--muted); }
 .contrib-dl { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 2px 12px; margin: 8px 0 12px 32px; font-size: var(--fs-sm); color: var(--muted); }

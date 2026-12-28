@@ -153,7 +153,7 @@ function contribPanel(sh) {
   const num = (n, label) => h('div', { class: 'contrib-n' }, h('b', { text: String(n) }), h('span', { text: label }));
   const auto = h('input', { type: 'checkbox', checked: !!sh.auto });
   const name = h('input', { class: 'input', value: sh.name || '', placeholder: 'аноним', maxlength: 24, style: 'max-width:220px', 'aria-label': 'Подпись в базе' });
-  const save = async (data, ok) => { if (await guarded(() => api('share_set', data), ok)) Object.assign(sh, data); };
+  const save = async (data, ok) => { cmSaves++; if (await guarded(() => api('share_set', data), ok)) Object.assign(sh, data); };
   auto.addEventListener('change', () => save({ auto: auto.checked }, auto.checked ? 'Роутер будет помогать базе' : 'Помощь базе выключена'));
   name.addEventListener('change', () => save({ name: name.value.trim() }, 'Подпись сохранена'));
   const last = sh.last ? (sh.last.error ? `${fmtDate(sh.last.t)} · не отправилось: ${sh.last.error}`
@@ -219,6 +219,77 @@ function asnEditor(cur, saved, detect, cancel) {
   h('p', { class: 'sm muted', text: 'Нужен только номер — название сети подставится само. Номер видно на bgp.he.net или 2ip.ru, если открыть их с телефона или компьютера дома без VPN. Он сохранится на роутере и пойдёт в подбор и в базу вместо найденного.' })];
 }
 
+const CM_REPO = 'https://github.com/zemidala/nfqws2-strategies';
+
+const cmWait = () => h('div', { class: 'cm-wait' }, spinner('Загружаю базу стратегий…'), skel(2, 5));
+function cmWaitShare(make) {
+  let box = null;
+  try { box = make(JSON.parse(localStorage.getItem('nfqws-ui-comm-share')) || { auto: true }); } catch { box = make({ auto: true }); }
+  box.classList.add('cm-wait-share');
+  box.firstElementChild.append(h('span', { class: 'spin' }));
+  box.inert = true;
+  return box;
+}
+
+function cmPlace(body, keep, nodes) {
+  const list = nodes.filter(Boolean);
+  if (keep?.parentNode !== body) return body.replaceChildren(...list);
+  [...body.children].forEach((e) => { if (e !== keep) e.remove(); });
+  const at = list.indexOf(keep);
+  keep.before(...list.slice(0, at));
+  keep.after(...list.slice(at + 1));
+}
+
+let cmSaves = 0;
+const cmAsnInput = () => document.querySelector('main input[aria-label="Номер AS провайдера"]');
+const cmNameEdited = (sh) => {
+  const el = document.querySelector('main .stack > :not(.cm-wait-share) input[aria-label="Подпись в базе"]');
+  return !!el && el.value.trim() !== (sh?.name || '');
+};
+const cmShareShape = (sh) => ({ relay: true, auto: !!sh.auto, stats: sh.stats || null, queued: sh.queued ? 1 : 0,
+  last: sh.last ? { t: sh.last.t, learned: sh.last.learned || 0, works: sh.last.works || 0 } : null,
+  ready: (sh.ready || []).slice(0, 6).map(() => ({ host: 'example.org', known: true, name: 'fake + multisplit' })) });
+function cmLoader({ wait, draw, share }) {
+  const stop = new AbortController();
+  const { signal } = stop;
+  let seq = 0, sh, shown = null;
+  window.addEventListener('hashchange', () => stop.abort(), { once: true });
+  const load = async (opts = {}) => {
+    const my = ++seq, saves = cmSaves, editor = cmAsnInput();
+    const late = () => my !== seq || signal.aborted;
+    const base = api('community_get', opts, { signal }).catch((e) => ({ error: e.message, items: [] }));
+    const mine = api('share_get', { force: !!opts.force }, { signal }).catch(() => null);
+    const list = async () => {
+      const d = await base;
+      if (late() || (shown && cmAsnInput() && cmAsnInput() !== editor)) return;
+      shown = d;
+      draw(d, sh);
+    };
+    const contrib = async () => {
+      const got = await mine;
+      if (late() || (sh !== undefined && (saves !== cmSaves || cmNameEdited(sh) || JSON.stringify(got) === JSON.stringify(sh)))) return;
+      sh = got;
+      try { if (sh?.relay) localStorage.setItem('nfqws-ui-comm-share', JSON.stringify(cmShareShape(sh))); } catch {}
+      share(shown || {}, sh);
+    };
+    await Promise.all([list(), contrib()]);
+  };
+  const open = async () => {
+    const again = S.shownPageId === 'comm' && S.shownHash === location.hash;
+    if (!again) wait();
+    const first = load().catch((e) => { console.error(e); if (!signal.aborted) wait(e); });
+    if (again) await first;
+  };
+  return { load, open };
+}
+
+const cmHowK = (sh, repo) => panel('Как это устроено', null, h('ul', { class: 'sm', style: 'margin:0;padding-left:18px;display:grid;gap:var(--sp-1)' },
+    h('li', { text: 'DPI у провайдеров разный, поэтому стратегии собраны по номеру AS провайдера: здесь только те, что сработали у абонентов вашего.' }),
+    h('li', { text: 'Подбор пробует их вместе с остальными (галочка «стратегии сообщества») — и автоподбор при поломке тоже. Применяется только то, что открыло сайт на вашем роутере.' }),
+    h('li', { text: 'Поделиться: после подбора у стратегии, открывшей сайт каждый раз, — кнопка «Поделиться» (в результатах и в «Истории подборов»). У стратегии из базы, которая сработала и у вас, — «Подтвердить», которая не сработала, — «Не сработала».' + (sh === undefined || sh?.relay ? ' Аккаунт GitHub не нужен: роутер отправляет сам, а новая стратегия попадает в подбор у других после второго подтверждения.' : '') }),
+    h('li', { text: 'Порядок: сначала подтверждённые за последние 60 дней; среди них — открывавшие тот же сайт, затем ту же сеть, затем по числу «подтвердили» за вычетом «не сработала». Стратегию, которая не сработала у большинства (и хотя бы у двоих), подбор не пробует.' }),
+    h('li', {}, 'База — открытый репозиторий ', h('a', { href: repo, target: '_blank', rel: 'noopener', text: 'zemidala/nfqws2-strategies' }), '. Присланное проверяет GitHub Action: принимаются только шаги --lua-desync без путей к файлам.')));
+
 async function viewCommunity(main) {
   if (getLook().variant === 'z') return zViewCommunity(main);
   const site = h('input', { class: 'input mono grow', placeholder: 'сайт для проверки, например rutracker.org', autocapitalize: 'off', spellcheck: 'false', 'aria-label': 'Сайт для проверки', style: 'max-width:320px' });
@@ -232,9 +303,23 @@ async function viewCommunity(main) {
     if (!await guarded(() => api('test_start', steps ? { host: hh, sets: [], steps, repeats: 3 } : { host: hh, sets: ['community'], repeats: 3 }))) return;
     go(pickHref(hh));
   };
-  const load = async (opts = {}) => {
-    const [d, sh] = await Promise.all([api('community_get', opts).catch((e) => ({ error: e.message, items: [] })),
-      api('share_get', { force: !!opts.force }).catch(() => null)]);
+  let shBox = null, howBox = null;
+  const shWait = () => cmWaitShare(contribPanel);
+  const wait = (e) => {
+    shBox = shWait();
+    howBox = cmHowK(undefined, CM_REPO);
+    body.replaceChildren(...(e ? [notice('bad', 'Ошибка', e.message)] : [shBox, cmWait()]), howBox);
+  };
+  const share = (d, sh) => {
+    if (!howBox) return;
+    const next = sh?.relay ? contribPanel(sh) : h('i', { hidden: true });
+    shBox?.replaceWith(next);
+    shBox = next;
+    const nextHow = cmHowK(sh, d.repo || CM_REPO);
+    howBox.replaceWith(nextHow);
+    howBox = nextHow;
+  };
+  const draw = (d, sh) => {
     const http = d.items.filter((x) => x.proto === 'http');
     const tls = d.items.filter((x) => x.proto === 'tls');
     const table = (items) => h('div', { class: 'scroll' }, h('table', { class: 'tbl' },
@@ -265,8 +350,8 @@ async function viewCommunity(main) {
     const link = (href, text) => h('a', { href, target: '_blank', rel: 'noopener', text });
     const whole = d.page ? h('p', { class: 'sm muted' }, d.total ? `Во всей базе ${plural(d.total, 'стратегия', 'стратегии', 'стратегий')} для ${plural(d.providers || 0, 'провайдера', 'провайдеров', 'провайдеров')}. ` : '',
       d.mine ? [link(d.mine, `AS${d.asn} на GitHub`), ' · '] : null, link(d.page, 'все провайдеры')) : null;
-    body.replaceChildren(
-      sh?.relay ? contribPanel(sh) : null,
+    cmPlace(body, shBox, [
+      shBox ??= sh === undefined ? shWait() : sh?.relay ? contribPanel(sh) : h('i', { hidden: true }),
       panel(null, null, head,
         d.error ? notice('warn', 'База не загрузилась', d.error + ' — попробуйте позже.') : null,
         // проверять нечего — поле и кнопку не показываем: серая кнопка без объяснения выглядит как поломка
@@ -276,14 +361,10 @@ async function viewCommunity(main) {
       d.asn && !d.error && !d.items.length ? panel(null, null, h('p', { class: 'muted', text: `Для AS${d.asn} в базе пока ничего нет${d.total ? ` (всего в базе ${plural(d.total, 'стратегия', 'стратегии', 'стратегий')})` : ''}. Станьте первым: после удачного подбора нажмите «Поделиться».` })) : null,
       tls.length ? panel('HTTPS (TLS)', h('span', { class: 'sm muted num', text: plural(tls.length, 'стратегия', 'стратегии', 'стратегий') }), table(tls)) : null,
       http.length ? panel('HTTP', h('span', { class: 'sm muted num', text: plural(http.length, 'стратегия', 'стратегии', 'стратегий') }), table(http)) : null,
-      panel('Как это устроено', null, h('ul', { class: 'sm', style: 'margin:0;padding-left:18px;display:grid;gap:var(--sp-1)' },
-        h('li', { text: 'DPI у провайдеров разный, поэтому стратегии собраны по номеру AS провайдера: здесь только те, что сработали у абонентов вашего.' }),
-        h('li', { text: 'Подбор пробует их вместе с остальными (галочка «стратегии сообщества») — и автоподбор при поломке тоже. Применяется только то, что открыло сайт на вашем роутере.' }),
-        h('li', { text: 'Поделиться: после подбора у стратегии, открывшей сайт каждый раз, — кнопка «Поделиться» (в результатах и в «Истории подборов»). У стратегии из базы, которая сработала и у вас, — «Подтвердить», которая не сработала, — «Не сработала».' + (sh?.relay ? ' Аккаунт GitHub не нужен: роутер отправляет сам, а новая стратегия попадает в подбор у других после второго подтверждения.' : '') }),
-        h('li', { text: 'Порядок: сначала подтверждённые за последние 60 дней; среди них — открывавшие тот же сайт, затем ту же сеть, затем по числу «подтвердили» за вычетом «не сработала». Стратегию, которая не сработала у большинства (и хотя бы у двоих), подбор не пробует.' }),
-        h('li', {}, 'База — открытый репозиторий ', h('a', { href: d.repo, target: '_blank', rel: 'noopener', text: 'zemidala/nfqws2-strategies' }), '. Присланное проверяет GitHub Action: принимаются только шаги --lua-desync без путей к файлам.'))));
+      howBox = cmHowK(sh, d.repo || CM_REPO)]);
   };
-  await load();
+  const { load, open } = cmLoader({ wait, draw, share });
+  await open();
 }
 
 // ============ Z: Стратегии сообщества ============
@@ -308,7 +389,7 @@ function cmWhere(x) {
 function zContrib(sh) {
   const st = sh.stats || { live: 0, waiting: 0, confirmed: 0, providers: 0 };
   const sent = st.live + st.waiting;
-  const save = async (data, ok) => { if (await guarded(() => api('share_set', data), ok)) Object.assign(sh, data); };
+  const save = async (data, ok) => { cmSaves++; if (await guarded(() => api('share_set', data), ok)) Object.assign(sh, data); };
   const sw = h('button', { class: 'sw', type: 'button', role: 'switch', 'aria-checked': String(!!sh.auto), 'aria-label': 'Помогать базе', onclick: () => {
     const on = sw.getAttribute('aria-checked') !== 'true';
     sw.setAttribute('aria-checked', String(on));
@@ -345,6 +426,18 @@ function zContrib(sh) {
       line('Подпись', h('div', { class: 'cb-sig' }, name), h('small', { text: 'Необязательно, до 24 знаков.' }))));
 }
 
+function cmHowZ(d, sh) {
+  const link = (href, text) => h('a', { href, target: '_blank', rel: 'noopener', text });
+  return h('section', { class: 'zy-box cm-box' }, h('div', { class: 'zy-h' }, h('h2', { text: 'Как это устроено' })), h('ul', { class: 'hw' },
+    h('li', { text: 'DPI у провайдеров разный, поэтому стратегии собраны по номеру AS провайдера: здесь только те, что сработали у абонентов вашего.' }),
+    h('li', { text: 'Подбор пробует их вместе с остальными (галочка «стратегии сообщества») — и автоподбор при поломке тоже. Применяется только то, что открыло сайт на вашем роутере.' }),
+    h('li', { text: 'Поделиться: после подбора у стратегии, открывшей сайт каждый раз, — кнопка «Поделиться» (в результатах и в «Истории подборов»). У стратегии из базы, которая сработала и у вас, — «Подтвердить», которая не сработала, — «Не сработала».' + (sh === undefined || sh?.relay ? ' Аккаунт GitHub не нужен: роутер отправляет сам, а новая стратегия попадает в подбор у других после второго подтверждения.' : '') }),
+    h('li', { text: 'Порядок: сначала подтверждённые за последние 60 дней; среди них — открывавшие тот же сайт, затем ту же сеть, затем по числу «подтвердили» за вычетом «не сработала». Стратегию, которая не сработала у большинства (и хотя бы у двоих), подбор не пробует.' }),
+    h('li', {}, 'База — открытый репозиторий ', link(d.repo || CM_REPO, 'zemidala/nfqws2-strategies'),
+      d.mine && d.asn ? [', ', link(d.mine, `AS${d.asn} на GitHub`)] : null, d.page ? [', ', link(d.page, 'все провайдеры')] : null,
+      '. Присланное проверяет GitHub Action: принимаются только шаги --lua-desync без путей к файлам.')));
+}
+
 async function zViewCommunity(main) {
   const body = h('div', { class: 'stack' }, spinner('Загружаю базу стратегий…'));
   main.append(h('div', { class: 'vh' }, h('h1', { text: 'Стратегии сообщества' })), body);
@@ -356,9 +449,23 @@ async function zViewCommunity(main) {
     if (!await guarded(() => api('test_start', steps ? { host: hh, sets: [], steps, repeats: 3 } : { host: hh, sets: ['community'], repeats: 3 }))) return;
     go(pickHref(hh));
   };
-  const load = async (opts = {}) => {
-    const [d, sh] = await Promise.all([api('community_get', opts).catch((e) => ({ error: e.message, items: [] })),
-      api('share_get', { force: !!opts.force }).catch(() => null)]);
+  let shBox = null, howBox = null;
+  const shWait = () => cmWaitShare(zContrib);
+  const wait = (e) => {
+    shBox = shWait();
+    howBox = cmHowZ({});
+    body.replaceChildren(...(e ? [notice('bad', 'Ошибка', e.message)] : [cmWait(), shBox]), howBox);
+  };
+  const share = (d, sh) => {
+    if (!howBox) return;
+    const next = sh?.relay ? zContrib(sh) : h('i', { hidden: true });
+    shBox?.replaceWith(next);
+    shBox = next;
+    const nextHow = cmHowZ(d, sh);
+    howBox.replaceWith(nextHow);
+    howBox = nextHow;
+  };
+  const draw = (d, sh) => {
     const items = d.items || [];
     const based = d.fetched ? ` База загружена ${fmtDate(d.fetched)}.` : '';
     const head = d.asn ? `AS${d.asn}${d.provider ? ', ' + d.provider : ''}` : 'База сообщества';
@@ -407,19 +514,12 @@ async function zViewCommunity(main) {
               btn('Проверить', () => test(x.steps, x.targets.find((t) => t.host)?.host), 'small', 'play', { title: 'Прогнать эту стратегию на сайте из поля выше или на сайте, где она работала' }),
               btn('', () => copyText(x.steps.join('\n')), 'small ghost', 'copy', { title: 'Копировать', 'aria-label': 'Копировать' }))));
         })))));
-    const link = (href, text) => h('a', { href, target: '_blank', rel: 'noopener', text });
-    body.replaceChildren(vdBox, tiles, check,
+    cmPlace(body, shBox, [vdBox, tiles, check,
       ok && tls.length ? table('HTTPS (TLS)', tls) : null,
       ok && http.length ? table('HTTP', http) : null,
-      sh?.relay ? zContrib(sh) : null,
-      h('section', { class: 'zy-box cm-box' }, h('div', { class: 'zy-h' }, h('h2', { text: 'Как это устроено' })), h('ul', { class: 'hw' },
-        h('li', { text: 'DPI у провайдеров разный, поэтому стратегии собраны по номеру AS провайдера: здесь только те, что сработали у абонентов вашего.' }),
-        h('li', { text: 'Подбор пробует их вместе с остальными (галочка «стратегии сообщества») — и автоподбор при поломке тоже. Применяется только то, что открыло сайт на вашем роутере.' }),
-        h('li', { text: 'Поделиться: после подбора у стратегии, открывшей сайт каждый раз, — кнопка «Поделиться» (в результатах и в «Истории подборов»). У стратегии из базы, которая сработала и у вас, — «Подтвердить», которая не сработала, — «Не сработала».' + (sh?.relay ? ' Аккаунт GitHub не нужен: роутер отправляет сам, а новая стратегия попадает в подбор у других после второго подтверждения.' : '') }),
-        h('li', { text: 'Порядок: сначала подтверждённые за последние 60 дней; среди них — открывавшие тот же сайт, затем ту же сеть, затем по числу «подтвердили» за вычетом «не сработала». Стратегию, которая не сработала у большинства (и хотя бы у двоих), подбор не пробует.' }),
-        h('li', {}, 'База — открытый репозиторий ', link(d.repo, 'zemidala/nfqws2-strategies'),
-          d.mine && d.asn ? [', ', link(d.mine, `AS${d.asn} на GitHub`)] : null, d.page ? [', ', link(d.page, 'все провайдеры')] : null,
-          '. Присланное проверяет GitHub Action: принимаются только шаги --lua-desync без путей к файлам.'))));
+      shBox ??= sh === undefined ? shWait() : sh?.relay ? zContrib(sh) : h('i', { hidden: true }),
+      howBox = cmHowZ(d, sh)]);
   };
-  await load();
+  const { load, open } = cmLoader({ wait, draw, share });
+  await open();
 }
