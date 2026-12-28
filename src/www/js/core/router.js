@@ -33,16 +33,16 @@ async function route(refresh = false) {
     main = m;
     return m;
   };
-  if (!S.state || refresh) {
-    if (!S.state) main.replaceChildren(skel(2, 5));
+  if (!S.state || refresh || stateStale()) {
+    if (!S.state || stateStale()) main.replaceChildren(skel(2, 5));
     const had = S.stateAt;
-    try { await loadState(); } catch (e) {
-      if (seq !== routeSeq) return;
-      if (S.stateAt === had) {
-        S.lostPage = true;
-        main.replaceChildren(notice('bad', 'Не удалось получить состояние', e.message));
-        return;
-      }
+    let lost = null;
+    try { await loadState(); } catch (e) { if (S.stateAt === had) lost = e; }
+    if (seq !== routeSeq) return;
+    if (lost || stateStale()) {
+      S.lostPage = true;
+      if (lost) main.replaceChildren(notice('bad', 'Не удалось получить состояние', lost.message));
+      return;
     }
   }
   if (seq !== routeSeq) return;

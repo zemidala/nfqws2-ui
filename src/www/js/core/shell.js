@@ -730,8 +730,8 @@ function renderPending() {
         p.mem_low ? h('span', { class: 'sm', text: `На роутере мало свободной памяти (${p.mem} МБ). Пока идёт проверка, лучше не открывать другие страницы интерфейса.` }) : null,
         checks.length ? h('div', { class: 'chips' }, checks.map((c) => chip((c.ok ? '✓ ' : '✗ ') + c.host, c.ok ? 'ok' : 'bad'))) : null),
       p.state === 'checking' ? h('span', { class: 'spin' }) : null,
-      btn('Оставить', async () => { if (await guarded(() => api('safe_confirm'), 'Изменения подтверждены')) loadState(); }, regressed.length ? 'small' : 'small primary', 'ok'),
-      btn('Откатить', async () => { if (await guarded(() => api('safe_rollback'), 'Изменения откачены')) { S.conf = null; await loadState(); route(true); } }, regressed.length ? 'small warn' : 'small danger', 'undo'))), ...dnsSetNodes());
+      btn('Оставить', async () => { if (await guarded(() => api('safe_confirm'), 'Изменения подтверждены')) reloadState(); }, regressed.length ? 'small' : 'small primary', 'ok'),
+      btn('Откатить', async () => { if (await guarded(() => api('safe_rollback'), 'Изменения откачены')) { S.conf = null; await reloadState(); route(); } }, regressed.length ? 'small warn' : 'small danger', 'undo'))), ...dnsSetNodes());
     return;
   }
   let dismissed = '';
@@ -747,11 +747,17 @@ function renderPending() {
 }
 
 let dnsSetTimer = null;
+async function dnsSetDone() {
+  S.state.dns_set = null;
+  renderPending();
+  await reloadState();
+  route();
+}
 function dnsSetNodes() {
   const d = S.state?.dns_set;
   if (!d || d.stuck) return [];
   if (d.state === 'working') {
-    dnsSetTimer = setInterval(() => { loadState().catch(() => {}); }, 3000);
+    dnsSetTimer = setInterval(pollState, 3000);
     return [h('div', { class: 'pending warn' }, h('div', { class: 'pending-in' },
       h('div', { class: 'item-main' }, h('b', { text: 'Меняю DNS роутера…' }), d.step ? h('span', { class: 'sm', text: 'Сейчас: ' + d.step + '.' }) : null),
       h('span', { class: 'spin' })))];
@@ -759,13 +765,13 @@ function dnsSetNodes() {
   const offset = Date.now() / 1000 - S.state.now;
   const left = () => Math.max(0, Math.round(d.deadline - (Date.now() / 1000 - offset)));
   const timer = h('b', { class: 'num' });
-  const tick = () => { const s = left(); timer.textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; if (!s) { clearInterval(dnsSetTimer); dnsSetTimer = setInterval(() => { loadState().catch(() => {}); }, 3000); } };
+  const tick = () => { const s = left(); timer.textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; if (!s) { clearInterval(dnsSetTimer); dnsSetTimer = setInterval(pollState, 3000); } };
   dnsSetTimer = setInterval(tick, 1000);
   tick();
   return [h('div', { class: 'pending warn' }, h('div', { class: 'pending-in' },
     h('div', { class: 'item-main' }, h('b', { text: 'DNS роутера изменён — DNS отвечает' }), h('span', { class: 'sm' }, 'Если не подтвердить, через ', timer, ' изменения откатятся сами.')),
-    btn('Оставить', async () => { if (await guarded(() => api('dns_set_confirm'))) { await loadState(); route(true); } }, 'small primary', 'ok'),
-    btn('Откатить', async () => { if (await guarded(() => api('dns_set_rollback'))) { await loadState(); route(true); } }, 'small', 'undo')))];
+    btn('Оставить', async () => { if (await guarded(() => api('dns_set_confirm'))) await dnsSetDone(); }, 'small primary', 'ok'),
+    btn('Откатить', async () => { if (await guarded(() => api('dns_set_rollback'))) await dnsSetDone(); }, 'small', 'undo')))];
 }
 
 // Кнопка автоисправления замечания проверки конфига

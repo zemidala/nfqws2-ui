@@ -214,7 +214,7 @@ async function createList(initial = '') {
   if (!name) return null;
   const r = await guarded(() => api('list_create', { name: name.trim() }));
   if (!r) return null;
-  await loadState();
+  await reloadState();
   if (!initial) go('#/sites/' + encodeURIComponent(r.name));
   return r.name;
 }
@@ -226,7 +226,7 @@ async function importListFile(file) {
   const name = await createList(file.name.replace(/\.(list|txt)$/i, '').replace(/[^A-Za-z0-9_-]/g, '_'));
   if (!name) return;
   if (await guarded(() => api('list_save', { name, content: text, note: 'импорт из файла ' + file.name }), 'Список импортирован')) {
-    await loadState();
+    await reloadState();
     go('#/sites/' + encodeURIComponent(name));
   }
 }
@@ -297,7 +297,7 @@ async function importListUrl() {
   toast('Скачиваю…');
   const r = await guarded(() => api('sub_run', { list: name }));
   if (r?.result?.status !== 'ok') toast('Не скачалось: ' + (r?.result?.error || ''), { err: true });
-  await loadState();
+  await reloadState();
   go('#/sites/' + encodeURIComponent(name));
 }
 
@@ -346,7 +346,7 @@ async function drawList(content, name, opts = {}) {
     const sub = (S.state.subs || []).find((x) => x.list === name);
     const setUrl = async (url) => {
       if (!await guarded(() => api('sub_set', { list: name, url }))) return false;
-      await loadState();
+      await reloadState();
       return true;
     };
     if (!sub) {
@@ -370,7 +370,7 @@ async function drawList(content, name, opts = {}) {
     const s = r.result;
     if (s?.status === 'ok') toast(s.changed ? `Обновлено: +${s.changed.added} −${s.changed.removed}` : 'Список уже актуален');
     else toast('Не обновлено: ' + (s?.error || 'неизвестная ошибка'), { err: true });
-    await loadState();
+    await reloadState();
     route();
   }
   let body = h('div', { class: 'stack' });
@@ -392,7 +392,7 @@ async function drawList(content, name, opts = {}) {
   }
   function drawZSide() {
     const sub = (S.state.subs || []).find((x) => x.list === name);
-    const setUrl = async (url) => { if (!await guarded(() => api('sub_set', { list: name, url }))) return false; await loadState(); return true; };
+    const setUrl = async (url) => { if (!await guarded(() => api('sub_set', { list: name, url }))) return false; await reloadState(); return true; };
     const subCard = h('section', { class: 'zy-box' }, h('div', { class: 'zy-h' }, h('h2', { text: 'Обновление' }), h('span', { text: sub ? 'по ссылке, раз в сутки' : 'вручную' })),
       h('div', { class: 'ls-x' }, sub
         ? [h('p', {}, h('a', { class: 'mono', href: sub.url, target: '_blank', rel: 'noopener', text: sub.url })),
@@ -452,25 +452,25 @@ async function drawList(content, name, opts = {}) {
     const r = await guarded(() => api('list_rename', { name, to }));
     if (!r) return;
     toast(r.conf_changed ? 'Переименовано, ссылки в конфиге обновлены — перезапустите nfqws2' : 'Переименовано');
-    await loadState();
+    await reloadState();
     go('#/sites/' + encodeURIComponent(r.name));
   }
   async function copyList() {
     const to = await askText('Копия списка', { value: name.replace(/\.list$/, '') + '-copy', ok: 'Создать копию', hint: 'Имя копии: латиница, цифры, _ и -.' });
     if (!to) return;
     const r = await guarded(() => api('list_copy', { name, to }), 'Копия создана');
-    if (r) { await loadState(); go('#/sites/' + encodeURIComponent(r.name)); }
+    if (r) { await reloadState(); go('#/sites/' + encodeURIComponent(r.name)); }
   }
   // очистить: файл остаётся (на стандартные ссылается конфиг nfqws2-keenetic), записи уходят
   async function clearList() {
     if (!data.content.trim()) { toast('Список и так пуст'); return; }
     if (!await ask(`Очистить ${name}? Файл останется пустым.` + (meta.used.length ? ' Профили, которые его читают, перестанут учитывать его записи сразу, без перезапуска.' : '')
       + ' Перед этим делается снимок, вернуть записи можно из «Истории».', 'Очистить', 'danger', 'trash')) return;
-    if (await guarded(() => api('list_save', { name, content: '', note: 'список очищен' }), 'Список очищен')) { await loadState(); reload(); }
+    if (await guarded(() => api('list_save', { name, content: '', note: 'список очищен' }), 'Список очищен')) { await reloadState(); reload(); }
   }
   async function deleteList() {
     if (!await ask(`Удалить ${name}? Перед удалением делается снимок, вернуть можно из истории.`, 'Удалить', 'danger', 'trash')) return;
-    if (await guarded(() => api('list_delete', { name }), 'Список удалён')) { await loadState(); go('#/sites'); }
+    if (await guarded(() => api('list_delete', { name }), 'Список удалён')) { await reloadState(); go('#/sites'); }
   }
 
   function draw() {

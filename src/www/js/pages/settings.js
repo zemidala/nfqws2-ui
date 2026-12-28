@@ -108,13 +108,15 @@ function pasteProfile(text) {
     go(pickHref(host));
   };
   const add = async () => {
+    if (S.dirty && !await ask('Уйти без сохранения?\n\nНа странице есть несохранённые изменения.', 'Уйти', 'danger')) return;
     await loadConf();
     const cur = S.conf.vars.NFQWS_ARGS_CUSTOM.trim() ? splitParts(tokensOf(S.conf.vars.NFQWS_ARGS_CUSTOM)) : [];
     if (!await ask('Добавить профиль первым в «свои профили»?\n\nОн будет проверяться раньше остальных; порядок потом можно поменять перетаскиванием. После сохранения nfqws2 перезапустится с проверкой и откатит изменения, если вы их не подтвердите.', 'Добавить профиль')) return;
     if (!await saveVars({ NFQWS_ARGS_CUSTOM: joinParts([res.tokens, ...cur]) }, 'вставлен чужой профиль')) return;
+    setDirty(false);
     bg.close();
+    if (location.hash === '#/settings/p1') await route(); else go('#/settings/p1');
     await safeRestart();
-    go('#/settings/p1');
   };
   const bg = modal('Вставить чужой профиль', h('div', { class: 'stack modal-b' },
     h('p', { class: 'sm muted', text: 'Вставьте текст профиля из чата как есть — подписи, кавычки и переносы уберутся сами. Останутся только параметры, которые знает nfqws2 на этом роутере.' }),

@@ -242,8 +242,8 @@ async function viewDns(main) {
     const go = btn('Поставить', async () => {
       if (!await guarded(() => api('dns_set_start', { name: r.name, remove: rm.checked ? closed.map((c) => c.line) : [] }))) return;
       bg.close();
-      await loadState();
       watchSet();
+      await reloadState();
     }, 'primary');
     go.disabled = nothing;
     const bg = modal(`Поставить ${r.name} в роутер`, h('div', { class: 'stack modal-b' },
@@ -258,9 +258,13 @@ async function viewDns(main) {
       h('p', { class: 'sm muted', text: 'Роутер сразу проверит, что DNS отвечает. Если нет — всё вернётся само. Если да — подтвердите за 3 минуты, иначе тоже откат.' })), go);
   }
   function watchSet() {
+    let asking = false;
     const t = setInterval(async () => {
       if (!out.isConnected) { clearInterval(t); return; }
-      const j = await api('dns_set_info', { job: true }).catch(() => null);
+      if (asking) return;
+      asking = true;
+      const j = await api('dns_set_info', { job: true }, { limit: 30000 }).catch(() => null);
+      asking = false;
       if (!j || j.job?.state === 'working') return;
       clearInterval(t);
       info = await api('dns_set_info').catch(() => info);

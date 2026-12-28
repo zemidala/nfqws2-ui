@@ -209,7 +209,7 @@ async function zPaneBase(content) {
     const luaOn = luaToks.map((t) => base(t.slice(12)));
     const blobNames = blobToks.map((t) => t.slice(7).split(':')[0]);
     const blobFiles = blobToks.map((t) => base(t.replace(/^[^@]*@/, '')));
-    const usedSet = new Set(S.conf.blobs_used || []);
+    const usedSet = new Set(S.conf?.blobs_used || []);
     const lua = luaToks.map((t) => [t, t.slice(12), ...fileState(t.slice(12), sys?.lua_dir, sys?.lua || [])]);
     const blobs = blobToks.map((t) => [t, t.slice(7).split(':')[0], t.replace(/^[^@]*@/, ''), ...(t.includes(':@') ? fileState(t.replace(/^[^@]*@/, ''), sys?.blob_dir, sys?.blobs || []) : ['skip', 'блоб задан значением, без файла'])]);
     const missing = [...lua, ...blobs].filter((x) => x[x.length - 2] === 'bad');

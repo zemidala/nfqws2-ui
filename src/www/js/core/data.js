@@ -8,7 +8,11 @@
 let stateSeq = 0;
 let stateGot = 0;
 let stateBusy = 0;
+let stateAsked = 0;
+let stateLast = 0;
+let stateNeed = 0;
 const STATE_LIMIT = 180000;
+const STATE_SLOW = 60000;
 let stateEarly = null;
 function askStateEarly() {
   const stop = new AbortController();
@@ -30,12 +34,15 @@ async function takeState() {
   }
   return api('state', {}, { limit: STATE_LIMIT });
 }
-async function loadState() {
+const stateStale = () => !!S.state && stateGot < stateNeed;
+async function loadState(poll = false) {
   const my = ++stateSeq;
+  if (!poll) stateLast = my;
   let st;
   stateBusy++;
+  stateAsked = performance.now();
   try { st = await takeState(); } finally { stateBusy--; }
-  if (S.state && (my < stateGot || (my !== stateSeq && !S.lostPage))) return S.state;
+  if (S.state && (my < stateGot || my < stateNeed || (my < stateLast && !S.lostPage))) return S.state;
   stateGot = my;
   openMark('state', { took: st.took || null });
   S.state = st;
@@ -51,6 +58,17 @@ async function loadState() {
   updateChrome();
   if (S.lostPage) route();
   return S.state;
+}
+function pollState() {
+  if (!stateBusy || performance.now() - stateAsked > STATE_SLOW) loadState(true).catch(() => {});
+}
+async function reloadState() {
+  stateNeed = stateSeq + 1;
+  await loadState().catch(() => {});
+}
+async function reloadSaved() {
+  await reloadState();
+  await loadConf().catch(() => { S.conf = null; });
 }
 async function loadCatalog() {
   if (!S.catalog) S.catalog = await api('catalog');
@@ -139,10 +157,14 @@ const joinParts = (parts) => parts.map((p) => p.join('\n')).join('\n--new\n');
 
 // Сохранение переменных конфига с проверкой; при ошибках предлагает сохранить всё равно (кроме фатальных)
 async function saveVars(vars, note, force = false) {
+  if (stateStale()) {
+    pollState();
+    toast('Не сохранено: роутер ещё не ответил после прошлого изменения. Подождите немного и повторите.', { err: true });
+    return null;
+  }
   try {
     const res = await api('conf_save_vars', { vars, note, force });
-    await loadState();
-    await loadConf();
+    await reloadSaved();
     return res;
   } catch (e) {
     if (e.data?.issues) {

@@ -141,8 +141,7 @@ async function viewProfile(content, index, r) {
       (restartChecks() ? '\n\nПосле сохранения nfqws2 перезапустится с проверкой: если сайты перестанут открываться или вы не подтвердите за 3 минуты, всё вернётся как было.' : '\n\nПосле сохранения nfqws2 перезапустится.'), 'Перевести')) return;
     const res = await guarded(() => api('learn_convert', { var: s.source, n }), mates.length > 1 ? `Обучение включено: ${mates.map((x) => '#' + x.index).join(', ')}` : 'Профиль переведён на обучение');
     if (!res) return;
-    await loadState();
-    await loadConf();
+    await reloadSaved();
     await safeRestart();
     route();
   }

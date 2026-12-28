@@ -104,7 +104,7 @@ async function viewMonitor(main) {
   const sumBox = h('div', { class: z ? 'zm-top' : 'mon-tiles' });
   const sitesH = h('h2');
   const tile = (big, lbl, cls = '') => h('div', { class: 'mon-tile' }, h('b', { class: cls, text: big }), h('span', { text: lbl }));
-  const checkAll = async () => { toast('Проверяю…'); const r = await guarded(() => api('monitor_run')); if (r) { m.data = r.data; draw(); await loadState(); } };
+  const checkAll = async () => { toast('Проверяю…'); const r = await guarded(() => api('monitor_run')); if (r) { m.data = r.data; draw(); await loadState().catch(() => {}); } };
   const andList = (a) => a.length > 1 ? a.slice(0, -1).join(', ') + ' и ' + a.at(-1) : a[0];
   const zSum = () => {
     const now = nowS(), span = spanText();

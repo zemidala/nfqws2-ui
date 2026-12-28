@@ -206,8 +206,7 @@ async function paneRaw(content) {
       await api('conf_save_raw', { content: ed.ta.value, force, note: 'правка конфига текстом' });
       toast('Конфиг сохранён. Перезапустите nfqws2, чтобы применить.');
       mark(false);
-      await loadState();
-      await loadConf();
+      await reloadSaved();
       route();
     } catch (e) {
       if (e.data?.issues) {
