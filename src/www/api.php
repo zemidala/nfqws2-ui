@@ -1471,26 +1471,20 @@ switch ($cmd) {
       fail('Для этого сайта нет найденной стратегии');
     }
     session_write_close();
-    $r = !empty($o['list']) ? autoApplyList($host, $o['steps'], $o['list'], 'по кнопке') : autoApply($host, $o['steps'], 'по кнопке');
+    $r = !empty($o['list']) ? autoApplyList($host, $o['steps'], $o['list'], 'по кнопке', $o) : autoApply($host, $o['steps'], 'по кнопке', $o);
     if (!$r['ok']) {
       fail($r['text']);
     }
     respond($r);
 
   case 'auto_dismiss':
-    $host = cleanHost($str('host'));
-    $d = autoData();
-    unset($d['offers'][$host]);
-    autoSave($d, $stored);
-    if (!$stored) {
+    if (!autoDismiss(cleanHost($str('host')))) {
       fail('Не удалось отклонить предложение: проверьте свободное место на роутере', 500);
     }
     respond(['ok' => true]);
 
   case 'auto_clear':
-    $d = autoData();
-    $d['log'] = [];
-    if (!autoSave($d, $stored)) {
+    if (!autoClear($stored)) {
       fail($stored ? 'Журнал не очищен: не удалось записать в /tmp (возможно, там нет места)'
         : 'Не удалось очистить сохранённый журнал автоподбора', 500);
     }

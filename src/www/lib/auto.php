@@ -20,35 +20,68 @@ function autoSaved(?bool &$unreadable = null, string|false|null &$raw = null): a
 
 function autoData(): array
 {
-  $d = autoSaved();
+  $d = autoSaved($unreadable, $raw);
   $d['log'] = checkCache('auto-log')['log'] ?? $d['log'];
-  return $d;
+  return $unreadable && readFailed(AUTO_FILE, $raw) ? $d + ['unread' => true] : $d;
+}
+
+function autoLocked(mixed &$lock): array
+{
+  @mkdir(UI_CONF_DIR, 0755, true);
+  $l = @fopen(UI_CONF_DIR, 're');
+  $lock = $l && flock($l, LOCK_EX) ? $l : null;
+  $d = autoData();
+  for ($i = 0; $i < 3 && !empty($d['unread']); $i++) {
+    usleep(100000);
+    $d = autoData();
+  }
+  return $lock ? $d : $d + ['unlocked' => true];
+}
+
+function autoDismiss(string $host): bool
+{
+  $d = autoLocked($lock);
+  unset($d['offers'][$host]);
+  autoSave($d, $stored);
+  return $stored;
+}
+
+function autoClear(?bool &$stored = null): bool
+{
+  $d = autoLocked($lock);
+  $d['log'] = [];
+  return autoSave($d, $stored);
 }
 
 // Return the combined result. Callers changing the queue or offers only need the persistent part.
 function autoSave(array $d, ?bool &$stored = null): bool
 {
+  if (!empty($d['unlocked'])) {
+    return $stored = false;
+  }
+  $lost = !empty($d['unread']);
+  unset($d['unread']);
   $saved = autoSaved($unreadable, $raw);
   $log = array_slice($d['log'], 0, 60);
   // Keep the old log until the cache has accepted it. Never spill new events to flash.
   $cached = checkCache('auto-log')['log'] ?? [];
   $event = $log && $log !== $cached;
   $log = autoLogOnce($log, $cached);
-  $aside = $unreadable && setAside(AUTO_FILE, $raw);
+  $aside = $unreadable && !$lost && setAside(AUTO_FILE, $raw);
   if ($aside && $event) {
     $log[0]['text'] .= ' Прежние данные автоподбора были повреждены: файл отложен как auto.json.bad, очередь начата заново.';
   }
   $logSaved = $log === $cached || saveCheckCache('auto-log', ['log' => $log]);
   $d['log'] = $logSaved ? [] : $saved['log'];
-  $stored = !$unreadable && $d === $saved;
-  if (!$stored && (!$unreadable || $aside)) {
+  $stored = !$unreadable && !$lost && $d === $saved;
+  if (!$stored && !$lost && (!$unreadable || $aside)) {
     $json = json_encode($d, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
     @mkdir(UI_CONF_DIR, 0755, true);
     $stored = $json !== false && putSafe(AUTO_FILE, $json);
   }
   if (!$stored && $logSaved) {
     // Don't leave a start or a new offer in the log as if the operation had succeeded.
-    $text = 'Пропущен: не удалось сохранить очередь автоподбора, проверьте свободное место на роутере.';
+    $text = $lost ? 'Пропущен: не удалось прочитать данные автоподбора.' : 'Пропущен: не удалось сохранить очередь автоподбора, проверьте свободное место на роутере.';
     if ($event) {
       if ($log[0]['kind'] === 'start') {
         $log[0] = ['kind' => 'skip', 'text' => $text] + $log[0];
@@ -59,7 +92,7 @@ function autoSave(array $d, ?bool &$stored = null): bool
         }
       }
       saveCheckCache('auto-log', ['log' => autoLogOnce($log, $cached)]);
-    } elseif ($d['queue'] !== $saved['queue']) {
+    } elseif (!$lost && $d['queue'] !== $saved['queue']) {
       array_unshift($log, ['ts' => time(), 'host' => $d['queue'][0] ?? $saved['queue'][0] ?? '', 'kind' => 'skip', 'text' => $text]);
       saveCheckCache('auto-log', ['log' => autoLogOnce(array_slice($log, 0, 60), $cached)]);
     }
@@ -187,32 +220,42 @@ function autoTick(): void
     }
   }
   $d = autoData();
-  $down = [];
-  foreach ($s['monitor']['sites'] as $h) {
-    $hist = $mon['sites'][$h] ?? [];
-    if ($hist && !end($hist)[1]) {
-      $down[] = $h;
-    }
-  }
-  $queue = array_values(array_intersect($d['queue'], $down));
-  $changed = $d['queue'] !== $queue;
-  $d['queue'] = $queue;   // пока ждал очереди — поднялся
-  $massive = count($s['monitor']['sites']) >= 3 && count($down) * 2 > count($s['monitor']['sites']);
-  // At most 30 monitored sites and 60 log entries. Compare each site with its own last event.
-  $lastEvent = array_column(array_reverse($d['log']), null, 'host');
+  $fallen = fn(array $mon): array => array_values(array_filter($s['monitor']['sites'], fn($h) => ($hist = $mon['sites'][$h] ?? []) && !end($hist)[1]));
+  $down = $fallen($mon);
+  $massive = fn(array $down): bool => count($s['monitor']['sites']) >= 3 && count($down) * 2 > count($s['monitor']['sites']);
+  $waits = fn(array $d, string $h): bool => in_array($h, $d['queue'], true) || time() - ($d['sites'][$h]['last'] ?? 0) < $a['pause'] * 3600;
+  $found = [];
   foreach ($down as $h) {
     [$n, $was] = autoStreak($mon['sites'][$h]);
-    if ($n < $a['fails'] || !$was || in_array($h, $d['queue'], true) || time() - ($d['sites'][$h]['last'] ?? 0) < $a['pause'] * 3600) {
+    if ($n < $a['fails'] || !$was || $waits($d, $h)) {
       continue;
     }
     $policyOnly ??= (interceptInfo()['policy']['mode'] ?? '') === 'only' && !policyProbeEnsure();
     // «только политика», а пометить проверки роутера её меткой не вышло: мониторинг ходит мимо nfqws2,
     // сайт «не открывается» всегда, поломки стратегии за этим нет
-    $skip = $policyOnly ? 'nfqws2 обрабатывает только устройства политики доступа, запросы роутера идут мимо него — мониторинг не показывает, работает ли обход'
-      : ($massive ? 'не открывается больше половины сайтов мониторинга — похоже на обрыв связи, а не на блокировку'
+    $why ??= fn(array $mon, array $down, string $h): ?string => $policyOnly ? 'nfqws2 обрабатывает только устройства политики доступа, запросы роутера идут мимо него — мониторинг не показывает, работает ли обход'
+      : ($massive($down) ? 'не открывается больше половины сайтов мониторинга — похоже на обрыв связи, а не на блокировку'
       : (findPid() === null ? 'nfqws2 не запущен — подбирать стратегию бессмысленно'
       : (str_starts_with($last = (string)(end($mon['sites'][$h])[3] ?? ''), 'DNS роутера отдаёт') ? 'DNS роутера подменяет адрес сайта — стратегия тут не поможет, нужен защищённый DNS (DoH/DoT) в настройках роутера'
       : (str_contains($last, REASON_OTHER_SERVER) ? 'по другому адресу сайт открывается, а по адресу от DNS роутера — нет: этот сервер, похоже, закрыт по IP, стратегия тут не поможет' : null))));
+    $found[$h] = $why($mon, $down, $h) === null ? !empty(podkopRoute($h)['proxy']) : null;
+  }
+  $curl = $d['queue'] || $found ? curlCmdError() : null;
+  $d = autoLocked($lock);
+  $mon = monitorData();
+  $down = $fallen($mon);
+  $queue = array_values(array_intersect($d['queue'], $down));
+  $changed = $d['queue'] !== $queue;
+  $d['queue'] = $queue;   // пока ждал очереди — поднялся
+  // At most 30 monitored sites and 60 log entries. Compare each site with its own last event.
+  $lastEvent = array_column(array_reverse($d['log']), null, 'host');
+  foreach ($found as $h => $proxy) {
+    $h = (string)$h;
+    [$n] = autoStreak($mon['sites'][$h] ?? []);
+    if ($n < $a['fails'] || $waits($d, $h)) {
+      continue;
+    }
+    $skip = $why($mon, $down, $h);
     if ($skip !== null) {
       // связь или сервис вернутся — попробуем на следующем проходе; в журнал пишем один раз
       $prev = $lastEvent[$h] ?? [];
@@ -224,8 +267,10 @@ function autoTick(): void
       }
       continue;
     }
-    $pk = podkopRoute($h);
-    if ($pk && !empty($pk['proxy'])) {
+    if ($proxy === null) {
+      continue;
+    }
+    if ($proxy) {
       $d['sites'][$h]['last'] = time();
       autoLog($d, $h, 'skip', 'Пропущен: сайт идёт через podkop, стратегии nfqws2 на него не действуют.');
       $changed = true;
@@ -237,10 +282,10 @@ function autoTick(): void
   $p = pendingGet();
   if ($d['queue'] && !testRunning() && !diagBusy() && !($p && in_array($p['state'], ['checking', 'waiting'], true))) {
     $h = $d['queue'][0];
-    if (($ce = curlCmdError()) !== null) {
+    if ($curl !== null) {
       array_shift($d['queue']);
       $d['sites'][$h]['last'] = time();
-      autoLog($d, $h, 'skip', 'Пропущен: не запускается программа curl (' . $ce . '), подбор не смог бы проверить ни одной стратегии.');
+      autoLog($d, $h, 'skip', 'Пропущен: не запускается программа curl (' . $curl . '), подбор не смог бы проверить ни одной стратегии.');
       autoSave($d);
       return;
     }
@@ -262,9 +307,18 @@ function autoFinish(): void
     return;
   }
   $h = $job['host'];
-  $d = autoData();
   $msg = null;
   $full = array_values(array_filter($st['results'] ?? [], fn($r) => $r['ok'] > 0 && $r['ok'] === ($st['repeats'] ?? 3)));
+  $hit = $full[0] ?? null;
+  // если сработала стратегия уже существующего профиля, а сайта просто нет в его списке — хватит записи в списке
+  $list = null;
+  foreach (in_array($st['state'], ['error', 'stopped'], true) || !empty($st['baseline']['ok']) ? [] : $full as $r) {
+    if ($list = autoListTarget($h, (string)($r['from'] ?? ''))) {
+      $hit = $r;
+      break;
+    }
+  }
+  $d = autoLocked($lock);
   if ($st['state'] === 'error') {
     autoLog($d, $h, 'none', 'Подбор не запущен: ' . ($st['error'] ?? 'ошибка'));
     $msg = "🔎 $h: подбор не поможет. " . ($st['error'] ?? '');
@@ -277,15 +331,7 @@ function autoFinish(): void
     autoLog($d, $h, 'none', 'Ни одна стратегия не помогла (' . count($st['results'] ?? []) . ' проверено).');
     $msg = "🔎 $h: рабочая стратегия не нашлась.";
   } else {
-    $best = $full[0];
-    // если сработала стратегия уже существующего профиля, а сайта просто нет в его списке — хватит записи в списке
-    $list = null;
-    foreach ($full as $r) {
-      if ($list = autoListTarget($h, (string)($r['from'] ?? ''))) {
-        $best = $r;
-        break;
-      }
-    }
+    $best = $hit;
     // Keep the first offer date. Later confirmations belong in the log.
     $offer = ['name' => $best['name'], 'steps' => $best['steps'], 'from' => $best['from']] + ($list ? ['list' => $list] : []);
     $prev = $d['offers'][$h] ?? [];
@@ -293,19 +339,21 @@ function autoFinish(): void
     if (!isset($d['offers'][$h]['ts']) || $offer !== $prev) {
       $d['offers'][$h] = ['ts' => time()] + $offer;
     }
+    $offer = $d['offers'][$h];
     autoLog($d, $h, 'found', 'Найдена рабочая стратегия: ' . $best['name'] . ($list ? " — она уже стоит в профиле #{$list['profile']}, достаточно добавить сайт в {$list['name']}." : '.'));
   }
   // Never apply an unsaved offer or announce an older one as the new result.
   autoSave($d, $stored);
+  $lock = null;
   if (isset($best) && !$stored) {
-    $msg = "🔎 $h: найдена стратегия «{$best['name']}», но сохранить её не удалось. Проверьте свободное место на роутере.";
+    $msg = "🔎 $h: найдена стратегия «{$best['name']}», но сохранить её не удалось." . (empty($d['unread']) && empty($d['unlocked']) ? ' Проверьте свободное место на роутере.' : '');
   } elseif (isset($best)) {
     if (uiSettings()['auto']['apply']) {
-      $r = $list ? autoApplyList($h, $best['steps'], $list, 'автоподбор') : ['ok' => false];
+      $r = $list ? autoApplyList($h, $best['steps'], $list, 'автоподбор', $offer) : ['ok' => false];
       $viaList = $r['ok'];
       if (!$r['ok'] && empty($r['stop'])) {
         // запись в списке не помогла или не подходит — отдельный профиль
-        $r = autoApply($h, $best['steps'], 'автоподбор');
+        $r = autoApply($h, $best['steps'], 'автоподбор', array_diff_key($offer, ['list' => true]));
       }
       $msg = $r['ok'] ? "🔧 $h: найдена и применена стратегия «{$best['name']}» — " . ($viaList ? "сайт добавлен в {$list['name']} (профиль #{$list['profile']})." : 'отдельный профиль только для этого сайта.')
         : "🔎 $h: найдена стратегия «{$best['name']}», но применить не удалось — {$r['text']}";
@@ -359,11 +407,14 @@ function autoApplyResult(array $d, bool $ok, string $text): array
 
 // Запись сайта в список профиля: без перезапуска (nfqws2 перечитывает списки сам). Сайт должен открыться —
 // иначе запись убирается, а предложение остаётся уже как «отдельный профиль»
-function autoApplyList(string $host, array $steps, array $list, string $who): array
+function autoApplyList(string $host, array $steps, array $list, string $who, array $offer): array
 {
-  $d = autoData();
-  $done = function (bool $ok, string $kind, string $text) use (&$d, $host): array {
+  $done = function (bool $ok, string $kind, string $text) use ($host, $offer): array {
+    $d = autoLocked($lock);
     autoLog($d, $host, $kind, $text);
+    if (($d['offers'][$host] ?? null) !== $offer) {
+      return autoApplyResult($d, $ok, $text) + ['stop' => true];
+    }
     if ($ok) {
       unset($d['offers'][$host]);
     } else {
@@ -406,12 +457,12 @@ function autoApplyList(string $host, array $steps, array $list, string $who): ar
 
 // Отдельный профиль «только для этого сайта» в начале своих профилей (если такой уже есть — меняем его стратегию),
 // перезапуск и проверка: сайт должен открыться, остальные сайты мониторинга — не сломаться. Иначе — откат.
-function autoApply(string $host, array $steps, string $who): array
+function autoApply(string $host, array $steps, string $who, array $offer): array
 {
-  $d = autoData();
-  $done = function (bool $ok, string $kind, string $text) use (&$d, $host): array {
+  $done = function (bool $ok, string $kind, string $text) use ($host, $offer): array {
+    $d = autoLocked($lock);
     autoLog($d, $host, $kind, $text);
-    if ($ok) {
+    if ($ok && ($d['offers'][$host] ?? null) === $offer) {
       unset($d['offers'][$host]);
     }
     return autoApplyResult($d, $ok, $text);

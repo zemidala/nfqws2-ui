@@ -91,6 +91,14 @@ function updateRunning(): bool
 
 function updateStart(string $version): void
 {
+  $lock = nfqUpdLock(LOCK_EX | LOCK_NB);
+  $nfq = $lock ? nfqUpdData() : [];
+  if ($lock === null || !empty($nfq['unread'])) {
+    fail('Не удалось проверить, обновляется ли сейчас nfqws2. Попробуйте ещё раз.', 500);
+  }
+  if (!$lock || nfqRunning($nfq)) {
+    fail('Сейчас обновляется nfqws2. Дождитесь конца и повторите.');
+  }
   if (!is_executable(SETUP_BIN)) {
     fail('Нет ' . SETUP_BIN . ' — обновите вручную, см. README');
   }
@@ -135,14 +143,24 @@ const NFQ_UPDATE_STATE = ['job' => true, 'result' => true];
 
 function nfqUpdData(): array
 {
-  $saved = json_decode((string)@file_get_contents(NFQ_UPDATE_FILE), true);
+  $raw = @file_get_contents(NFQ_UPDATE_FILE);
+  $saved = json_decode((string)$raw, true);
   return array_filter(array_intersect_key(is_array($saved) ? $saved : [], NFQ_UPDATE_STATE), 'is_array')
-    + array_diff_key(checkCache('nfq-update'), NFQ_UPDATE_STATE);
+    + (!is_array($saved) && readFailed(NFQ_UPDATE_FILE, $raw) ? ['unread' => true] : [])
+    + nfqCheckPart(checkCache('nfq-update'));
+}
+
+function nfqCheckPart(array $d): array
+{
+  return array_diff_key($d, NFQ_UPDATE_STATE + ['unread' => true]);
 }
 
 function nfqUpdSave(array $d, ?bool &$aside = null): bool
 {
   $aside = false;
+  if (!empty($d['unread'])) {
+    return false;
+  }
   $state = array_intersect_key($d, NFQ_UPDATE_STATE);
   $json = json_encode($state, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
   if ($json === false) {
@@ -188,10 +206,44 @@ function nfqAssetName(string $ver): string
   return "nfqws2-keenetic_{$ver}_" . (ROOT ? 'all_entware.ipk' : (pkgApk() ? 'all_openwrt.apk' : 'all_openwrt.ipk'));
 }
 
-function nfqRunning(): bool
+const NFQ_LAUNCH_WAIT = 60;
+
+function nfqJobMark(): array
 {
-  $j = nfqUpdData()['job'] ?? null;
-  return $j && !empty($j['pid']) && empty($j['done']) && file_exists('/proc/' . $j['pid']);
+  return ['boot' => trim((string)@file_get_contents('/proc/sys/kernel/random/boot_id')), 'born' => procBorn('self'),
+    'up' => (int)@file_get_contents('/proc/uptime')];
+}
+
+function procBorn(int|string $pid): ?string
+{
+  $s = (string)@file_get_contents("/proc/$pid/stat");
+  return explode(' ', substr($s, (int)strrpos($s, ')') + 2))[19] ?? null;
+}
+
+function nfqUpdLock(int $mode): mixed
+{
+  @mkdir(CACHE_DIR, 0700, true);
+  $l = @fopen(CACHE_DIR . '/nfq-update.lock', 'ce');
+  return $l ? (flock($l, $mode) ? $l : false) : null;
+}
+
+function nfqRunning(?array $d = null): bool
+{
+  $j = ($d ?? nfqUpdData())['job'] ?? null;
+  if (!$j || !empty($j['done'])) {
+    return false;
+  }
+  if (!isset($j['boot'])) {
+    return !empty($j['pid']) && in_array('NFQWS_UI_CLI=nfqupd', explode("\0", (string)@file_get_contents('/proc/' . (int)$j['pid'] . '/environ')), true);
+  }
+  $now = nfqJobMark();
+  if ($j['boot'] !== $now['boot']) {
+    return false;
+  }
+  if (!empty($j['pid'])) {
+    return isset($j['born']) && procBorn((int)$j['pid']) === $j['born'];
+  }
+  return $now['up'] - (int)($j['up'] ?? 0) < NFQ_LAUNCH_WAIT && !preg_match('/\[exit \d+\]\s*$/', (string)@file_get_contents(NFQ_UPDATE_LOG));
 }
 
 function nfqUpdateInfo(?array $d = null): array
@@ -204,7 +256,7 @@ function nfqUpdateInfo(?array $d = null): array
     'notes' => $d['notes'] ?? '', 'url' => $d['url'] ?? 'https://github.com/' . NFQ_REPO . '/releases', 'date' => $d['date'] ?? null,
     'checked' => $d['checked'] ?? 0, 'error' => $d['error'] ?? null, 'installed' => $cur !== null,
     'stale' => nfqCheckDue($d, $cur, NFQ_CHECK_FRESH, time()),
-    'running' => nfqRunning(), 'result' => $d['result'] ?? null,
+    'running' => nfqRunning($d), 'result' => $d['result'] ?? null,
     // вернуть можно ту версию, что стояла до последнего обновления, пока стоит та, на которую обновились
     'rollback' => $prev && $cur && ($d['result']['to'] ?? null) === $cur && empty($d['result']['rollback']) ? $prev : null];
 }
@@ -266,7 +318,7 @@ function nfqUpdateCheck(bool $force, int $age = NFQ_CHECK_EVERY): array
   } else {
     $d['error'] = $err ?: "GitHub ответил $code";
   }
-  if (!saveCheckCache('nfq-update', array_diff_key($d, NFQ_UPDATE_STATE))) {
+  if (!saveCheckCache('nfq-update', nfqCheckPart($d))) {
     $d['error'] ??= 'Не удалось сохранить результат проверки обновлений в /tmp';
     return nfqUpdateInfo($d);
   }
@@ -298,7 +350,15 @@ function nfqUpdateStart(string $ver, bool $rollback): void
   if ($cur === null) {
     fail('nfqws2 установлен не пакетом nfqws2-keenetic — обновите его тем же способом, каким ставили');
   }
-  if (nfqRunning() || updateRunning()) {
+  $lock = nfqUpdLock(LOCK_EX | LOCK_NB);
+  if ($lock === null) {
+    fail('Не удалось начать обновление nfqws2: нет доступа к /tmp', 500);
+  }
+  $d = $lock ? nfqUpdData() : [];
+  if (!empty($d['unread'])) {
+    fail('Не удалось прочитать файл nfq-update.json. Попробуйте ещё раз.', 500);
+  }
+  if (!$lock || nfqRunning($d) || updateRunning()) {
     fail('Обновление уже идёт');
   }
   if (($p = pendingGet()) && in_array($p['state'], ['checking', 'waiting'], true)) {
@@ -308,16 +368,17 @@ function nfqUpdateStart(string $ver, bool $rollback): void
     fail($rollback ? "Сейчас стоит $cur — возвращать нечего" : "Уже стоит $cur");
   }
   $name = nfqAssetName($ver);
-  $d = nfqUpdData();
-  $d['job'] = ['from' => $cur, 'to' => $ver, 'rollback' => $rollback, 'name' => $name, 'sum' => nfqAssetSum($ver, $name),
-    'snap' => $rollback ? ($d['result']['snap'] ?? null) : null, 'started' => time()];
+  $id = bin2hex(random_bytes(8));
+  $d['job'] = ['id' => $id, 'from' => $cur, 'to' => $ver, 'rollback' => $rollback, 'name' => $name, 'sum' => nfqAssetSum($ver, $name),
+    'snap' => $rollback ? ($d['result']['snap'] ?? null) : null, 'started' => time()] + nfqJobMark();
+  if (@file_put_contents(NFQ_UPDATE_LOG, '', FILE_APPEND) === false) {
+    fail('Не удалось открыть журнал обновления nfqws2 в /tmp', 500);
+  }
   if (!nfqUpdSave($d, $aside)) {
     fail('Не удалось сохранить задание обновления nfqws2. Проверьте файл nfq-update.json и свободное место на роутере.', 500);
   }
-  if (@file_put_contents(NFQ_UPDATE_LOG, $aside ? "Запись о прошлом обновлении была повреждена, файл отложен как nfq-update.json.bad\n" : '') === false) {
-    fail('Не удалось открыть журнал обновления nfqws2 в /tmp', 500);
-  }
-  exec('(env -i PATH=' . JOB_PATH . ' NFQWS_UI_CLI=nfqupd php-cgi -q -f ' . escapeshellarg(API_FILE) . ' >/dev/null 2>&1 &)');
+  @file_put_contents(NFQ_UPDATE_LOG, $aside ? "Запись о прошлом обновлении была повреждена, файл отложен как nfq-update.json.bad\n" : '');
+  exec('(env -i PATH=' . JOB_PATH . ' NFQWS_UI_CLI=nfqupd NFQWS_UI_JOB=' . $id . ' php-cgi -q -f ' . escapeshellarg(API_FILE) . ' >/dev/null 2>&1 &)');
 }
 
 // Суммы конфига, списков и блобов nfqws2 — чтобы при откате не затереть то, что правили после обновления
@@ -361,6 +422,7 @@ function nfqExec(string $cmd, int $timeout): ?int
 // The package may already be installed. Report a failed result write without retrying the installation.
 function nfqUpdFinish(array $d, ?string $error = null): void
 {
+  $lock = nfqUpdLock(LOCK_EX);
   $d['job']['done'] = time();
   if ($error !== null) {
     $d['job']['error'] = $error;
@@ -378,6 +440,12 @@ function nfqUpdFinish(array $d, ?string $error = null): void
 function nfqUpdateJob(): void
 {
   set_time_limit(900);
+  $lock = nfqUpdLock(LOCK_EX);
+  if (!$lock) {
+    nfqLog('ОШИБКА: нет доступа к /tmp. Установка nfqws2 не начата.');
+    nfqLog('[exit 1]');
+    return;
+  }
   $d = nfqUpdData();
   $job = $d['job'] ?? null;
   if (!is_array($job) || !$job) {
@@ -385,15 +453,21 @@ function nfqUpdateJob(): void
     nfqLog('[exit 1]');
     return;
   }
-  if (!empty($job['done'])) {
+  if (!empty($job['done']) || !empty($job['pid']) || ($job['id'] ?? '') !== (string)getenv('NFQWS_UI_JOB')) {
     return;
   }
-  $d['job']['pid'] = getmypid();
+  if (!nfqRunning($d)) {
+    nfqLog('ОШИБКА: задание запустилось слишком поздно. Установка nfqws2 не начата.');
+    nfqLog('[exit 1]');
+    return;
+  }
+  $d['job'] = ['pid' => getmypid()] + nfqJobMark() + $d['job'];
   if (!nfqUpdSave($d)) {
     nfqLog('ОШИБКА: не удалось сохранить состояние задания. Установка nfqws2 не начата.');
     nfqLog('[exit 1]');
     return;
   }
+  $lock = null;
   // An explicit failure, including a failed final save, must not trigger a second write on shutdown.
   $finished = false;
   register_shutdown_function(function () use ($d, &$finished): void {
