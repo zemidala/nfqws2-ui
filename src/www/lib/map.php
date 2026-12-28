@@ -477,6 +477,10 @@ return array (
       0 => 'conf',
       1 => 'update',
     ),
+    'login' => array (
+    ),
+    'logout' => array (
+    ),
     'monitor_get' => array (
       0 => 'adapt',
       1 => 'monitor',
@@ -676,6 +680,8 @@ return array (
       3 => 'tests',
       4 => 'offload',
       5 => 'state',
+    ),
+    'session' => array (
     ),
     'settings_get' => array (
       0 => 'monitor',

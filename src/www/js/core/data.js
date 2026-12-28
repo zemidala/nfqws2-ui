@@ -6,9 +6,30 @@
 
 // the 30 s timer and a save may ask at once: a slower older answer must not put back the state from before the save
 let stateSeq = 0;
+let stateEarly = null;
+function askStateEarly() {
+  const stop = new AbortController();
+  const ask = api('state', {}, { quiet: true, signal: stop.signal });
+  ask.catch(() => {});
+  stateEarly = { ask, stop };
+}
+function dropStateEarly() {
+  stateEarly?.stop.abort();
+  stateEarly = null;
+}
+async function takeState() {
+  const early = stateEarly;
+  stateEarly = null;
+  try {
+    if (early) return await early.ask;
+  } catch (e) {
+    if (e instanceof ApiError && e.data?.error !== 'auth') throw e;
+  }
+  return api('state');
+}
 async function loadState() {
   const my = ++stateSeq;
-  const st = await api('state');
+  const st = await takeState();
   if (my !== stateSeq) return S.state;
   S.state = st;
   S.stateAt = Date.now();

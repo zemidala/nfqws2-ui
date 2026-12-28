@@ -1432,7 +1432,7 @@ function histLines($f, int $end, bool $newestFirst): Generator
   yield $tail;
 }
 
-function histLog(bool $newestFirst = false): Generator
+function histLog(bool $newestFirst = false, ?callable $skip = null): Generator
 {
   $f = @fopen(HIST_DIR . '/log.jsonl', 'r');
   if (!$f) {
@@ -1444,6 +1444,9 @@ function histLog(bool $newestFirst = false): Generator
     // Reverting a version can append to the log while this reader is still open.
     flock($f, LOCK_UN);
     foreach (histLines($f, $size, $newestFirst) as $line) {
+      if ($skip && $skip($line)) {
+        continue;
+      }
       $e = json_decode($line, true);
       if (is_array($e)) {
         yield $e;

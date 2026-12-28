@@ -49,6 +49,28 @@ try {
   if ($undo['events'] !== [$rows[0], $rows[3]] || $undo['note'] !== $long) {
     throw new RuntimeException('Wrong order or unrelated edits in the last batch');
   }
+  $line = fn(string $id, int $ts, string $batch, array $more = []) => array_merge(['id' => $id, 'ts' => $ts, 'batch' => $batch, 'file' => 'a.list',
+    'path' => '/a.list', 'source' => 'интерфейс', 'note' => '', 'from' => $id], $more);
+  $mixed = [
+    $line('a1', 100, 'one'), $line('a2', 300, 'one', ['path' => '/b.list']), $line('a3', 200, 'two'),
+    ['ts' => 250, 'id' => 'a4', 'batch' => 'three/я', 'file' => 'c.list', 'path' => '/c.list', 'source' => 'интерфейс', 'note' => '', 'from' => 'a4'],
+    $line('a5', 90, 'four', ['source' => 'вне интерфейса', 'note' => '"three/я"']),
+    $line('a6', 210, 'three/я'),
+  ];
+  $kept = file_get_contents($file);
+  file_put_contents($file, implode("\n", array_map(fn($e) => json_encode($e, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), $mixed)) . "\n");
+  if (versionsAt(200) !== ['/b.list' => 'a2', '/c.list' => 'a4', '/a.list' => 'a6'] || versionsAt(99)['/a.list'] !== 'a1' || versionsAt(300) !== []) {
+    throw new RuntimeException('Wrong rollback versions with times out of order');
+  }
+  if (array_column(lastUndoable()['events'], 'id') !== ['a4', 'a6']) {
+    throw new RuntimeException('Wrong events of the last batch');
+  }
+  file_put_contents($file, implode("\n", array_map(fn($e) => json_encode($e), array_slice($mixed, 0, 5))) . "\n"
+    . json_encode($mixed[5], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) . "\n");
+  if (array_column(lastUndoable()['events'], 'id') !== ['a4', 'a6']) {
+    throw new RuntimeException('An escaped batch name is the same batch');
+  }
+  file_put_contents($file, $kept);
   $ids = [];
   foreach (histLog() as $entry) {
     if (!$ids) {

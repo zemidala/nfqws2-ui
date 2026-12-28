@@ -152,8 +152,12 @@ function lastUndoable(): ?array
   $undone = [];
   $batch = null;
   $events = [];
+  $mark = null;
+  $skip = function (string $line) use (&$mark): bool {
+    return $mark !== null && !str_contains($line, $mark) && !str_contains($line, '\\u');
+  };
   // An undo follows its batch in the log. Other requests can interleave with that batch.
-  foreach (histLog(true) as $e) {
+  foreach (histLog(true, $skip) as $e) {
     if ($batch === null && !empty($e['undo_of'])) {
       $undone[$e['undo_of']] = true;
     }
@@ -162,6 +166,7 @@ function lastUndoable(): ?array
       continue;
     }
     $batch ??= $e['batch'];
+    $mark ??= json_encode($batch, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
     if ($e['batch'] === $batch) {
       $events[] = $e;
     }
@@ -223,7 +228,8 @@ function confirmPoint(): int
 function versionsAt(int $T): array
 {
   $res = [];
-  foreach (histLog() as $e) {
+  $skip = fn(string $line): bool => preg_match('/^\{"id":"\w+","ts":(\d+),/', $line, $m) && (int)$m[1] <= $T;
+  foreach (histLog(false, $skip) as $e) {
     if (empty($e['path']) || $e['ts'] <= $T || array_key_exists($e['path'], $res)) {
       continue;
     }
@@ -234,9 +240,9 @@ function versionsAt(int $T): array
 
 // То же для отката к рабочему состоянию, но без автосписков (--hostlist-auto): их пополняет сам nfqws2, и откат
 // стирал бы сайты, которые он добавил после рабочего состояния
-function rollbackVersions(int $T): array
+function rollbackVersions(int $T, ?array $profiles = null): array
 {
-  $auto = array_filter(array_map(fn($p) => $p['autolist'], currentProfiles()));
+  $auto = array_filter(array_map(fn($p) => $p['autolist'], $profiles ?? currentProfiles()));
   return array_diff_key(versionsAt($T), array_flip($auto));
 }
 

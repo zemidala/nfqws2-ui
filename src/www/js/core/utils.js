@@ -227,12 +227,12 @@ function apiGive() {
   if (next) next(); else apiBusy--;
 }
 
-async function api(cmd, data = {}) {
+async function api(cmd, data = {}, { quiet = false, signal } = {}) {
   await apiTake();
   let r;
   try {
     r = await fetch('api.php', {
-      method: 'POST', credentials: 'same-origin',
+      method: 'POST', credentials: 'same-origin', signal,
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ cmd, ...data }),
     });
@@ -240,7 +240,7 @@ async function api(cmd, data = {}) {
   let j = null;
   const raw = await r.text().catch(() => '');
   try { j = JSON.parse(raw); } catch { /* не JSON */ }
-  if (r.status === 401 && cmd !== 'login') {
+  if (r.status === 401 && cmd !== 'login' && !quiet) {
     S.auth = false;
     renderLogin();
     throw new ApiError('Нужно войти', j || {});

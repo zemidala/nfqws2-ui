@@ -348,9 +348,9 @@ function state(): array
       return $v && (in_array($v['state'], ['working', 'pending'], true) || !empty($v['stuck'])) ? $v : null;
     })(),
     'lowmem' => lowMem(),
-    'rollback' => (function () {
+    'rollback' => (function () use ($profiles, $pid) {
       $T = confirmPoint();
-      return ['since' => $T, 'files' => array_values(array_unique(array_map('basename', array_keys(rollbackVersions($T)))))];
+      return ['since' => $T, 'files' => array_values(array_unique(array_map('basename', array_keys(rollbackVersions($T, $pid !== null && findPid() === $pid ?$profiles : null)))))];
     })(),
     'monitor' => (function () {
       $cfg = uiSettings()['monitor'];

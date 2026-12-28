@@ -6,14 +6,17 @@
 
 async function start() {
   try {
-    const s = await api('session');
+    const session = api('session');
+    askStateEarly();
+    const s = await session;
     S.auth = s.auth;
     S.authEnabled = s.auth_enabled;
   } catch (e) {
+    dropStateEarly();
     document.getElementById('app').replaceChildren(h('div', { class: 'login' }, notice('bad', 'Роутер не отвечает', e.message)));
     return;
   }
-  if (!S.auth) { renderLogin(); return; }
+  if (!S.auth) { dropStateEarly(); renderLogin(); return; }
   S.check ||= createCheck();
   renderShell();
   SIDE.root = null;

@@ -203,6 +203,10 @@ $sorted = function (array $set) use ($order): array {
   return $l;
 };
 $out = ['base' => $sorted($base), 'cmd' => []];
+preg_match_all("/\nif \(\\\$cmd === '([a-z0-9_]+)'\)/", $text($postAt, $swAt), $early);
+foreach ($early[1] as $name) {
+  $out['cmd'][$name] = [];
+}
 foreach (array_reverse($cmds, true) as $name => $refs) {
   $all = sections($refs, $units, $constsOf, $base);
   $out['cmd'][$name] = $sorted(array_diff_key($all, $base));
