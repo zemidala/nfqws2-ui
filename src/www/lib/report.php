@@ -204,8 +204,79 @@ function strategyCheck(array $items, string $proto): array
   return ['items' => $out, 'max' => OWN_MAX];
 }
 
+const SPEED_PARTS = ['php' => 'загрузка кода', 'conf' => 'конфиг и профили', 'rules' => 'правила перехвата', 'lists' => 'списки', 'lint' => 'проверка конфига',
+  'hist' => 'история и копии', 'pkgs' => 'пакеты', 'rest' => 'остальное'];
+
+function speedLines(array $o): array
+{
+  $ms = fn($v, int $max = 3600000) => is_int($v) || is_float($v) ? (int)min($max, max(0, $v)) : null;
+  $r10 = fn(int $v) => intdiv($v + 5, 10) * 10;
+  $s = fn(int $v) => number_format($v / 1000, 2, ',', '');
+  $start = $ms($o['start'] ?? null);
+  if ($start === null) {
+    return ['нет данных: страница открыта ещё в прежней версии интерфейса. Обновите её и соберите отчёт заново'];
+  }
+  $L = [];
+  $at = 0;
+  $parts = [];
+  $stuck = null;
+  foreach (['start' => 'файлы страницы', 'session' => 'проверка входа', 'state' => 'состояние', 'drawn' => 'показ страницы'] as $k => $t) {
+    $v = $ms($o[$k] ?? null);
+    if ($v === null) {
+      $stuck = $t;
+      break;
+    }
+    $v = $r10($v);
+    if ($k !== 'start' || empty($o['login'])) {
+      $parts[] = $t . ' ' . $s(max(0, $v - $at));
+    }
+    $at = max($at, $v);
+  }
+  $page = is_string($o['page'] ?? null) && preg_match('/^[a-z]{1,16}$/D', $o['page']) ? $o['page'] : '';
+  $ago = $ms($o['ago'] ?? null, 2000000000);
+  $L[] = (empty($o['login']) ? 'открытие страницы' : 'открытие после ввода пароля') . ($page !== '' ? " ($page)" : '') . ($ago !== null ? ' в ' . ldate('d.m H:i:s', (int)($_SERVER['REQUEST_TIME'] ?? time()) - intdiv($ago, 1000)) : '') . ': '
+    . ($stuck === null ? $s($at) . ' с' : 'не закончено, дальше — ' . $stuck . (empty($o['left']) ? '' : ', но страницу сменили раньше')) . ($parts ? ' (' . implode(' · ', $parts) . ')' : '');
+  if (!empty($o['hidden'])) {
+    $L[] = 'вкладка была в фоне: браузер мог её тормозить, время неточное';
+  }
+  $took = [];
+  foreach (SPEED_PARTS as $k => $t) {
+    if (($v = $ms($o['took'][$k] ?? null)) !== null) {
+      $took[$k] = $v;
+    }
+  }
+  if ($took) {
+    $big = array_filter($took, fn($v, $k) => $k !== 'rest' && $v >= 50, ARRAY_FILTER_USE_BOTH);
+    arsort($big);
+    $big['rest'] = array_sum($took) - array_sum($big);
+    $sum = 0;
+    $parts = [];
+    foreach ($big as $k => $v) {
+      $parts[] = SPEED_PARTS[$k] . ' ' . $s($r10($sum + $v) - $r10($sum));
+      $sum += $v;
+    }
+    $L[] = 'состояние на роутере: ' . $s($r10($sum)) . ' с (' . implode(' · ', $parts) . ')';
+  }
+  $reqs = [];
+  foreach (array_slice(is_array($o['reqs'] ?? null) ? $o['reqs'] : [], 0, 60) as $r) {
+    if (is_array($r) && is_string($r['cmd'] ?? null) && preg_match('/^[a-z_]{1,32}$/D', $r['cmd']) && ($v = $ms($r['ms'] ?? null)) !== null) {
+      $reqs[] = ['cmd' => $r['cmd'], 'ms' => $v, 'wait' => $ms($r['wait'] ?? null) ?? 0, 'srv' => $ms($r['srv'] ?? null), 'end' => is_string($r['end'] ?? null) ? $r['end'] : ''];
+    }
+  }
+  usort($reqs, fn($a, $b) => $b['ms'] <=> $a['ms']);
+  if ($reqs) {
+    $L[] = 'самые долгие запросы при открытии:';
+    foreach (array_slice($reqs, 0, 5) as $r) {
+      $more = array_filter([$r['srv'] !== null ? 'работа роутера ' . $s($r['srv']) : '', $r['wait'] >= 50 ? 'ждал очереди ' . $s($r['wait']) : '',
+        ['fail' => 'связь оборвалась', 'err' => 'ответ с ошибкой', 'open' => 'ещё идёт'][$r['end']] ?? '']);
+      $L[] = '  ' . $r['cmd'] . ' ' . $s($r['ms']) . ' с' . ($more ? ' (' . implode(' · ', $more) . ')' : '');
+    }
+  }
+  return $L;
+}
+
 // Отчёт для помощи: текст без секретов — версии, состояние, профили, списки, мониторинг, подборы
-function reportText(array $sites, bool $hide, string $build): string
+function reportText(array $sites, bool $hide, string $build, array $speed = []): string
 {
   $st = state();
   $s = uiSettings();
@@ -336,6 +407,10 @@ function reportText(array $sites, bool $hide, string $build): string
         . ($pk && !empty($pk['proxy']) ? '; идёт через podkop' : '');
     }
   }
+  $ld = $st['load'];
+  array_push($L, '', '== Скорость интерфейса ==', ...speedLines($speed));
+  $L[] = 'роутер сейчас: ядер ' . $ld['cores'] . ', загрузка за 1, 5 и 15 минут ' . ($ld['la'] ? implode(' / ', array_map(fn($v) => number_format($v, 2, ',', ''), $ld['la'])) : '?')
+    . ($st['lowmem'] ? ', мало памяти — страница шлёт запросы по одному' : '');
   // окружение: по нему видно, почему не грузится модуль или не хватает памяти, — раньше это выясняли командами в чате
   $L[] = '';
   $L[] = '== PHP, пакеты, память ==';

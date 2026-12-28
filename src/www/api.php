@@ -360,7 +360,8 @@ if (!$authed) {
 
 switch ($cmd) {
   case 'state':
-    respond(state());
+    $st = state();
+    respond($st + ['took' => tookPart()]);
 
   case 'check':
     $host = cleanHost($str('host'));
@@ -1609,7 +1610,7 @@ switch ($cmd) {
         $sites[] = $h;
       }
     }
-    respond(['text' => reportText($sites, !empty($in['hide']), preg_replace('/[^0-9a-f]/', '', (string)($in['build'] ?? '')))]);
+    respond(['text' => reportText($sites, !empty($in['hide']), preg_replace('/[^0-9a-f]/', '', (string)($in['build'] ?? '')), is_array($in['speed'] ?? null) ? $in['speed'] : [])]);
 
   case 'asn_get':
     // Список удалили (на странице «Списки» или вручную) — запись о нём больше не нужна.

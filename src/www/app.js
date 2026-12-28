@@ -5,10 +5,12 @@
 // ============ старт ============
 
 async function start() {
+  openBegin();
   try {
     const session = api('session');
     askStateEarly();
     const s = await session;
+    openMark('session');
     S.auth = s.auth;
     S.authEnabled = s.auth_enabled;
   } catch (e) {
@@ -20,7 +22,9 @@ async function start() {
   S.check ||= createCheck();
   renderShell();
   SIDE.root = null;
-  route(true);
+  OPEN.page = pageOf();
+  const first = routeSeq + 1;
+  route(true).then(() => { if (first === routeSeq && S.shownHash === location.hash) openMark('drawn', { page: S.shownPageId }); openOver(false); });
   layoutNote();
   setTimeout(autoUpdateCheck, 3000);
   setTimeout(checkFresh, 1500);

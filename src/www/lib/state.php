@@ -273,15 +273,19 @@ function restartWhy(?array $proc, array $expected, array $profiles): array
 
 function state(): array
 {
+  tookPart('rest');
   $seen = seenInfo($settingsError);   // первым: до того, как состояние само создаст файлы, по которым видно «уже пользовались»
   $pid = findPid();
   $proc = $pid ? processInfo($pid) : null;
   $rev = @md5_file(CONF_FILE);
+  tookPart('conf');
   $values = confValues();
   $expected = expectedProfiles($values);
   $globals = [];
   $profiles = loadProfiles($pid, $expected, $globals, $cut);
+  tookPart('hist');
   historyScan('auto', profiles: fn() => $profiles);
+  tookPart('rest');
   return [
     'settings_error' => $settingsError,
     'cmdline_cut' => $cut,
@@ -290,43 +294,43 @@ function state(): array
     'stop' => $pid === null ? stopReason() : null,
     'rivals' => rivals(),
     'process' => $proc,
-    'version' => packageVersion('nfqws2-keenetic'),
+    'version' => timed('pkgs', fn() => packageVersion('nfqws2-keenetic')),
     'globals' => $globals,
     'in_sync' => array_map('noName', array_column($expected, 'tokens')) === array_map('noName', array_column($profiles, 'args')),
     'stale_init' => $pid !== null && staleInit($expected, $profiles),
-    'restart_needed' => restartNeeded($proc),
-    'restart_why' => $pid ? restartWhy($proc, $expected, $profiles) : [],
+    'restart_needed' => timed('conf', fn() => restartNeeded($proc)),
+    'restart_why' => $pid ? timed('conf', fn() => restartWhy($proc, $expected, $profiles)) : [],
     'pid_lost' => pidLost($pid),
     'conf_mtime' => @filemtime(CONF_FILE),
     'conf_rev' => $rev && @md5_file(CONF_FILE) === $rev ? $rev : '',
     'profiles' => $profiles,
-    'lists' => listsInventory($profiles),
-    'iptables' => iptablesCounters(),
-    'intercept' => (function () {
+    'lists' => timed('lists', fn() => listsInventory($profiles)),
+    'iptables' => timed('rules', fn() => iptablesCounters()),
+    'intercept' => timed('rules', function () {
       $i = interceptInfo();
       if ($i['policy']) {
         $i['policy']['probe'] = policyProbeEnsure($i['policy']);   // проверки роутера идут как от устройства политики
       }
       return $i;
-    })(),
+    }),
     'logs' => nfqLogs(),
-    'offload' => offloadInfo(false),
-    'devices' => devicesEnsure(),   // null — bypass for the whole network; false — rules could not be put in place
+    'offload' => timed('rules', fn() => offloadInfo(false)),
+    'devices' => timed('rules', fn() => devicesEnsure()),   // null — bypass for the whole network; false — rules could not be put in place
     'learn_tmp_locked' => !learnTmpOk() && learnOwners(),   // a «learn» profile whose module cannot write to /tmp
     'lua_shadowed' => luaShadowed(implode(' ', array_intersect_key($values, array_flip([...ARG_VARS, 'NFQWS_EXTRA_ARGS'])))),
-    'leftovers' => array_column(pkgLeftovers(), 'name'),
-    'nfq_update' => (function () { $u = nfqUpdateInfo(); return ['latest' => $u['latest'], 'available' => $u['available'], 'running' => $u['running'], 'rollback' => $u['rollback']]; })(),
-    'curl' => curlCmdError(),
+    'leftovers' => timed('pkgs', fn() => array_column(pkgLeftovers(), 'name')),
+    'nfq_update' => timed('pkgs', function () { $u = nfqUpdateInfo(); return ['latest' => $u['latest'], 'available' => $u['available'], 'running' => $u['running'], 'rollback' => $u['rollback']]; }),
+    'curl' => timed('pkgs', fn() => curlCmdError()),
     'php_curl' => ($pc = phpCurlMem($e = phpCurlError()) ? null : $e),
     'php_upgrade' => phpCurlOld($pc) || ($sk = phpCurlSkew()) ? (pkgApk() ? PHP_UPGRADE_APK : PHP_UPGRADE_OPKG) : null,
     'php_skew' => $sk ?? null,
     'pkg_apk' => pkgApk(),
-    'lint' => lintCurrent(),
+    'lint' => timed('lint', fn() => lintCurrent()),
     'load' => routerLoad(),
     'conf_tokens' => array_map('tokens', array_intersect_key(confRawVars(file_get_contents(CONF_FILE)), array_flip(ARG_VARS))),
     // Профили по конфигу (для редактора) — могут отличаться от запущенных до перезапуска
-    'conf_profiles' => $pid === null ? $profiles : loadProfiles(null, $expected, $globals),
-    'subs' => listChecks('subs', uiSettings()['subs']),
+    'conf_profiles' => $pid === null ? $profiles : timed('conf', fn() => loadProfiles(null, $expected, $globals)),
+    'subs' => timed('lists', fn() => listChecks('subs', uiSettings()['subs'])),
     'problems_hide' => (object)uiSettings()['problems_hide'],
     'list_order' => uiSettings()['list_order'],
     'ui' => (function () use ($seen) {
@@ -334,10 +338,10 @@ function state(): array
       return ['version' => UI_VERSION, 'seen' => $seen, 'conf_file' => CONF_FILE, 'https_port' => $w['https_port'], 'legacy_port' => $w['legacy_port'], 'auth' => authEnabled(), 'session' => sessionLife(), 'restart_check' => uiSettings()['restart_check'] !== false,
         'provider' => uiSettings()['provider'], 'platform' => ROOT ? 'Keenetic' : 'OpenWrt', 'repo' => REPO_URL, 'update' => updateInfo() + ['running' => updateRunning()]];
     })(),
-    'undo' => (function () {
+    'undo' => timed('hist', function () {
       $u = lastUndoable();
       return $u ? ['ts' => $u['ts'], 'files' => $u['files'], 'note' => $u['note']] : null;
-    })(),
+    }),
     'pending' => (function () {
       pendingExpire(60);
       return pendingView();
@@ -348,10 +352,10 @@ function state(): array
       return $v && (in_array($v['state'], ['working', 'pending'], true) || !empty($v['stuck'])) ? $v : null;
     })(),
     'lowmem' => lowMem(),
-    'rollback' => (function () use ($profiles, $pid) {
+    'rollback' => timed('hist', function () use ($profiles, $pid) {
       $T = confirmPoint();
       return ['since' => $T, 'files' => array_values(array_unique(array_map('basename', array_keys(rollbackVersions($T, $pid !== null && findPid() === $pid ?$profiles : null)))))];
-    })(),
+    }),
     'monitor' => (function () {
       $cfg = uiSettings()['monitor'];
       $d = monitorData($cfg);
@@ -372,7 +376,7 @@ function state(): array
       }
       return ['enabled' => uiSettings()['auto']['enabled'], 'offers' => $offers, 'queue' => $d['queue']];
     })(),
-    'snap' => (function () {
+    'snap' => timed('hist', function () {
       $idx = snapIndex();
       $dest = remoteDest(remoteCfg());
       // count — все снимки, где бы ни лежали; local — на роутере; remote — на NAS
@@ -380,7 +384,7 @@ function state(): array
       return ['count' => count($idx), 'last' => $idx ? end($idx)['ts'] : null, 'local' => count($loc),
         'remote' => remoteOn() ? count(array_filter($idx, fn($e) => snapOnNas($e, $dest))) : null,
         'size' => array_sum(array_map(fn($e) => $e['size'], $loc))];
-    })(),
+    }),
   ];
 }
 

@@ -46,13 +46,13 @@ async function zPaneReport(content) {
   const run = async () => {
     const list = sites.value.split(/[\s,]+/).filter(Boolean).slice(0, 3);
     sitesN = list.length; busy = true; draw();
-    const r = await guarded(() => api('report', { sites: list, hide, build: BUILD.split('-').pop() }));
+    const r = await guarded(() => api('report', { sites: list, hide, build: BUILD.split('-').pop(), speed: openReport() }));
     busy = false;
     if (r) text = r.text;
     draw();
   };
   const form = zsCard('Собрать отчёт', null,
-    h('div', { class: 'st-inc' }, ['Версии интерфейса и nfqws2', 'Состояние сервиса', 'Замечания к конфигу', 'Профили и стратегии', 'Проверка сайтов, если указаны'].map((t) => h('span', { class: 'chip', text: t }))),
+    h('div', { class: 'st-inc' }, ['Версии интерфейса и nfqws2', 'Состояние сервиса', 'Замечания к конфигу', 'Профили и стратегии', 'Скорость интерфейса', 'Проверка сайтов, если указаны'].map((t) => h('span', { class: 'chip', text: t }))),
     h('div', { class: 'zf-form' },
       zsLine(false, 'Проверить сайты', h('div', { class: 'zf-row' }, h('div', { class: 'row zf-in' }, sites))),
       zsLine(false, 'Имена сайтов', hideBox),
@@ -80,7 +80,7 @@ async function paneReport(content) {
     h('p', { class: 'sm muted', text: 'Перечитайте перед отправкой: отчёт никуда не уходит сам, его отправляете вы.' }));
   const make = btn('Собрать отчёт', async () => {
     make.disabled = true;
-    const r = await guarded(() => api('report', { sites: sites.value.split(/[\s,]+/).filter(Boolean).slice(0, 3), hide: hide.checked, build: BUILD.split('-').pop() }));
+    const r = await guarded(() => api('report', { sites: sites.value.split(/[\s,]+/).filter(Boolean).slice(0, 3), hide: hide.checked, build: BUILD.split('-').pop(), speed: openReport() }));
     make.disabled = false;
     if (!r) return;
     ta.value = r.text; ta.hidden = false; acts.hidden = false;
@@ -89,7 +89,7 @@ async function paneReport(content) {
   content.append(
     h('div', { class: 'vh' }, h('h1', { text: 'Отчёт для помощи' })),
     panel(null, null,
-      h('p', { class: 'sm muted', text: 'Текст, который можно приложить к вопросу в чате или в issue: версии, состояние сервиса, замечания к конфигу, профили, названия списков, мониторинг, итоги подборов. Паролей, токена Telegram, внешнего адреса и содержимого списков в нём нет.' }),
+      h('p', { class: 'sm muted', text: 'Текст, который можно приложить к вопросу в чате или в issue: версии, состояние сервиса, замечания к конфигу, профили, названия списков, мониторинг, итоги подборов, скорость интерфейса. Паролей, токена Telegram, внешнего адреса и содержимого списков в нём нет.' }),
       h('div', { class: 'frow' }, h('span', { class: 'lbl', text: 'Проверить сайты' }), sites),
       h('div', { class: 'frow' }, h('span', { class: 'lbl', text: 'Имена сайтов' }), h('label', { class: 'chk' }, hide, 'заменить на «сайт-1», «сайт-2»…')),
       h('div', { class: 'row' }, make)),

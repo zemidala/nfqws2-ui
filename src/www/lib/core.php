@@ -10,9 +10,33 @@ function fail(string $msg, int $code = 400): void
   respond(['error' => $msg], $code);
 }
 
+function tookPart(?string $to = null): string|array
+{
+  static $cur = 'php', $at = null, $ms = [];
+  $now = microtime(true);
+  $ms[$cur] = ($ms[$cur] ?? 0) + max(0, $now - ($at ?? (float)($_SERVER['REQUEST_TIME_FLOAT'] ?? $now)));
+  $at = $now;
+  if ($to === null) {
+    return array_map(fn($s) => (int)round($s * 1000), $ms);
+  }
+  [$was, $cur] = [$cur, $to];
+  return $was;
+}
+
+function timed(string $part, callable $fn): mixed
+{
+  $was = tookPart($part);
+  try {
+    return $fn();
+  } finally {
+    tookPart($was);
+  }
+}
+
 function respond(array $data, int $code = 200): void
 {
   http_response_code($code);
+  header('X-Took: ' . (int)round(max(0, microtime(true) - (float)($_SERVER['REQUEST_TIME_FLOAT'] ?? microtime(true))) * 1000));
   header('Content-Type: application/json; charset=utf-8');
   header('Cache-Control: no-store');
   // недопустимый UTF-8 (имя из DNS, сообщение системы) раньше давал пустой ответ — теперь заменяется на «�»

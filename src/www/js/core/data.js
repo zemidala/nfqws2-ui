@@ -31,6 +31,7 @@ async function loadState() {
   const my = ++stateSeq;
   const st = await takeState();
   if (my !== stateSeq) return S.state;
+  openMark('state', { took: st.took || null });
   S.state = st;
   S.stateAt = Date.now();
   const since = S.state?.ui?.seen?.since;

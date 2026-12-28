@@ -227,8 +227,47 @@ function apiGive() {
   if (next) next(); else apiBusy--;
 }
 
+const OPEN = { reqs: [] };
+function openBegin() {
+  const now = performance.now();
+  Object.assign(OPEN, { from: OPEN.start === undefined ? 0 : now, start: now, session: null, state: null, drawn: null, took: null, page: '', left: false, closed: false, over: null, hidden: document.visibilityState === 'hidden', reqs: [] });
+}
+function openMark(name, more) {
+  if (OPEN.start !== undefined && OPEN.over === null && OPEN[name] === null) Object.assign(OPEN, { [name]: performance.now() }, more);
+}
+function openOver(left) {
+  OPEN.over ??= performance.now();
+  OPEN.left ||= left;
+}
+function openReq(cmd, data) {
+  const at = performance.now();
+  if (OPEN.start === undefined || (cmd === 'update_check' ? data.force : OPEN.closed) || OPEN.reqs.length >= 60 || (OPEN.over !== null && at > OPEN.over + 5000)) return {};
+  const q = { cmd, at };
+  OPEN.reqs.push(q);
+  return q;
+}
+function openEnd(q, signal, fail) {
+  q.done = performance.now();
+  q.fail = fail;
+  if (signal?.aborted) OPEN.reqs = OPEN.reqs.filter((x) => x !== q);
+}
+function openReport() {
+  if (OPEN.start === undefined) return {};
+  OPEN.closed = true;
+  const now = performance.now(), since = (v) => v === null ? null : Math.round(v - OPEN.from);
+  return {
+    start: since(OPEN.start), session: since(OPEN.session), state: since(OPEN.state), drawn: since(OPEN.drawn),
+    ago: Math.round(now - OPEN.from), login: OPEN.from > 0, hidden: OPEN.hidden, left: OPEN.left, page: OPEN.page, took: OPEN.took,
+    reqs: OPEN.reqs.map((q) => ({ cmd: q.cmd, ms: Math.round((q.done ?? now) - q.at), wait: Math.round((q.sent ?? q.done ?? now) - q.at), srv: q.srv, end: q.done === undefined ? 'open' : q.fail || '' })),
+  };
+}
+document.addEventListener('visibilitychange', () => { if (OPEN.over === null) OPEN.hidden = true; });
+window.addEventListener('hashchange', () => { OPEN.closed = true; if (OPEN.over === null) openOver(true); });
+
 async function api(cmd, data = {}, { quiet = false, signal } = {}) {
+  const q = openReq(cmd, data);
   await apiTake();
+  q.sent = performance.now();
   let r;
   try {
     r = await fetch('api.php', {
@@ -236,9 +275,15 @@ async function api(cmd, data = {}, { quiet = false, signal } = {}) {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ cmd, ...data }),
     });
+  } catch (e) {
+    openEnd(q, signal, 'fail');
+    throw e;
   } finally { apiGive(); }
   let j = null;
-  const raw = await r.text().catch(() => '');
+  let cut = false;
+  const raw = await r.text().catch(() => { cut = true; return ''; });
+  openEnd(q, signal, cut ? 'fail' : r.ok ? '' : 'err');
+  if (r.headers.has('X-Took')) q.srv = Number(r.headers.get('X-Took'));
   try { j = JSON.parse(raw); } catch { /* не JSON */ }
   if (r.status === 401 && cmd !== 'login' && !quiet) {
     S.auth = false;
