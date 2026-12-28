@@ -148,7 +148,8 @@ function ytRecorded(): array
   $d = connData();
   $out = [];
   foreach ($d['flows'] ?? [] as $f) {
-    if (($f['proto'] ?? '') !== 'tcp' || (int)($f['dport'] ?? 0) !== 443 || !isIp4((string)($f['dst'] ?? '')) || ipReserved($f['dst']) || ytFakeIp($f['dst'])) {
+    $tcp = ($f['proto'] ?? '') === 'tcp';
+    if (!$tcp && ($f['proto'] ?? '') !== 'udp' || (int)($f['dport'] ?? 0) !== 443 || !isIp4((string)($f['dst'] ?? '')) || ipReserved($f['dst']) || ytFakeIp($f['dst'])) {
       continue;
     }
     $name = null;
@@ -159,11 +160,14 @@ function ytRecorded(): array
       }
     }
     if ($name !== null) {
-      $out[$f['dst']] ??= ['host' => $name, 'ip' => $f['dst'], 'from' => 'record', 'stalled' => !empty($f['noans']) || !empty($f['stalled'])];
+      $bad = !empty($f['noans']) || !empty($f['stalled']);
+      if (!isset($out[$f['dst']]) || $tcp && !$out[$f['dst']]['tcp']) {
+        $out[$f['dst']] = ['tcp' => $tcp, 'rank' => ($tcp ? 2 : 0) + ($bad ? 1 : 0), 'node' => ['host' => $name, 'ip' => $f['dst'], 'from' => 'record', 'stalled' => $tcp && $bad]];
+      }
     }
   }
-  usort($out, fn($a, $b) => $b['stalled'] <=> $a['stalled']);
-  return ['nodes' => array_slice(array_values($out), 0, YT_NODES_MAX), 'recorded' => !empty($d['started']) ? (int)$d['started'] : null, 'device' => $d['ip'] ?? null];
+  usort($out, fn($a, $b) => $b['rank'] <=> $a['rank']);
+  return ['nodes' => array_slice(array_column($out, 'node'), 0, YT_NODES_MAX), 'recorded' => !empty($d['started']) ? (int)$d['started'] : null, 'device' => $d['ip'] ?? null];
 }
 
 function ytListIps(): array

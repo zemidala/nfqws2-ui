@@ -159,7 +159,8 @@ async function pageView(name) {
 }
 
 const pickHref = (host) => layout() === 'site' ? `#/site/${encodeURIComponent(host)}/pick` : '#/tests?host=' + encodeURIComponent(host);
-const pickHttpHref = (host) => { const u = pickHref(host); return u + (u.includes('?') ? '&' : '?') + 'proto=http'; };
+const pickProtoHref = (host, proto) => { const u = pickHref(host); return u + (u.includes('?') ? '&' : '?') + 'proto=' + proto; };
+const pickHttpHref = (host) => pickProtoHref(host, 'http');
 
 const diagHref = (host) => layout() === 'site' ? `#/site/${encodeURIComponent(host)}/diag` : '#/diag?host=' + encodeURIComponent(host);
 

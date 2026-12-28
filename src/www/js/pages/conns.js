@@ -136,7 +136,10 @@ async function viewConns(main) {
     const nores = flows.filter((f) => f.noans && !podUdp(f));
     const stalled = flows.filter((f) => !f.noans && f.stalled);
     const unseen = flows.filter((f) => f.seen === false);
-    const udpBad = flows.filter((f) => f.proto === 'udp' && !f.podkop && f.noans === f.n);
+    const isQuic = (f) => f.proto === 'udp' && f.dport === 443;
+    const udpDead = flows.filter((f) => f.proto === 'udp' && !f.podkop && f.noans === f.n);
+    const udpBad = udpDead.filter((f) => !isQuic(f));
+    const quicBad = s.noacct || ['sw', 'hw'].includes(s.offload) ? [] : udpDead.filter(isQuic);
     // filter buttons with their counts (mockup local/design/bbb.html, Б); an empty one is not shown, «Мимо nfqws2» —
     // once the recording is annotated, before that nobody knows
     const tabs = [['all', 'Все', flows], ['noans', 'Без ответа', nores], ['stalled', 'Замерли', stalled], ['unseen', 'Мимо nfqws2', s.running ? [] : unseen]];
@@ -144,18 +147,24 @@ async function viewConns(main) {
     // a pick needs a site name and a web port; for anything else (games, voice) the table already says what is wrong
     // a CDN address may carry several names: the first is from the device's own greeting when it had one
     const name = (f) => f.names?.[0];
-    const pickable = (f) => !s.running && name(f) && f.proto === 'tcp' && [80, 443].includes(f.dport) && bad(f) && !f.podkop;
+    const web = (f) => isQuic(f) || f.proto === 'tcp' && [80, 443].includes(f.dport);
+    const pickable = (f) => !s.running && name(f) && web(f) && bad(f) && !f.podkop;
     const voiceRow = (f) => !s.running && f.proto === 'udp' && !f.podkop && bad(f) && (f.l7 === 'discord' || /^(CLOUDFLARENET|DISCORD)/.test(f.as_name || '') && ((f.dport >= 19294 && f.dport <= 19344) || f.dport >= 50000));
     const ytRow = (f) => !s.running && f.proto === 'tcp' && f.dport === 443 && !f.podkop && /(^|\.)(googlevideo\.com|youtube\.com|ytimg\.com|ggpht\.com)$/.test(name(f) || '');
-    const pickLink = (f) => (f.dport === 80 ? pickHttpHref : pickHref)(name(f));
-    const noName = (f) => !s.running && !name(f) && f.proto === 'tcp' && [80, 443].includes(f.dport) && bad(f) && !f.podkop
+    const pickLink = (f) => isQuic(f) ? pickProtoHref(name(f), 'quic') : (f.dport === 80 ? pickHttpHref : pickHref)(name(f));
+    const quicWho = [...new Set(quicBad.map((f) => name(f) || f.dst))];
+    const quicTitle = quicBad.every(name) ? 'QUIC без ответа' : 'UDP 443 без ответа';
+    const quicText = `Устройство шлёт UDP на порт 443: ${quicWho.slice(0, 2).join(', ')}${quicWho.length > 2 ? ' и ещё ' + (quicWho.length - 2) : ''}. Ответов нет. Обычно это QUIC (HTTP/3), и тогда браузер открывает сайт по TCP.`
+      + (quicBad.some(name) ? ' Если сайт всё равно не открывается, нажмите «Подобрать» в его строке.' : '')
+      + (quicBad.every(name) ? '' : ' Но через этот порт работают и некоторые VPN и звонки. Тогда, возможно, недоступен сам сервер.');
+    const noName = (f) => !s.running && !name(f) && web(f) && bad(f) && !f.podkop
       ? h('span', { class: 'sm muted zc-noname', tabindex: 0, title: 'Имя сайта определить не удалось, а подбор стратегии ищет по имени. Откройте сайт на устройстве ещё раз и запишите снова.', text: 'нет имени сайта' }) : null;
     // the full capture: for the experienced, folded away
     const pcapBox = !s.running && s.pcap ? h('details', { class: 'conn-x' }, h('summary', {}, icon('chev'), 'Для опытных'),
       h('div', { class: 'conn-xb' }, `Все пакеты устройства за эту запись (${fmtBytes(s.pcap)}${s.pcap_cut ? ', запись пакетов остановлена на 4 МБ' : ''}). Файл открывается в Wireshark: видно рукопожатие, сбросы и что именно отвечал сервер. Пропадёт со следующей записью.`,
         h('div', {}, h('a', { class: 'c-btn', href: 'api.php?download=conns-pcap' }, icon('download'), 'Скачать .pcap')))) : null;
     if (z) {
-      zDraw(s, { flows, nores, stalled, unseen, udpBad, tabs, name, pickable, voiceRow, ytRow, pickLink, pcapBox, noName });
+      zDraw(s, { flows, nores, stalled, unseen, udpBad, quicBad, quicTitle, quicText, tabs, name, pickable, voiceRow, ytRow, pickLink, pcapBox, noName });
       return;
     }
     const sum =h('div', { class: 'conn-tabs', role: 'group', 'aria-label': 'Показать' }, tabs.map(([k, t, l]) => k === 'all' || l.length
@@ -163,6 +172,7 @@ async function viewConns(main) {
     // hints say what the table shows, without guessing the fix
     const hints = s.running ? [] : [
       udpBad.length ? notice('bad', 'UDP без ответа', `Устройство шлёт UDP на ${udpBad.slice(0, 3).map((f) => `${f.dst}:${f.dport}`).join(', ')}${udpBad.length > 3 ? ' и ещё ' + (udpBad.length - 3) : ''}, а ответов нет. Так выглядит закрытый голос или игровой сервер. Сайт программы при этом может открываться — у него другие адреса.`) : null,
+      quicBad.length ? notice('warn', quicTitle, quicText) : null,
       unseen.some(bad) ? notice('warn', 'Порт мимо nfqws2', `Проблемные направления идут на порты, которых нет в TCP_PORTS/UDP_PORTS: ${[...new Set(unseen.filter(bad).map((f) => `${f.proto.toUpperCase()} ${f.dport}`))].join(', ')}. nfqws2 такой трафик не видит, и стратегии к нему не применяются. Порты задаются в «Основное».`,
         h('a', { class: 'btn small', href: '#/settings/basic' }, 'Основное')) : null,
       s.offload === 'ours' ? notice('info', 'Включено ускорение потоков', 'После первых пакетов соединения уходят в ускорение: у них перестают расти счётчики, и «нет ответа» может быть ложным. Обход для устройства при этом работает — первые пакеты идут через nfqws2.')
@@ -199,7 +209,7 @@ async function viewConns(main) {
   }
 
   function zDraw(s, c) {
-    const { flows, nores, stalled, unseen, udpBad, tabs, name, pickable, voiceRow, ytRow, pickLink, pcapBox, noName } = c;
+    const { flows, nores, stalled, unseen, udpBad, quicBad, quicTitle, quicText, tabs, name, pickable, voiceRow, ytRow, pickLink, pcapBox, noName } = c;
     const dev = devices.find((d) => d.ip === s.ip)?.name || '';
     const nfl = (n) => plural(n, 'направление', 'направления', 'направлений');
     const froze = (n) => n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? 'замерли' : 'замерло';
@@ -224,14 +234,17 @@ async function viewConns(main) {
       else if (!flows.length) [tone, title, desc] = ['info', 'Соединений не было', 'За время записи устройство никуда не ходило. Запустите программу и запишите ещё раз.'];
       else if (udpBad.length) {
         [tone, title, desc] = ['bad', 'UDP без ответа', `Устройство шлёт UDP на ${udpBad.slice(0, 3).map((f) => `${f.dst}:${f.dport}`).join(', ')}${udpBad.length > 3 ? ' и ещё ' + (udpBad.length - 3) : ''}, а ответов нет. Так выглядит закрытый голос или игровой сервер. Сайт программы при этом может открываться — у него другие адреса.`];
-        const others = [nores.length > udpBad.length ? `без ответа ${nores.length - udpBad.length}` : '', stalled.length ? `${froze(stalled.length)} ${stalled.length}` : ''].filter(Boolean);
+        const left = nores.length - udpBad.length - quicBad.length;
+        const others = [left > 0 ? `без ответа ${left}` : '', stalled.length ? `${froze(stalled.length)} ${stalled.length}` : ''].filter(Boolean);
         if (others.length) notes.push(['Ещё:', ` ${others.join(', ')} — строки сверху таблицы.`]);
-      } else if (nores.length || stalled.length) {
+      } else if (quicBad.length && nores.length === quicBad.length && !stalled.length) [tone, title, desc] = ['warn', quicTitle, quicText];
+      else if (nores.length || stalled.length) {
         tone = 'warn';
         title = nores.length && stalled.length ? `${nfl(nores.length)} без ответа, ${stalled.length} ${froze(stalled.length)}`
           : nores.length ? `${nfl(nores.length)} без ответа` : `${nfl(stalled.length)} ${froze(stalled.length)}`;
         desc = `Отвечают ${rest} из ${flows.length}. Проблемные строки — первые в таблице; у сайтов с именем там есть «Подобрать».`;
       } else [tone, title, desc] = ['ok', `Все ${nfl(flows.length)} отвечают`, 'Ответы пришли на каждое соединение, ни одно не замерло. Если программа всё равно работает плохо, запишите ещё раз, пока проблема видна.'];
+      if (!s.died && quicBad.length && desc !== quicText) notes.push([quicTitle + '.', ' ' + quicText]);
       if (!s.died && unseenBad.length) {
         notes.push(['Порт мимо nfqws2.', ` Проблемные направления идут на порты, которых нет в TCP_PORTS/UDP_PORTS: ${ports(unseenBad)}. nfqws2 такой трафик не видит, и стратегии к нему не применяются. Порты задаются в «Основное».`]);
         acts.push(btn('Основное', () => go('#/settings/basic')));
