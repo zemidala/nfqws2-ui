@@ -245,14 +245,20 @@ function tgCall(array $t, string $method, array $params): array
 {
   $opts = [CURLOPT_POST => true, CURLOPT_POSTFIELDS => http_build_query($params),
     CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 10, CURLOPT_CONNECTTIMEOUT => 6];
+  $local = true;
   // api.telegram.org у многих закрыт по IP — тогда идём через выбранный туннель или прокси
   if ($t['via'] === 'iface' && $t['iface'] !== '') {
     $opts[CURLOPT_INTERFACE] = $t['iface'];
     if ($ip = telegramRealIp()) {
       $opts[CURLOPT_RESOLVE] = ["api.telegram.org:443:$ip"];
+      $local = false;
     }
   } elseif ($t['via'] === 'proxy' && $t['proxy'] !== '') {
     $opts[CURLOPT_PROXY] = $t['proxy'];
+    $local = (bool)preg_match('#^socks[45]://#i', $t['proxy']);
+  }
+  if ($local && $pin = hostPin('api.telegram.org', 443)) {
+    $opts[CURLOPT_RESOLVE] = [$pin];
   }
   $ch = curl_init('https://api.telegram.org/bot' . $t['tg_token'] . '/' . $method);
   curl_setopt_array($ch, $opts);
@@ -347,7 +353,7 @@ function tgInfo(): array
 // (198.18.0.0/15) или заглушку. Тогда настоящий адрес спрашиваем у защищённого DNS; запасной — постоянный адрес Telegram
 function telegramRealIp(): ?string
 {
-  $sys = array_values(array_filter(gethostbynamel('api.telegram.org') ?: [], 'isIp4'));
+  $sys = hostIps('api.telegram.org');
   if ($sys && !array_filter($sys, fn($ip) => ipInEntry(inet_pton($ip), '198.18.0.0/15') || ipInEntry(inet_pton($ip), '127.0.0.0/8') || ipInEntry(inet_pton($ip), '0.0.0.0/8'))) {
     return null;
   }

@@ -18,59 +18,6 @@ const DIAG_UA = 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/130 S
 const DIAG_REDIRECT_MARKS = ['warning.rt.ru', 'lawfilter', 'zapret-info', 'rkn.gov.ru', 'eais.rkn', 'blocked', 'blackhole', 'access-denied'];
 const DIAG_PAGE_MARKS = ['доступ к ресурсу ограничен', 'доступ ограничен', 'ресурс заблокирован', 'единый реестр', 'eais.rkn.gov.ru', 'rkn.gov.ru', 'warning.rt.ru', 'по решению суда', 'роскомнадзор'];
 
-// Запрос A-записи в двоичном формате DNS (для DoH по RFC 8484)
-function dnsWireQuery(string $host): string
-{
-  $q = "\x00\x00\x01\x00\x00\x01\x00\x00\x00\x00\x00\x00";
-  foreach (explode('.', $host) as $label) {
-    $q .= chr(strlen($label)) . $label;
-  }
-  return $q . "\x00\x00\x01\x00\x01";
-}
-
-// Ответ DNS → код ответа и адреса IPv4
-function dnsWireParse(string $r): ?array
-{
-  $n = strlen($r);
-  if ($n < 12) {
-    return null;
-  }
-  $h = unpack('nid/nflags/nqd/nan', $r);
-  $pos = 12;
-  $skipName = function () use ($r, $n, &$pos): void {
-    while ($pos < $n) {
-      $len = ord($r[$pos]);
-      if ($len === 0) {
-        $pos++;
-        return;
-      }
-      if (($len & 0xC0) === 0xC0) {
-        $pos += 2;
-        return;
-      }
-      $pos += $len + 1;
-    }
-  };
-  for ($i = 0; $i < $h['qd']; $i++) {
-    $skipName();
-    $pos += 4;
-  }
-  $ips = [];
-  for ($i = 0; $i < $h['an'] && $pos + 10 <= $n; $i++) {
-    $skipName();
-    if ($pos + 10 > $n) {
-      break;
-    }
-    $a = unpack('ntype/nclass/Nttl/nlen', substr($r, $pos, 10));
-    $pos += 10;
-    if ($a['type'] === 1 && $a['len'] === 4 && $pos + 4 <= $n) {
-      $ips[] = inet_ntop(substr($r, $pos, 4));
-    }
-    $pos += $a['len'];
-  }
-  return ['rcode' => $h['flags'] & 15, 'ips' => $ips];
-}
-
 function dohResolve(string $server, string $ip, string $host): array
 {
   $ch = curl_init("https://$server/dns-query?dns=" . rtrim(strtr(base64_encode(dnsWireQuery($host)), '+/', '-_'), '='));
@@ -95,28 +42,10 @@ function dohResolve(string $server, string $ip, string $host): array
   return ['ok' => true, 'ips' => $ans['ips'], 'rcode' => $ans['rcode'], 'ms' => $ms];
 }
 
-function isIp4(string $s): bool
-{
-  $b = @inet_pton($s);
-  return $b !== false && strlen($b) === 4;
-}
-
-// Адрес, по которому сайт в интернете жить не может: такой ответ DNS — заглушка
-function ipReserved(string $ip): bool
-{
-  $b = inet_pton($ip);
-  foreach (['0.0.0.0/8', '10.0.0.0/8', '100.64.0.0/10', '127.0.0.0/8', '169.254.0.0/16', '172.16.0.0/12', '192.168.0.0/16', '224.0.0.0/3'] as $net) {
-    if (ipInEntry($b, $net)) {
-      return true;
-    }
-  }
-  return false;
-}
-
 // Ступень 1: ответ резолвера роутера против защищённого DNS
 function diagDns(string $host): array
 {
-  $system = array_values(array_filter(gethostbynamel($host) ?: [], 'isIp4'));
+  $system = hostIps($host);
   $doh = [];
   $ref = [];
   $answered = 0;
@@ -190,7 +119,7 @@ function dnsSpoof(string $host, ?array $system = null): ?array
   if (isIp($host)) {
     return null;
   }
-  $system = array_values(array_filter($system ?? (gethostbynamel($host) ?: []), 'isIp4'));
+  $system = array_values(array_filter($system ?? hostIps($host), 'isIp4'));
   // podkop отдаёт свои адреса (FakeIP) намеренно — это не подмена
   if (!$system || array_filter($system, fn($ip) => ipInEntry(inet_pton($ip), '198.18.0.0/15'))) {
     return null;
@@ -407,7 +336,7 @@ function diagSni(string $host, string $ip): array
   // TLS-alert прислал сам сервер — значит, наш запрос до него дошёл
   $reached = $a['ok'] || $a['tls'] || $a['kind'] === 'alert';
   $res['foreign_name'] = ['reached' => $reached, 'kind' => $a['kind']];
-  $other = array_values(array_filter(gethostbynamel(DIAG_SNI) ?: [], 'isIp4'))[0] ?? null;
+  $other = hostIps(DIAG_SNI)[0] ?? null;
   if ($other) {
     $b = diagCurl('--connect-to ' . escapeshellarg("$host:443:$other:443") . ' -o /dev/null ' . escapeshellarg("https://$host/"), 6);
     $blocked = in_array($b['kind'], ['reset', 'timeout', 'tls', 'empty'], true);
@@ -432,7 +361,7 @@ function diagHttp(string $host, string $ip): array
 function diagVia(string $host, bool $http = false, bool $force = false): array
 {
   $r = probe($host);
-  $ips = gethostbynamel($host) ?: [];
+  $ips = hostIps($host);
   $route = matchRoute(currentProfiles(), $host, $ips, 'tcp', 443, 'tls', new ListCache());
   $r += ['profile' => $route['profile'] ?? null, 'running' => findPid() !== null];
   return $http && ($r['ok'] || $force) ? $r + ['http' => httpCheck($host, $force)] : $r;
@@ -607,8 +536,12 @@ function quicAdvertised(string $host): ?bool
 {
   $alt = null;
   $got = false;
+  $pin = hostPin($host, 443);
+  if ($pin === null && !isIp($host) && dnsViaProxy()) {
+    return null;
+  }
   $ch = curl_init('https://' . $host . '/');
-  curl_setopt_array($ch, [CURLOPT_IPRESOLVE => CURL_IPRESOLVE_V4, CURLOPT_NOBODY => true, CURLOPT_RETURNTRANSFER => true, CURLOPT_CONNECTTIMEOUT => 5,
+  curl_setopt_array($ch, [CURLOPT_RESOLVE => array_filter([$pin]), CURLOPT_IPRESOLVE => CURL_IPRESOLVE_V4, CURLOPT_NOBODY => true, CURLOPT_RETURNTRANSFER => true, CURLOPT_CONNECTTIMEOUT => 5,
     CURLOPT_TIMEOUT => 8, CURLOPT_NOSIGNAL => 1, CURLOPT_SSL_VERIFYPEER => false, CURLOPT_SSL_VERIFYHOST => 0, CURLOPT_USERAGENT => DIAG_UA,
     CURLOPT_HEADERFUNCTION => function ($ch, $h) use (&$alt, &$got) {
       $got = true;

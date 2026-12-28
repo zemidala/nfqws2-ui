@@ -23,6 +23,7 @@ $lib = (getenv('RACE_SRC') ?: __DIR__ . '/../../src/www') . '/lib/';
 require $lib . 'snapshots.php';
 require $lib . 'monitor.php';
 require $lib . 'auto.php';
+require $lib . 'resolve.php';
 $own = UI_CONF_DIR . '/update-' . getmypid() . '.php';
 @mkdir(UI_CONF_DIR, 0700, true);
 file_put_contents($own, str_replace("'/tmp/", "UI_CONF_DIR . '/", file_get_contents($lib . 'update.php')));

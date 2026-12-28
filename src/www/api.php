@@ -95,7 +95,7 @@ const CACHE_VER = 6;  // увеличить при изменении разбо
 // The server is split into sections in lib/ (one file each). They are loaded in this order: a later one may use
 // constants of an earlier one. API_FILE — this file: background jobs start it again (php-cgi -f API_FILE)
 define('API_FILE', __FILE__);
-const LIB = ['core', 'snapshots', 'service', 'conf', 'lists', 'check', 'devices', 'exclude', 'lint', 'adapt', 'listcheck', 'fixes', 'monitor', 'subs', 'tests', 'parallel', 'multi', 'configs', 'freeze', 'voice', 'youtube', 'picks', 'auto', 'refine', 'diag', 'httpcheck', 'dns', 'dnsx', 'dnsset', 'conns', 'pcap', 'offload', 'update', 'state', 'report', 'learn', 'share'];
+const LIB = ['core', 'snapshots', 'service', 'conf', 'lists', 'check', 'devices', 'exclude', 'lint', 'adapt', 'listcheck', 'fixes', 'monitor', 'subs', 'tests', 'parallel', 'multi', 'configs', 'freeze', 'voice', 'youtube', 'picks', 'auto', 'refine', 'resolve', 'diag', 'httpcheck', 'dns', 'dnsx', 'dnsset', 'conns', 'pcap', 'offload', 'update', 'state', 'report', 'learn', 'share'];
 // Sections to load, in LIB order; null — all of them. Loaded once each
 function libLoad(?array $names = null): void
 {
@@ -369,7 +369,7 @@ switch ($cmd) {
       fail('Введите домен (например, youtube.com) или IP');
     }
     $isIp = isIp($host);
-    $ips = $isIp ? [$host] : (gethostbynamel($host) ?: []);
+    $ips = $isIp ? [$host] : hostIps($host);
     $profiles = currentProfiles();
     $cache = new ListCache();
     $routes = checkRoutes($profiles, $host, $ips, $cache);
@@ -402,7 +402,7 @@ switch ($cmd) {
       $r['routes'] = checkRoutes(currentProfiles(), $host, $sp['real'], new ListCache());
     } elseif (!$r['ok'] && $r['reason'] !== REASON_FREEZE && !str_contains((string)$r['reason'], 'DNS')) {
       // не открылся через профиль — а мимо nfqws2? Тогда сайт не заблокирован, а профиль его ломает
-      $ips = isIp($host) ? [$host] : (gethostbynamel($host) ?: []);
+      $ips = isIp($host) ? [$host] : hostIps($host);
       $rt = matchRoute(currentProfiles(), $host, $ips, 'tcp', 443, 'tls', new ListCache());
       if ($rt['profile'] && ($d = probeDirect($host, $ips))) {
         $r['direct'] = $d + ['profile' => $rt['profile']];

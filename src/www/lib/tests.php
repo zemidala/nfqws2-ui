@@ -303,7 +303,12 @@ function pinRealServer(string $host, string $ip): bool
 function probePinOpt(string $host, bool $http, int $port = 0): string
 {
   $ip = $GLOBALS['PROBE_PIN'][$host] ?? null;
-  return $ip === null ? '' : ' --resolve ' . escapeshellarg($host . ':' . ($port ?: ($http ? 80 : 443)) . ':' . $ip);
+  $port = $port ?: ($http ? 80 : 443);
+  $pin = $ip === null ? hostPin($host, $port) : "$host:$port:$ip";
+  if ($pin === null) {
+    return isIp($host) || !dnsViaProxy() ? '' : ' --connect-to ' . escapeshellarg("$host:$port:unknown.invalid:$port");
+  }
+  return ' --resolve ' . escapeshellarg($pin);
 }
 
 const DOT_PORT = 853;
@@ -396,7 +401,9 @@ function speedProbe(string $host, bool $http): ?array
 {
   // -L: a main page is often only a redirect (rutracker.org/ — 162 bytes of «301»), the content is one step further.
   // Not for HTTP: its redirect leads to HTTPS, which the tested strategy (port 80) does not touch
-  exec(probeCurl($host, $http) . ' -m 15' . ($http ? '' : ' -L --max-redirs 3') . ' -r 0-' . (SPEED_BYTES - 1)
+  $www = str_starts_with($host, 'www.') ? substr($host, 4) : "www.$host";
+  $pin = $http ? null : hostPin($www, 443);
+  exec(probeCurl($host, $http) . ($pin === null ? '' : ' --resolve ' . escapeshellarg($pin)) . ' -m 15' . ($http ? '' : ' -L --max-redirs 3') . ' -r 0-' . (SPEED_BYTES - 1)
     . ' -w "%{size_download} %{speed_download}" ' . escapeshellarg(($http ? 'http://' : 'https://') . "$host/") . ' 2>/dev/null', $out, $rc);
   [$size, $speed] = array_map('floatval', array_pad(explode(' ', trim($out[0] ?? '')), 2, '0'));
   // a slow site that ran out of time after a good part still has a speed

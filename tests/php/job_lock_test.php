@@ -21,6 +21,7 @@ $lib = (getenv('RACE_SRC') ?: __DIR__ . '/../../src/www') . '/lib/';
 require $lib . 'snapshots.php';
 require $lib . 'monitor.php';
 require $lib . 'auto.php';
+require $lib . 'resolve.php';
 @mkdir(UI_CONF_DIR . '/bin', 0700, true);
 $own = UI_CONF_DIR . '/tests-' . getmypid() . '.php';
 file_put_contents($own, str_replace("'/tmp/nfqws-ui-test'", "UI_CONF_DIR . '/job'", file_get_contents($lib . 'tests.php')));

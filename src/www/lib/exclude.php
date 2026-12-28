@@ -54,7 +54,7 @@ function excludeOptions(string $host, int $index): array
     fail('Запущенный nfqws2 не совпадает с конфигом — перезапустите его и проверьте сайт ещё раз');
   }
   $isIp = isIp($host);
-  $ips = $isIp ? [$host] : array_values(array_filter(gethostbynamel($host) ?: [], 'isIp4'));
+  $ips = $isIp ? [$host] : hostIps($host);
   $cache = new ListCache();
   $opts = [];
   // Имена: в первый свой список исключений профиля; если его нет — exclude.list и строка в профиле
@@ -192,7 +192,12 @@ function probe(string $host, ?string $ip = null): array
   $ch = curl_init('https://' . $host . '/');
   $code = null;
   $got = 0;
-  $resolve = $ip !== null ? ["$host:443:$ip"] : [];
+  $pin = $ip !== null ? "$host:443:$ip" : hostPin($host, 443);
+  if ($pin === null && !isIp($host) && dnsViaProxy()) {
+    curl_close($ch);
+    return ['ok' => false, 'code' => null, 'ms' => 0, 'reason' => 'имя не разрешается (DNS)'];
+  }
+  $resolve = array_filter([$pin]);
   curl_setopt_array($ch, [
     CURLOPT_RESOLVE => $resolve,
     // по IPv4, как подбор и диагноз: маршрут через профили считается для IPv4, а при IPv6 от провайдера запрос ушёл бы

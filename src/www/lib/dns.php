@@ -26,31 +26,6 @@ const DNS_FAST_MS = 5;
 const DNS_SITES = ['rutracker.org', 'nnmclub.to', 'linkedin.com', 'x.com', 'instagram.com', 'facebook.com'];
 const DNS_SITES_MAX = 10;   // plus monitoring sites up to this many
 
-// One A query over UDP 53 straight from PHP (no dig/nslookup on the routers)
-function dnsUdp(string $server, string $host, float $timeout = 2.0, int $port = 53): array
-{
-  $id = random_bytes(2);
-  $q = $id . substr(dnsWireQuery($host), 2);
-  $t = microtime(true);
-  $s = @stream_socket_client("udp://$server:$port", $en, $es, $timeout);
-  if (!$s) {
-    return ['ok' => false, 'ips' => [], 'ms' => 0, 'error' => $es ?: 'нет сокета'];
-  }
-  stream_set_timeout($s, (int)$timeout, (int)(($timeout - (int)$timeout) * 1e6));
-  fwrite($s, $q);
-  $r = '';
-  while (microtime(true) - $t < $timeout) {
-    $r = (string)fread($s, 1500);
-    if ($r === '' || substr($r, 0, 2) === $id) {
-      break;   // timeout, or our answer (a stray older answer would carry another id)
-    }
-  }
-  fclose($s);
-  $ms = (int)round((microtime(true) - $t) * 1000);
-  $ans = $r !== '' && substr($r, 0, 2) === $id ? dnsWireParse($r) : null;
-  return $ans ? ['ok' => true, 'ips' => $ans['ips'], 'rcode' => $ans['rcode'], 'ms' => $ms] : ['ok' => false, 'ips' => [], 'ms' => $ms, 'error' => 'нет ответа'];
-}
-
 // DoT: PHP on the routers has no openssl, so only the TLS handshake on 853 is checked (curl, certificate verified).
 // A provider that blocks DoT drops or resets exactly this
 function dotProbe(string $name, string $ip): array
@@ -115,26 +90,6 @@ function dnsPlain(string $server, ?array $expect = null, int $my = 0, ?int $rout
   return $out;
 }
 
-// The router's resolver and the provider's DNS (OpenWrt keeps the latter in resolv.conf.auto)
-function dnsLocalServers(): array
-{
-  $read = function (string $f): array {
-    preg_match_all('/^\s*nameserver\s+(\d+\.\d+\.\d+\.\d+)/m', (string)@file_get_contents($f), $m);
-    return $m[1];
-  };
-  $router = $read('/etc/resolv.conf')[0] ?? '127.0.0.1';
-  $isp = null;
-  foreach (['/tmp/resolv.conf.d/resolv.conf.auto', '/tmp/resolv.conf.auto'] as $f) {
-    foreach ($read($f) as $ip) {
-      if (!ipReserved($ip)) {
-        $isp = $ip;
-        break 2;
-      }
-    }
-  }
-  return ['router' => $router, 'isp' => $isp];
-}
-
 // What a resolver returned for a blocked site, against the DoH reference
 function dnsVerdict(array $ips, array $ref): string
 {
@@ -152,16 +107,6 @@ function dnsVerdict(array $ips, array $ref): string
     return 'fake';
   }
   return $ref ? 'other' : 'unknown';   // big networks hand out different addresses to different resolvers
-}
-
-function ndmcPath(): ?string
-{
-  foreach (['/bin/ndmc', '/usr/bin/ndmc'] as $p) {
-    if (is_file($p)) {
-      return $p;
-    }
-  }
-  return null;
 }
 
 function routerDnsUpstreams(): array
@@ -229,6 +174,9 @@ function dnsJob(): void
   $save();
   $d['upstreams'] = routerDnsUpstreams();
   $loc = dnsLocalServers();
+  if (dnsViaProxy() && in_array($loc['isp'], array_column(DNSX, 1), true)) {
+    $loc['isp'] = null;
+  }
   $my = myAsn(true);   // once per job: when it is not saved yet, detecting goes to RIPEstat
   $d['isp_asn'] = $my ?: null;
   $d['isp_name'] = $my ? asName($my) : '';
@@ -268,7 +216,7 @@ function dnsJob(): void
       $ref = array_merge($ref, $r['ok'] ? $r['ips'] : []);
     }
     $ref = array_values(array_unique(array_filter($ref, fn($ip) => isIp4($ip) && !ipReserved($ip))));
-    $sys = array_values(array_filter(gethostbynamel($host) ?: [], 'isIp4'));
+    $sys = hostIps($host);
     $row = ['host' => $host, 'ref' => array_slice($ref, 0, 2), 'router' => ['st' => dnsVerdict($sys, $ref), 'ips' => array_slice($sys, 0, 2)]];
     if ($loc['isp']) {
       $ips = dnsUdp($loc['isp'], $host)['ips'];

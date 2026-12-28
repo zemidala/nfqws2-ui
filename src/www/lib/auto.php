@@ -392,7 +392,7 @@ function autoListTarget(string $host, string $from): ?array
     return null;
   }
   $profiles = currentProfiles();
-  $route = matchRoute($profiles, $host, gethostbynamel($host) ?: [], 'tcp', 443, 'tls', new ListCache());
+  $route = matchRoute($profiles, $host, hostIps($host), 'tcp', 443, 'tls', new ListCache());
   foreach ($m[1] as $n) {
     $n = (int)$n;
     $step = current(array_filter($route['steps'], fn($x) => $x['profile'] === $n));

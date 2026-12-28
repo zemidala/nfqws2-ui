@@ -64,7 +64,7 @@ function httpBlame(array $r, bool $seen): ?string
 
 function httpCheck(string $host, bool $force = false): ?array
 {
-  $all = array_values(array_filter(isIp($host) ? [$host] : (gethostbynamel($host) ?: []), 'isIp4'));
+  $all = array_values(array_filter(isIp($host) ? [$host] : hostIps($host), 'isIp4'));
   if (array_filter($all, fn($ip) => ipInEntry(inet_pton($ip), '198.18.0.0/15'))) {
     return null;
   }

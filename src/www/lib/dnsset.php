@@ -257,7 +257,7 @@ function dnsSetKeeneticPorts(array $t): array
 function dnsSetResolves(array $d): bool
 {
   $t = $d['target'];
-  $router = dnsLocalServers()['router'];
+  $router = $d['kind'] === 'keenetic' ? '127.0.0.1' : dnsLocalServers()['router'];
   if ($d['kind'] === 'keenetic') {
     $ports = [];
     for ($i = 0; $i < 5 && !$ports; $i++) {

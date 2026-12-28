@@ -387,7 +387,7 @@ function dnsxJob(): void
         $host = $kind === 'dot' ? $t : (string)parse_url($t, PHP_URL_HOST);
         if (!array_key_exists($host, $ips)) {
           $x = dohResolve('cloudflare-dns.com', '1.1.1.1', $host);
-          $ips[$host] = array_values(array_filter($x['ips'] ?? [], 'isIp4'))[0] ?? (gethostbyname($host) !== $host ? gethostbyname($host) : null);
+          $ips[$host] = array_values(array_filter($x['ips'] ?? [], 'isIp4'))[0] ?? (hostIps($host)[0] ?? null);
         }
         // first the server's own address (routers set DoT/DoH by address + name, and the name's address may be another
         // one the provider treats differently); if that fails, the name's address in the second round
