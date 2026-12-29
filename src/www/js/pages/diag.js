@@ -139,7 +139,6 @@ async function viewDiag(main, r, bare = false) {
   // «as old devices»: every request of the diagnosis over TLS 1.2, and «Подобрать стратегию» opens the pick the same way
   const tls12 = h('input', { type: 'checkbox', id: 'd-tls12', checked: r.q.get('tls12') === '1' });
   const tlsHref = (href, on) => on ? href + (href.includes('?') ? '&' : '?') + 'tls12=1' : href;
-  // «Через интерфейс» (NFQ-L540): «как обычно» или интерфейс из ISP_INTERFACE; список берём с роутера до первого запуска
   const ifaceSel = h('select', { class: 'select ml', id: 'd-iface', 'aria-label': 'Через интерфейс' }, h('option', { value: '', text: 'как обычно' }));
   let ifaceLoadFailed = false;
   const ifaceReady = api('diag_ifaces', {}, { quiet: true }).then((x) => {
@@ -405,7 +404,7 @@ async function viewDiag(main, r, bare = false) {
       z || bare ? null : h('div', { class: 'recent' }, recent.map((x) => h('button', { class: 'chip', type: 'button', text: x, onclick: () => go(ifaceHref(tlsHref(diagHref(x), tls12.checked))) }))),
       intro),
     verdictBox, z ? tilesEl : null, z ? h('div', { class: 'dg-two' }, panelEl, sideEl) : panelEl, z ? firstEl : null, z && !bare ? histEl : null);
-  await ifaceReady;
+  await Promise.race([ifaceReady, new Promise((done) => setTimeout(done, 3000))]);
   const qh = r.q.get('host');
   const wantIface = r.q.get('iface') || '';
   const saved = z && qh && r.q.get('saved') === '1' ? diagHistGet().find((e) => e.host === qh && !!e.tls12 === (r.q.get('tls12') === '1') && (e.iface || '') === wantIface) : null;
