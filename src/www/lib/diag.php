@@ -204,7 +204,7 @@ function diagIfaceInfo(): array
       if (isset($byName[$n]) && !isset($out[$n])) {
         $v4 = array_values(array_filter($byName[$n]['ips'], fn($a) => !str_contains($a, ':')));
         $out[$n] = ['name' => $n, 'up' => (bool)$byName[$n]['up'], 'ip' => isset($v4[0]) ? strtok($v4[0], '/') : null,
-          'default' => !empty($byName[$n]['default']), 'logical' => $byName[$n]['logical'] ?? []];
+          'default' => in_array('IPv4', $byName[$n]['default'] ?? [], true), 'logical' => $byName[$n]['logical'] ?? []];
       }
     }
   }
@@ -263,10 +263,10 @@ function diagTcpIface(string $ip, int $port): array
   $t = microtime(true);
   $o = [];
   exec('curl -s -o /dev/null -w ' . escapeshellarg('%{time_connect}|%{errormsg}') . diagIfaceCurl()
-    . ' --connect-timeout 4 -m 4 ' . escapeshellarg("http://$ip:$port/") . ' 2>/dev/null', $o, $rc);
-  $ms = (int)round((microtime(true) - $t) * 1000);
+    . ' --connect-timeout 4 -m 2 ' . escapeshellarg("http://$ip:$port/") . ' 2>/dev/null', $o, $rc);
   $f = array_pad(explode('|', (string)end($o), 2), 2, '');
   $ok = (float)$f[0] > 0;
+  $ms = $ok ? (int)round((float)$f[0] * 1000) : (int)round((microtime(true) - $t) * 1000);
   $err = $ok ? null : match ($rc) {
     28 => 'нет ответа',
     7 => 'соединение отклонено',
@@ -638,7 +638,7 @@ function quicAdvertised(string $host): ?bool
         $alt = (bool)preg_match('/\bh3(-\d+)?=/i', $h);
       }
       return strlen($h);
-    }] + policyProbeOpts());
+    }] + policyProbeOpts() + diagIfaceOpt());
   curl_exec($ch);
   curl_close($ch);
   return $got ? (bool)$alt : null;
@@ -655,7 +655,8 @@ function diagQuic(string $host, string $ip): array
     exec('ip -4 route get ' . escapeshellarg($ip) . ' from ' . escapeshellarg((string)$info['ip']) . ' 2>/dev/null', $o);
     $dev = preg_match('/\bdev (\S+)/', implode(' ', $o), $m) ? $m[1] : null;
     if (!$info['ip'] || $dev !== $name) {
-      return ['skipped' => "маршрут до сайта с адреса $name не идёт через этот интерфейс — QUIC не проверен", 'direct' => null, 'via' => null,
+      $why = "маршрут до сайта с адреса $name не идёт через этот интерфейс — QUIC не проверен";
+      return ['direct' => ['ok' => false, 'skipped' => $why, 'reason' => $why, 'ms' => null], 'via' => null,
         'h3' => null, 'profile' => null, 'policy' => null, 'running' => findPid() !== null];
     }
     $from = $info['ip'];

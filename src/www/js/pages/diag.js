@@ -15,6 +15,7 @@ const DIAG_KIND = { timeout: 'нет ответа при установке ши
 // Диагноз: уровень плашки, заголовок, пояснение
 // Строка ступени QUIC: уровень и текст
 function quicStepText(q, qp) {
+  if (q.direct.skipped) return ['info', q.direct.skipped, 'не проверен через интерфейс'];
   if (q.direct.ok) return ['ok', `Отвечает без обхода за ${q.direct.ms} мс — QUIC не заблокирован.`, `${q.direct.ms} мс без обхода`];
   if (q.direct.reason !== 'нет ответа') return ['warn', `Проверить не удалось: ${q.direct.reason}.`, 'проверить не удалось'];
   if (q.via?.ok) return ['ok', `Без обхода ответа нет — QUIC этого сайта режут. Через ${qp || 'nfqws2'} отвечает за ${q.via.ms} мс: nfqws2 справляется.`, `${qp || 'nfqws2'}, ${q.via.ms} мс`];
@@ -113,7 +114,8 @@ function diagTiles(R, done) {
   else if (R.quic) {
     const q = R.quic, qp = q.profile ? `профиль #${q.profile}` : null;
     const [lvl] = quicStepText(q, qp);
-    quic = q.direct.ok ? ['ok', 'QUIC (HTTP/3)', 'не заблокирован', `${q.direct.ms} мс без обхода`]
+    quic = q.direct.skipped ? ['info', 'QUIC (HTTP/3)', 'не проверен', 'маршрут не через интерфейс']
+      : q.direct.ok ? ['ok', 'QUIC (HTTP/3)', 'не заблокирован', `${q.direct.ms} мс без обхода`]
       : q.via?.ok ? ['ok', 'QUIC (HTTP/3)', `через ${qp || 'nfqws2'}`, `без обхода режут, ${q.via.ms} мс`]
         : q.h3 === false ? ['info', 'QUIC (HTTP/3)', 'не нужен', 'сайт не объявляет HTTP/3']
           : lvl === 'bad' ? ['bad', 'QUIC (HTTP/3)', 'нет ответа', qp ? `${qp} не помогает` : 'QUIC-профиля для сайта нет']
@@ -140,11 +142,12 @@ async function viewDiag(main, r, bare = false) {
   // «Через интерфейс» (NFQ-L540): «как обычно» или интерфейс из ISP_INTERFACE; список берём с роутера до первого запуска
   const ifaceSel = h('select', { class: 'select ml', id: 'd-iface', 'aria-label': 'Через интерфейс' }, h('option', { value: '', text: 'как обычно' }));
   const ifaceNote = h('span', { class: 'sm muted', hidden: true });
+  let ifaceLoadFailed = false;
   const ifaceReady = api('diag_ifaces', {}, { quiet: true }).then((x) => {
     x.ifaces.forEach((i) => ifaceSel.append(h('option', { value: i.name, text: i.name + (i.logical.length ? ', ' + i.logical.join(', ') : '') })));
     if (x.locked) { ifaceSel.disabled = true; ifaceNote.textContent = x.locked; ifaceNote.hidden = false; }
     ifaceSel.value = r.q.get('iface') || '';
-  }).catch(() => { ifaceSel.disabled = true; });
+  }).catch(() => { ifaceLoadFailed = true; ifaceSel.disabled = true; });
   const ifaceRow = h('div', { class: 'row' }, h('label', { class: 'sm', for: 'd-iface', text: 'Через интерфейс' }), ifaceSel, ifaceNote);
   const ifaceHref = (href) => ifaceSel.value ? href + (href.includes('?') ? '&' : '?') + 'iface=' + encodeURIComponent(ifaceSel.value) : href;
   const headTitle = (old, via) => 'Что проверено' + (old ? ' — по TLS 1.2' : '') + (via ? ' — через ' + via : '');
@@ -401,13 +404,18 @@ async function viewDiag(main, r, bare = false) {
         : h('label', { class: 'chk' }, tls12, 'проверять как старые устройства (TLS 1.2)', newTag('diag:tls12'),
           h('span', { class: 'sm muted', text: ' — для смарт-ТВ и приставок' })),
       ifaceRow,
-      z || bare ? null : h('div', { class: 'recent' }, recent.map((x) => h('button', { class: 'chip', type: 'button', text: x, onclick: () => go(tlsHref(diagHref(x), tls12.checked)) }))),
+      z || bare ? null : h('div', { class: 'recent' }, recent.map((x) => h('button', { class: 'chip', type: 'button', text: x, onclick: () => go(ifaceHref(tlsHref(diagHref(x), tls12.checked))) }))),
       intro),
     verdictBox, z ? tilesEl : null, z ? h('div', { class: 'dg-two' }, panelEl, sideEl) : panelEl, z ? firstEl : null, z && !bare ? histEl : null);
   await ifaceReady;
   const qh = r.q.get('host');
-  const saved = z && qh && r.q.get('saved') === '1' ? diagHistGet().find((e) => e.host === qh && !!e.tls12 === (r.q.get('tls12') === '1') && (e.iface || '') === (r.q.get('iface') || '')) : null;
-  if (saved) zSaved(saved);
+  const wantIface = r.q.get('iface') || '';
+  const saved = z && qh && r.q.get('saved') === '1' ? diagHistGet().find((e) => e.host === qh && !!e.tls12 === (r.q.get('tls12') === '1') && (e.iface || '') === wantIface) : null;
+  if (wantIface && ifaceSel.value !== wantIface) {
+    verdictBox.replaceChildren(notice('bad', 'Диагноз не запущен', ifaceLoadFailed
+      ? 'Не удалось получить список интерфейсов с роутера. Диагноз через ' + wantIface + ' не запущен: проверка по обычному маршруту дала бы другой результат.'
+      : 'Интерфейс ' + wantIface + ' не указан в настройке nfqws2 или не работает. Выберите «как обычно» или другой интерфейс.'));
+  } else if (saved) zSaved(saved);
   else if (qh) run((r.q.get('http') === '1' ? 'http://' : '') + qh);
   else if (z) zHist('');
 }
