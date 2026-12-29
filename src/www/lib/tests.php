@@ -215,53 +215,69 @@ function configCandidates(string $proto, bool $anyPort = false): array
 
 // $slots — для параллельного прогона: пакеты каждой дорожки (свой кусок проверочных портов) получают свою метку,
 // по ней nfqws2 выбирает профиль (--filter-mark)
-function testRules(string $mode, string $iface, int $slots = 0): void
+function testRules(string $mode, string $ifaces, int $slots = 0): void
 {
   $ipt = 'iptables -w -t mangle ';
   // снять старое
   foreach (['POSTROUTING' => 'nfqws_test_post', 'PREROUTING' => 'nfqws_test_pre'] as $hook => $chain) {
-    while (true) {
-      exec($ipt . "-D $hook -j $chain 2>/dev/null", $o, $rc);
-      if ($rc !== 0) {
-        break;
-      }
+    $o = [];
+    exec($ipt . "-S $hook 2>/dev/null", $o);
+    foreach (preg_grep('/ -j ' . $chain . '\s*$/', $o) as $rule) {
+      exec($ipt . '-D ' . substr($rule, 3) . ' 2>/dev/null');
     }
     exec($ipt . "-F $chain 2>/dev/null; " . $ipt . "-X $chain 2>/dev/null");
   }
   if ($mode === 'off') {
     return;
   }
-  $if = escapeshellarg($iface);
-  $cmds = [
-    $ipt . '-N nfqws_test_post', $ipt . '-N nfqws_test_pre',
-    $ipt . '-I POSTROUTING 1 -j nfqws_test_post', $ipt . '-I PREROUTING 1 -j nfqws_test_pre',
-  ];
-  // Только соединения самого роутера: проверочные порты — обычные порты источника, с такими же ходят и устройства
-  // сети (Linux, Android — примерно 3 соединения из 100). Чужое соединение сразу выходит из проверочных цепочек
-  // и идёт дальше как обычно, через основной nfqws2. Отличаем по адресу, с которого соединение началось.
-  $o = [];
-  exec('ip -4 -o addr show dev ' . $if . ' 2>/dev/null', $o);
-  if (preg_match('/inet (\d+\.\d+\.\d+\.\d+)/', implode(' ', $o), $m)) {
-    foreach (['nfqws_test_post', 'nfqws_test_pre'] as $chain) {
-      $cmds[] = $ipt . "-A $chain -m conntrack ! --ctorigsrc {$m[1]} -j RETURN";   // нет модуля — правило не встанет, будет как раньше
+  $ifaces = array_unique(preg_split('/\s+/', $ifaces, -1, PREG_SPLIT_NO_EMPTY)) ?: ['eth1'];
+  // The router's own connections only: the test ports are ordinary source ports, home devices use them too (Linux,
+  // Android — about 3 connections out of 100). A connection of a device never enters the test chains and goes the usual
+  // way, through the main nfqws2. It is told apart by the address the connection started from — any address of the
+  // router: with policy routing a request may leave through one interface with the address of another
+  $o = $own = [];
+  $bare = $ifaces;
+  exec('ip -4 -o addr show 2>/dev/null', $o);
+  foreach ($o as $l) {
+    if (preg_match('/^\d+:\s+([^\s@]+)\S*\s+inet (?!127\.)(\d+\.\d+\.\d+\.\d+)/', $l, $m)) {
+      $own[$m[2]] = $m[2];
+      $bare = array_filter($bare, fn($i) => str_ends_with($i, '+') ? !str_starts_with($m[1], substr($i, 0, -1)) : $i !== $m[1]);
     }
   }
-  if ($mode === 'queue') {
-    for ($k = 0; $k < $slots; $k++) {
-      [$lo, $hi] = parPorts($k);
-      $cmds[] = $ipt . "-A nfqws_test_post -o $if -p tcp --sport $lo:$hi -j MARK --set-xmark " . parMark($k) . '/' . PAR_MASK;
-      $cmds[] = $ipt . "-A nfqws_test_pre -i $if -p tcp --dport $lo:$hi -j MARK --set-xmark " . parMark($k) . '/' . PAR_MASK;
+  foreach (['POSTROUTING' => ['nfqws_test_post', '-o'], 'PREROUTING' => ['nfqws_test_pre', '-i']] as $hook => [$chain, $dir]) {
+    exec($ipt . "-N $chain 2>&1");
+    $open = $bare;
+    foreach ($own as $ip) {
+      exec($ipt . "-I $hook 1 -m conntrack --ctorigsrc $ip -j $chain 2>&1", $o, $rc);
+      if ($rc !== 0) {
+        $open = $ifaces;
+        break;
+      }
     }
-    $cmds[] = $ipt . "-A nfqws_test_post -o $if -p tcp -m multiport --sports " . TEST_PORTS . ' -m mark ! --mark 0x40000000/0x40000000 -j NFQUEUE --queue-num ' . TEST_QNUM . ' --queue-bypass';
-    $cmds[] = $ipt . "-A nfqws_test_pre -i $if -p tcp -m multiport --dports " . TEST_PORTS . ' -m connbytes --connbytes-dir=reply --connbytes-mode=packets --connbytes 1:15 -j NFQUEUE --queue-num ' . TEST_QNUM . ' --queue-bypass';
-    // UDP — для зонда QUIC: первые пакеты в обе стороны, как у основного nfqws2
-    $cmds[] = $ipt . "-A nfqws_test_post -o $if -p udp -m multiport --sports " . TEST_PORTS . ' -m mark ! --mark 0x40000000/0x40000000 -m connbytes --connbytes-dir=original --connbytes-mode=packets --connbytes 1:15 -j NFQUEUE --queue-num ' . TEST_QNUM . ' --queue-bypass';
-    $cmds[] = $ipt . "-A nfqws_test_pre -i $if -p udp -m multiport --dports " . TEST_PORTS . ' -m connbytes --connbytes-dir=reply --connbytes-mode=packets --connbytes 1:15 -j NFQUEUE --queue-num ' . TEST_QNUM . ' --queue-bypass';
+    // an interface without an address yet, or no conntrack match: every connection of the interface
+    foreach ($open as $i) {
+      exec($ipt . "-I $hook 1 $dir " . escapeshellarg($i) . " -j $chain 2>&1");
+    }
   }
-  // без обхода и после очереди — мимо основного nfqws2
-  foreach (['tcp', 'udp'] as $l4) {
-    $cmds[] = $ipt . "-A nfqws_test_post -o $if -p $l4 -m multiport --sports " . TEST_PORTS . ' -j ACCEPT';
-    $cmds[] = $ipt . "-A nfqws_test_pre -i $if -p $l4 -m multiport --dports " . TEST_PORTS . ' -j ACCEPT';
+  $cmds = [];
+  foreach (array_map('escapeshellarg', $ifaces) as $if) {
+    if ($mode === 'queue') {
+      for ($k = 0; $k < $slots; $k++) {
+        [$lo, $hi] = parPorts($k);
+        $cmds[] = $ipt . "-A nfqws_test_post -o $if -p tcp --sport $lo:$hi -j MARK --set-xmark " . parMark($k) . '/' . PAR_MASK;
+        $cmds[] = $ipt . "-A nfqws_test_pre -i $if -p tcp --dport $lo:$hi -j MARK --set-xmark " . parMark($k) . '/' . PAR_MASK;
+      }
+      $cmds[] = $ipt . "-A nfqws_test_post -o $if -p tcp -m multiport --sports " . TEST_PORTS . ' -m mark ! --mark 0x40000000/0x40000000 -j NFQUEUE --queue-num ' . TEST_QNUM . ' --queue-bypass';
+      $cmds[] = $ipt . "-A nfqws_test_pre -i $if -p tcp -m multiport --dports " . TEST_PORTS . ' -m connbytes --connbytes-dir=reply --connbytes-mode=packets --connbytes 1:15 -j NFQUEUE --queue-num ' . TEST_QNUM . ' --queue-bypass';
+      // UDP — для зонда QUIC: первые пакеты в обе стороны, как у основного nfqws2
+      $cmds[] = $ipt . "-A nfqws_test_post -o $if -p udp -m multiport --sports " . TEST_PORTS . ' -m mark ! --mark 0x40000000/0x40000000 -m connbytes --connbytes-dir=original --connbytes-mode=packets --connbytes 1:15 -j NFQUEUE --queue-num ' . TEST_QNUM . ' --queue-bypass';
+      $cmds[] = $ipt . "-A nfqws_test_pre -i $if -p udp -m multiport --dports " . TEST_PORTS . ' -m connbytes --connbytes-dir=reply --connbytes-mode=packets --connbytes 1:15 -j NFQUEUE --queue-num ' . TEST_QNUM . ' --queue-bypass';
+    }
+    // без обхода и после очереди — мимо основного nfqws2
+    foreach (['tcp', 'udp'] as $l4) {
+      $cmds[] = $ipt . "-A nfqws_test_post -o $if -p $l4 -m multiport --sports " . TEST_PORTS . ' -j ACCEPT';
+      $cmds[] = $ipt . "-A nfqws_test_pre -i $if -p $l4 -m multiport --dports " . TEST_PORTS . ' -j ACCEPT';
+    }
   }
   foreach ($cmds as $c) {
     exec($c . ' 2>&1');

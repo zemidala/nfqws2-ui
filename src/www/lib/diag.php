@@ -221,7 +221,7 @@ function diagBypass(callable $fn, bool $soft = false)
     fail($busy ? 'Сейчас идёт подбор стратегии — диагноз использует те же проверочные правила. Дождитесь окончания подбора.'
       : 'Сейчас идёт другая проверка. Повторите через несколько секунд.');
   }
-  $iface = explode(' ', trim(confValues()['ISP_INTERFACE']))[0] ?: 'eth1';
+  $iface = confValues()['ISP_INTERFACE'];
   testRules('bypass', $iface);
   try {
     return $fn();

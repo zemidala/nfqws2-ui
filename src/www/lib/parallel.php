@@ -341,7 +341,7 @@ function testJob(): ?array
 function testJobRun(array $job, ?callable &$clean): void
 {
   $exp = confValues();
-  $iface = explode(' ', trim($exp['ISP_INTERFACE']))[0] ?: 'eth1';
+  $iface = $exp['ISP_INTERFACE'];
   $baseArgs = tokens($exp['NFQWS_BASE_ARGS']);
   $http = ($job['proto'] ?? 'https') === 'http';
   $quic = ($job['proto'] ?? '') === 'quic';
