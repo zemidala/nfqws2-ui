@@ -761,7 +761,7 @@ function lintDesync(string $var, int $i, string $val, array $funcs, array $lua, 
     }
     if ($k === 'payload' && $v !== null) {
       foreach (explode(',', $v) as $j => $pl) {
-        // В Lua префикс ~ отрицает весь список (zapret-lib.lua: payload_match_filter).
+        // in Lua a leading ~ negates the whole list (zapret-lib.lua: payload_match_filter)
         $type = $j === 0 && str_starts_with($pl, '~') ? substr($pl, 1) : $pl;
         if ($help['full'] && !in_array($type, $help['payloads'], true)) {
           $add($var, $i, 'error', "Неизвестный тип payload «{$pl}»");
