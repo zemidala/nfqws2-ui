@@ -255,6 +255,30 @@ function diagIfaceOpt(): array
 
 function diagTcpIface(string $ip, int $port): array
 {
+  if (!extension_loaded('curl')) {
+    return diagTcpIfaceCli($ip, $port);
+  }
+  $t = microtime(true);
+  $connectOnly = defined('CURLOPT_CONNECT_ONLY') ? constant('CURLOPT_CONNECT_ONLY') : 141;
+  $ch = curl_init("http://$ip:$port/");
+  curl_setopt_array($ch, diagIfaceOpt() + [$connectOnly => true, CURLOPT_CONNECTTIMEOUT => 4, CURLOPT_TIMEOUT => 4, CURLOPT_RETURNTRANSFER => true]);
+  $ok = curl_exec($ch) !== false;
+  $ct = (float)curl_getinfo($ch, CURLINFO_CONNECT_TIME);
+  $errno = curl_errno($ch);
+  $errmsg = curl_error($ch);
+  curl_close($ch);
+  $ms = $ok ? (int)round(($ct > 0 ? $ct : microtime(true) - $t) * 1000) : (int)round((microtime(true) - $t) * 1000);
+  $err = $ok ? null : match ($errno) {
+    28 => 'нет ответа',
+    7 => 'соединение отклонено',
+    45 => 'интерфейс недоступен',
+    default => $errmsg !== '' ? $errmsg : "ошибка $errno",
+  };
+  return ['ip' => $ip, 'ok' => $ok, 'ms' => $ms, 'error' => $err];
+}
+
+function diagTcpIfaceCli(string $ip, int $port): array
+{
   $t = microtime(true);
   $o = [];
   exec('curl -s -o /dev/null -w ' . escapeshellarg('%{time_connect}|%{errormsg}') . diagIfaceCurl()
