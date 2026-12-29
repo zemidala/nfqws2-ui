@@ -195,6 +195,9 @@ function diagOther(string $host, array $tried): array
 function diagIfaceInfo(): array
 {
   $all = netIfaces();
+  $o = [];
+  exec('ip -4 route get 1.1.1.1 2>/dev/null', $o);
+  $usual = preg_match('/\bdev (\S+)/', implode(' ', $o), $m) ? $m[1] : null;
   $names = array_column($all, 'name');
   $byName = array_column($all, null, 'name');
   $out = [];
@@ -204,7 +207,7 @@ function diagIfaceInfo(): array
       if (isset($byName[$n]) && !isset($out[$n])) {
         $v4 = array_values(array_filter($byName[$n]['ips'], fn($a) => !str_contains($a, ':')));
         $out[$n] = ['name' => $n, 'up' => (bool)$byName[$n]['up'], 'ip' => isset($v4[0]) ? strtok($v4[0], '/') : null,
-          'default' => in_array('IPv4', $byName[$n]['default'] ?? [], true), 'logical' => $byName[$n]['logical'] ?? []];
+          'default' => $usual === $n, 'logical' => $byName[$n]['logical'] ?? []];
       }
     }
   }
@@ -263,7 +266,7 @@ function diagTcpIface(string $ip, int $port): array
   $t = microtime(true);
   $o = [];
   exec('curl -s -o /dev/null -w ' . escapeshellarg('%{time_connect}|%{errormsg}') . diagIfaceCurl()
-    . ' --connect-timeout 4 -m 2 ' . escapeshellarg("http://$ip:$port/") . ' 2>/dev/null', $o, $rc);
+    . ' --connect-timeout 4 -m 4 ' . escapeshellarg("http://$ip:$port/") . ' 2>/dev/null', $o, $rc);
   $f = array_pad(explode('|', (string)end($o), 2), 2, '');
   $ok = (float)$f[0] > 0;
   $ms = $ok ? (int)round((float)$f[0] * 1000) : (int)round((microtime(true) - $t) * 1000);

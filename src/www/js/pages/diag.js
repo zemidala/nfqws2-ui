@@ -411,12 +411,12 @@ async function viewDiag(main, r, bare = false) {
   const qh = r.q.get('host');
   const wantIface = r.q.get('iface') || '';
   const saved = z && qh && r.q.get('saved') === '1' ? diagHistGet().find((e) => e.host === qh && !!e.tls12 === (r.q.get('tls12') === '1') && (e.iface || '') === wantIface) : null;
-  if (wantIface && ifaceSel.value !== wantIface) {
+  if (saved) zSaved(saved);
+  else if (wantIface && ifaceSel.value !== wantIface) {
     verdictBox.replaceChildren(notice('bad', 'Диагноз не запущен', ifaceLoadFailed
       ? 'Не удалось получить список интерфейсов с роутера. Диагноз через ' + wantIface + ' не запущен: проверка по обычному маршруту дала бы другой результат.'
       : 'Интерфейс ' + wantIface + ' не указан в настройке nfqws2 или не работает. Выберите «как обычно» или другой интерфейс.'));
-  } else if (saved) zSaved(saved);
-  else if (qh) run((r.q.get('http') === '1' ? 'http://' : '') + qh);
+  } else if (qh) run((r.q.get('http') === '1' ? 'http://' : '') + qh);
   else if (z) zHist('');
 }
 
