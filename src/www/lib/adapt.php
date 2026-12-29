@@ -760,8 +760,10 @@ function lintDesync(string $var, int $i, string $val, array $funcs, array $lua, 
       $add($var, $i, 'error', "Блоб «{$v}» не объявлен — добавьте --blob={$v}:@файл в параметры запуска", ($bf = blobFiles()) ? ['op' => 'declare_blob', 'name' => $v, 'choices' => $bf, 'label' => 'Объявить блоб из файла'] : null);
     }
     if ($k === 'payload' && $v !== null) {
-      foreach (explode(',', $v) as $pl) {
-        if ($help['full'] && !in_array($pl, $help['payloads'], true)) {
+      foreach (explode(',', $v) as $j => $pl) {
+        // В Lua префикс ~ отрицает весь список (zapret-lib.lua: payload_match_filter).
+        $type = $j === 0 && str_starts_with($pl, '~') ? substr($pl, 1) : $pl;
+        if ($help['full'] && !in_array($type, $help['payloads'], true)) {
           $add($var, $i, 'error', "Неизвестный тип payload «{$pl}»");
         }
       }
