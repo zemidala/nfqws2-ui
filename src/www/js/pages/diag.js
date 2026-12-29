@@ -127,7 +127,7 @@ const DIAG_LEARN = ['не подменяет ли DNS адрес сайта', '�
 const DIAG_OPENS = ['ok', 'fixed', 'podkop_ok', 'http_fail'];
 const DIAG_HIST = 'nfqws-ui-diag-hist';
 const diagHistGet = () => { try { const a = JSON.parse(localStorage.getItem(DIAG_HIST)); return Array.isArray(a) ? a.filter((e) => e && e.host && Array.isArray(e.tiles) && Array.isArray(e.steps)) : []; } catch { return []; } };
-const diagHistPut = (e) => { try { localStorage.setItem(DIAG_HIST, JSON.stringify([e, ...diagHistGet().filter((x) => x.host !== e.host || x.tls12 !== e.tls12)].slice(0, 8))); } catch { /* нет хранилища */ } };
+const diagHistPut = (e) => { try { localStorage.setItem(DIAG_HIST, JSON.stringify([e, ...diagHistGet().filter((x) => x.host !== e.host || x.tls12 !== e.tls12 || (x.iface || '') !== (e.iface || ''))].slice(0, 8))); } catch { /* нет хранилища */ } };
 const diagWhen = (t) => `${fmtDay(t).toLowerCase()}, ${fmtTime(t)}`;
 
 async function viewDiag(main, r, bare = false) {
@@ -137,6 +137,17 @@ async function viewDiag(main, r, bare = false) {
   // «as old devices»: every request of the diagnosis over TLS 1.2, and «Подобрать стратегию» opens the pick the same way
   const tls12 = h('input', { type: 'checkbox', id: 'd-tls12', checked: r.q.get('tls12') === '1' });
   const tlsHref = (href, on) => on ? href + (href.includes('?') ? '&' : '?') + 'tls12=1' : href;
+  // «Через интерфейс» (NFQ-L540): «как обычно» или интерфейс из ISP_INTERFACE; список берём с роутера до первого запуска
+  const ifaceSel = h('select', { class: 'select ml', id: 'd-iface', 'aria-label': 'Через интерфейс' }, h('option', { value: '', text: 'как обычно' }));
+  const ifaceNote = h('span', { class: 'sm muted', hidden: true });
+  const ifaceReady = api('diag_ifaces', {}, { quiet: true }).then((x) => {
+    x.ifaces.forEach((i) => ifaceSel.append(h('option', { value: i.name, text: i.name + (i.logical.length ? ', ' + i.logical.join(', ') : '') })));
+    if (x.locked) { ifaceSel.disabled = true; ifaceNote.textContent = x.locked; ifaceNote.hidden = false; }
+    ifaceSel.value = r.q.get('iface') || '';
+  }).catch(() => { ifaceSel.disabled = true; });
+  const ifaceRow = h('div', { class: 'row' }, h('label', { class: 'sm', for: 'd-iface', text: 'Через интерфейс' }), ifaceSel, ifaceNote);
+  const ifaceHref = (href) => ifaceSel.value ? href + (href.includes('?') ? '&' : '?') + 'iface=' + encodeURIComponent(ifaceSel.value) : href;
+  const headTitle = (old, via) => 'Что проверено' + (old ? ' — по TLS 1.2' : '') + (via ? ' — через ' + via : '');
   const z = getLook().variant === 'z';
   const verdictBox = h('div', { class: 'stack dg-vbox' });
   const rows = {};
@@ -179,9 +190,9 @@ async function viewDiag(main, r, bare = false) {
     h('div', { class: 'dg-vd-main' }, h('div', { class: 'dg-eye' }, h('span', { class: 'spin' }), h('span', { text: `Шаг ${Math.max(stepNo, 1)} из ${DIAG_STEPS.length}` + (old ? ', по TLS 1.2' : '') })),
       h('div', { class: 'dg-title', text: `Проверяю ${host}` }), h('p', { class: 'dg-desc', text: 'Роутер по шагам выясняет, почему сайт не открывается. Ваш трафик и основной nfqws2 не затрагиваются.' }),
       h('div', { class: 'dg-prog' }, h('i', { style: `width:${Math.round(Math.max(stepNo - 1, 0) / DIAG_STEPS.length * 100)}%` })))));
-  const zVerdict = (lvl, title, text, acts, old, t) => h('section', { class: 'dg-vd ' + lvl },
+  const zVerdict = (lvl, title, text, acts, old, t, via) => h('section', { class: 'dg-vd ' + lvl },
     h('div', { class: 'dg-vd-main' }, h('div', { class: 'dg-eye' }, h('i', { class: 'zlamp ' + lvl }),
-      h('span', { text: (t ? `Итог, проверено ${fmtDay(t).toLowerCase()} в ${fmtTime(t)}` : 'Итог') + (old ? ', по TLS 1.2' : '') })),
+      h('span', { text: (t ? `Итог, проверено ${fmtDay(t).toLowerCase()} в ${fmtTime(t)}` : 'Итог') + (old ? ', по TLS 1.2' : '') + (via ? ', через ' + via : '') })),
       h('div', { class: 'dg-title', text: title }), text ? h('p', { class: 'dg-desc', text }) : null), acts);
   const makeActs = (host, v, quicBlocked, old) => {
     const prof = v.profile;
@@ -200,7 +211,7 @@ async function viewDiag(main, r, bare = false) {
   const firstEl = h('section', { class: 'panel dg-steps dg-first', style: 'gap:0' }, h('div', { class: 'panel-h' }, h('h2', { text: 'Что проверит диагноз' })),
     DIAG_STEPS.map(([, title], i) => h('div', { class: 'dg-row' }, h('div', { class: 'dg-st' }, h('i', { class: 'zlamp skip' }), h('span', { class: 'nm', text: title }), h('span', { class: 'vl', text: DIAG_LEARN[i] })))));
   const histEl = h('div', { class: 'dg-histbox' });
-  const savedHref = (e) => { const u = diagHref(e.host); return tlsHref(u + (u.includes('?') ? '&' : '?') + 'saved=1', e.tls12); };
+  const savedHref = (e) => { const u = diagHref(e.host); return tlsHref(u + (u.includes('?') ? '&' : '?') + 'saved=1', e.tls12) + (e.iface ? '&iface=' + encodeURIComponent(e.iface) : ''); };
   const zUrl = (hash) => { if (!z || bare || !main.isConnected || location.hash === hash) return; history.replaceState(null, '', hash); S.shownHash = location.hash; };
   if (z && !bare) input.addEventListener('input', () => { if (!input.value.trim()) zUrl('#/diag'); });
   const zHist = (cur) => {
@@ -209,18 +220,18 @@ async function viewDiag(main, r, bare = false) {
     histEl.replaceChildren(list.length ? h('section', { class: 'panel dg-hist' },
       h('div', { class: 'panel-h' }, h('h2', { text: 'Последние проверки' }), h('span', { class: 'dg-cols', 'aria-hidden': 'true' }, ['Блокировка', 'Где рвётся', 'HTTPS', 'QUIC'].map((x) => h('span', { text: x }))), h('span', { class: 'dg-tcol' })),
       list.map((e) => h('a', { class: 'dg-hrow' + (e.host === cur ? ' on' : ''), href: savedHref(e) }, h('i', { class: 'zlamp ' + e.lvl }),
-        h('span', { class: 'dg-hsite' }, h('b', { text: e.host + (e.tls12 ? ', TLS 1.2' : '') }), h('span', { class: e.lvl, text: e.title })),
+        h('span', { class: 'dg-hsite' }, h('b', { text: e.host + (e.tls12 ? ', TLS 1.2' : '') + (e.iface ? ', через ' + e.iface : '') }), h('span', { class: e.lvl, text: e.title })),
         h('span', { class: 'dg-mini', title: e.tiles.map((t) => `${t[1]}: ${t[2]}`).join('\n') }, e.tiles.map((t) => h('i', { class: 'zlamp ' + t[0] }))),
         h('time', { text: diagWhen(e.t) })))) : null);
   };
   const zSaved = (e) => {
     R = { host: e.host }; done = true; prev = null;
-    input.value = e.host; tls12.checked = !!e.tls12;
+    input.value = e.host; tls12.checked = !!e.tls12; ifaceSel.value = e.iface || '';
     zReset();
-    panelEl.querySelector('.panel-h h2').textContent = e.tls12 ? 'Что проверено — по TLS 1.2' : 'Что проверено';
+    panelEl.querySelector('.panel-h h2').textContent = headTitle(e.tls12, e.iface);
     DIAG_STEPS.forEach(([id], i) => set(id, ...(e.steps[i] || ['skip', 'Не проверялось.', 'не проверялось'])));
     zTileEls(e.tiles);
-    verdictBox.replaceChildren(zVerdict(e.lvl, e.title, e.text, makeActs(e.host, e, e.quicBlocked, e.tls12), e.tls12, e.t));
+    verdictBox.replaceChildren(zVerdict(e.lvl, e.title, e.text, makeActs(e.host, e, e.quicBlocked, e.tls12), e.tls12, e.t, e.iface));
     if (DIAG_OPENS.includes(e.code)) zAdvice(e.host, { quic: { blocked: e.quicBlocked } });
     zOpenFirstBad();
     zHist(e.host);
@@ -238,14 +249,15 @@ async function viewDiag(main, r, bare = false) {
     R = { host };   // the name — for the verdict text («Страница … открывается»)
     stepNo = 0; done = false; snap = {};
     const old = tls12.checked;
-    prev = z ? diagHistGet().find((e) => e.host === host && !!e.tls12 === old) || null : null;
+    const ifc = ifaceSel.value;
+    prev = z ? diagHistGet().find((e) => e.host === host && !!e.tls12 === old && (e.iface || '') === ifc) || null : null;
     if (z) { zReset(); zHist(host); }
     DIAG_STEPS.forEach(([id]) => set(id, 'skip', 'ожидает'));
-    panelEl.querySelector('.panel-h h2').textContent = old ? 'Что проверено — по TLS 1.2' : 'Что проверено';
+    panelEl.querySelector('.panel-h h2').textContent = headTitle(old, ifc);
     const step = async (id, data) => {
       if (z) { stepNo = DIAG_STEPS.findIndex(([s]) => s === id) + 1; zRun(host, old); }
       set(id, 'run', 'проверяю…');
-      const res = await api('diag', { step: id, host, tls12: old, ...data });
+      const res = await api('diag', { step: id, host, tls12: old, iface: ifc, ...data });
       if (my !== seq || !stepsEl.isConnected) throw new Error('cancelled');
       return res;
     };
@@ -283,7 +295,7 @@ async function viewDiag(main, r, bare = false) {
         // закрыты все адреса от своего DNS — может быть, другой DNS выдаёт рабочий (у Meta, Google, CDN так бывает)
         if (!up.length && !d.podkop && !byIp) {
           set('tcp', 'run', 'Нет ответа. Спрашиваю адреса у других DNS…');
-          const o = R.other = await api('diag', { step: 'other', host, tls12: old, tried: [...new Set([...d.system, ...d.ref, ...d.ips])] });
+          const o = R.other = await api('diag', { step: 'other', host, tls12: old, iface: ifc, tried: [...new Set([...d.system, ...d.ref, ...d.ips])] });
           if (my !== seq || !stepsEl.isConnected) throw new Error('cancelled');
           set('tcp', o.ok ? 'warn' : 'bad', `Нет ответа ни от одного из ${plural(tcp.length, 'адреса', 'адресов', 'адресов')}. `
             + (o.ok ? `Но адрес ${o.ip} (его выдаёт DNS ${o.from}) отвечает` + (o.open ? ' — и сайт по нему открывается даже без обхода.' : '.')
@@ -345,7 +357,7 @@ async function viewDiag(main, r, bare = false) {
       } else {
         DIAG_STEPS.slice(1).forEach(([id]) => set(id, 'skip', 'Не проверялось.', 'не проверялось'));
       }
-      R.verdict = await api('diag', { step: 'verdict', host, tls12: old, r: R });
+      R.verdict = await api('diag', { step: 'verdict', host, tls12: old, iface: ifc, r: R });
       if (my !== seq) return;
       const [lvl, title, text] = diagVerdictText(R);
       const next = DIAG_OPENS.includes(R.verdict.code);
@@ -353,12 +365,12 @@ async function viewDiag(main, r, bare = false) {
       const acts = makeActs(host, { ...R.verdict, http, asked_http: askedHttp }, R.quic?.blocked, old);
       done = true;
       const tiles = diagTiles(R, true);
-      diagHistPut({ host, t: routerNow(), tls12: old, lvl, title, text, code: R.verdict.code, pick: !!R.verdict.pick, profile: R.verdict.profile || null, http, asked_http: askedHttp,
+      diagHistPut({ host, t: routerNow(), tls12: old, iface: ifc, lvl, title, text, code: R.verdict.code, pick: !!R.verdict.pick, profile: R.verdict.profile || null, http, asked_http: askedHttp,
         quicBlocked: !!R.quic?.blocked, tiles, steps: DIAG_STEPS.map(([id]) => snap[id]) });
-      if (z && stepsEl.isConnected) zUrl(savedHref({ host, tls12: old }));
+      if (z && stepsEl.isConnected) zUrl(savedHref({ host, tls12: old, iface: ifc }));
       if (z) {
         zTileEls(tiles);
-        verdictBox.replaceChildren(zVerdict(lvl, title, text, acts, old));
+        verdictBox.replaceChildren(zVerdict(lvl, title, text, acts, old, null, ifc));
         if (next) zAdvice(host, R);
         zOpenFirstBad();
         zHist(host);
@@ -376,8 +388,8 @@ async function viewDiag(main, r, bare = false) {
     const v = input.value.trim();
     if (!v) return;
     const name = v.replace(/^[a-z]+:\/\//i, '').replace(/[/?#].*$/, ''), http = /^http:\/\//i.test(v);
-    if (bare || (r.q.get('host') === name && (r.q.get('tls12') === '1') === tls12.checked && (r.q.get('http') === '1') === http)) { run(v); return; }
-    const u = tlsHref(diagHref(name), tls12.checked);
+    if (bare || (r.q.get('host') === name && (r.q.get('tls12') === '1') === tls12.checked && (r.q.get('http') === '1') === http && (r.q.get('iface') || '') === ifaceSel.value)) { run(v); return; }
+    const u = ifaceHref(tlsHref(diagHref(name), tls12.checked));
     go(askHttpHref(u, http));
   };
   const recent = recentGet();
@@ -388,11 +400,13 @@ async function viewDiag(main, r, bare = false) {
       z ? h('label', { class: 'chk' }, tls12, 'проверять как старые устройства (TLS 1.2), для смарт-ТВ и приставок', newTag('diag:tls12'))
         : h('label', { class: 'chk' }, tls12, 'проверять как старые устройства (TLS 1.2)', newTag('diag:tls12'),
           h('span', { class: 'sm muted', text: ' — для смарт-ТВ и приставок' })),
+      ifaceRow,
       z || bare ? null : h('div', { class: 'recent' }, recent.map((x) => h('button', { class: 'chip', type: 'button', text: x, onclick: () => go(tlsHref(diagHref(x), tls12.checked)) }))),
       intro),
     verdictBox, z ? tilesEl : null, z ? h('div', { class: 'dg-two' }, panelEl, sideEl) : panelEl, z ? firstEl : null, z && !bare ? histEl : null);
+  await ifaceReady;
   const qh = r.q.get('host');
-  const saved = z && qh && r.q.get('saved') === '1' ? diagHistGet().find((e) => e.host === qh && !!e.tls12 === (r.q.get('tls12') === '1')) : null;
+  const saved = z && qh && r.q.get('saved') === '1' ? diagHistGet().find((e) => e.host === qh && !!e.tls12 === (r.q.get('tls12') === '1') && (e.iface || '') === (r.q.get('iface') || '')) : null;
   if (saved) zSaved(saved);
   else if (qh) run((r.q.get('http') === '1' ? 'http://' : '') + qh);
   else if (z) zHist('');

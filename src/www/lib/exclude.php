@@ -221,7 +221,7 @@ function probe(string $host, ?string $ip = null): array
       $got += strlen($chunk);
       return $got > VOLUME_BYTES ? 0 : strlen($chunk);   // хватит: объём уже прошёл
     },
-  ] + policyProbeOpts());
+  ] + policyProbeOpts() + diagIfaceOpt());
   $t = microtime(true);
   curl_exec($ch);
   $errno = curl_errno($ch);

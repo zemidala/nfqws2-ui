@@ -192,11 +192,99 @@ function diagOther(string $host, array $tried): array
   return ['checked' => $checked, 'ok' => (bool)$good, 'ip' => $good[0]['ip'] ?? null, 'from' => $good[0]['from'] ?? null, 'open' => $good ? $good[0]['open'] : false];
 }
 
+function diagIfaceInfo(): array
+{
+  $all = netIfaces();
+  $names = array_column($all, 'name');
+  $byName = array_column($all, null, 'name');
+  $out = [];
+  foreach (tokens(confValues()['ISP_INTERFACE'] ?? '') as $t) {
+    $cands = str_ends_with($t, '+') ? array_filter($names, fn($n) => str_starts_with($n, substr($t, 0, -1))) : [$t];
+    foreach ($cands as $n) {
+      if (isset($byName[$n]) && !isset($out[$n])) {
+        $v4 = array_values(array_filter($byName[$n]['ips'], fn($a) => !str_contains($a, ':')));
+        $out[$n] = ['name' => $n, 'up' => (bool)$byName[$n]['up'], 'ip' => isset($v4[0]) ? strtok($v4[0], '/') : null,
+          'default' => !empty($byName[$n]['default']), 'logical' => $byName[$n]['logical'] ?? []];
+      }
+    }
+  }
+  return array_values($out);
+}
+
+function diagIfaceFind(string $name): ?array
+{
+  foreach (diagIfaceInfo() as $i) {
+    if ($i['name'] === $name) {
+      return $i;
+    }
+  }
+  return null;
+}
+
+function diagIfaceLocked(array $list): ?string
+{
+  return count($list) === 1 && $list[0]['default'] ? 'один интерфейс, и обычный маршрут идёт через него — выбирать не из чего' : null;
+}
+
+function diagIfaceUse(string $name): string
+{
+  if ($name === '') {
+    return '';
+  }
+  $i = diagIfaceFind($name);
+  if (!$i) {
+    fail("Интерфейс $name не указан в ISP_INTERFACE или пропал. Выберите «Как обычно» или обновите список.");
+  }
+  if (!$i['up']) {
+    fail("Интерфейс $name сейчас не работает. Выберите «Как обычно» или проверьте подключение.");
+  }
+  return $name;
+}
+
+function diagIfaceName(): string
+{
+  return (string)($GLOBALS['DIAG_IFACE'] ?? '');
+}
+
+function diagIfaceCurl(): string
+{
+  $n = diagIfaceName();
+  return $n === '' ? '' : ' --interface ' . escapeshellarg('if!' . $n);
+}
+
+function diagIfaceOpt(): array
+{
+  $n = diagIfaceName();
+  return $n === '' ? [] : [CURLOPT_INTERFACE => 'if!' . $n];
+}
+
+function diagTcpIface(string $ip, int $port): array
+{
+  $t = microtime(true);
+  $o = [];
+  exec('curl -s -o /dev/null -w ' . escapeshellarg('%{time_connect}|%{errormsg}') . diagIfaceCurl()
+    . ' --connect-timeout 4 -m 4 ' . escapeshellarg("http://$ip:$port/") . ' 2>/dev/null', $o, $rc);
+  $ms = (int)round((microtime(true) - $t) * 1000);
+  $f = array_pad(explode('|', (string)end($o), 2), 2, '');
+  $ok = (float)$f[0] > 0;
+  $err = $ok ? null : match ($rc) {
+    28 => 'нет ответа',
+    7 => 'соединение отклонено',
+    45 => 'интерфейс недоступен',
+    default => $f[1] ?: "ошибка $rc",
+  };
+  return ['ip' => $ip, 'ok' => $ok, 'ms' => $ms, 'error' => $err];
+}
+
 // Ступень 2: устанавливается ли соединение с адресами сайта
 function diagTcp(array $ips, int $port = 443): array
 {
   $out = [];
   foreach ($ips as $ip) {
+    if (diagIfaceName() !== '') {
+      $out[] = diagTcpIface($ip, $port);
+      continue;
+    }
     $t = microtime(true);
     $f = @fsockopen($ip, $port, $errno, $errstr, 4);
     $ms = (int)round((microtime(true) - $t) * 1000);
@@ -238,7 +326,7 @@ function diagCurl(string $args, int $max): array
   [$lo, $hi] = array_map('intval', explode(':', TEST_PORTS));
   $w = '%{http_code}|%{time_connect}|%{time_appconnect}|%{time_total}|%{size_download}|%{redirect_url}|%{errormsg}';
   $out = [];
-  exec('curl -4 -sk' . probeTlsOpt() . ' --local-port ' . mt_rand($lo, $hi - 50) . '-' . $hi . ' --connect-timeout 5 -m ' . $max . ' -A ' . escapeshellarg(DIAG_UA)
+  exec('curl -4 -sk' . probeTlsOpt() . diagIfaceCurl() . ' --local-port ' . mt_rand($lo, $hi - 50) . '-' . $hi . ' --connect-timeout 5 -m ' . $max . ' -A ' . escapeshellarg(DIAG_UA)
     . ' -w ' . escapeshellarg($w) . ' ' . $args . ' 2>/dev/null', $out, $rc);
   $f = array_pad(explode('|', (string)end($out), 7), 7, '');
   $code = (int)$f[0];
@@ -499,7 +587,7 @@ function quicPacket(string $host): ?string
 
 // Зонд QUIC. $testPort — с проверочного порта (мимо основного nfqws2 или через проверочную очередь — по правилам
 // testRules), иначе — как обычный трафик роутера, через основной nfqws2
-function quicProbe(string $host, string $ip, bool $testPort, ?string $pkt = null): array
+function quicProbe(string $host, string $ip, bool $testPort, ?string $pkt = null, ?string $from = null): array
 {
   $pkt ??= quicPacket($host);
   if ($pkt === null) {
@@ -508,7 +596,8 @@ function quicProbe(string $host, string $ip, bool $testPort, ?string $pkt = null
   [$lo, $hi] = array_map('intval', explode(':', TEST_PORTS));
   $s = false;
   for ($i = 0; $i < 5 && !$s; $i++) {   // порт может быть занят — берём другой
-    $ctx = stream_context_create($testPort ? ['socket' => ['bindto' => '0.0.0.0:' . mt_rand($lo, $hi)]] : []);
+    $bind = $from ?? ($testPort ? '0.0.0.0' : null);
+    $ctx = stream_context_create($bind !== null ? ['socket' => ['bindto' => $bind . ':' . ($testPort ? mt_rand($lo, $hi) : 0)]] : []);
     $s = @stream_socket_client("udp://$ip:443", $en, $es, 3, STREAM_CLIENT_CONNECT, $ctx);
     if (!$testPort) {
       break;
@@ -558,12 +647,25 @@ function quicAdvertised(string $host): ?bool
 // Ступень диагноза: отвечает ли сайт по QUIC мимо nfqws2 и через него
 function diagQuic(string $host, string $ip): array
 {
+  $name = diagIfaceName();
+  $from = null;
+  if ($name !== '') {
+    $info = diagIfaceFind($name) ?? ['ip' => null];
+    $o = [];
+    exec('ip -4 route get ' . escapeshellarg($ip) . ' from ' . escapeshellarg((string)$info['ip']) . ' 2>/dev/null', $o);
+    $dev = preg_match('/\bdev (\S+)/', implode(' ', $o), $m) ? $m[1] : null;
+    if (!$info['ip'] || $dev !== $name) {
+      return ['skipped' => "маршрут до сайта с адреса $name не идёт через этот интерфейс — QUIC не проверен", 'direct' => null, 'via' => null,
+        'h3' => null, 'profile' => null, 'policy' => null, 'running' => findPid() !== null];
+    }
+    $from = $info['ip'];
+  }
   $pkt = quicPacket($host);
-  $direct = diagBypass(fn() => quicProbe($host, $ip, true, $pkt));
+  $direct = diagBypass(fn() => quicProbe($host, $ip, true, $pkt, $from));
   $pol = interceptInfo()['policy'] ?? null;
   $only = $pol && ($pol['mode'] ?? '') === 'only';   // политика Keenetic: запросы самого роутера идут мимо основного nfqws2
   $running = findPid() !== null;
-  $via = $direct['ok'] || $only || !$running ? null : quicProbe($host, $ip, false, $pkt);
+  $via = $direct['ok'] || $only || !$running ? null : quicProbe($host, $ip, false, $pkt, $from);
   $route = matchRoute(currentProfiles(), $host, [$ip], 'udp', 443, 'quic', new ListCache());
   return ['direct' => $direct, 'via' => $via, 'h3' => $direct['ok'] || !empty($via['ok']) ? true : quicAdvertised($host),
     'profile' => $route['profile'] ?? null, 'policy' => $only, 'running' => $running];

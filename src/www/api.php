@@ -428,6 +428,7 @@ switch ($cmd) {
     $step = $str('step');
     $byIp && in_array($step, ['dns', 'sni', 'quic', 'other'], true) && fail('Для адреса этот шаг не нужен.');
     $GLOBALS['PROBE_TLS12'] = !empty($in['tls12']);   // «as old devices»: every request of the diagnosis over TLS 1.2
+    $GLOBALS['DIAG_IFACE'] = diagIfaceUse(is_string($in['iface'] ?? null) ? $in['iface'] : '');
     $ip = $byIp ? $host : (is_string($in['ip'] ?? null) ? $in['ip'] : '');
     if (in_array($step, ['direct', 'sni', 'http', 'quic'], true) && !isIp4($ip)) {
       fail('нет адреса сайта');
@@ -454,6 +455,10 @@ switch ($cmd) {
         respond(diagVerdict(is_array($in['r'] ?? null) ? $in['r'] : [], $byIp));
     }
     fail('неизвестная ступень');
+
+  case 'diag_ifaces':
+    $list = diagIfaceInfo();
+    respond(['ifaces' => $list, 'locked' => diagIfaceLocked($list)]);
 
   case 'list_get':
     $path = editablePath($str('name'));

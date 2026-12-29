@@ -49,7 +49,7 @@ function httpTry(string $host, string $ip, array $opts): array
       $body .= $chunk;
       return strlen($body) > HTTP_BODY_MAX ? 0 : strlen($chunk);
     },
-  ] + $opts);
+  ] + $opts + diagIfaceOpt());
   curl_exec($ch);
   $r = httpResult($host, $code, curl_errno($ch), (string)curl_error($ch), (int)curl_getinfo($ch, CURLINFO_OS_ERRNO), $body, (string)curl_getinfo($ch, CURLINFO_REDIRECT_URL))
     + ['ms' => (int)round(curl_getinfo($ch, CURLINFO_TOTAL_TIME) * 1000), 'ip' => $ip, 'connected' => curl_getinfo($ch, CURLINFO_CONNECT_TIME) > 0];
