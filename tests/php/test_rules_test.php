@@ -66,7 +66,7 @@ file_put_contents(UI_CONF_DIR . '/bin/ip', <<<'SH'
 all='1: lo    inet 127.0.0.1/8 scope host lo
 2: wan0    inet 192.0.2.10/24 brd 192.0.2.255 scope global wan0
 3: ppp0    inet 198.51.100.20 peer 198.51.100.1/32 scope global ppp0
-4: br-lan    inet 192.168.1.1/24 brd 192.168.1.255 scope global br-lan
+4: br-lan    inet 10.0.0.1/24 brd 10.0.0.255 scope global br-lan
 5: tun0    inet 10.8.0.2/24 scope global tun0'
 case "$*" in
 *' dev '*) for d; do :; done; printf '%s\n' "$all" | grep " $d " ;;
@@ -129,7 +129,7 @@ $check = function (string $what, $want, $got) use (&$failed): void {
     echo "FAIL $what: want " . json_encode($want) . ', got ' . json_encode($got) . "\n";
   }
 };
-[$wan, $ppp, $lan] = ['192.0.2.10', '198.51.100.20', '192.168.1.50'];
+[$wan, $ppp, $lan] = ['192.0.2.10', '198.51.100.20', '10.0.0.50'];
 
 foreach (['bypass' => 'past', 'queue' => 'test'] as $mode => $want) {
   foreach (['wan0' => [$want, 'main'], 'wan0 ppp0' => [$want, $want], "ppp0  wan0\tppp0" => [$want, $want], 'down0 ppp0' => ['main', $want],

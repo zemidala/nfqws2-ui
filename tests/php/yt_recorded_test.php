@@ -4,7 +4,7 @@ const LISTS_DIR = '/nonexistent';
 $lib = (getenv('RACE_SRC') ?: __DIR__ . '/../../src/www') . '/lib/';
 require $lib . 'youtube.php';
 
-function connData(): array { return ['started' => 1, 'ip' => '192.168.1.2', 'flows' => $GLOBALS['flows']]; }
+function connData(): array { return ['started' => 1, 'ip' => '10.0.0.2', 'flows' => $GLOBALS['flows']]; }
 function isIp4(string $ip): bool { return (bool)filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4); }
 function ipReserved(string $ip): bool { return str_starts_with($ip, '192.168.'); }
 

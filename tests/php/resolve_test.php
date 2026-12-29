@@ -123,7 +123,7 @@ try {
   if (isset($r['probe'])) {
     $same('no such name, probe', [$r['probe']['ok'], $r['probe']['reason']], [false, 'имя не разрешается (DNS)']);
   }
-  $same('a home network DNS is not the provider', $run("nameserver 192.168.1.1\n")['local'], ['router' => '127.0.0.1', 'isp' => null]);
+  $same('a home network DNS is not the provider', $run("nameserver 10.0.0.1\n")['local'], ['router' => '127.0.0.1', 'isp' => null]);
   $same('IPv6 only', $run("nameserver 2001:db8::1\n")['local'], ['router' => '127.0.0.1', 'isp' => null]);
   $r = $run("nameserver 127.0.0.1\n");
   $same('usual Keenetic: as before', [$r['via'], $r['local'], $r['opt']], [false, ['router' => '127.0.0.1', 'isp' => null], '']);
