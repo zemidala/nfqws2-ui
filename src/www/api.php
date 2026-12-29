@@ -458,7 +458,7 @@ switch ($cmd) {
 
   case 'diag_ifaces':
     $list = diagIfaceInfo();
-    respond(['ifaces' => $list, 'locked' => diagIfaceLocked($list)]);
+    respond(['ifaces' => $list]);
 
   case 'list_get':
     $path = editablePath($str('name'));

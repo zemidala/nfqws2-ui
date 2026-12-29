@@ -195,9 +195,6 @@ function diagOther(string $host, array $tried): array
 function diagIfaceInfo(): array
 {
   $all = netIfaces();
-  $o = [];
-  exec('ip -4 route get 1.1.1.1 2>/dev/null', $o);
-  $usual = preg_match('/\bdev (\S+)/', implode(' ', $o), $m) ? $m[1] : null;
   $names = array_column($all, 'name');
   $byName = array_column($all, null, 'name');
   $out = [];
@@ -207,7 +204,7 @@ function diagIfaceInfo(): array
       if (isset($byName[$n]) && !isset($out[$n])) {
         $v4 = array_values(array_filter($byName[$n]['ips'], fn($a) => !str_contains($a, ':')));
         $out[$n] = ['name' => $n, 'up' => (bool)$byName[$n]['up'], 'ip' => isset($v4[0]) ? strtok($v4[0], '/') : null,
-          'default' => $usual === $n, 'logical' => $byName[$n]['logical'] ?? []];
+          'logical' => $byName[$n]['logical'] ?? []];
       }
     }
   }
@@ -222,11 +219,6 @@ function diagIfaceFind(string $name): ?array
     }
   }
   return null;
-}
-
-function diagIfaceLocked(array $list): ?string
-{
-  return count($list) === 1 && $list[0]['default'] ? 'один интерфейс, и обычный маршрут идёт через него — выбирать не из чего' : null;
 }
 
 function diagIfaceUse(string $name): string

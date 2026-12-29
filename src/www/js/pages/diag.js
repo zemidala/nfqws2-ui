@@ -141,14 +141,12 @@ async function viewDiag(main, r, bare = false) {
   const tlsHref = (href, on) => on ? href + (href.includes('?') ? '&' : '?') + 'tls12=1' : href;
   // «Через интерфейс» (NFQ-L540): «как обычно» или интерфейс из ISP_INTERFACE; список берём с роутера до первого запуска
   const ifaceSel = h('select', { class: 'select ml', id: 'd-iface', 'aria-label': 'Через интерфейс' }, h('option', { value: '', text: 'как обычно' }));
-  const ifaceNote = h('span', { class: 'sm muted', hidden: true });
   let ifaceLoadFailed = false;
   const ifaceReady = api('diag_ifaces', {}, { quiet: true }).then((x) => {
     x.ifaces.forEach((i) => ifaceSel.append(h('option', { value: i.name, text: i.name + (i.logical.length ? ', ' + i.logical.join(', ') : '') })));
-    if (x.locked) { ifaceSel.disabled = true; ifaceNote.textContent = x.locked; ifaceNote.hidden = false; }
     ifaceSel.value = r.q.get('iface') || '';
   }).catch(() => { ifaceLoadFailed = true; ifaceSel.disabled = true; });
-  const ifaceRow = h('div', { class: 'row' }, h('label', { class: 'sm', for: 'd-iface', text: 'Через интерфейс' }), ifaceSel, ifaceNote);
+  const ifaceRow = h('div', { class: 'row' }, h('label', { class: 'sm', for: 'd-iface', text: 'Через интерфейс' }), ifaceSel);
   const ifaceHref = (href) => ifaceSel.value ? href + (href.includes('?') ? '&' : '?') + 'iface=' + encodeURIComponent(ifaceSel.value) : href;
   const headTitle = (old, via) => 'Что проверено' + (old ? ' — по TLS 1.2' : '') + (via ? ' — через ' + via : '');
   const z = getLook().variant === 'z';
