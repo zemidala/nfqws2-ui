@@ -35,7 +35,7 @@ async function zPaneBasic(content) {
   const modeName = (m) => (MODES.find((x) => x[0] === m) || [m, 'свой: ' + m])[1];
   const page = h('div', { class: 'st-page' });
   let showAll = false;
-  const typed = {};
+  const typed = {}, home = location.hash;
   let pressed = false, drawing = false;
   const PRESS = ['pointerdown', 'pointerup', 'pointercancel'];
   const press = (e) => {
@@ -57,6 +57,7 @@ async function zPaneBasic(content) {
     const label = (el) => el.getAttribute('aria-label') || el.textContent;
     const run = () => setTimeout(() => {
       if (!page.isConnected) return;
+      if (location.hash !== home) { setTimeout(run, 200); return; }
       const at = page.contains(document.activeElement) ? document.activeElement : null;
       draw();
       if (at && !at.isConnected) [...page.querySelectorAll(at.tagName)].find((x) => label(x) === label(at))?.focus({ preventScroll: true });
