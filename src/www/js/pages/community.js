@@ -153,8 +153,13 @@ function contribPanel(sh) {
   const num = (n, label) => h('div', { class: 'contrib-n' }, h('b', { text: String(n) }), h('span', { text: label }));
   const auto = h('input', { type: 'checkbox', checked: !!sh.auto });
   const name = h('input', { class: 'input', value: sh.name || '', placeholder: 'аноним', maxlength: 24, style: 'max-width:220px', 'aria-label': 'Подпись в базе' });
-  const save = async (data, ok) => { cmSaves++; if (await guarded(() => api('share_set', data), ok)) Object.assign(sh, data); };
-  auto.addEventListener('change', () => save({ auto: auto.checked }, auto.checked ? 'Роутер будет помогать базе' : 'Помощь базе выключена'));
+  const save = cmShareSave(sh);
+  auto.addEventListener('change', async () => {
+    auto.disabled = true;
+    await save({ auto: auto.checked }, auto.checked ? 'Роутер будет помогать базе' : 'Помощь базе выключена');
+    auto.checked = !!sh.auto;
+    auto.disabled = false;
+  });
   name.addEventListener('change', () => save({ name: name.value.trim() }, 'Подпись сохранена'));
   const last = sh.last ? (sh.last.error ? `${fmtDate(sh.last.t)} · не отправилось: ${sh.last.error}`
     : `${fmtDate(sh.last.t)} · ${plural(sh.last.learned || 0, 'стратегия', 'стратегии', 'стратегий')}, ${plural(sh.last.works || 0, 'отметка', 'отметки', 'отметок')}`) : 'ещё не было';
@@ -241,6 +246,7 @@ function cmPlace(body, keep, nodes) {
 }
 
 let cmSaves = 0;
+const cmShareSave = (sh) => async (data, ok) => { cmSaves++; if (await guarded(() => api('share_set', data), ok)) Object.assign(sh, data); };
 const cmAsnInput = () => document.querySelector('main input[aria-label="Номер AS провайдера"]');
 const cmNameEdited = (sh) => {
   const el = document.querySelector('main .stack > :not(.cm-wait-share) input[aria-label="Подпись в базе"]');
@@ -389,12 +395,14 @@ function cmWhere(x) {
 function zContrib(sh) {
   const st = sh.stats || { live: 0, waiting: 0, confirmed: 0, providers: 0 };
   const sent = st.live + st.waiting;
-  const save = async (data, ok) => { cmSaves++; if (await guarded(() => api('share_set', data), ok)) Object.assign(sh, data); };
-  const sw = h('button', { class: 'sw', type: 'button', role: 'switch', 'aria-checked': String(!!sh.auto), 'aria-label': 'Помогать базе', onclick: () => {
-    const on = sw.getAttribute('aria-checked') !== 'true';
-    sw.setAttribute('aria-checked', String(on));
-    swText.textContent = on ? 'включено' : 'выключено';
-    save({ auto: on }, on ? 'Роутер будет помогать базе' : 'Помощь базе выключена');
+  const save = cmShareSave(sh);
+  const sw = h('button', { class: 'sw', type: 'button', role: 'switch', 'aria-checked': String(!!sh.auto), 'aria-label': 'Помогать базе', onclick: async () => {
+    const on = !sh.auto;
+    sw.disabled = true;
+    await save({ auto: on }, on ? 'Роутер будет помогать базе' : 'Помощь базе выключена');
+    sw.setAttribute('aria-checked', String(!!sh.auto));
+    swText.textContent = sh.auto ? 'включено' : 'выключено';
+    sw.disabled = false;
   } });
   const swText = h('span', { text: sh.auto ? 'включено' : 'выключено' });
   const name = h('input', { class: 'input', value: sh.name || '', placeholder: 'аноним', maxlength: 24, 'aria-label': 'Подпись в базе' });

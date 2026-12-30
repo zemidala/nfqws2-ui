@@ -29,12 +29,23 @@ async function viewAuto(main) {
   const ownPause = h('input', { class: 'input num mon-ivl', type: 'number', min: 1, max: 168, step: 1, value: isPreset ? 48 : cfg.pause, 'aria-label': 'Своя пауза, часов' });
   const ownBox = h('span', { class: 'row', hidden: isPreset }, ownPause, h('span', { class: 'sm muted', text: 'ч' }), newTag('auto:pause'));
   const pauseH = () => pause.value === 'own' ? Math.min(168, Math.max(1, Math.round(Number(ownPause.value) || 0))) : Number(pause.value);
+  let saveN = 0, pauseN = 0;
   const save = async () => {
     if (apply.checked && !cfg.apply && !await ask('Разрешить роутеру самому менять конфиг?\n\nКогда сайт из мониторинга сломается и стратегия найдётся, роутер создаст отдельный профиль только для этого сайта и перезапустит nfqws2 — без вашего участия, в любое время суток. Если сайт не откроется или сломается другой сайт мониторинга, конфиг вернётся как был. Чужие профили и списки не меняются.', 'Разрешить')) { apply.checked = false; return; }
-    if (await guarded(() => api('auto_set', { enabled: enabled.checked, apply: apply.checked, fails: Number(fails.value), pause: pauseH() }), 'Сохранено')) { await loadState().catch(() => {}); route(true); }
+    const my = ++saveN, myPause = pauseN;
+    if (await guarded(() => api('auto_set', { enabled: enabled.checked, apply: apply.checked, fails: Number(fails.value), pause: pauseH() }), 'Сохранено')) { await loadState().catch(() => {}); route(true); return; }
+    if (my !== saveN) return;
+    enabled.checked = cfg.enabled;
+    apply.checked = cfg.apply;
+    fails.value = cfg.fails;
+    if (myPause !== pauseN) return;
+    pause.value = isPreset ? cfg.pause : 'own';
+    ownPause.value = isPreset ? 48 : cfg.pause;
+    ownBox.hidden = isPreset;
   };
   [enabled, apply, fails, ownPause].forEach((el) => el.addEventListener('change', save));
-  pause.addEventListener('change', () => { ownBox.hidden = pause.value !== 'own'; if (pause.value === 'own') ownPause.focus(); else save(); });
+  ownPause.addEventListener('input', () => { pauseN++; });
+  pause.addEventListener('change', () => { pauseN++; ownBox.hidden = pause.value !== 'own'; if (pause.value === 'own') ownPause.focus(); else save(); });
   if (z) return zViewAuto(main, a, { enabled, apply, fails, pause, ownBox, save });
   main.append(
     h('div', { class: 'vh' }, h('h1', { text: 'Автоподбор' })),

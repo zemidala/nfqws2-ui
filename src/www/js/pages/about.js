@@ -5,6 +5,13 @@
 // ---------- О программе и обновления ----------
 
 const ABOUT_CMDS = [['nfqws2-ui update', 'обновить до последней версии'], ['nfqws2-ui update --check', 'только проверить'], ['nfqws2-ui update v1.0.0 --force', 'поставить конкретную версию (откат)'], ['nfqws2-ui status', 'адреса, порты, HTTPS'], ['nfqws2-ui help', 'все команды']];
+const saveSession = async (e) => {
+  const sel = e.target, session = Number(sel.value);
+  sel.disabled = true;
+  if (await guarded(() => api('settings_set', { session }), 'Сохранено')) S.state.ui.session = session;
+  else sel.value = S.state.ui?.session || 604800;
+  sel.disabled = false;
+};
 const SESSION_TERMS = [[3600, '1 час'], [86400, '1 день'], [604800, '7 дней'], [2592000, '30 дней'], [31536000, '1 год']];
 async function aboutCheck() {
   const r = await guarded(() => api('update_check', { force: true }));
@@ -57,9 +64,7 @@ function zPaneAbout(content) {
     h('p', { class: 'muted', text: 'Проверка — раз в 12 часов и раз в сутки по расписанию. Когда выйдет новая версия, сверху появится полоса с кнопкой «Обновить». ' + (u.checked ? checked : '') }), nfq),
     h('div', { class: 'zy-foot' }, checkBtn('small'), h('a', { class: 'btn small ghost', href: u.url || REPO + '/releases', target: '_blank', rel: 'noopener', text: 'Все выпуски' })));
   const auth = S.authEnabled ? zsCard('Вход', newTag('about:session'), h('div', { class: 'zf-form' },
-    zsLine(false, 'Не выходить', h('div', { class: 'row' }, h('select', { class: 'select', 'aria-label': 'Сколько не выходить без действий', onchange: async (e) => {
-      if (await guarded(() => api('settings_set', { session: Number(e.target.value) }), 'Сохранено')) S.state.ui.session = Number(e.target.value);
-    } }, SESSION_TERMS.map(([v, t]) => h('option', { value: v, text: t, selected: (st.ui?.session || 604800) === v }))))),
+    zsLine(false, 'Не выходить', h('div', { class: 'row' }, h('select', { class: 'select', 'aria-label': 'Сколько не выходить без действий', onchange: saveSession }, SESSION_TERMS.map(([v, t]) => h('option', { value: v, text: t, selected: (st.ui?.session || 604800) === v }))))),
     h('p', { class: 'zf-hint', text: 'Сколько интерфейс помнит вход, если им не пользоваться. Пока вкладка открыта или вы заходите хотя бы раз за этот срок, входить заново не нужно. После перезагрузки роутера вход нужен всегда.' }))) : null;
   content.append(zsPage('О программе', vd, tiles, h('div', { class: 'st-wide' },
     h('div', { class: 'st-col' }, brand, help, cons), h('div', { class: 'st-col' }, upd, auth))));
@@ -90,9 +95,7 @@ async function paneAbout(content) {
       row('Описание и помощь', h('a', { href: '#/settings/readme', text: 'справка' }), ' · ', link(REPO + '/wiki/nfqws2%E2%80%90ui', 'инструкция (Wiki)'), ' · ', h('a', { href: '#/settings/changelog', text: 'изменения по версиям' }), ' · ', link(REPO + '/discussions/categories/q-a', 'задать вопрос'), ' · ', link(REPO + '/issues/new/choose', 'сообщить о проблеме'), ' · ', link('https://t.me/nfqws2_ui', 'чат в Telegram')),
       row('Лицензия', 'MIT')),
     S.authEnabled ? panel('Вход', newTag('about:session'),
-      row('Не выходить', h('select', { class: 'select', 'aria-label': 'Сколько не выходить без действий', onchange: async (e) => {
-        if (await guarded(() => api('settings_set', { session: Number(e.target.value) }), 'Сохранено')) S.state.ui.session = Number(e.target.value);
-      } }, [[3600, '1 час'], [86400, '1 день'], [604800, '7 дней'], [2592000, '30 дней'], [31536000, '1 год']].map(([v, t]) => h('option', { value: v, text: t, selected: (st.ui?.session || 604800) === v })))),
+      row('Не выходить', h('select', { class: 'select', 'aria-label': 'Сколько не выходить без действий', onchange: saveSession }, [[3600, '1 час'], [86400, '1 день'], [604800, '7 дней'], [2592000, '30 дней'], [31536000, '1 год']].map(([v, t]) => h('option', { value: v, text: t, selected: (st.ui?.session || 604800) === v })))),
       h('p', { class: 'sm muted', text: 'Сколько интерфейс помнит вход, если им не пользоваться. Пока вкладка открыта или вы заходите хотя бы раз за этот срок, входить заново не нужно. После перезагрузки роутера вход нужен всегда.' })) : null,
     panel('Обновления', null,
       u.available

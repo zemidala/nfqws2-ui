@@ -16,7 +16,7 @@ async function viewMonitor(main) {
   const interval = h('select', { class: 'select', 'aria-label': 'Как часто' }, PRESETS.map((n) => h('option', { value: n, text: n < 60 ? `каждые ${n} мин` : `каждые ${n / 60} ч`, selected: n === cfg.interval })),
     h('option', { value: 'own', text: 'свой…', selected: !isPreset }));
   const ownHours = !isPreset && cfg.interval % 60 === 0;
-  const ownNum = h('input', { class: 'input num mon-ivl', type: 'number', min: 1, max: 1440, step: 1, value: isPreset ? 45 : ownHours ? cfg.interval / 60 : cfg.interval, 'aria-label': 'Свой интервал' });
+  const ownNum = h('input', { class: 'input num mon-ivl', type: 'number', min: 1, max: 1440, step: 1, value: isPreset ? 50 : ownHours ? cfg.interval / 60 : cfg.interval, 'aria-label': 'Свой интервал' });
   const ownUnit = h('select', { class: 'select', 'aria-label': 'Единица интервала' }, h('option', { value: 'm', text: 'мин', selected: !ownHours }), h('option', { value: 'h', text: 'ч', selected: ownHours }));
   const ownBox = h('span', { class: 'row mon-own', hidden: isPreset }, ownNum, ownUnit, newTag('mon:ivl'));
   const ivl = () => {
@@ -26,12 +26,34 @@ async function viewMonitor(main) {
   };
   let on = !!cfg.enabled;
   const enabled = h('button', { class: 'sw', type: 'button', id: 'mon-on', role: 'switch', 'aria-checked': String(on), 'aria-label': 'Проверять по расписанию',
-    onclick: () => { on = !on; enabled.setAttribute('aria-checked', String(on)); save(); draw(); } });
+    onclick: async () => {
+      enabled.disabled = true;
+      const saved = await send(() => ({ enabled: !on }));
+      enabled.disabled = false;
+      if (saved) { on = !on; enabled.setAttribute('aria-checked', String(on)); draw(); }
+    } });
   const listBox = h('div', { class: 'mon-box' });
   let evLoaded = false, evItems = [], ev = { runs: [], groups: [] }, evCard = h('section', { hidden: true }), evList = h('section', { hidden: true });
   const evSt = { sel: null, guides: null, redraw: () => draw() };
   const checking = new Set();
-  const save = async (extra = {}) => guarded(() => api('monitor_set', { sites, interval: ivl(), enabled: on, ...extra }));
+  let queue = Promise.resolve();
+  const inTurn = (fn) => (queue = queue.then(() => guarded(fn)));
+  const send = (data) => inTurn(() => api('monitor_set', data()));
+  let savedIvl = cfg.interval, ivlN = 0;
+  const showIvl = (v) => {
+    const preset = PRESETS.includes(v), hours = v % 60 === 0;
+    interval.value = preset ? v : 'own';
+    ownBox.hidden = preset;
+    if (preset) return;
+    ownNum.value = hours ? v / 60 : v;
+    ownUnit.value = hours ? 'h' : 'm';
+  };
+  const saveIvl = async () => {
+    const my = ++ivlN, v = ivl();
+    draw();
+    if (await send(() => ({ interval: v }))) savedIvl = v;
+    else if (my === ivlN) { showIvl(savedIvl); draw(); }
+  };
   // Проверка отдельных сайтов сразу — результат попадает в историю мониторинга
   const checkNow = async (hosts) => {
     hosts.forEach((x) => checking.add(x));
@@ -65,7 +87,11 @@ async function viewMonitor(main) {
   // in the default order by name a site that does not open now comes first; an unknown saved key must not break the page
   const isDown = (host) => kindOf(histOf(host).at(-1)) === 'bad';
   const sorted = () => [...sites].sort((a, b) => (sort.key === 'host' ? isDown(b) - isDown(a) : 0) || sort.dir * (CMP[sort.key] || CMP.host)(a, b) || CMP.host(a, b));
-  const remove = async (host) => { sites.splice(sites.indexOf(host), 1); await save(); draw(); };
+  const remove = async (host) => {
+    const left = () => sites.filter((x) => x !== host);
+    await inTurn(async () => { await api('monitor_set', { sites: left() }); sites = left(); });
+    draw();
+  };
   // the row's buttons: in their own column, and on a phone in a line under the site name (mon-under)
   const acts = (host, cls = '') => h('div', { class: 'mon-acts' + cls },
     btn('', () => checkNow([host]), 'small icon', 'refresh', { title: 'Проверить сейчас и записать результат в историю', 'aria-label': 'Проверить ' + host, disabled: checking.has(host) }),
@@ -360,14 +386,20 @@ async function viewMonitor(main) {
   let dupHosts = new Set();
   // same normalization as cleanHost() in api.php: the server drops duplicates, IPs and bad names silently
   const cleanHost = (x) => x.trim().toLowerCase().replace(/^[a-z]+:\/\//, '').split('/')[0].replace(/:\d+$/, '').replace(/^\*\./, '').replace(/\.+$/, '');
+  const siteName = (x) => /^(?=.{1,253}$)([a-z0-9_]([a-z0-9_-]{0,61}[a-z0-9_])?\.)*[a-z0-9-]{1,63}$/.test(x) && !/^((25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)(\.|$)){4}$/.test(x);
   const addSite = async () => {
     const hs = add.value.split(/[\s,]+/).filter(Boolean);
     if (!hs.length) return;
-    const before = new Set(sites);
-    sites = [...new Set([...sites, ...hs])];
-    if (!await save()) return;
-    const mm = await api('monitor_get');
-    sites = mm.settings.sites;
+    let before;
+    const done = await inTurn(async () => {
+      before = new Set(sites);
+      await api('monitor_set', { sites: [...new Set([...sites, ...hs])] });
+      sites = [...new Set([...sites, ...hs.map(cleanHost).filter(siteName)])].slice(0, 30);
+      const mm = await api('monitor_get').catch(() => null);
+      if (mm) sites = mm.settings.sites;
+      return true;
+    });
+    if (!done) return;
     const now = new Set(sites);
     const dup = [...new Set(hs.map(cleanHost).filter((x) => before.has(x)))];
     const lost = [...new Set(hs.filter((x) => !now.has(cleanHost(x)) && !before.has(cleanHost(x))))];
@@ -415,7 +447,7 @@ async function viewMonitor(main) {
       h('div', { class: 'row mon-viewrow' }, viewSeg, newTag('mon:view'), chartSeg, newTag('mon:chart')), listBox));
   drawSeg();
   if (z) api('history_log', { limit: 500 }).then((r) => { evItems = r?.items || []; evLoaded = true; if (main.isConnected) draw(); }).catch(() => {});
-  interval.addEventListener('change', () => { ownBox.hidden = interval.value !== 'own'; save(); draw(); });
+  interval.addEventListener('change', () => { ownBox.hidden = interval.value !== 'own'; saveIvl(); });
   // own interval: saved once the number settles; the field shows what was actually set (rounded to 10 minutes)
   let ownSync = false;   // the page itself switches hours → minutes (1.5 h → 90 min): that change is not the reader's
   const ownSave = debounce(async () => {
@@ -423,11 +455,11 @@ async function viewMonitor(main) {
     if (ownUnit.value === 'h' && v % 60 === 0) ownNum.value = v / 60;
     else if (ownUnit.value === 'm') ownNum.value = v;
     else { ownSync = true; ownUnit.value = 'm'; ownUnit.dispatchEvent(new Event('change')); ownSync = false; ownNum.value = v; }
-    await save();
-    draw();
+    await saveIvl();
   }, 700);
-  ownNum.addEventListener('input', ownSave);
-  ownUnit.addEventListener('change', () => { if (!ownSync) ownSave(); });
+  const ownEdit = () => { ivlN++; ownSave(); };
+  ownNum.addEventListener('input', ownEdit);
+  ownUnit.addEventListener('change', () => { if (!ownSync) ownEdit(); });
 }
 
 // Уведомления в Telegram о сайтах из мониторинга
