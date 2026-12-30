@@ -28,6 +28,7 @@ same('bad line', listDropItems($lines, ['1.2.3.0/33']), [['# 1.2.3.0/33', '2A00:
 same('IPv6 in capitals', listDropItems($lines, ['2A00:1450::/32'])[1], 1);
 same('IPv6 in small letters', listDropItems($lines, ['2a00:1450::/32'])[1], 1);
 same('line with a note', listDropItems($lines, ['1.1.1.1'])[1], 1);
+same('dot at the end', listDropItems(['example.com.', 'b.example'], ['example.com']), [['b.example'], 1]);
 same('absent', listDropItems($lines, ['9.9.9.9']), [$lines, 0]);
 $hosts = ['example.com', '*.example.com', '^example.com', 'Big.Example'];
 same('mask', listDropItems($hosts, ['*.example.com']), [['example.com', '^example.com', 'Big.Example'], 1]);

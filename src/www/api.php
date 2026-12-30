@@ -493,10 +493,10 @@ switch ($cmd) {
       if ($cmd === 'list_add') {
         $existing = [];
         foreach ($lines as $l) {
-          $existing[strtolower(trim($l))] = true;
+          $existing[listKey(listEntry($l) ?? '')] = true;
         }
         foreach ($clean as $it) {
-          if (!isset($existing[strtolower($it)])) {
+          if (!isset($existing[listKey($it)])) {
             $lines[] = $it;
             $changed++;
           }

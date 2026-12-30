@@ -219,12 +219,17 @@ function listCleanItems(array $items, bool $ip): array
   return array_map('strval', array_keys($clean));
 }
 
+function listKey(string $entry): string
+{
+  return strtolower(rtrim(trim($entry), '.'));
+}
+
 function listDropItems(array $lines, array $items): array
 {
-  $drop = array_flip(array_map(fn($x) => strtolower(trim($x)), $items));
+  $drop = array_flip(array_map('listKey', $items));
   $n = 0;
   foreach ($lines as $i => $l) {
-    if (($e = listEntry($l)) !== null && isset($drop[strtolower($e)])) {
+    if (($e = listEntry($l)) !== null && isset($drop[listKey($e)])) {
       unset($lines[$i]);
       $n++;
     }
