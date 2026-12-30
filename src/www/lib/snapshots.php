@@ -123,7 +123,7 @@ function putSynced(string $file, string $data): bool
 
 // A temporary file of its own for every write: cron and a page request saving the same file at once would otherwise
 // share one, and one could rename the other's half-written copy into place (settings.json — the token, the sites)
-function putSafe(string $path, string $data, bool $preserve = false): bool
+function putSafe(string $path, string $data, bool $preserve = false, ?string $expected = null): bool
 {
   // what a write cut off by a power loss left behind (older than a minute: a write going on now is not touched)
   foreach (glob("$path.tmp*") ?: [] as $old) {
@@ -134,6 +134,7 @@ function putSafe(string $path, string $data, bool $preserve = false): bool
   $tmp = "$path.tmp" . getmypid() . bin2hex(random_bytes(3));
   if (putSynced($tmp, $data)
     && (!$preserve || !is_file($path) || (@chown($tmp, fileowner($path)) && @chgrp($tmp, filegroup($path)) && @chmod($tmp, fileperms($path) & 0777)))
+    && ($expected === null || @md5_file($path) === $expected)
     && @rename($tmp, $path)) {
     return true;
   }
@@ -1488,7 +1489,7 @@ function writeLocked(string $path, string $content, string $note, ?string $expec
     return false;
   }
   // auto.list can belong to nobody and must remain writable by it.
-  if (!putSafe($path, $content, true)) {
+  if (!putSafe($path, $content, true, $expected)) {
     return false;
   }
   historyScan('интерфейс', $note);

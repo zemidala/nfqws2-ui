@@ -469,6 +469,7 @@ return array (
       5 => 'state',
     ),
     'list_remove_lines' => array (
+      0 => 'lists',
     ),
     'list_rename' => array (
     ),

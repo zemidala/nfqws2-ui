@@ -155,20 +155,21 @@ function excludeApply(string $host, int $index, string $mode): array
   } else {
     foreach ($o['files'] as $f) {
       $path = LISTS_DIR . '/' . $f['name'];
-      $text = is_file($path) ? rtrim((string)file_get_contents($path), "\n") : ($f['name'] === EXCLUDE_IP_LIST ? '# Исключены из профилей кнопкой «Исключить» (nfqws2-ui): сайт не заблокирован, а профиль его ломает' : '');
-      $lines = $text === '' ? [] : explode("\n", $text);
-      $has = array_map(fn($l) => strtolower(trim($l)), $lines);
-      if (!empty($f['remove'])) {
-        $lines = array_values(array_filter($lines, fn($l) => !in_array(strtolower(trim($l)), $f['remove'], true)));
-      }
-      foreach ($f['add'] ?? [] as $x) {
-        if (!in_array(strtolower($x), $has, true)) {
-          $lines[] = $x;
+      listEdit($path, function (array $lines) use ($path, $f, $note): array {
+        if ($f['name'] === EXCLUDE_IP_LIST && !is_file($path)) {
+          $lines = ['# Исключены из профилей кнопкой «Исключить» (nfqws2-ui): сайт не заблокирован, а профиль его ломает'];
         }
-      }
-      if (!writeWithBackup($path, implode("\n", $lines) . "\n", $note)) {
-        fail("Не удалось записать {$f['name']}", 500);
-      }
+        $has = array_map(fn($l) => strtolower(trim($l)), $lines);
+        if (!empty($f['remove'])) {
+          $lines = array_values(array_filter($lines, fn($l) => !in_array(strtolower(trim($l)), $f['remove'], true)));
+        }
+        foreach ($f['add'] ?? [] as $x) {
+          if (!in_array(strtolower($x), $has, true)) {
+            $lines[] = $x;
+          }
+        }
+        return [$lines, $note, 1];
+      }, true);
       $files[] = $f['name'];
     }
   }

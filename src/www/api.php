@@ -466,7 +466,7 @@ switch ($cmd) {
       fail('Файл не найден', 404);
     }
     $content = file_get_contents($path);
-    respond(['name' => basename($path), 'content' => $content, 'mtime' => filemtime($path), 'issues' => listUsed($path) ? listIssues($path) : []]);
+    respond(['name' => basename($path), 'content' => $content, 'rev' => md5($content), 'mtime' => filemtime($path), 'issues' => listUsed($path) ? listIssues($path) : []]);
 
   case 'list_add':
   case 'list_remove':
@@ -491,34 +491,31 @@ switch ($cmd) {
       }
       $clean[$it] = true;
     }
-    $text = rtrim(file_get_contents($path), "\n");
-    $lines = $text === '' ? [] : explode("\n", $text);
-    $existing = [];
-    foreach ($lines as $l) {
-      $existing[strtolower(trim($l))] = true;
-    }
-    $changed = 0;
-    if ($cmd === 'list_add') {
-      foreach (array_keys($clean) as $it) {
-        if (!isset($existing[strtolower($it)])) {
-          $lines[] = $it;
-          $changed++;
-        }
-      }
-    } else {
-      $lines = array_values(array_filter($lines, function ($l) use ($clean, &$changed) {
-        if (isset($clean[strtolower(trim($l))])) {
-          $changed++;
-          return false;
-        }
-        return true;
-      }));
-    }
     $note = ($cmd === 'list_add' ? 'добавлено: ' : 'удалено: ') . implode(', ', array_slice(array_keys($clean), 0, 5)) . (count($clean) > 5 ? ' и ещё ' . (count($clean) - 5) : '');
-    if ($changed && !writeWithBackup($path, implode("\n", $lines), $note)) {
-      fail('Не удалось записать файл', 500);
-    }
-    respond(['changed' => $changed]);
+    respond(['changed' => listEdit($path, function (array $lines) use ($cmd, $clean, $note): array {
+      $changed = 0;
+      if ($cmd === 'list_add') {
+        $existing = [];
+        foreach ($lines as $l) {
+          $existing[strtolower(trim($l))] = true;
+        }
+        foreach (array_keys($clean) as $it) {
+          if (!isset($existing[strtolower($it)])) {
+            $lines[] = $it;
+            $changed++;
+          }
+        }
+      } else {
+        $lines = array_values(array_filter($lines, function ($l) use ($clean, &$changed) {
+          if (isset($clean[strtolower(trim($l))])) {
+            $changed++;
+            return false;
+          }
+          return true;
+        }));
+      }
+      return [$lines, $note, $changed];
+    })]);
 
   case 'list_remove_lines':
     // Удаление строк по номерам: из повторов уходит только отмеченный.
@@ -527,35 +524,34 @@ switch ($cmd) {
     if (!is_file($path)) {
       fail('Файл не найден', 404);
     }
-    $text = rtrim(file_get_contents($path), "\n");
-    $lines = $text === '' ? [] : explode("\n", $text);
-    $drop = [];
-    foreach (is_array($in['lines'] ?? null) ? $in['lines'] : [] as $x) {
-      $n = $x['n'] ?? null;
-      if (!is_int($n) || !isset($lines[$n]) || !is_string($x['t'] ?? null) || trim($lines[$n]) !== trim($x['t'])) {
-        fail('Список изменился — обновите страницу и повторите', 409);
+    $want = is_array($in['lines'] ?? null) ? $in['lines'] : [];
+    respond(['changed' => listEdit($path, function (array $lines) use ($want): array {
+      $drop = [];
+      foreach ($want as $x) {
+        $n = $x['n'] ?? null;
+        if (!is_int($n) || !isset($lines[$n]) || !is_string($x['t'] ?? null) || trim($lines[$n]) !== trim($x['t'])) {
+          fail('Список изменился — обновите страницу и повторите', 409);
+        }
+        $drop[$n] = trim($lines[$n]);
       }
-      $drop[$n] = trim($lines[$n]);
-    }
-    if (!$drop) {
-      respond(['changed' => 0]);
-    }
-    $what = array_values($drop);
-    $note = 'удалено: ' . implode(', ', array_slice($what, 0, 5)) . (count($what) > 5 ? ' и ещё ' . (count($what) - 5) : '');
-    if (!writeWithBackup($path, implode("\n", array_diff_key($lines, $drop)), $note)) {
-      fail('Не удалось записать файл', 500);
-    }
-    respond(['changed' => count($drop)]);
+      $what = array_values($drop);
+      $note = 'удалено: ' . implode(', ', array_slice($what, 0, 5)) . (count($what) > 5 ? ' и ещё ' . (count($what) - 5) : '');
+      return [array_diff_key($lines, $drop), $note, count($drop)];
+    })]);
 
   case 'list_save':
     $path = listPath($str('name'));
     if (!is_file($path)) {
       fail('Файл не найден', 404);
     }
-    if (!writeWithBackup($path, $str('content'), (string)($in['note'] ?? 'правка текстом'))) {
+    $rev = is_string($in['rev'] ?? null) && $in['rev'] !== '' ? $in['rev'] : null;
+    if (!writeWithBackup($path, $str('content'), (string)($in['note'] ?? 'правка текстом'), $rev)) {
+      if ($rev !== null && @md5_file($path) !== $rev) {
+        respond(['error' => 'Список за это время изменился', 'changed' => true], 409);
+      }
       fail('Не удалось записать файл', 500);
     }
-    respond(['ok' => true]);
+    respond(['ok' => true, 'rev' => md5(normalizeText($str('content')))]);
 
   case 'list_create':
   case 'list_copy':
@@ -731,25 +727,23 @@ switch ($cmd) {
     if (!is_file($path)) {
       fail('Файл не найден', 404);
     }
-    $lines = explode("\n", rtrim(file_get_contents($path), "\n"));
-    $present = array_flip(array_map(fn($l) => strtolower(trim($l)), $lines));
-    $fixed = 0;
-    foreach (lintList(basename($path), implode("\n", $lines)) as $x) {
-      if (!array_key_exists('fix', $x)) {
-        continue;
+    respond(['fixed' => listEdit($path, function (array $lines) use ($path): array {
+      $present = array_flip(array_map(fn($l) => strtolower(trim($l)), $lines));
+      $fixed = 0;
+      foreach (lintList(basename($path), implode("\n", $lines)) as $x) {
+        if (!array_key_exists('fix', $x)) {
+          continue;
+        }
+        if ($x['fix'] === null || isset($present[$x['fix']])) {
+          $lines[$x['line']] = null;
+        } else {
+          $lines[$x['line']] = $x['fix'];
+          $present[$x['fix']] = true;
+        }
+        $fixed++;
       }
-      if ($x['fix'] === null || isset($present[$x['fix']])) {
-        $lines[$x['line']] = null;
-      } else {
-        $lines[$x['line']] = $x['fix'];
-        $present[$x['fix']] = true;
-      }
-      $fixed++;
-    }
-    if ($fixed && !writeWithBackup($path, implode("\n", array_filter($lines, fn($l) => $l !== null)), "автоисправление: $fixed")) {
-      fail('Не удалось записать файл', 500);
-    }
-    respond(['fixed' => $fixed]);
+      return [array_filter($lines, fn($l) => $l !== null), "автоисправление: $fixed", $fixed];
+    })]);
 
   case 'history':
     historyScan('auto');

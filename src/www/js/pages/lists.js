@@ -476,6 +476,7 @@ async function drawList(content, name, opts = {}) {
   function draw() {
     const all = data.content.split('\n');
     if (all[all.length - 1] === '') all.pop();
+    let rev = data.rev, saving = false;
     const byLine = {};
     for (const x of data.issues) (byLine[x.line] ||= []).push(x);
     const fixable = data.issues.filter((x) => 'fix' in x).length;
@@ -513,7 +514,15 @@ async function drawList(content, name, opts = {}) {
       const relint = debounce(async (v) => { if (v.length > ED_PLAIN_CHARS) return; const r = await api('list_lint', { name, content: v }).catch(() => null); if (r) showIss(r.issues); }, 500);
       showIss(data.issues);
       const saveText = async () => {
-        if (await guarded(() => api('list_save', { name, content: ed.ta.value }), 'Сохранено')) { setDirty(false); await reload(); }
+        if (saving) return;
+        saving = true;
+        const send = (known) => api('list_save', { name, content: ed.ta.value, rev: known });
+        const r = await guarded(() => send(rev).catch(async (e) => {
+          if (!e.data?.changed) throw e;
+          return await ask('Сохранить ваш текст поверх изменений?\n\nПока вы правили список, его изменили в другом месте. Записи, которых нет в вашем тексте, удалятся. Прежняя версия останется в «Истории».', 'Сохранить') ? send() : null;
+        }));
+        saving = false;
+        if (r) { rev = r.rev; toast('Сохранено'); setDirty(false); await reload(); }
       };
       ed.ta.addEventListener('keydown', (e) => { if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') { e.preventDefault(); saveText(); } });
       topSave.replaceChildren(btn('Сохранить', saveText, 'primary small', null, { title: 'Ctrl+S' }));
@@ -628,11 +637,17 @@ async function drawList(content, name, opts = {}) {
         !shown.length ? (z ? zMsg : (text) => h('p', { class: 'sm muted', style: 'padding:10px', text }))(q ? 'Ничего не найдено' : 'Список пуст') : null);
     };
     const reorder = async (from, to) => {
-      if (from == null || from === to) return;
+      if (from == null || from === to || saving) return;
+      saving = true;
       const lines = [...all];
       const [moved] = lines.splice(from, 1);
       lines.splice(to > from ? to - 1 : to, 0, moved);
-      if (await guarded(() => api('list_save', { name, content: lines.join('\n'), note: 'порядок записей' }))) reload();
+      const r = await guarded(() => api('list_save', { name, content: lines.join('\n'), note: 'порядок записей', rev }).catch((e) => {
+        if (!e.data?.changed) throw e;
+        toast('Список за это время изменился. Страница обновлена, перетащите ещё раз', { err: true });
+        return e.data;
+      }));
+      try { if (r) await reload(); } finally { saving = false; }
     };
     search.addEventListener('input', () => { filter = search.value; drawEntries(); });
     drawEntries();

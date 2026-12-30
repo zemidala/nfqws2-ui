@@ -200,6 +200,33 @@ function listFind(string $q, int $cap = 5): array
   return ['q' => $h, 'domain' => $dom, 'lists' => $out];
 }
 
+function listEdit(string $path, callable $edit, bool $create = false): int
+{
+  $lock = configWriteLock();
+  for ($try = 0; $try < 3; $try++) {
+    $missing = !is_file($path);
+    if ($missing && !$create) {
+      fail('Файл не найден', 404);
+    }
+    $old = $missing ? '' : @file_get_contents($path);
+    if ($old === false) {
+      fail('Не удалось прочитать список', 500);
+    }
+    $rev = $missing ? null : md5($old);
+    $text = rtrim($old, "\n");
+    unset($old);
+    [$lines, $note, $changed] = $edit($text === '' ? [] : explode("\n", $text));
+    if (!$changed || writeLocked($path, implode("\n", $lines), $note, $rev)) {
+      return $changed;
+    }
+    unset($lines);
+    if ($rev === null || @md5_file($path) === $rev) {
+      break;
+    }
+  }
+  fail('Не удалось записать ' . basename($path), 500);
+}
+
 // Keep both lists under the same lock. Only remove entries after the destination is saved.
 function listMove(string $from, string $toPath, array $items, bool $copy): int
 {
