@@ -183,12 +183,14 @@ function lastUndoable(): ?array
 // Возвращает файлы к указанным версиям (hash; null — файла не было)
 function restoreVersions(array $versions, string $note, ?string $undoOf = null): array
 {
+  $lock = configWriteLock();
   $versions = array_filter($versions, fn($path) => in_array(dirname($path), [CONF_DIR, LISTS_DIR], true), ARRAY_FILTER_USE_KEY);
   foreach ($versions as $path => $h) {
     if ($h !== null && (!is_file($path) || md5_file($path) !== $h) && (($c = histObjGet($h)) === null || md5($c) !== $h)) {
-      throw new RuntimeException('Нет прежней версии файла ' . basename($path));
+      throw new RuntimeException('Прежняя версия файла ' . basename($path) . ' пропала или повреждена. Ничего не изменено');
     }
   }
+  unset($c);
   $changed = [];
   beforeChange($note);
   $GLOBALS['UNDO_OF'] = $undoOf;
@@ -198,6 +200,7 @@ function restoreVersions(array $versions, string $note, ?string $undoOf = null):
         continue;
       }
       $ok = $h === null ? @unlink($path) : ($c = histObjGet($h)) !== null && md5($c) === $h && putSafe($path, $c, true);
+      unset($c);
       if (!$ok) {
         throw new RuntimeException('Не удалось вернуть файл ' . basename($path));
       }

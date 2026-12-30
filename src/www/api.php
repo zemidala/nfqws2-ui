@@ -1917,19 +1917,17 @@ switch ($cmd) {
         continue;
       }
       $path = $e['path'];
-      $prev = histObjGet($e['from']);
-      if ($path === CONF_FILE) {
+      $prev = $path === CONF_FILE ? histObjGet($e['from']) : null;
+      if ($path === CONF_FILE && ($prev !== null || $e['from'] === null)) {
         if ($prev === null) {
           fail('Нет предыдущей версии конфига');
         }
         saveConf($prev, confRawVars($prev), true, 'откат изменения от ' . ldate('d.m H:i', $e['ts']));
       }
-      if ($prev === null) {
-        beforeChange('откат: удаление созданного файла');
-        @unlink($path);
-        historyScan('интерфейс', 'откат: файл удалён');
-      } else {
-        writeWithBackup($path, $prev, 'откат изменения от ' . ldate('d.m H:i', $e['ts']));
+      try {
+        restoreVersions([$path => $e['from']], $e['from'] === null ? 'откат: файл удалён' : 'откат изменения от ' . ldate('d.m H:i', $e['ts']));
+      } catch (RuntimeException $x) {
+        fail($x->getMessage(), 500);
       }
       respond(['ok' => true]);
     }

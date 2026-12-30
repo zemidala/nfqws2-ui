@@ -6,6 +6,7 @@ define('CONF_DIR', UI_CONF_DIR);
 define('LISTS_DIR', CONF_DIR . '/lists');
 require __DIR__ . '/../../src/www/lib/fixes.php';
 
+function configWriteLock() { return true; }
 function beforeChange(string $note): void {}
 function historyScan(string $source, string $note): void {}
 function histObjGet(string $hash): ?string { return $GLOBALS['previous']; }
