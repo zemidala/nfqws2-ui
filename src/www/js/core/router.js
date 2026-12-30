@@ -5,9 +5,17 @@
 // ============ маршрутизация ============
 
 let routeSeq = 0;
+const keepsEdits = () => S.dirty && S.builtHash === location.hash && !!document.getElementById('main')?.hasChildNodes();
+async function keepPage(refresh) {
+  if (refresh || stateStale()) await loadState().catch(() => {});
+  updateChrome();
+  placeSide();
+}
 async function route(refresh = false) {
   if (!S.auth) return;
+  if (keepsEdits()) return keepPage(refresh);
   const seq = ++routeSeq;
+  S.dirty = false;
   S.lostPage = false;
   let r = parseRoute();
   if (!r.tab && overviewCol()) {
@@ -20,8 +28,11 @@ async function route(refresh = false) {
   openDrawer(false);
   updateChrome();
   // a full-screen config editor or list sits in <body>: it goes away with the page; leaving the page ends full screen
-  document.querySelectorAll('body > .cfg, body > .lpanel').forEach((e) => e.remove());
-  document.documentElement.classList.remove('cfg-fs');
+  const dropFull = () => {
+    document.querySelectorAll('body > .cfg, body > .lpanel').forEach((e) => e.remove());
+    document.documentElement.classList.remove('cfg-fs');
+  };
+  if (S.builtHash !== location.hash || !S.state || stateStale()) dropFull();
   if (r.tab !== 'settings' || r.arg !== 'raw') S.cfgFull = false;
   if (r.tab !== 'sites' || r.arg !== S.listFull) S.listFull = null;
   let main = document.getElementById('main');
@@ -39,8 +50,10 @@ async function route(refresh = false) {
     let lost = null;
     try { await loadState(); } catch (e) { if (S.stateAt === had) lost = e; }
     if (seq !== routeSeq) return;
+    if (keepsEdits()) return keepPage(false);
     if (lost || stateStale()) {
       S.lostPage = true;
+      dropFull();
       if (lost) main.replaceChildren(notice('bad', 'Не удалось получить состояние', lost.message));
       return;
     }
@@ -53,11 +66,23 @@ async function route(refresh = false) {
   if (typeof view === 'string') {
     try { view = await pageView(view); } catch (e) {
       if (await reloadIfStale().catch(() => false)) return;
+      if (seq !== routeSeq) return;
+      if (keepsEdits()) return keepPage(false);
+      dropFull();
       main.replaceChildren(notice('bad', 'Страница не загрузилась', e.message));
       return;
     }
     if (seq !== routeSeq) return;
+    if (keepsEdits()) return keepPage(false);
   }
+  const take = () => {
+    if (seq !== routeSeq) return false;
+    if (keepsEdits()) { keepPage(false); return false; }
+    dropFull();
+    S.dirty = false;
+    S.builtHash = location.hash;
+    return true;
+  };
   // новое на этой странице: метки внутри видны весь этот заход, после отрисовки страница считается открытой
   S.newHere = new Set(pageFeatures(pageOf(r)));
   const page = pageOf(r);
@@ -76,6 +101,7 @@ async function route(refresh = false) {
   const lookSwap = () => { if (!S.lookNext) return false; setLook(S.lookNext); S.lookNext = null; updateChrome(); return true; };
   const build = async () => {
     const swapped = lookSwap();
+    if (!take()) return;
     const target = railTarget(freshMain(), page);
     target.replaceChildren(subTabs(page));
     placeSide();
@@ -99,6 +125,7 @@ async function route(refresh = false) {
     await S.vt.updateCallbackDone.catch(() => {});
   } else {
     lookSwap();
+    if (!take()) return;
     const target = railTarget(freshMain(), page);
     const wait = skel(2, 5);
     target.replaceChildren(subTabs(page), wait);
@@ -138,6 +165,19 @@ window.addEventListener('hashchange', async () => {
 window.addEventListener('beforeunload', (e) => { if (S.dirty) { e.preventDefault(); e.returnValue = ''; } });
 wideMq.addEventListener('change', () => route());
 const setDirty = (v) => { S.dirty = v; S.dirtyHash = location.hash; };
+const dirtyNote = () => (S.dirty ? '\n\nНесохранённые правки на этой странице пропадут.' : '');
+const dirtyStop = () => { if (S.dirty) toast('Сначала сохраните или отмените свои правки', { err: true }); return S.dirty; };
+const pageNow = () => document.getElementById('main');
+const dropEdits = (at) => { if (pageNow() === at) setDirty(false); };
+function filesReplaced(at) {
+  dropEdits(at);
+  return route(true);
+}
+async function refreshPage() {
+  if (S.dirty && !await ask('Обновить без сохранения?' + dirtyNote(), 'Обновить', 'danger')) return;
+  setDirty(false);
+  route(true);
+}
 
 // Page files come on demand: a view → its files (PAGE_NEEDS, made by scripts/pagemap.php). Each file loads once,
 // with the build number of the page so the browser never mixes builds. A failed load is tried again next time

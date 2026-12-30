@@ -163,10 +163,10 @@ async function openNfqUpdate() {
     drawHead();
     go.hidden = !(u.available && u.installed);
     go.replaceChildren(icon('download'), h('btn-l', {}, 'Обновить до ' + u.latest));
-    go.onclick = () => run(u.latest, false);
+    go.onclick = () => dirtyStop() || run(u.latest, false);
     back.hidden = !u.rollback;
     back.replaceChildren(icon('undo'), h('btn-l', {}, 'Вернуть ' + u.rollback));
-    back.onclick = () => run(u.rollback, true);
+    back.onclick = () => dirtyStop() || run(u.rollback, true);
     if (u.running) poll();
     // итог прошлого обновления — пока можно вернуть прежнюю версию (после возврата он уже не нужен)
     else if (log.hidden && u.result && u.rollback) status.replaceChildren(h('p', { class: 'sm muted', text: `Обновление ${u.result.from} → ${u.result.to}, ${fmtDate(u.result.ts)}:` }), result(u.result));
@@ -254,12 +254,14 @@ async function openHistory(name, onRestored, template) {
       : tpl ? 'Красным — как в шаблоне, зелёным — как в вашем файле сейчас.' : 'Красным — как было в выбранной версии, зелёным — как сейчас.' }), same ? null : renderDiff(diffLines(v.content, cur.content)));
     restoreBtn.disabled = same;
     restoreBtn.onclick = async () => {
-      if (!await ask('Заменить файл выбранной версией? Текущая версия останется в истории.', 'Заменить')) return;
+      if (!await ask('Заменить файл выбранной версией? Текущая версия останется в истории.' + dirtyNote(), 'Заменить')) return;
+      const at = pageNow();
       try {
         await (isConf ? api('conf_save_raw', { content: v.content, force: true, note: 'восстановлена версия от ' + fmtDate(item.mtime) }) : api('list_save', { name, content: v.content, note: 'восстановлена версия от ' + fmtDate(item.mtime) }));
         toast('Версия восстановлена');
         bg.close();
         await loadState().catch(() => {});
+        dropEdits(at);
         onRestored?.();
       } catch (e) {
         toast(e.data?.fatal ? 'Эта версия не проходит проверку nfqws2 — восстановление отменено' : e.message, { err: true });

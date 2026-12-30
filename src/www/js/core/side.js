@@ -430,6 +430,7 @@ function problemItems() {
         text: [pr.error && plural(pr.error, 'ошибка', 'ошибки', 'ошибок'), pr.warning && plural(pr.warning, 'повтор', 'повтора', 'повторов'), pr.info && plural(pr.info, 'лишняя запись', 'лишние записи', 'лишних записей')].filter(Boolean).join(', '),
         href: '#/sites/' + encodeURIComponent(l.name),
         fix: l.editable ? btn('Исправить', async () => {
+          if (dirtyStop()) return;
           const r = await guarded(() => api('list_fix', { name: l.name }));
           if (!r) return;
           toast(`${listName(l.name)}: исправлено ${r.fixed}`, { undo: () => undoLast(false) });
@@ -682,6 +683,7 @@ function brokenNotice(host, p, text) {
 
 // Окно: что исключить (имя, домен, адрес, сеть) и что для этого изменится; потом — перезапуск с проверкой
 async function excludeDialog(host, index) {
+  if (dirtyStop()) return;
   const wait = modal(`Исключить из профиля #${index}`, h('div', { class: 'modal-b' }, spinner('Смотрю, что можно исключить…')));
   const r = await api('exclude_preview', { host, profile: index }).catch((e) => { toast(e.message, { err: true }); return null; });
   wait.close();
@@ -958,6 +960,7 @@ function overviewExtra() {
 
 // Применить найденное автоподбором: отдельный профиль только для сайта, роутер сам проверяет и откатывает
 async function autoApply(o) {
+  if (dirtyStop()) return;
   const host = o.host;
   // сработала стратегия существующего профиля — достаточно записи в его списке, перезапуск не нужен
   const q = o.list

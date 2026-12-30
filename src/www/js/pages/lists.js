@@ -346,7 +346,7 @@ async function drawList(content, name, opts = {}) {
   function subRow() {
     const sub = (S.state.subs || []).find((x) => x.list === name);
     const setUrl = async (url) => {
-      if (!await guarded(() => api('sub_set', { list: name, url }))) return false;
+      if (dirtyStop() || !await guarded(() => api('sub_set', { list: name, url }))) return false;
       await reloadState();
       return true;
     };
@@ -366,6 +366,7 @@ async function drawList(content, name, opts = {}) {
       btn('Отключить', async () => { if (await ask('Больше не обновлять список по ссылке? Сами записи останутся.', 'Отключить') && await setUrl('')) route(); }, 'small ghost', 'power'));
   }
   async function runSub() {
+    if (dirtyStop()) return;
     const r = await guarded(() => api('sub_run', { list: name }));
     if (!r) return;
     const s = r.result;
@@ -393,7 +394,7 @@ async function drawList(content, name, opts = {}) {
   }
   function drawZSide() {
     const sub = (S.state.subs || []).find((x) => x.list === name);
-    const setUrl = async (url) => { if (!await guarded(() => api('sub_set', { list: name, url }))) return false; await reloadState(); return true; };
+    const setUrl = async (url) => { if (dirtyStop() || !await guarded(() => api('sub_set', { list: name, url }))) return false; await reloadState(); return true; };
     const subCard = h('section', { class: 'zy-box' }, h('div', { class: 'zy-h' }, h('h2', { text: 'Обновление' }), h('span', { text: sub ? 'по ссылке, раз в сутки' : 'вручную' })),
       h('div', { class: 'ls-x' }, sub
         ? [h('p', {}, h('a', { class: 'mono', href: sub.url, target: '_blank', rel: 'noopener', text: sub.url })),
@@ -448,6 +449,7 @@ async function drawList(content, name, opts = {}) {
     draw();
   }
   async function renameList() {
+    if (dirtyStop()) return;
     const to = await askText('Переименовать список', { value: name.replace(/\.list$/, ''), ok: 'Переименовать', hint: 'Имя: латиница, цифры, _ и -. Ссылки в конфиге обновятся сами.' });
     if (!to || to === name.replace(/\.list$/, '')) return;
     const r = await guarded(() => api('list_rename', { name, to }));
@@ -466,12 +468,14 @@ async function drawList(content, name, opts = {}) {
   async function clearList() {
     if (!data.content.trim()) { toast('Список и так пуст'); return; }
     if (!await ask(`Очистить ${name}? Файл останется пустым.` + (meta.used.length ? ' Профили, которые его читают, перестанут учитывать его записи сразу, без перезапуска.' : '')
-      + ' Перед этим делается снимок, вернуть записи можно из «Истории».', 'Очистить', 'danger', 'trash')) return;
-    if (await guarded(() => api('list_save', { name, content: '', note: 'список очищен' }), 'Список очищен')) { await reloadState(); reload(); }
+      + ' Перед этим делается снимок, вернуть записи можно из «Истории».' + dirtyNote(), 'Очистить', 'danger', 'trash')) return;
+    const at = pageNow();
+    if (await guarded(() => api('list_save', { name, content: '', note: 'список очищен' }), 'Список очищен')) { await reloadState(); dropEdits(at); if (!S.dirty) reload(); }
   }
   async function deleteList() {
-    if (!await ask(`Удалить ${name}? Перед удалением делается снимок, вернуть можно из истории.`, 'Удалить', 'danger', 'trash')) return;
-    if (await guarded(() => api('list_delete', { name }), 'Список удалён')) { await reloadState(); go('#/sites'); }
+    if (!await ask(`Удалить ${name}? Перед удалением делается снимок, вернуть можно из истории.` + dirtyNote(), 'Удалить', 'danger', 'trash')) return;
+    const at = pageNow();
+    if (await guarded(() => api('list_delete', { name }), 'Список удалён')) { await reloadState(); dropEdits(at); if (!S.dirty) go('#/sites'); }
   }
 
   function draw() {
@@ -488,12 +492,15 @@ async function drawList(content, name, opts = {}) {
     viewSlot.replaceChildren(
       z ? null : h('span', { class: 'sm muted num', text: plural(nEnt, 'запись', 'записи', 'записей') }),
       h('div', { class: 'seg', role: 'group', 'aria-label': 'Вид' },
-        h('button', { type: 'button', class: raw ? '' : 'on', text: 'Списком', onclick: () => { raw = false; setLook({ listText: false }); draw(); } }),
-        h('button', { type: 'button', class: raw ? 'on' : '', text: 'Текстом', onclick: () => { raw = true; setLook({ listText: true }); draw(); } })), newTag('lists:text'));
+        h('button', { type: 'button', class: raw ? '' : 'on', text: 'Списком', onclick: async () => {
+          if (S.dirty && !await ask('Показать списком?' + dirtyNote(), 'Показать списком', 'danger')) return;
+          setDirty(false); raw = false; setLook({ listText: false }); draw(); } }),
+        h('button', { type: 'button', class: raw ? 'on' : '', text: 'Текстом', onclick: () => { if (raw) return; raw = true; setLook({ listText: true }); draw(); } })), newTag('lists:text'));
     // замечания к списку — плашкой с кнопкой исправления
     const prNow = S.state.lists.find((l) => l.name === name)?.problems || {};
     const prText = [prNow.error && plural(prNow.error, 'ошибка', 'ошибки', 'ошибок'), prNow.warning && plural(prNow.warning, 'повтор', 'повтора', 'повторов'), prNow.info && plural(prNow.info, 'лишняя запись', 'лишние записи', 'лишних записей')].filter(Boolean).join(', ');
     const fixIt = async () => {
+      if (dirtyStop()) return;
       const r = await guarded(() => api('list_fix', { name }));
       if (r) { toast(`Исправлено: ${r.fixed}`, { undo: () => undoLast(false) }); await reload(); }
     };
@@ -705,6 +712,7 @@ function attachMenu(meta) {
 }
 
 async function attachListToProfile(p, opt, path) {
+  if (dirtyStop()) return;
   await loadConf();
   const target = listTargetVar(p, opt);
   const toks = target.tokens();

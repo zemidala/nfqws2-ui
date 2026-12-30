@@ -239,7 +239,7 @@ async function paneRaw(content) {
   const diffBtn = btn('Сравнить', () => openDiff('nfqws2.conf: изменения', conf.content, ed.ta.value), 'small', null,
     { disabled: true, title: 'Что изменилось в редакторе по сравнению с файлом на роутере. Доступно, когда есть изменения' });
   const saveBtn = btn('Сохранить', () => save(), 'primary small', null, { disabled: true, title: 'Доступно, когда в тексте есть изменения. Ctrl+S' });
-  const mark = (v) => { setDirty(v); saveBtn.disabled = diffBtn.disabled = !v; };
+  const mark = (v) => { if (!ed.ta.isConnected) return; setDirty(v); saveBtn.disabled = diffBtn.disabled = !v; };
   const drawerBtn = h('button', { type: 'button', class: 'cfg-xh', onclick: () => { cfgEl.classList.toggle('xopen'); drawDrawer(); } });
   const fsBtn = h('button', { type: 'button', class: 'btn small icon cfg-fs', 'aria-label': 'Во весь экран', 'data-tip': 'Во весь экран — редактор на всё окно браузера, выход по Esc',
     onclick: () => (zFull || setFull)(!cfgEl.classList.contains('full')) }, icon('expand'));

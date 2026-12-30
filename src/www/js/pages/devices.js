@@ -101,7 +101,7 @@ function offloadAct(o, x, key = x.act, plain = false) {
     const [label, cls0, ic, cmd, q] = ACTS[key];
     const cls = plain ? '' : cls0;
     act = btn(label, async () => {
-      if (act.disabled || !await ask(q, label, cls || 'primary', ic)) return;
+      if (act.disabled || dirtyStop() || !await ask(q, label, cls || 'primary', ic)) return;
       act.disabled = true;
       const r = await guarded(() => api(cmd, { mode: o.mode }));
       act.disabled = false;
@@ -213,13 +213,19 @@ async function viewDevices(main) {
     toast(r.ok === false ? 'Сохранено, но правила поставить не удалось — подробности в «Отчёте для помощи»' : 'Сохранено. Новые соединения пойдут по-новому, уже открытые — как шли');
     rerouteHere();
   };
+  const backBtn = btn('Вернуть', async () => {
+    const now = await guarded(() => api('devices_get'));
+    if (!now) return;
+    if (!S.dirty) rerouteHere();
+    else if (now.ok !== false) backBtn.closest('.notice')?.remove();
+  }, 'small', 'undo');
   bar.append(h('span', { text: 'Изменён выбор устройств' }), btn('Отменить', () => { setDirty(false); rerouteHere(); }, 'ghost'), btn('Сохранить', save, 'primary'));
   drawHead(); draw(); sync();
   main.append(
     h('p', { class: 'muted dev-lead', text: 'Кто в домашней сети идёт через nfqws2. Устройство узнаётся по MAC-адресу, поэтому смена его IP ничего не ломает. Проверки самого роутера всегда идут через nfqws2.' }),
     offloadPanel(data.offload),
     data.active && data.ok === false && data.running ? notice('warn', 'Выбор устройств сейчас не действует', 'Правила не стоят — все устройства идут через nfqws2. Обычно так бывает, если nfqws2 перезапустили не из интерфейса; правила вернутся сами в течение 10 минут.',
-      btn('Вернуть', async () => { if (await guarded(() => api('devices_get'))) rerouteHere(); }, 'small', 'undo')) : null,
+      backBtn) : null,
     !data.active ? notice('tip', 'Сейчас обход действует для всей сети', 'Выключите обход у устройства, чтобы оно ходило напрямую, мимо nfqws2.') : null,
     panel(null, null, h('div', { class: 'row' },
       h('label', { class: 'swl' }, toggle(newOn, 'Новые устройства — с обходом', (v) => { newOn = v; sync(); }), 'Новые устройства — с обходом'),
@@ -333,7 +339,13 @@ function zViewDevices(main, data) {
     else if (data.active && data.ok === false && data.running) {
       vd = zCheckVerdict('warn', 'выбор не действует', 'Правила выбора не стоят: все устройства идут через nfqws2',
         'Обычно так бывает, если nfqws2 перезапустили не из интерфейса: правила вернутся сами в течение 10 минут. Или нажмите «Вернуть».',
-        [btn('Вернуть', async () => { if (await guarded(() => api('devices_get'))) rerouteHere(); }, '', 'undo')]);
+        [btn('Вернуть', async () => {
+          const now = await guarded(() => api('devices_get'));
+          if (!now) return;
+          if (!S.dirty) return rerouteHere();
+          Object.assign(data, { active: now.active, ok: now.ok, running: now.running });
+          drawTop();
+        }, '', 'undo')]);
     } else if (z && z.lv === 'bad') {
       vd = zCheckVerdict('bad', 'обход для устройств не работает', 'Разгрузка потоков забирает соединения раньше nfqws2',
         `${data.active ? `Выбор устройств стоит (${on} из ${n} с обходом), но телефоны` : 'Телефоны'} и компьютеры nfqws2 почти не видит. Работает только обход самого роутера.`, [offFix()].filter(Boolean));

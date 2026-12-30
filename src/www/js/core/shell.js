@@ -387,7 +387,7 @@ function renderShell() {
         h('button', { class: 'btn ghost small', type: 'button', id: 'undo-btn', hidden: true, onclick: () => undoLast(true) }, icon('undo'), h('span', { class: 'undo-label', text: 'Отменить' })),
         h('button', { class: 'btn ghost small', type: 'button', id: 'focus-off', hidden: true, onclick: () => setFocus(false) }, 'Показать обзор'),
         simple() ? moreMenu() : [
-          h('button', { class: 'btn ghost icon', id: 'refresh-top', type: 'button', title: 'Обновить', 'aria-label': 'Обновить', onclick: () => route(true) }, icon('refresh')),
+          h('button', { class: 'btn ghost icon', id: 'refresh-top', type: 'button', title: 'Обновить', 'aria-label': 'Обновить', onclick: refreshPage }, icon('refresh')),
           S.authEnabled ? h('button', { class: 'btn ghost icon', type: 'button', title: 'Выйти', 'aria-label': 'Выйти', onclick: logout }, icon('logout')) : null],
         h('span', { class: 'grow' }),
         h('form', { class: 'quick', onsubmit: (e) => { e.preventDefault(); const v = quick.value.trim(); if (!v) return; quick.value = ''; quick.blur(); checkHost(v); } },
@@ -454,7 +454,7 @@ function headerSnow() {
 // Упрощённый вид: редкое из верхней панели — под «⋯»: обновить данные, HTTPS, GitHub, выход
 function moreMenu() {
   const pop = h('div', { class: 'more-pop', hidden: true, role: 'menu', onclick: (e) => { if (e.target.closest('a, button')) pop.hidden = true; } },
-    h('button', { type: 'button', role: 'menuitem', onclick: () => route(true) }, icon('refresh'), 'Обновить данные'),
+    h('button', { type: 'button', role: 'menuitem', onclick: refreshPage }, icon('refresh'), 'Обновить данные'),
     h('span', { id: 'https-slot' }),
     h('a', { href: REPO, target: '_blank', rel: 'noopener', role: 'menuitem', id: 'repo-link' }, icon('github'), 'nfqws2-ui на GitHub'),
     h('a', { href: PAGES.about[0], role: 'menuitem' }, icon('info'), 'О программе'),
@@ -559,14 +559,15 @@ async function pollPending() {
 
 async function undoLast(confirmIt = true) {
   const u = S.state?.undo;
-  if (confirmIt && u && !await ask(`Отменить последнее изменение?\n\n${u.note || 'изменение'}\nФайлы: ${u.files.join(', ')}\n\nФайлы вернутся к состоянию до него. Саму отмену тоже можно отменить через «Историю изменений».`, 'Вернуть как было')) return;
+  const what = u ? `\n\n${u.note || 'изменение'}\nФайлы: ${u.files.join(', ')}` : '';
+  if ((u ? confirmIt || S.dirty : S.dirty) && !await ask(`Отменить последнее изменение?${what}\n\nФайлы вернутся к состоянию до него. Саму отмену тоже можно отменить через «Историю изменений».` + dirtyNote(), 'Вернуть как было')) return;
+  const at = pageNow();
   const r = await guarded(() => api('undo_last'));
   if (!r) return;
   toast(`Отменено: ${r.note || r.files.join(', ')}` + (r.conf ? '. Перезапустите nfqws2, чтобы применить.' : ''));
-  setDirty(false);
   await loadState().catch(() => {});
   S.conf = null;
-  route(true);
+  filesReplaced(at);
 }
 
 // A service action in flight (restart / stop / start): its button spins, all service buttons wait
@@ -623,7 +624,7 @@ const learnGroups = () => learnProfiles().map(learnMates).filter((g, i, all) => 
 
 async function learnOff(rev, p = null) {
   if (S.svcAction) { toast('Подождите, nfqws2 ещё перезапускается', { err: true }); return; }
-  if (S.dirty) { toast('Сначала сохраните или отмените свои правки', { err: true }); return; }
+  if (dirtyStop()) return;
   if (pendingActive()) { toast('Сначала подтвердите или откатите прошлый перезапуск', { err: true }); return; }
   const nums = (p ? learnMates(p) : learnProfiles()).map((x) => '#' + x.index).join(', ');
   const checked = restartNeed(S.state);
@@ -668,13 +669,14 @@ const learnBar = () => {
 async function rollbackToWorking() {
   const rb = S.state?.rollback;
   if (!rb?.files.length) return;
-  if (!await ask(`Вернуть рабочее состояние на ${fmtDate(rb.since)}?\n\nФайлы: ${rb.files.join(', ')}\n\nПосле этого nfqws2 перезапустится. Текущее состояние сохранится в историю и снимок.`, 'Вернуть')) return;
+  if (!await ask(`Вернуть рабочее состояние на ${fmtDate(rb.since)}?\n\nФайлы: ${rb.files.join(', ')}\n\nПосле этого nfqws2 перезапустится. Текущее состояние сохранится в историю и снимок.` + dirtyNote(), 'Вернуть')) return;
+  const at = pageNow();
   const r = await guarded(() => api('safe_rollback'));
   if (!r) return;
   toast(`Возвращено: ${r.files.join(', ') || 'без изменений'}`);
   S.conf = null;
   await loadState().catch(() => {});
-  route(true);
+  filesReplaced(at);
 }
 
 // Конфиг и списки — к началу истории (обычно — установка интерфейса). Свои списки, созданные позже, остаются
@@ -731,7 +733,11 @@ function renderPending() {
         checks.length ? h('div', { class: 'chips' }, checks.map((c) => chip((c.ok ? '✓ ' : '✗ ') + c.host, c.ok ? 'ok' : 'bad'))) : null),
       p.state === 'checking' ? h('span', { class: 'spin' }) : null,
       btn('Оставить', async () => { if (await guarded(() => api('safe_confirm'), 'Изменения подтверждены')) reloadState(); }, regressed.length ? 'small' : 'small primary', 'ok'),
-      btn('Откатить', async () => { if (await guarded(() => api('safe_rollback'), 'Изменения откачены')) { S.conf = null; await reloadState(); route(); } }, regressed.length ? 'small warn' : 'small danger', 'undo'))), ...dnsSetNodes());
+      btn('Откатить', async () => {
+        if (S.dirty && !await ask('Откатить изменения?' + dirtyNote(), 'Откатить', 'danger', 'undo')) return;
+        const at = pageNow();
+        if (await guarded(() => api('safe_rollback'), 'Изменения откачены')) { S.conf = null; await reloadState(); filesReplaced(at); }
+      }, regressed.length ? 'small warn' : 'small danger', 'undo'))), ...dnsSetNodes());
     return;
   }
   let dismissed = '';
@@ -779,7 +785,7 @@ function fixButton(x, disabledReason = null) {
   const f = x.fix;
   if (!f || typeof f !== 'object' || !f.op) return null;
   const run = async (choice) => {
-    if (S.dirty) { toast('Сначала сохраните или отмените свои правки', { err: true }); return; }
+    if (dirtyStop()) return;
     const r = await guarded(() => api('fix_apply', { var: x.var, tok: x.tok, msg: x.msg, choice }));
     if (!r) return;
     toast('Исправлено: ' + f.label, { undo: () => undoLast(false) });
