@@ -566,7 +566,13 @@ switch ($cmd) {
     $content = '';
     if ($cmd === 'list_copy') {
       $src = editablePath($str('name'));
-      $content = (string)@file_get_contents($src);
+      if (!is_file($src)) {
+        fail('Файл не найден', 404);
+      }
+      $content = @file_get_contents($src);
+      if ($content === false) {
+        fail('Не удалось прочитать список', 500);
+      }
     }
     beforeChange($cmd === 'list_copy' ? "копия {$str('name')} → $name" : "создан список $name");
     if (file_put_contents($path, $content) === false) {
