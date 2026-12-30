@@ -11,6 +11,10 @@ const ZS_MODE_INFO = {
   $MODE_ALL: 'Обход для всего трафика этих профилей, кроме списка «Исключения». Новый заблокированный сайт откроется сам; сайт, которому обход мешает, добавляют в исключения.',
   $MODE_AUTO: 'Как «только из списков», и nfqws2 сам дописывает в «Автосписок» сайты, где увидел блокировку.',
 };
+const zsPortOk = (s) => {
+  const m = /^(\d{1,5})(?::(\d{1,5}))?$/.exec(s);
+  return !!m && [m[1], m[2] ?? m[1]].every((x) => +x >= 1 && +x <= 65535) && +m[1] <= +(m[2] ?? m[1]);
+};
 const zsPorts = (s) => (s || '').split(',').map((x) => x.trim()).filter(Boolean);
 
 async function zPaneBasic(content) {
@@ -31,7 +35,42 @@ async function zPaneBasic(content) {
   const modeName = (m) => (MODES.find((x) => x[0] === m) || [m, 'свой: ' + m])[1];
   const page = h('div', { class: 'st-page' });
   let showAll = false;
+  const typed = {};
+  let pressed = false, drawing = false;
+  const PRESS = ['pointerdown', 'pointerup', 'pointercancel'];
+  const press = (e) => {
+    if (!page.isConnected) { PRESS.forEach((t) => document.removeEventListener(t, press, true)); return; }
+    pressed = e.type === 'pointerdown';
+  };
+  PRESS.forEach((t) => document.addEventListener(t, press, true));
+  const portText = (k) => (typed[k] ?? '').trim().replace(/[–-]/, ':');
+  const takePort = (k) => {
+    const val = portText(k);
+    if (val && !zsPortOk(val)) return false;
+    const list = zsPorts(vals[k]);
+    if (val && !list.includes(val)) vals[k] = [...list, val].join(',');
+    delete typed[k];
+    return true;
+  };
+  const markDirty = () => setDirty(changed().length > 0 || Object.keys(typed).some((k) => portText(k)));
+  const redrawSoon = () => {
+    const label = (el) => el.getAttribute('aria-label') || el.textContent;
+    const run = () => setTimeout(() => {
+      if (!page.isConnected) return;
+      const at = page.contains(document.activeElement) ? document.activeElement : null;
+      draw();
+      if (at && !at.isConnected) [...page.querySelectorAll(at.tagName)].find((x) => label(x) === label(at))?.focus({ preventScroll: true });
+    });
+    if (pressed) document.addEventListener('pointerup', run, { once: true }); else run();
+  };
   const saveAll = once({}, async () => {
+    const wrong = Object.keys(typed).find((k) => !takePort(k));
+    if (wrong) {
+      draw();
+      toast('Исправьте порт или сотрите его', { err: true });
+      page.querySelector(`input[data-port="${wrong}"]`)?.focus();
+      return;
+    }
     const vars = {};
     for (const k of changed()) vars[k] = vals[k];
     if (!await saveVars(vars, 'основные настройки')) return;
@@ -107,21 +146,34 @@ async function zPaneBasic(content) {
       const list = zsPorts(vals[k]);
       const set = (arr) => { vals[k] = arr.join(','); draw(); };
       const box = h('div', { class: 'st-ports' });
-      const add = h('button', { class: 'chip add', type: 'button', text: '+ порт', onclick: () => {
-        const inp = h('input', { class: 'input mono', style: 'width:170px;padding-inline:8px', placeholder: '443 или 5000:5010', 'aria-label': 'Добавить порт ' + label });
-        const done = () => {
-          const val = inp.value.trim().replace(/[–-]/, ':');
-          if (!val) { draw(); return; }
-          if (!/^\d{1,5}(:\d{1,5})?$/.test(val)) { toast('Порт — число или диапазон 5000:5010', { err: true }); inp.focus(); return; }
-          if (!list.includes(val)) set([...list, val]); else draw();
-        };
-        inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); done(); } else if (e.key === 'Escape') draw(); });
-        inp.addEventListener('blur', () => { if (!inp.value.trim()) draw(); });
+      const field = () => {
+        const inp = h('input', { class: 'input mono', style: 'width:170px;padding-inline:8px', placeholder: '443 или 5000:5010', 'aria-label': 'Добавить порт ' + label, 'data-port': k, value: typed[k] });
+        inp.addEventListener('input', () => { typed[k] = inp.value; markDirty(); });
+        inp.addEventListener('keydown', (e) => {
+          if (e.key === 'Escape') { delete typed[k]; draw(); }
+          if (e.key !== 'Enter') return;
+          e.preventDefault();
+          const ok = takePort(k);
+          draw();
+          if (!ok) page.querySelector(`input[data-port="${k}"]`)?.focus();
+        });
+        inp.addEventListener('blur', () => {
+          if (drawing || !(k in typed) || document.activeElement === inp) return;
+          takePort(k);
+          markDirty();
+          redrawSoon();
+        });
+        return inp;
+      };
+      const add = k in typed ? field() : h('button', { class: 'chip add', type: 'button', text: '+ порт', onclick: () => {
+        typed[k] = '';
+        const inp = field();
         add.replaceWith(inp);
         inp.focus();
       } });
-      box.append(...list.map((p, i) => h('span', { class: 'chip mono' }, p.replace(':', '–'), h('button', { class: 'x', type: 'button', text: '×', 'aria-label': 'Убрать ' + p, onclick: () => set(list.filter((_, j) => j !== i)) }))), add);
-      return zsLine(true, label, box, hints(k));
+      const wrong = portText(k) && !zsPortOk(portText(k)) ? h('div', { class: 'hint error' }, levelIcon('error'), ' Порт — число от 1 до 65535 или диапазон 5000:5010') : null;
+      box.append(...list.map((p) => h('span', { class: 'chip mono' }, p.replace(':', '–'), h('button', { class: 'x', type: 'button', text: '×', 'aria-label': 'Убрать ' + p, onclick: () => set(zsPorts(vals[k]).filter((x) => x !== p)) }))), add);
+      return zsLine(true, label, box, wrong, hints(k));
     };
     const portCard = zsCard('Какой трафик отдавать nfqws2', 'правила межсетевого экрана', h('div', { class: 'zf-form' },
       portLine('TCP_PORTS', 'TCP-порты'), portLine('UDP_PORTS', 'UDP-порты'),
@@ -152,12 +204,14 @@ async function zPaneBasic(content) {
         hints('LOG_LEVEL'))));
 
     const c = changed();
-    setDirty(c.length > 0);
+    markDirty();
     const save = c.length ? h('div', { class: 'st-save' },
       h('div', { class: 'grow' }, h('b', { text: 'Изменено: ' + c.map((k) => ZS_VAR[k]).join(', ') }), h('span', { text: 'Применится после перезапуска nfqws2. Перед сохранением делается снимок.' })),
-      btn('Отменить', () => { setDirty(false); route(); }, 'ghost'),
+      btn('Отменить', () => { changed().forEach((k) => { vals[k] = orig[k]; }); Object.keys(typed).forEach((k) => delete typed[k]); setDirty(false); route(); }, 'ghost'),
       btn('Сохранить и перезапустить', saveAll, 'primary')) : null;
+    drawing = true;
     page.replaceChildren(h('div', { class: 'vh' }, h('h1', { text: 'Основное' })), vd, tiles, modeCard, ifCard, portCard, restartCard, save);
+    drawing = false;
   };
   draw();
   content.append(page);
