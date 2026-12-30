@@ -132,9 +132,10 @@ async function paneRaw(content) {
   }
   // Конфиг от другой системы (Keenetic ↔ OpenWrt, zapret2) переделывается прямо в редакторе — сохраняет пользователь
   const adaptInEditor = async () => {
-    const r = await guarded(() => api('conf_adapt', { content: ed.ta.value }));
-    if (!r) return;
     const before = ed.ta.value;
+    const r = await guarded(() => api('conf_adapt', { content: before }));
+    if (!r || !ed.ta.isConnected) return;
+    if (ed.ta.value !== before) { toast('Текст изменился, пока роутер его переделывал. Нажмите ещё раз', { err: true }); return; }
     const put = (text) => { ed.setValue(text); mark(text !== conf.content); relint(text); drawOutline(); };
     put(r.text);
     toast(`В редакторе: ${plural(r.changes.length, 'правка', 'правки', 'правок')}. Проверьте и сохраните.`, { undo: () => put(before) });
@@ -200,16 +201,32 @@ async function paneRaw(content) {
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'f') { e.preventDefault(); find.focus(); find.select(); }
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') { e.preventDefault(); save(); }
   });
+  let saving = false;
   const save = async (force = false) => {
+    if (saving) { savingNote(); return; }
     if (!force && ed.ta.value === conf.content) { toast('Изменений нет — сохранять нечего'); return; }
+    const sent = ed.ta.value;
+    saving = true;
     try {
-      await api('conf_save_raw', { content: ed.ta.value, force, note: 'правка конфига текстом' });
-      toast('Конфиг сохранён. Перезапустите nfqws2, чтобы применить.');
-      mark(false);
+      await api('conf_save_raw', { content: sent, force, note: 'правка конфига текстом' });
+      conf.content = sent;
+      const here = ed.ta.isConnected;
+      mark(ed.ta.value !== sent);
+      toast('Конфиг сохранён. Перезапустите nfqws2, чтобы применить.' + (here ? dirtyLeft() : ''));
       await reloadSaved();
+      if (S.conf) {
+        const now = ed.ta.value;
+        mark(now !== sent && now !== S.conf.content);
+        Object.assign(conf, { content: S.conf.content, mtime: S.conf.mtime });
+      }
+      if (ed.ta.isConnected) drawStatus();
+      saving = false;
       route();
     } catch (e) {
-      if (e.data?.issues) {
+      saving = false;
+      if (e.data?.issues && ed.ta.value !== sent) {
+        toast('Не сохранено: в отправленном тексте ошибки, а в редакторе он уже другой. Сохраните ещё раз', { err: true });
+      } else if (e.data?.issues) {
         pending = false;
         issues = shown(e.data.issues); dry = e.data.dry_run;
         ed.setIssues(issues); drawOutline(); drawCounts(); drawStatus(); drawExtra();
@@ -257,8 +274,10 @@ async function paneRaw(content) {
     { title: 'Показать или скрыть колонку «Структура» — без неё больше места под текст конфига', 'aria-pressed': String(!getLook().nooutline) });
     // меняются только пробелы и переносы; сервер сверяет, что аргументы nfqws2 те же, иначе отказывает
   const fmtBtn = btn('Оформить', async () => {
-      const r = await guarded(() => api('conf_format', { content: ed.ta.value }));
-      if (!r) return;
+      const sent = ed.ta.value;
+      const r = await guarded(() => api('conf_format', { content: sent }));
+      if (!r || !ed.ta.isConnected) return;
+      if (ed.ta.value !== sent) { toast('Текст изменился, пока роутер его оформлял. Нажмите «Оформить» ещё раз', { err: true }); return; }
       if (r.same) { toast('Конфиг уже оформлен'); return; }
       const ta = ed.ta;
       ta.focus();

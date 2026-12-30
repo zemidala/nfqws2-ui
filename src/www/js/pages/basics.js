@@ -12,16 +12,22 @@ async function paneBasic(content) {
   const iss = (k) => (S.state.lint?.issues || []).filter((x) => x.var === k);
   const bar = h('div', { class: 'savebar', hidden: true });
   const changedKeys = () => Object.keys(vals).filter((k) => vals[k] !== orig[k]);
+  const save = once({}, async () => {
+    const vars = {};
+    for (const k of changedKeys()) vars[k] = vals[k];
+    if (!await saveVars(vars, 'основные настройки')) return;
+    Object.assign(orig, vars);
+    const here = bar.isConnected;
+    if (here) refresh();
+    toast('Сохранено. Перезапустите nfqws2, чтобы применить.' + (here ? dirtyLeft() : ''));
+    route();
+  });
   const refresh = () => {
     const c = changedKeys();
     setDirty(c.length > 0);
     bar.hidden = !c.length;
     bar.replaceChildren(h('span', { text: 'Изменено: ' + c.map((k) => VAR_INFO[k][0]).join(', ') }), btn('Отменить', () => { setDirty(false); route(); }, 'ghost'),
-      btn('Сохранить', async () => {
-        const vars = {};
-        for (const k of changedKeys()) vars[k] = vals[k];
-        if (await saveVars(vars, 'основные настройки')) { setDirty(false); toast('Сохранено. Перезапустите nfqws2, чтобы применить.'); route(); }
-      }, 'primary'));
+      btn('Сохранить', save, 'primary'));
   };
   const hints = (k) => [VAR_INFO[k][1] ? h('span', { class: 'hint', text: VAR_INFO[k][1] }) : null, iss(k).map((x) => h('span', { class: 'hint row', style: `color:var(--${x.level === 'error' ? 'bad' : x.level === 'warning' ? 'warn' : 'accent'})` }, x.msg, fixButton(x)))];
   const input = (k) => [h('label', { class: 'lbl', for: 'f-' + k, text: VAR_INFO[k][0] }), h('input', { class: 'input mono', id: 'f-' + k, value: vals[k], spellcheck: 'false', oninput: (e) => { vals[k] = e.target.value; refresh(); } }), hints(k)];
@@ -121,7 +127,7 @@ function ifacePicker(ifaces, get, set, inputId) {
 
 async function paneBase(content) {
   const [sys] = await Promise.all([api('sysinfo').catch(() => null), loadCatalog()]);
-  const orig = tokensOf(S.conf.vars.NFQWS_BASE_ARGS).join('\n');
+  let orig = tokensOf(S.conf.vars.NFQWS_BASE_ARGS).join('\n');
   let issues = (S.state.lint?.issues || []).filter((x) => x.var === 'NFQWS_BASE_ARGS');
   const help = h('div', { class: 'help' });
   const sug = createSuggest();
@@ -186,7 +192,15 @@ async function paneBase(content) {
   drawParts();
   renderHelp(help, null);
   bar.append(h('span', { text: 'Изменены параметры запуска' }), btn('Отменить', () => { setDirty(false); route(); }, 'ghost'),
-    btn('Сохранить', async () => { if (await saveVars({ NFQWS_BASE_ARGS: ed.ta.value }, 'параметры запуска')) { setDirty(false); toast('Сохранено. Перезапустите nfqws2.'); route(); } }, 'primary'));
+    btn('Сохранить', once({}, async () => {
+      const sent = ed.ta.value;
+      if (!await saveVars({ NFQWS_BASE_ARGS: sent }, 'параметры запуска')) return;
+      orig = sent;
+      const here = ed.ta.isConnected;
+      if (here) { setDirty(ed.ta.value !== orig); bar.hidden = !S.dirty; }
+      toast('Сохранено. Перезапустите nfqws2.' + (here ? dirtyLeft() : ''));
+      route();
+    }), 'primary'));
   content.append(h('div', { class: 'vh' }, h('h1', { text: 'Параметры запуска' })),
     h('section', { class: 'panel' },
       h('div', { class: 'frow' }, h('span', { class: 'lbl', text: 'Lua-скрипты' }), chipsLua),

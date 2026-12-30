@@ -167,6 +167,13 @@ wideMq.addEventListener('change', () => route());
 const setDirty = (v) => { S.dirty = v; S.dirtyHash = location.hash; };
 const dirtyNote = () => (S.dirty ? '\n\nНесохранённые правки на этой странице пропадут.' : '');
 const dirtyStop = () => { if (S.dirty) toast('Сначала сохраните или отмените свои правки', { err: true }); return S.dirty; };
+const dirtyLeft = () => (S.dirty ? ' Правки, сделанные во время сохранения, ещё не сохранены.' : '');
+const savingNote = () => toast('Прошлое сохранение ещё не закончилось. Подождите немного', { err: true });
+const once = (lock, fn) => async (...a) => {
+  if (lock.on) { savingNote(); return; }
+  lock.on = true;
+  try { return await fn(...a); } finally { lock.on = false; }
+};
 const pageNow = () => document.getElementById('main');
 const dropEdits = (at) => { if (pageNow() === at) setDirty(false); };
 function filesReplaced(at) {

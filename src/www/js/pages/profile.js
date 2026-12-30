@@ -81,7 +81,8 @@ async function viewProfile(content, index, r) {
   let mode = s.with === 'NFQWS_EXTRA_ARGS' ? v.NFQWS_EXTRA_ARGS : null;
   let modeListModel = s.with === 'NFQWS_EXTRA_ARGS' ? parseModel(tokensOf(v.MODE_LIST)) : null;
   let modeAllModel = s.with === 'NFQWS_EXTRA_ARGS' ? parseModel(tokensOf(v.MODE_ALL)) : null;
-  const orig = JSON.stringify([model, ipsetModel, mode, modeListModel, modeAllModel]);
+  const snap = () => JSON.stringify([model, ipsetModel, mode, modeListModel, modeAllModel]);
+  let orig = snap();
   // Стратегия из теста: заменяем шаги профиля (фильтры, списки и типы пакетов остаются)
   let applied = null;
   try { applied = r?.q.get('apply') ? JSON.parse(r.q.get('apply')) : null; } catch { applied = null; }
@@ -117,9 +118,10 @@ async function viewProfile(content, index, r) {
     if (mode !== null) { out.NFQWS_EXTRA_ARGS = mode; out.MODE_LIST = serializeModel(modeListModel).tokens.join('\n'); out.MODE_ALL = serializeModel(modeAllModel).tokens.join('\n'); }
     return out;
   };
-  const changed = () => JSON.stringify([model, ipsetModel, mode, modeListModel, modeAllModel]) !== orig;
+  const changed = () => snap() !== orig;
 
-  const rev = S.state.conf_rev;
+  let rev = S.state.conf_rev;
+  const busy = {};
   const toLearnText = sourceMates(p).length > 1 ? `Перевести ${learnNums(sourceMates(p))} на обучение` : 'Перевести на обучение';
   const offBtn = () => p.source && btn('Выключить обучение' + (learnMates(p).length > 1 ? ' в ' + learnNums(learnMates(p)) : ''), () => learnOff(rev, p), 'small', 'power', changed() ? { disabled: true, title: 'Сначала сохраните или отмените свои правки' } : {});
 
@@ -216,10 +218,15 @@ async function viewProfile(content, index, r) {
     const off = !model.skip;
     const shared = !isCustom ? (S.state.conf_profiles || []).filter((x) => x.source?.source === s.source).length : 1;
     if (shared > 1 && !await ask(`${off ? 'Выключить' : 'Включить'} профиль?\n\nПеременная ${s.source} общая для ${shared} профилей — ${off ? 'выключатся' : 'включатся'} все.`, off ? 'Выключить' : 'Включить')) return;
-    model.skip = off;
-    if (!await saveVars(buildVars(), `${off ? 'выключен' : 'включён'} профиль ${index}`)) { model.skip = !off; return; }
-    toast(`Профиль ${off ? 'выключен' : 'включён'}. Перезапустите nfqws2, чтобы применить.`);
-    route();
+    await once(busy, async () => {
+      model.skip = off;
+      body.inert = true;
+      const ok = await saveVars(buildVars(), `${off ? 'выключен' : 'включён'} профиль ${index}`);
+      body.inert = false;
+      if (!ok) { model.skip = !off; return; }
+      toast(`Профиль ${off ? 'выключен' : 'включён'}. Перезапустите nfqws2, чтобы применить.`);
+      route();
+    })();
   }
   async function dupCustom() {
     const parts = customParts.map((x) => [...x]);
@@ -271,9 +278,17 @@ async function viewProfile(content, index, r) {
     if (!c) return;
     bar.replaceChildren(h('span', {}, `Изменено: профиль #${index}. `, dryRun ? (dryRun.ok ? h('span', { class: 'status-ok', text: 'nfqws2 --dry-run: пройдено' }) : h('span', { class: 'status-bad', text: 'nfqws2 --dry-run: ' + dryRun.message })) : null),
       btn('Отменить', () => { setDirty(false); route(); }, 'ghost'),
-      btn('Сохранить', async () => {
-        if (await saveVars(buildVars(), `профиль #${index} ${profName(p)}`)) { setDirty(false); toast('Сохранено. Перезапустите nfqws2, чтобы применить.'); route(); }
-      }, 'primary'));
+      btn('Сохранить', once(busy, async () => {
+        const sent = snap(), tokens = serializeModel(model).tokens;
+        if (!await saveVars(buildVars(), `профиль #${index} ${profName(p)}`)) return;
+        orig = sent;
+        if (isCustom) customParts[s.part - 1] = tokens;
+        rev = S.state.conf_rev;
+        const here = bar.isConnected;
+        if (here) { setDirty(changed()); drawBar(); }
+        toast('Сохранено. Перезапустите nfqws2, чтобы применить.' + (here ? dirtyLeft() : ''));
+        route();
+      }), 'primary'));
   }
 
   let textEd = null;

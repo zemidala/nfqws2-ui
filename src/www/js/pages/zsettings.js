@@ -31,6 +31,18 @@ async function zPaneBasic(content) {
   const modeName = (m) => (MODES.find((x) => x[0] === m) || [m, 'свой: ' + m])[1];
   const page = h('div', { class: 'st-page' });
   let showAll = false;
+  const saveAll = once({}, async () => {
+    const vars = {};
+    for (const k of changed()) vars[k] = vals[k];
+    if (!await saveVars(vars, 'основные настройки')) return;
+    Object.assign(orig, vars);
+    if (page.isConnected) {
+      draw();
+      if (S.dirty) toast('Сохранено.' + dirtyLeft());
+    }
+    await safeRestart();
+    route();
+  });
 
   const draw = () => {
     const cur = tokensOf(vals.ISP_INTERFACE);
@@ -144,14 +156,7 @@ async function zPaneBasic(content) {
     const save = c.length ? h('div', { class: 'st-save' },
       h('div', { class: 'grow' }, h('b', { text: 'Изменено: ' + c.map((k) => ZS_VAR[k]).join(', ') }), h('span', { text: 'Применится после перезапуска nfqws2. Перед сохранением делается снимок.' })),
       btn('Отменить', () => { setDirty(false); route(); }, 'ghost'),
-      btn('Сохранить и перезапустить', async () => {
-        const vars = {};
-        for (const k of c) vars[k] = vals[k];
-        if (!await saveVars(vars, 'основные настройки')) return;
-        setDirty(false);
-        await safeRestart();
-        route();
-      }, 'primary')) : null;
+      btn('Сохранить и перезапустить', saveAll, 'primary')) : null;
     page.replaceChildren(h('div', { class: 'vh' }, h('h1', { text: 'Основное' })), vd, tiles, modeCard, ifCard, portCard, restartCard, save);
   };
   draw();
@@ -164,7 +169,7 @@ const ZS_LUA_INFO = { 'nfqws-ui.lua': 'обучение (learn) от интер�
 
 async function zPaneBase(content) {
   const [sys] = await Promise.all([api('sysinfo').catch(() => null), loadCatalog()]);
-  const orig = tokensOf(S.conf.vars.NFQWS_BASE_ARGS).join('\n');
+  let orig = tokensOf(S.conf.vars.NFQWS_BASE_ARGS).join('\n');
   let issues = (S.state.lint?.issues || []).filter((x) => x.var === 'NFQWS_BASE_ARGS');
   const help = h('div', { class: 'help' });
   const sug = createSuggest();
@@ -248,17 +253,24 @@ async function zPaneBase(content) {
   };
   const foot = h('div', { class: 'st-ed-foot' });
   const drawFoot = () => foot.replaceChildren(h('span', { text: 'Поставьте курсор на аргумент — ниже появится справка из nfqws2.' }), h('span', { class: 'grow' }), paramAdd(), copyBtn(() => ed.ta.value, 'Копировать', 'small ghost'));
+  const saveAll = once({}, async () => {
+    const sent = ed.ta.value;
+    if (!await saveVars({ NFQWS_BASE_ARGS: sent }, 'параметры запуска')) return;
+    orig = sent;
+    if (ed.ta.isConnected) {
+      setDirty(ed.ta.value !== orig);
+      drawSave(ed.ta.value);
+      if (S.dirty) toast('Сохранено.' + dirtyLeft());
+    }
+    await safeRestart();
+    route();
+  });
   function drawSave(val) {
     drawFoot();
     saveBox.replaceChildren(val === orig ? '' : h('div', { class: 'st-save' },
       h('div', { class: 'grow' }, h('b', { text: 'Изменено: параметры запуска' }), h('span', { text: 'Применится после перезапуска nfqws2. Перед сохранением делается снимок.' })),
       btn('Отменить', () => { setDirty(false); route(); }, 'ghost'),
-      btn('Сохранить и перезапустить', async () => {
-        if (!await saveVars({ NFQWS_BASE_ARGS: ed.ta.value }, 'параметры запуска')) return;
-        setDirty(false);
-        await safeRestart();
-        route();
-      }, 'primary')));
+      btn('Сохранить и перезапустить', saveAll, 'primary')));
   }
   const showIss = () => issBox.replaceChildren(issuesListEl(issues, (x) => { const t = tokenize(ed.ta.value)[x.tok]; if (t) ed.select(t.start, t.end); }));
   ed.setIssues(issues);

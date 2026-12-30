@@ -311,6 +311,8 @@ async function drawList(content, name, opts = {}) {
   let raw = !!getLook().listText;   // «Списком» / «Текстом» — как выбирали в прошлый раз в этом браузере
   let filter = opts.hl || '';
   let sortMode = 'file';
+  let edTa = null;
+  let saving = false;
   const selected = new Set();
   let drawn = [];
   const readers = meta.used.map((u) => {
@@ -445,9 +447,11 @@ async function drawList(content, name, opts = {}) {
       dups = await zlDups();
       opts.refreshNav?.();
       drawZSide();
-    } else drawListNav(document.querySelector('.lnav'), name);
-    draw();
+    } else if (content.isConnected) drawListNav(document.querySelector('.lnav'), name);
+    if (S.dirty && edTa?.isConnected && edTa.value === data.content) setDirty(false);
+    if (!S.dirty) draw();
   }
+  const reread = () => guarded(() => reload().catch((e) => { if (!S.dirty) draw(); throw e; }));
   async function renameList() {
     if (dirtyStop()) return;
     const to = await askText('Переименовать список', { value: name.replace(/\.list$/, ''), ok: 'Переименовать', hint: 'Имя: латиница, цифры, _ и -. Ссылки в конфиге обновятся сами.' });
@@ -483,7 +487,7 @@ async function drawList(content, name, opts = {}) {
     if (all[all.length - 1] === '') all.pop();
     for (const i of selected) if (all[i] !== drawn[i]) selected.delete(i);
     drawn = all;
-    let rev = data.rev, saving = false;
+    let rev = data.rev;
     const byLine = {};
     for (const x of data.issues) (byLine[x.line] ||= []).push(x);
     const fixable = data.issues.filter((x) => 'fix' in x).length;
@@ -495,7 +499,7 @@ async function drawList(content, name, opts = {}) {
         h('button', { type: 'button', class: raw ? '' : 'on', text: 'Списком', onclick: async () => {
           if (S.dirty && !await ask('Показать списком?' + dirtyNote(), 'Показать списком', 'danger')) return;
           setDirty(false); raw = false; setLook({ listText: false }); draw(); } }),
-        h('button', { type: 'button', class: raw ? 'on' : '', text: 'Текстом', onclick: () => { if (raw) return; raw = true; setLook({ listText: true }); draw(); } })), newTag('lists:text'));
+        h('button', { type: 'button', class: raw ? 'on' : '', text: 'Текстом', onclick: () => { if (raw) return; if (saving) { savingNote(); return; } raw = true; setLook({ listText: true }); draw(); } })), newTag('lists:text'));
     // замечания к списку — плашкой с кнопкой исправления
     const prNow = S.state.lists.find((l) => l.name === name)?.problems || {};
     const prText = [prNow.error && plural(prNow.error, 'ошибка', 'ошибки', 'ошибок'), prNow.warning && plural(prNow.warning, 'повтор', 'повтора', 'повторов'), prNow.info && plural(prNow.info, 'лишняя запись', 'лишние записи', 'лишних записей')].filter(Boolean).join(', ');
@@ -512,6 +516,7 @@ async function drawList(content, name, opts = {}) {
       const issBox = h('div', {});
       const ed = codeEditor({ value: data.content, mode: 'list', maxHeight: 0, gutter: true, onInput: (v) => { setDirty(v !== data.content); relint(v); } });
       ed.ta.style.height = '62vh';
+      edTa = ed.ta;
       const showIss = (list) => {
         ed.setIssues(list);
         issBox.replaceChildren(issuesListEl(list, (x) => {
@@ -524,15 +529,22 @@ async function drawList(content, name, opts = {}) {
       const relint = debounce(async (v) => { if (v.length > ED_PLAIN_CHARS) return; const r = await api('list_lint', { name, content: v }).catch(() => null); if (r) showIss(r.issues); }, 500);
       showIss(data.issues);
       const saveText = async () => {
-        if (saving) return;
+        if (saving) { savingNote(); return; }
         saving = true;
-        const send = (known) => api('list_save', { name, content: ed.ta.value, rev: known });
+        let sent = '';
+        const send = (known) => { sent = ed.ta.value; return api('list_save', { name, content: sent, rev: known }); };
         const r = await guarded(() => send(rev).catch(async (e) => {
           if (!e.data?.changed) throw e;
           return await ask('Сохранить ваш текст поверх изменений?\n\nПока вы правили список, его изменили в другом месте. Записи, которых нет в вашем тексте, удалятся. Прежняя версия останется в «Истории».', 'Сохранить') ? send() : null;
         }));
+        if (!r) { saving = false; return; }
+        rev = r.rev;
+        Object.assign(data, { content: sent, rev });
+        const here = ed.ta.isConnected;
+        if (here) setDirty(ed.ta.value !== sent);
+        toast(here && S.dirty ? 'Сохранено.' + dirtyLeft() : 'Сохранено');
+        await reread();
         saving = false;
-        if (r) { rev = r.rev; toast('Сохранено'); setDirty(false); await reload(); }
       };
       ed.ta.addEventListener('keydown', (e) => { if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') { e.preventDefault(); saveText(); } });
       topSave.replaceChildren(btn('Сохранить', saveText, 'primary small', null, { title: 'Ctrl+S' }));
@@ -657,7 +669,9 @@ async function drawList(content, name, opts = {}) {
         toast('Список за это время изменился. Страница обновлена, перетащите ещё раз', { err: true });
         return e.data;
       }));
-      try { if (r) await reload(); } finally { saving = false; }
+      if (r && !r.changed) Object.assign(data, { content: lines.join('\n'), rev: r.rev });
+      if (r) await reread();
+      saving = false;
     };
     search.addEventListener('input', () => { filter = search.value; drawEntries(); });
     drawEntries();

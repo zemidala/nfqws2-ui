@@ -141,12 +141,13 @@ async function viewDevices(main) {
   }
   let newOn = data.new_on;
   const items = data.items.map((x) => ({ ...x }));
-  const orig = JSON.stringify([newOn, items.map((x) => [x.mac, x.on, x.name])]);
+  const snap = () => JSON.stringify([newOn, items.map((x) => [x.mac, x.on, x.name])]);
+  let orig = snap();
   const bar = h('div', { class: 'savebar', hidden: true });
   const tbody = h('tbody');
   const cnt = h('span', { class: 'dev-cnt' });
   const sync = () => {
-    const now = JSON.stringify([newOn, items.map((x) => [x.mac, x.on, x.name])]);
+    const now = snap();
     setDirty(now !== orig);
     bar.hidden = now === orig;
     const on = items.filter((x) => x.on).length;
@@ -205,14 +206,20 @@ async function viewDevices(main) {
     mac.value = '';
     draw(); sync();
   };
-  const save = async () => {
+  const idle = data.active ? null : notice('tip', 'Сейчас обход действует для всей сети', 'Выключите обход у устройства, чтобы оно ходило напрямую, мимо nfqws2.');
+  const save = once({}, async () => {
     const list = Object.fromEntries(items.map((x) => [x.mac, { on: x.on, name: x.name, manual: x.manual }]));
+    const sent = snap();
     const r = await guarded(() => api('devices_set', { new_on: newOn, list }));
     if (!r) return;
-    setDirty(false);
-    toast(r.ok === false ? 'Сохранено, но правила поставить не удалось — подробности в «Отчёте для помощи»' : 'Сохранено. Новые соединения пойдут по-новому, уже открытые — как шли');
+    orig = sent;
+    const here = bar.isConnected;
+    if (here) sync();
+    if (r.active) idle?.remove();
+    if (!r.active || r.ok !== false) backBtn.closest('.notice')?.remove();
+    toast((r.ok === false ? 'Сохранено, но правила поставить не удалось — подробности в «Отчёте для помощи»' : 'Сохранено. Новые соединения пойдут по-новому, уже открытые — как шли') + (here ? dirtyLeft() : ''));
     rerouteHere();
-  };
+  });
   const backBtn = btn('Вернуть', async () => {
     const now = await guarded(() => api('devices_get'));
     if (!now) return;
@@ -226,7 +233,7 @@ async function viewDevices(main) {
     offloadPanel(data.offload),
     data.active && data.ok === false && data.running ? notice('warn', 'Выбор устройств сейчас не действует', 'Правила не стоят — все устройства идут через nfqws2. Обычно так бывает, если nfqws2 перезапустили не из интерфейса; правила вернутся сами в течение 10 минут.',
       backBtn) : null,
-    !data.active ? notice('tip', 'Сейчас обход действует для всей сети', 'Выключите обход у устройства, чтобы оно ходило напрямую, мимо nfqws2.') : null,
+    idle,
     panel(null, null, h('div', { class: 'row' },
       h('label', { class: 'swl' }, toggle(newOn, 'Новые устройства — с обходом', (v) => { newOn = v; sync(); }), 'Новые устройства — с обходом'),
       h('span', { class: 'grow' }), cnt),
@@ -370,14 +377,19 @@ function zViewDevices(main, data) {
 
   const bar = h('div', { class: 'savebar dv-bar', hidden: true });
   const barText = h('span');
-  const save = async () => {
+  const save = once({}, async () => {
     const list = Object.fromEntries(items.map((x) => [x.mac, { on: x.on, name: x.name, manual: x.manual }]));
+    const sent = items.map((x) => ({ ...x })), sentNew = newOn;
     const r = await guarded(() => api('devices_set', { new_on: newOn, list }));
     if (!r) return;
-    setDirty(false);
-    toast(r.ok === false ? 'Сохранено, но правила поставить не удалось — подробности в «Отчёте для помощи»' : 'Сохранено. Новые соединения пойдут по-новому, уже открытые — как шли');
+    Object.assign(data, { new_on: sentNew, items: sent, active: r.active, ok: r.ok, running: r.running });
+    was.clear();
+    sent.forEach((x) => was.set(x.mac, x.on));
+    const here = bar.isConnected;
+    if (here) redraw();
+    toast((r.ok === false ? 'Сохранено, но правила поставить не удалось — подробности в «Отчёте для помощи»' : 'Сохранено. Новые соединения пойдут по-новому, уже открытые — как шли') + (here ? dirtyLeft() : ''));
     rerouteHere();
-  };
+  });
   bar.append(barText, btn('Отменить', () => { setDirty(false); rerouteHere(); }, 'ghost'), btn('Сохранить', save, 'primary'));
 
   const thead = h('thead');
