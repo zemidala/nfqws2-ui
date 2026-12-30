@@ -231,6 +231,12 @@ async function importListFile(file) {
   }
 }
 
+async function listDrop(name, items) {
+  const r = await guarded(() => api('list_remove', { name, items }));
+  if (r?.changed === 0) toast(`В ${listName(name)} уже нет: ${items.slice(0, 3).join(', ')}`, { err: true });
+  return !!r && r.changed !== 0;
+}
+
 // Одинаковые записи в нескольких списках, конфликты «включено и исключено», записи, покрытые доменом из другого списка
 async function viewDups(content, r) {
   content.replaceChildren(spinner('Ищу повторы по всем спискам…'));
@@ -245,7 +251,7 @@ async function viewDups(content, r) {
   const counts = { conflict: 0, dup: 0, covered: 0 };
   items.forEach((x) => counts[x.kind]++);
   const remove = async (list, entry) => {
-    if (!await guarded(() => api('list_remove', { name: list, items: [entry] }))) return;
+    if (!await listDrop(list, [entry])) return;
     toast(`Убрано из ${listName(list)}: ${entry}`, { undo: () => undoLast(false) });
     await loadState().catch(() => {});
     viewDups(content, r);
@@ -272,7 +278,7 @@ async function viewDups(content, r) {
     Object.keys(coveredByList).length ? h('div', { class: 'row' }, h('span', { class: 'sm muted', text: 'Лишние записи:' }),
       Object.entries(coveredByList).map(([ln, entries]) => btn(`Убрать ${entries.length} из ${listName(ln)}`, async () => {
         if (!await ask(`Убрать из ${ln} ${plural(entries.length, 'запись', 'записи', 'записей')}, которые уже покрыты доменами из других списков?`, 'Убрать', 'danger')) return;
-        if (!await guarded(() => api('list_remove', { name: ln, items: entries }))) return;
+        if (!await listDrop(ln, entries)) return;
         toast(`Убрано из ${listName(ln)}: ${entries.length}`, { undo: () => undoLast(false) });
         await loadState().catch(() => {});
         viewDups(content, r);

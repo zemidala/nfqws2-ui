@@ -748,9 +748,11 @@ function actionsBlock(res) {
     const has = res.in_lists.find((x) => x.list === l.name);
     const isExclude = l.used.every((u) => u.role === 'exclude');
     const change = async (cmd, item) => {
-      if (!await guarded(() => api(cmd, { name: l.name, items: [item] }))) return;
+      const r = await guarded(() => api(cmd, { name: l.name, items: [item] }));
+      if (!r) return;
       await loadState().catch(() => {});
-      toast(cmd === 'list_add' ? `Добавлено в ${l.name}` : `Удалено из ${l.name}`, {
+      if (cmd === 'list_remove' && r.changed === 0) toast(`В ${l.name} уже нет: ${item}`, { err: true });
+      else toast(cmd === 'list_add' ? `Добавлено в ${l.name}` : `Удалено из ${l.name}`, {
         undo: async () => { await guarded(() => api(cmd === 'list_add' ? 'list_remove' : 'list_add', { name: l.name, items: [item] })); await loadState().catch(() => {}); S.check.run(res.host); },
       });
       S.check.run(res.host);

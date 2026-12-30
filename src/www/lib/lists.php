@@ -200,6 +200,38 @@ function listFind(string $q, int $cap = 5): array
   return ['q' => $h, 'domain' => $dom, 'lists' => $out];
 }
 
+function listCleanItems(array $items, bool $ip): array
+{
+  $clean = [];
+  foreach ($items as $it) {
+    if (!is_string($it)) {
+      continue;
+    }
+    $it = $ip ? trim($it) : cleanHost($it);
+    if ($it === '') {
+      continue;
+    }
+    if ($ip ? !validCidr($it) : !validHost(ltrim($it, '^'))) {
+      fail("Некорректная запись: $it");
+    }
+    $clean[$it] = true;
+  }
+  return array_map('strval', array_keys($clean));
+}
+
+function listDropItems(array $lines, array $items): array
+{
+  $drop = array_flip(array_map(fn($x) => strtolower(trim($x)), $items));
+  $n = 0;
+  foreach ($lines as $i => $l) {
+    if (($e = listEntry($l)) !== null && isset($drop[strtolower($e)])) {
+      unset($lines[$i]);
+      $n++;
+    }
+  }
+  return [$lines, $n];
+}
+
 function listEdit(string $path, callable $edit, bool $create = false): int
 {
   $lock = configWriteLock();

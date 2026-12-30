@@ -357,7 +357,7 @@ function zlFindCard(res, d, redo, kNote = null) {
               btn('Открыть', () => go(zlHref(g.name) + '?hl=' + encodeURIComponent(host)), 'small', null, { title: 'Открыть запись в её списке' }),
               l.kind === 'ip' ? null : btn('Проверить', () => checkHost(host), 'small', null, { title: 'Открывается ли сайт и каким профилем он пойдёт' }),
               btn('', async () => {
-                if (!await guarded(() => api('list_remove', { name: g.name, items: [x.entry] }))) return;
+                if (!await listDrop(g.name, [x.entry])) { redo(); return; }
                 toast(`Убрано из ${listName(g.name)}: ${x.entry}`, { undo: () => undoLast(false) });
                 redo();
               }, 'small icon', 'x', { title: `Удалить ${x.entry} из ${g.name}`, 'aria-label': `Удалить ${x.entry} из ${g.name}` })));
@@ -383,7 +383,7 @@ function zlFindCard(res, d, redo, kNote = null) {
           btn('Открыть', () => go(zlHref(g.name) + '?hl=' + encodeURIComponent(host)), 'small ghost', null, { title: 'Открыть запись в её списке' }),
           l.kind === 'ip' ? null : btn('Проверить', () => checkHost(host), 'small ghost', null, { title: 'Открывается ли сайт и каким профилем он пойдёт' }),
           btn('', async () => {
-            if (!await guarded(() => api('list_remove', { name: g.name, items: [x.entry] }))) return;
+            if (!await listDrop(g.name, [x.entry])) { redo(); return; }
             toast(`Убрано из ${listName(g.name)}: ${x.entry}`, { undo: () => undoLast(false) });
             redo();
           }, 'small icon ghost', 'x', { title: `Удалить ${x.entry} из ${g.name}`, 'aria-label': `Удалить ${x.entry} из ${g.name}` }))));

@@ -475,23 +475,19 @@ switch ($cmd) {
       fail('Файл не найден', 404);
     }
     $items = is_array($in['items'] ?? null) ? $in['items'] : [];
-    // пустой неподключённый список получает вид по тому, что в него добавляют
-    $isIpList = listKind(basename($path), readListLines($path) ?: array_map('trim', array_filter($items, 'is_string'))) === 'ip';
-    $clean = [];
-    foreach ($items as $it) {
-      if (!is_string($it)) {
-        continue;
+    if ($cmd === 'list_add') {
+      // пустой неподключённый список получает вид по тому, что в него добавляют
+      $have = readListLines($path);
+      if (!$have && !str_starts_with(basename($path), 'ipset')) {
+        $have = array_map(fn($x) => explode('/', trim($x))[0], array_filter($items, 'is_string'));
       }
-      $it = $isIpList ? trim($it) : cleanHost($it);
-      if ($it === '') {
-        continue;
-      }
-      if ($isIpList ? !preg_match('#^[0-9a-fA-F:.]+(/\d{1,3})?$#', $it) : !validHost(ltrim($it, '^'))) {
-        fail("Некорректная запись: $it");
-      }
-      $clean[$it] = true;
+      $isIpList = listKind(basename($path), $have) === 'ip';
+      unset($have);
+      $clean = listCleanItems($items, $isIpList);
+    } else {
+      $clean = array_values(array_filter($items, fn($x) => is_string($x) && trim($x) !== '' && !preg_match('/[\r\n]/', $x)));
     }
-    $note = ($cmd === 'list_add' ? 'добавлено: ' : 'удалено: ') . implode(', ', array_slice(array_keys($clean), 0, 5)) . (count($clean) > 5 ? ' и ещё ' . (count($clean) - 5) : '');
+    $note = ($cmd === 'list_add' ? 'добавлено: ' : 'удалено: ') . implode(', ', array_slice($clean, 0, 5)) . (count($clean) > 5 ? ' и ещё ' . (count($clean) - 5) : '');
     respond(['changed' => listEdit($path, function (array $lines) use ($cmd, $clean, $note): array {
       $changed = 0;
       if ($cmd === 'list_add') {
@@ -499,20 +495,14 @@ switch ($cmd) {
         foreach ($lines as $l) {
           $existing[strtolower(trim($l))] = true;
         }
-        foreach (array_keys($clean) as $it) {
+        foreach ($clean as $it) {
           if (!isset($existing[strtolower($it)])) {
             $lines[] = $it;
             $changed++;
           }
         }
       } else {
-        $lines = array_values(array_filter($lines, function ($l) use ($clean, &$changed) {
-          if (isset($clean[strtolower(trim($l))])) {
-            $changed++;
-            return false;
-          }
-          return true;
-        }));
+        [$lines, $changed] = listDropItems($lines, $clean);
       }
       return [$lines, $note, $changed];
     })]);
