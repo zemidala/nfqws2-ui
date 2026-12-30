@@ -240,7 +240,12 @@ async function listDrop(name, items) {
 // Одинаковые записи в нескольких списках, конфликты «включено и исключено», записи, покрытые доменом из другого списка
 async function viewDups(content, r) {
   content.replaceChildren(spinner('Ищу повторы по всем спискам…'));
-  const data = await api('dup_scan');
+  let data;
+  try { data = await api('dup_scan'); } catch (e) {
+    content.replaceChildren(h('div', { class: 'vh' }, h('h1', { text: 'Дубликаты и конфликты' })),
+      notice('bad', 'Пересечения списков не проверены', e.message, btn('Проверить ещё раз', () => viewDups(content, r), 'small', 'refresh')));
+    return;
+  }
   const onlyUsed = r.q.get('all') !== '1';
   const items = data.items.filter((x) => !onlyUsed || (x.kind === 'covered' ? x.used >= 2 : x.used >= 2 || x.kind === 'conflict'));
   const kinds = {
@@ -251,8 +256,7 @@ async function viewDups(content, r) {
   const counts = { conflict: 0, dup: 0, covered: 0 };
   items.forEach((x) => counts[x.kind]++);
   const remove = async (list, entry) => {
-    if (!await listDrop(list, [entry])) return;
-    toast(`Убрано из ${listName(list)}: ${entry}`, { undo: () => undoLast(false) });
+    if (await listDrop(list, [entry])) toast(`Убрано из ${listName(list)}: ${entry}`, { undo: () => undoLast(false) });
     await loadState().catch(() => {});
     viewDups(content, r);
   };
@@ -278,8 +282,7 @@ async function viewDups(content, r) {
     Object.keys(coveredByList).length ? h('div', { class: 'row' }, h('span', { class: 'sm muted', text: 'Лишние записи:' }),
       Object.entries(coveredByList).map(([ln, entries]) => btn(`Убрать ${entries.length} из ${listName(ln)}`, async () => {
         if (!await ask(`Убрать из ${ln} ${plural(entries.length, 'запись', 'записи', 'записей')}, которые уже покрыты доменами из других списков?`, 'Убрать', 'danger')) return;
-        if (!await listDrop(ln, entries)) return;
-        toast(`Убрано из ${listName(ln)}: ${entries.length}`, { undo: () => undoLast(false) });
+        if (await listDrop(ln, entries)) toast(`Убрано из ${listName(ln)}: ${entries.length}`, { undo: () => undoLast(false) });
         await loadState().catch(() => {});
         viewDups(content, r);
       }, 'small', 'wand'))) : null,
