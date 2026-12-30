@@ -284,14 +284,25 @@ function zlHelpCard(isIp) {
 }
 
 
+function zlFound(out, nodes) {
+  const kept = out.zlKept || (S.dirty ? [...out.children].filter((n) => !n.hidden) : null);
+  if (!kept) { out.replaceChildren(...nodes); return; }
+  out.zlHits?.forEach((n) => n.remove());
+  kept.forEach((n) => { n.hidden = nodes.length > 0; });
+  out.append(...nodes);
+  out.zlHits = nodes;
+  out.zlKept = nodes.length ? kept : null;
+}
+
 async function zlFind(out, d, phone, arg, nav, back, k = false) {
   const q = S.zlQ || '';
+  if (!q && (out.zlKept || S.dirty)) { zlFound(out, []); return; }
   if (!q) { out.replaceChildren(); if (!(phone && !arg)) await back(); return; }
   const res = await api('list_find', { q }).catch((e) => ({ error: e.message }));
   if ((S.zlQ || '') !== q || !out.isConnected) return;
-  if (res.error) { out.replaceChildren(notice('bad', 'Поиск не удался', res.error)); return; }
+  if (res.error) { zlFound(out, [notice('bad', 'Поиск не удался', res.error)]); return; }
   const redo = async () => { await loadState().catch(() => {}); S.zlDups = null; const d2 = await zlDups(); nav.refresh(); return zlFind(out, d2, phone, arg, nav, back, k); };
-  out.replaceChildren(...(k ? [zlFindCard(res, d, redo, zlFindVerdict(res, true))] : [zlFindVerdict(res), zlFindCard(res, d, redo)]));
+  zlFound(out, k ? [zlFindCard(res, d, redo, zlFindVerdict(res, true))] : [zlFindVerdict(res), zlFindCard(res, d, redo)]);
 }
 
 function zlFindVerdict(res, k = false) {
