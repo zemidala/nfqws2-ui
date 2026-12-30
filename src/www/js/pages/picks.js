@@ -14,11 +14,16 @@ async function pickAgain(host, runs) {
   go(pickHref(host));
 }
 
+const pickLoad = (host) => api('tests_history', host ? { host } : {}).catch((e) => ({ items: [], error: e.message }));
+const pickLost = (error) => (getLook().variant === 'z' ? zCheckVerdict('bad', 'История подборов', 'История не загрузилась', error, [btn('Ещё раз', () => route(true), 'primary', 'refresh')])
+  : notice('bad', 'История не загрузилась', error, btn('Ещё раз', () => route(true), 'small', 'refresh')));
+
 // bare — без заголовка: страница встроена в карточку сайта
 async function viewPickHist(main, r, bare = false) {
   const host = r.q.get('host');
   if (host) return viewPickHistSite(main, host, bare);
-  const all = (await api('tests_history').catch(() => ({ items: [] }))).items;
+  const { items: all, error } = await pickLoad();
+  if (error) { main.append(...[bare ? null : h('div', { class: 'vh' }, h('h1', { text: 'История подборов' })), pickLost(error)].filter(Boolean)); return; }
   if (getLook().variant === 'z') return zPickHist(main, all, bare);
   const sites = new Map();
   for (const x of all) {
@@ -88,7 +93,12 @@ function historyActions(g, host) {
 
 async function viewPickHistSite(main, host, bare) {
   host = host.trim().toLowerCase().replace(/^[a-z]+:\/\//, '').split('/')[0].replace(/:\d+$/, '').replace(/^\*\./, '').replace(/\.+$/, '');
-  const runs = host ? (await api('tests_history', { host }).catch(() => ({ items: [] }))).items.filter((e) => e.host === host) : [];
+  const { items, error } = host ? await pickLoad(host) : { items: [] };
+  if (error) {
+    main.append(...[bare ? null : h('div', { class: 'vh' }, h('a', { class: 'btn ghost small', href: PAGES.phist[0] }, icon('back'), h('btn-l', {}, 'Вся история')), h('h1', { class: 'site-name', text: host })), pickLost(error)].filter(Boolean));
+    return;
+  }
+  const runs = items.filter((e) => e.host === host);
   if (getLook().variant === 'z') return zPickHistSite(main, host, runs, bare);
   // сводка по стратегиям: в скольких запусках пробовалась и в скольких открыла сайт каждый раз
   const list = historyStrategies(runs);

@@ -950,7 +950,7 @@ function overviewExtra() {
       levelIcon(x.baseline?.ok ? 'info' : x.best ? 'ok' : 'error'), h('span', { class: 'ellipsis mono', text: x.host }),
       h('span', { class: 'sm faint ellipsis', text: x.baseline?.ok ? 'открывается и так' : x.best || 'ничего не помогло' })))
       : h('span', { class: 'sm muted', text: 'Подбор стратегии ещё не запускался.' }));
-  }).catch(() => picks.replaceChildren());
+  }).catch((e) => picks.replaceChildren(h('span', { class: 'sm muted', text: 'История не загрузилась: ' + e.message })));
   out.changesReq.then((r) => {
     changes.replaceChildren(r.items.length ? r.items.map((e) => h('div', { class: 'over-row' },
       h('span', { class: 'sm faint num nowrap', text: fmtDate(e.ts) }),

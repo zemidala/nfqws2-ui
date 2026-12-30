@@ -289,7 +289,8 @@ async function viewDups(content, r) {
         h('td', {}, h('button', { class: 'btn ghost small mono', type: 'button', text: x.domain, title: 'Проверить сайт', onclick: () => checkHost(x.domain) })),
         h('td', {}, chip(kinds[x.kind][0], kinds[x.kind][1]), h('div', { class: 'sm muted', text: x.kind === 'covered' ? `покрыт «${x.parent}» из ${x.parent_in.map(listName).join(', ')}` : kinds[x.kind][2] })),
         h('td', {}, h('div', { class: 'chips' }, Object.entries(x.where).map(([ln, entry]) => listChip(ln, entry))))))))),
-      items.length > 400 ? h('p', { class: 'sm muted', text: `Показаны первые 400 из ${items.length}.` }) : null)
+      items.length > 400 ? h('p', { class: 'sm muted', text: `Показаны первые 400 из ${items.length}.` }) : null,
+      data.total > data.items.length && items.length === data.items.length ? h('p', { class: 'sm muted', text: `Всего пересечений ${fmtNum(data.total)}, роутер отдаёт первые ${fmtNum(data.items.length)}: сначала конфликты и списки, которые читают профили. Остальные появятся, когда уберёте эти.` }) : null)
       : notice('ok', 'Повторов и конфликтов нет', onlyUsed ? 'Среди используемых списков всё чисто.' : 'Во всех списках всё чисто.'));
 }
 

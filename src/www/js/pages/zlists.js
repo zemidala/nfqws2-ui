@@ -13,17 +13,29 @@ const zlJoin = (nodes, sep = ', ') => nodes.flatMap((n, i) => (i ? [sep, n] : [n
 
 async function zlDups() {
   const sig = S.state.lists.map((l) => `${l.name}:${l.mtime}:${l.used.length}`).join();
-  if (S.zlDups?.sig !== sig) S.zlDups = { sig, data: await api('dup_scan').catch(() => ({ items: [], lists: {} })) };
-  return S.zlDups.data;
+  if (S.zlDups?.sig === sig) return S.zlDups.data;
+  S.zlDups = null;
+  try {
+    const data = await api('dup_scan');
+    S.zlDups = { sig, data };
+    return data;
+  } catch (e) {
+    return { items: [], lists: {}, error: e.message.replace(/\.$/, '') };
+  }
 }
 const zlDupsOf = (d, n) => d.items.filter((x) => n in x.where);
+const zlDupN = (d, kind, n = null) => {
+  if (d.counts) return (n === null ? d.counts.all : d.counts.lists[n] || {})[kind] || 0;
+  return (n === null ? d.items : zlDupsOf(d, n)).filter((x) => x.kind === kind).length;
+};
+const zlDupSum = (d, n = null) => ['conflict', 'dup', 'covered'].reduce((a, k) => a + zlDupN(d, k, n), 0);
 
 function zlLampOf(l, d) {
   const pr = l.problems || {};
   if (pr.error) return ['bad', 'Ошибки в списке'];
   if (!l.used.length) return ['skip', 'Не подключён: ни один профиль его не читает'];
-  if (pr.warning || zlDupsOf(d, l.name).some((x) => x.kind === 'conflict')) return ['warn', pr.warning ? 'Замечания в списке' : 'Есть конфликты с другими списками'];
-  return ['ok', 'Читают профили, ошибок нет'];
+  if (pr.warning || zlDupN(d, 'conflict', l.name)) return ['warn', pr.warning ? 'Замечания в списке' : 'Есть конфликты с другими списками'];
+  return ['ok', 'Читают профили, ошибок нет' + (d.error ? '. Пересечения с другими списками не проверены' : '')];
 }
 const zlLamp = (k, t) => h('span', { class: 'ph-lamp', title: t }, h('i', { class: 'zlamp ' + k }));
 
@@ -153,17 +165,18 @@ function zlPageVerdict(d) {
   const con = d.items.filter((x) => x.kind === 'conflict');
   const err = L.filter((l) => l.problems?.error);
   if (err.length) return zCheckVerdict('bad', plural(err.length, 'список', 'списка', 'списков') + ' с ошибками', `Ошибки в ${err.map((l) => l.name).join(', ')}`, 'Записи с ошибками nfqws2 не понимает: эти сайты он не обходит. Большую часть исправит кнопка «Исправить» на странице списка.', [btn('Открыть ' + err[0].name, () => go(zlHref(err[0].name)), '', null)]);
+  if (d.error) return zCheckVerdict('warn', plural(L.length, 'список', 'списка', 'списков'), 'Пересечения списков не проверены', `${d.error}. Повторы и конфликты сейчас не видны.`, [btn('Проверить ещё раз', () => route(true), '', 'refresh')]);
   if (!con.length) return zCheckVerdict('ok', plural(L.length, 'список', 'списка', 'списков'), 'Списки не мешают друг другу', 'Ни один сайт не стоит одновременно в исключениях и в списке обхода.');
   const grp = {};
   for (const x of con) {
     const ks = Object.keys(x.where), e = ks.filter((k) => zlExc(L.find((l) => l.name === k) || { used: [] })), o = ks.filter((k) => !e.includes(k));
     (grp[e.join() + '|' + o.join()] ||= { e, o, ds: [] }).ds.push(x.domain);
   }
-  const dup = d.items.filter((x) => x.kind === 'dup').length, cov = d.items.filter((x) => x.kind === 'covered').length;
+  const dup = zlDupN(d, 'dup'), cov = zlDupN(d, 'covered'), conN = zlDupN(d, 'conflict');
   const desc = h('p', { class: 'dg-desc' },
     ...zlJoin(Object.values(grp).map((g) => h('span', {}, `${g.ds.join(' и ')} — в `, ...zlJoin(g.e.map(zlLink)), ' и ', ...zlJoin(g.o.map(zlLink)))), '; '),
     `. Какой список сработает, решает порядок профилей: соединение берёт первый подходящий сверху. Ещё ${plural(dup, 'сайт повторяется', 'сайта повторяются', 'сайтов повторяются')} в двух списках, ${cov} покрыты доменом из другого списка.`);
-  return zCheckVerdict('warn', `${plural(con.length, 'сайт', 'сайта', 'сайтов')} в двух ролях`, `${plural(con.length, 'сайт стоит', 'сайта стоят', 'сайтов стоят')} и в исключениях, и в списках обхода`, null,
+  return zCheckVerdict('warn', `${plural(conN, 'сайт', 'сайта', 'сайтов')} в двух ролях`, `${plural(conN, 'сайт стоит', 'сайта стоят', 'сайтов стоят')} и в исключениях, и в списках обхода`, null,
     [btn('Дубликаты и конфликты', () => go('#/sites/~dups'))], desc);
 }
 
@@ -182,12 +195,13 @@ function zlPageTiles(d) {
   const used = L.filter((l) => l.used.length);
   const tot = L.reduce((a, l) => a + (l.entries || 0), 0);
   const sum = (kind) => L.filter((l) => l.kind === kind).reduce((a, l) => a + (l.entries || 0), 0);
-  const it = d.items, con = it.filter((x) => x.kind === 'conflict').length;
+  const it = d.items, con = zlDupN(d, 'conflict');
   const er = L.filter((l) => l.problems?.error || l.problems?.warning);
   return h('div', { class: 'dg-kpi' },
     zlTile('', 'Списки', `${used.length} из ${L.length}`, `читают профили, ${L.length - used.length} не подключены`, L.map((l) => [l.used.length ? 'ok' : 'skip', `${l.name}: ${l.used.length ? 'в профилях ' + zlWho(l) : 'не подключён'}`])),
     zlTile('', 'Записи', fmtNum(tot), `сайтов ${fmtNum(sum('host'))}, IP ${fmtNum(sum('ip'))}`, L.map((l) => [l.kind === 'host' ? 'info' : 'mid', `${l.name}: ${plural(l.entries || 0, 'запись', 'записи', 'записей')}`])),
-    zlTile(con ? 'warn' : 'ok', 'Пересечения', String(d.total ?? it.length), `${plural(con, 'конфликт', 'конфликта', 'конфликтов')}, ${plural(it.filter((x) => x.kind === 'dup').length, 'повтор', 'повтора', 'повторов')}, ${it.filter((x) => x.kind === 'covered').length} покрыты`,
+    d.error ? zlTile('warn', 'Пересечения', '—', 'не проверены', [['skip', d.error]])
+    : zlTile(con ? 'warn' : 'ok', 'Пересечения', String(d.total ?? it.length), `${plural(con, 'конфликт', 'конфликта', 'конфликтов')}, ${plural(zlDupN(d, 'dup'), 'повтор', 'повтора', 'повторов')}, ${zlDupN(d, 'covered')} покрыты`,
       it.length ? it.slice(0, 48).map((x) => [x.kind === 'conflict' ? 'warn' : 'skip', `${x.domain}: ${Object.keys(x.where).join(', ')}`]) : [['ok', 'пересечений нет']]),
     zlTile(L.some((l) => l.problems?.error) ? 'bad' : er.length ? 'warn' : 'ok', 'Ошибки в списках', er.length ? plural(er.length, 'список', 'списка', 'списков') : 'нет', er.length ? er.map((l) => l.name).join(', ') : 'все записи nfqws2 понимает',
       L.map((l) => { const p = l.problems || {}; return [p.error ? 'bad' : p.warning ? 'warn' : 'ok', `${l.name}: ${p.error || p.warning ? `ошибок ${p.error || 0}, замечаний ${p.warning || 0}` : 'в порядке'}`]; })));
@@ -200,9 +214,9 @@ function zlProfLinks(l) {
 }
 
 function zlCrossCell(l, d) {
-  const it = zlDupsOf(d, l.name);
-  if (!it.length) return h('span', { class: 'ls-sub', text: 'нет' });
-  const k = (t) => it.filter((x) => x.kind === t).length;
+  if (d.error) return h('span', { class: 'ls-sub', title: d.error, text: 'не проверены' });
+  const k = (t) => zlDupN(d, t, l.name);
+  if (!zlDupSum(d, l.name)) return h('span', { class: 'ls-sub', text: 'нет' });
   return h('span', { class: 'ls-cell' }, ...zlJoin([k('conflict') && h('span', { class: 'warn-t nowrap', text: plural(k('conflict'), 'конфликт', 'конфликта', 'конфликтов') }),
     k('dup') && h('span', { class: 'nowrap', text: plural(k('dup'), 'повтор', 'повтора', 'повторов') }), k('covered') && h('span', { class: 'nowrap', text: `${k('covered')} покрыты` })].filter(Boolean)));
 }
@@ -237,18 +251,18 @@ function zlTable(d) {
 
 
 function zlListVerdict(l, pr, prText, fixBtn, d) {
-  const it = zlDupsOf(d, l.name), con = it.filter((x) => x.kind === 'conflict');
+  const con = zlDupsOf(d, l.name).filter((x) => x.kind === 'conflict'), conN = zlDupN(d, 'conflict', l.name), all = zlDupSum(d, l.name);
   const fixDesc = fixBtn ? '«*.домен» → «домен», повторы и лишние записи удаляются, строки, которые nfqws2 не понимает, становятся комментарием. Текущая версия сохранится в историю.' : 'Исправьте отмеченные записи вручную.';
   if (pr.error) return zCheckVerdict('bad', 'ошибки в списке', prText[0].toUpperCase() + prText.slice(1), fixDesc, fixBtn ? [fixBtn] : null);
   if (!l.used.length) return zCheckVerdict('skip', 'не подключён', 'Ни один профиль не читает этот список', 'Правки в нём ничего не меняют. Записи проверяются, когда список подключён к профилю.', [attachMenu(l)]);
   if (prText) return zCheckVerdict('warn', 'замечания в списке', prText[0].toUpperCase() + prText.slice(1), fixDesc, fixBtn ? [fixBtn] : null);
-  if (con.length) return zCheckVerdict('warn', 'читают ' + zlWho(l), `${plural(con.length, 'сайт стоит', 'сайта стоят', 'сайтов стоят')} и здесь, и в списках с другой ролью`, null, [btn('Дубликаты и конфликты', () => go('#/sites/~dups'))],
-    h('p', { class: 'dg-desc' }, ...zlJoin(con.map((x) => h('span', {}, `${x.domain} — ещё в `, ...zlJoin(Object.keys(x.where).filter((k) => k !== l.name).map(zlLink)))), '; '), '. Какой список сработает, решает порядок профилей.'));
-  return zCheckVerdict('ok', 'читают ' + zlWho(l), 'Список в порядке', `${plural(l.entries || 0, 'запись', 'записи', 'записей')}, ошибок нет${it.length ? `, ${plural(it.length, 'запись встречается', 'записи встречаются', 'записей встречаются')} и в других списках` : ''}. nfqws2 перечитывает список сам, перезапуск не нужен.`);
+  if (conN) return zCheckVerdict('warn', 'читают ' + zlWho(l), `${plural(conN, 'сайт стоит', 'сайта стоят', 'сайтов стоят')} и здесь, и в списках с другой ролью`, null, [btn('Дубликаты и конфликты', () => go('#/sites/~dups'))],
+    h('p', { class: 'dg-desc' }, ...zlJoin(con.map((x) => h('span', {}, `${x.domain} — ещё в `, ...zlJoin(Object.keys(x.where).filter((k) => k !== l.name).map(zlLink)))), '; '), con.length ? '. ' : '', 'Какой список сработает, решает порядок профилей.'));
+  return zCheckVerdict('ok', 'читают ' + zlWho(l), 'Список в порядке', `${plural(l.entries || 0, 'запись', 'записи', 'записей')}, ошибок нет${d.error ? `. Пересечения с другими списками не проверены: ${d.error}` : all ? `, ${plural(all, 'запись встречается', 'записи встречаются', 'записей встречаются')} и в других списках` : ''}. nfqws2 перечитывает список сам, перезапуск не нужен.`);
 }
 
 function zlListTiles(l, all, byLine, d) {
-  const it = zlDupsOf(d, l.name);
+  const it = zlDupsOf(d, l.name), n = zlDupSum(d, l.name);
   const pr = l.problems || {};
   const ent = all.map((t, i) => [t.trim(), i]).filter(([t]) => t && !t.startsWith('#'));
   const CAP = 48;
@@ -259,8 +273,9 @@ function zlListTiles(l, all, byLine, d) {
     zlTile('', 'Записи', fmtNum(ent.length), (l.kind === 'ip' ? 'адреса и подсети' : 'сайты вместе с поддоменами') + (ent.length > CAP ? `, клетки — первые ${CAP}` : ''), ec.length ? ec : [['skip', 'в файле нет записей']]),
     zlTile(l.used.length ? '' : 'warn', 'Читают профили', l.used.length ? String(l.used.length) : 'никто', l.used.length ? zlWho(l) : 'правки ни на что не влияют',
       l.used.length ? l.used.map((u) => [exc(u) ? 'mid' : 'info', `#${u.profile} ${profName(confProf(u.profile) || {})}: ${exc(u) ? 'всё, кроме этого списка' : 'только этот список'}`]) : [['skip', 'ни один профиль не читает список']]),
-    zlTile(it.some((x) => x.kind === 'conflict') ? 'warn' : '', 'Пересечения', it.length ? String(it.length) : 'нет', it.length ? plural(it.filter((x) => x.kind === 'conflict').length, 'конфликт', 'конфликта', 'конфликтов') + ', ' + plural(it.filter((x) => x.kind === 'dup').length, 'повтор', 'повтора', 'повторов') + `, ${it.filter((x) => x.kind === 'covered').length} покрыты` : 'записи есть только здесь',
-      it.length ? it.slice(0, CAP).map((x) => [x.kind === 'conflict' ? 'warn' : 'skip', `${x.domain}: ${Object.keys(x.where).join(', ')}`]) : [['ok', 'в других списках этих записей нет']]),
+    d.error ? zlTile('warn', 'Пересечения', '—', 'не проверены', [['skip', d.error]])
+    : zlTile(zlDupN(d, 'conflict', l.name) ? 'warn' : '', 'Пересечения', n ? String(n) : 'нет', n ? plural(zlDupN(d, 'conflict', l.name), 'конфликт', 'конфликта', 'конфликтов') + ', ' + plural(zlDupN(d, 'dup', l.name), 'повтор', 'повтора', 'повторов') + `, ${zlDupN(d, 'covered', l.name)} покрыты` : 'записи есть только здесь',
+      it.length ? it.slice(0, CAP).map((x) => [x.kind === 'conflict' ? 'warn' : 'skip', `${x.domain}: ${Object.keys(x.where).join(', ')}`]) : n ? [['skip', 'подробностей нет: во всех списках больше тысячи пересечений']] : [['ok', 'в других списках этих записей нет']]),
     zlTile(pr.error ? 'bad' : pr.warning || pr.info ? 'warn' : 'ok', 'Ошибки', issues.length ? String(issues.length) : 'нет', issues.length ? `ошибок ${issues.filter((x) => x.level === 'error').length}, замечаний ${issues.filter((x) => x.level !== 'error').length}` : 'все записи nfqws2 понимает',
       issues.length ? issues.slice(0, CAP).map((x) => [x.level === 'error' ? 'bad' : 'warn', `строка ${x.line + 1}: ${x.msg}`]) : [['ok', 'проверка списка пройдена']]));
 }

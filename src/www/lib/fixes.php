@@ -465,6 +465,15 @@ function dupScan(): array
     }
   }
   $rank = ['conflict' => 0, 'dup' => 1, 'covered' => 2];
-  usort($items, fn($a, $b) => [$rank[$a['kind']], $a['domain']] <=> [$rank[$b['kind']], $b['domain']]);
-  return ['items' => array_slice($items, 0, 1000), 'total' => count($items), 'lists' => $meta];
+  $idle = fn($x) => $x['kind'] !== 'conflict' && $x['used'] < 2;
+  usort($items, fn($a, $b) => [$idle($a), $rank[$a['kind']], $a['domain']] <=> [$idle($b), $rank[$b['kind']], $b['domain']]);
+  $counts = ['all' => ['conflict' => 0, 'dup' => 0, 'covered' => 0], 'lists' => []];
+  foreach ($items as $x) {
+    $counts['all'][$x['kind']]++;
+    foreach (array_keys($x['where']) as $ln) {
+      $counts['lists'][$ln][$x['kind']] = ($counts['lists'][$ln][$x['kind']] ?? 0) + 1;
+    }
+  }
+  $counts['lists'] = (object)$counts['lists'];
+  return ['items' => array_slice($items, 0, 1000), 'total' => count($items), 'counts' => $counts, 'lists' => $meta];
 }
