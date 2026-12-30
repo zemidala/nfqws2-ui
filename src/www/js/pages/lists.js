@@ -312,6 +312,7 @@ async function drawList(content, name, opts = {}) {
   let filter = opts.hl || '';
   let sortMode = 'file';
   const selected = new Set();
+  let drawn = [];
   const readers = meta.used.map((u) => {
     const p = S.state.conf_profiles.find((x) => x.index === u.profile) || prof(u.profile);
     return h('a', { class: 'chip ' + (u.role === 'exclude' ? 'bad' : 'accent'), href: `#/settings/p${u.profile}`, text: `${u.role === 'exclude' ? 'исключает из ' : ''}#${u.profile} ${p ? profName(p) : ''}` });
@@ -476,6 +477,8 @@ async function drawList(content, name, opts = {}) {
   function draw() {
     const all = data.content.split('\n');
     if (all[all.length - 1] === '') all.pop();
+    for (const i of selected) if (all[i] !== drawn[i]) selected.delete(i);
+    drawn = all;
     let rev = data.rev, saving = false;
     const byLine = {};
     for (const x of data.issues) (byLine[x.line] ||= []).push(x);
