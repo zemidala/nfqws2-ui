@@ -288,20 +288,24 @@ async function api(cmd, data = {}, { quiet = false, signal, limit = 0 } = {}) {
     notLate();
     throw e;
   } finally { apiGive(); }
-  let j = null;
   let cut = false;
   const raw = await r.text().catch(() => { cut = true; return ''; });
   clearTimeout(cutTimer);
   openEnd(q, signal, cut ? 'fail' : r.ok ? '' : 'err');
   if (cut) notLate();
   if (r.headers.has('X-Took')) q.srv = Number(r.headers.get('X-Took'));
+  return apiAnswer(r, raw, cmd !== 'login' && !quiet);
+}
+
+function apiAnswer(r, raw, askLogin = true) {
+  let j = null;
   try { j = JSON.parse(raw); } catch { /* не JSON */ }
-  if (r.status === 401 && cmd !== 'login' && !quiet) {
+  if (r.status === 401 && askLogin) {
     S.auth = false;
     renderLogin();
     throw new ApiError('Нужно войти', j || {});
   }
-  if (!r.ok) throw new ApiError(j?.error || 'Ошибка ' + r.status, j || {});
+  if (!r.ok) throw Object.assign(new ApiError(j?.error || 'Ошибка ' + r.status, j || {}), { status: r.status });
   // пустой или не-JSON ответ — запрос не удался (процесс PHP погиб, сервер напечатал ошибку), а не «пустые данные»:
   // иначе страница падала дальше на отсутствующем поле с непонятным «Cannot read properties of undefined»
   if (!j || typeof j !== 'object') {
@@ -310,6 +314,32 @@ async function api(cmd, data = {}, { quiet = false, signal, limit = 0 } = {}) {
   }
   return j;
 }
+
+const archiveHref = (id) => 'api.php?download=' + id;
+let archiveBusy = false;
+async function downloadArchive(id) {
+  if (archiveBusy) { toast('Архив уже готовится. Подождите немного', { err: true }); return; }
+  archiveBusy = true;
+  const slow = setTimeout(() => toast('Роутер готовит архив…'), 1500);
+  try {
+    const r = await fetch(archiveHref(id), { credentials: 'same-origin' });
+    if (!r.ok || !/gzip/.test(r.headers.get('Content-Type') || '')) { apiAnswer(r, await r.text()); throw new ApiError('Роутер прислал не архив', {}); }
+    const file = await r.blob();
+    if (!file.size) throw new ApiError('Роутер прислал пустой архив. Проверьте свободное место на роутере', {});
+    const url = URL.createObjectURL(file);
+    const a = h('a', { href: url, download: /filename="([^"]+)"/.exec(r.headers.get('Content-Disposition') || '')?.[1] || 'nfqws2.tar.gz' });
+    document.body.append(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 60000);
+  } catch (e) {
+    toast(e instanceof ApiError ? e.message : 'Архив не скачался: связь с роутером прервалась. Повторите', { err: true });
+  } finally {
+    clearTimeout(slow);
+    archiveBusy = false;
+  }
+}
+const archiveLink = (id) => ({ href: archiveHref(id), onclick: (e) => { e.preventDefault(); downloadArchive(id); } });
 
 async function guarded(fn, okText) {
   try {

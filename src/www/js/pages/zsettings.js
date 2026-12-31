@@ -484,7 +484,7 @@ async function zPaneRollback(content, r, tab0) {
         btn('Сравнить', () => compareSnapshot(e), 'small ghost', null, { disabled: e.available === false || e.partial || !e.differs?.length }),
         btn('Восстановить', () => restore(e), 'small ghost', 'undo', { disabled: e.available === false || e.partial || e.differs !== null && !e.differs.length }),
         zsRowMenu('Скачать, закрепить, удалить', () => [
-          ['Скачать', () => { location.href = 'api.php?download=' + e.id; }, { disabled: e.available === false, title: e.available === false ? 'Снимка нет на роутере, а его копия на NAS сейчас недоступна' : null }],
+          ['Скачать', () => downloadArchive(e.id), { disabled: e.available === false, title: e.available === false ? 'Снимка нет на роутере, а его копия на NAS сейчас недоступна' : null }],
           [e.pinned ? 'Открепить' : 'Закрепить на роутере', async () => { await guarded(() => api('snapshot_pin', { id: e.id, pinned: !e.pinned })); route(); }],
           ['Удалить с роутера', () => deleteSnapshots([e], R), { disabled: !e.local, title: e.local ? null : 'Только на NAS — на роутере удалять нечего' }],
         ]))));
@@ -549,21 +549,10 @@ async function zPaneRollback(content, r, tab0) {
   }
 
   function archiveCard() {
-    const fileInput = h('input', { type: 'file', accept: '.tar.gz,.tgz,application/gzip', hidden: true, onchange: async (e) => {
-      const f = e.target.files[0];
-      if (!f) return;
-      if (!await ask(`Восстановить конфиг и списки из «${f.name}»? Текущее состояние сохранится снимком. Списки и блобы, которых нет в архиве, удалятся.`, 'Восстановить')) { e.target.value = ''; return; }
-      const fd = new FormData();
-      fd.append('archive', f);
-      const x = await fetch('api.php?upload=restore', { method: 'POST', body: fd, credentials: 'same-origin' });
-      const j = await x.json().catch(() => ({}));
-      if (!x.ok) { toast(j.error || 'Не удалось восстановить', { err: true }); return; }
-      toast(restoredText(j, 'Архив совпадает с текущим состоянием'));
-      route(true);
-    } });
+    const fileInput = h('input', { type: 'file', accept: '.tar.gz,.tgz,application/gzip', hidden: true, onchange: restoreFile });
     return zsCard('Архив на этом компьютере', null,
       h('div', { class: 'st-x' }, h('p', { class: 'muted', text: 'Всё, что в снимке, одним файлом .tar.gz — на ПК или телефон, с которого открыт интерфейс. Из него же можно восстановить.' })),
-      h('div', { class: 'zy-foot' }, h('a', { class: 'btn small', href: 'api.php?download=current' }, icon('download'), h('btn-l', {}, 'Скачать архив')),
+      h('div', { class: 'zy-foot' }, h('a', { class: 'btn small', ...archiveLink('current') }, icon('download'), h('btn-l', {}, 'Скачать архив')),
         h('label', { class: 'btn small ghost' }, icon('upload'), h('btn-l', {}, 'Восстановить из файла'), fileInput)));
   }
 

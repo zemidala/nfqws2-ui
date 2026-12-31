@@ -4,21 +4,29 @@
 
 // ---------- Резервные копии ----------
 
-async function paneBackup(content) {
-  const data = await api('snapshots');
-  const reasonText = { 'вручную': 'вручную', 'перед изменением': 'перед изменением', 'ежедневный': 'ежедневный', 'перед восстановлением': 'перед восстановлением', 'исходный': 'исходный' };
-  const fileInput = h('input', { type: 'file', accept: '.tar.gz,.tgz,application/gzip', hidden: true, onchange: async (e) => {
-    const f = e.target.files[0];
-    if (!f) return;
-    if (!await ask(`Восстановить конфиг и списки из «${f.name}»? Текущее состояние сохранится снимком. Списки и блобы, которых нет в архиве, удалятся.`, 'Восстановить')) { e.target.value = ''; return; }
+let restoreBusy = false;
+async function restoreFile(e) {
+  const input = e.target, f = input.files[0];
+  if (!f) return;
+  if (restoreBusy) { input.value = ''; toast('Прошлое восстановление ещё не закончилось. Подождите немного', { err: true }); return; }
+  restoreBusy = true;
+  try {
+    if (!await ask(`Восстановить конфиг и списки из «${f.name}»? Текущее состояние сохранится снимком. Списки и блобы, которых нет в архиве, удалятся.`, 'Восстановить')) return;
     const fd = new FormData();
     fd.append('archive', f);
     const r = await fetch('api.php?upload=restore', { method: 'POST', body: fd, credentials: 'same-origin' });
-    const j = await r.json().catch(() => ({}));
-    if (!r.ok) { toast(j.error || 'Не удалось восстановить', { err: true }); return; }
-    toast(restoredText(j, 'Архив совпадает с текущим состоянием'));
-    route(true);
-  } });
+    toast(restoredText(apiAnswer(r, await r.text()), 'Архив совпадает с текущим состоянием'));
+  } catch (err) {
+    if (err instanceof ApiError && err.data.error) { toast(err.message, { err: true }); return; }
+    toast('Роутер не ответил, чем закончилось восстановление: архив мог уже примениться. Посмотрите «Историю изменений»', { err: true });
+  } finally { input.value = ''; restoreBusy = false; }
+  route(true);
+}
+
+async function paneBackup(content) {
+  const data = await api('snapshots');
+  const reasonText = { 'вручную': 'вручную', 'перед изменением': 'перед изменением', 'ежедневный': 'ежедневный', 'перед восстановлением': 'перед восстановлением', 'исходный': 'исходный' };
+  const fileInput = h('input', { type: 'file', accept: '.tar.gz,.tgz,application/gzip', hidden: true, onchange: restoreFile });
   const maxCount = h('input', { class: 'input num', type: 'number', min: 5, max: 500, value: data.settings.max_count, style: 'width:90px', id: 'snap-count', 'aria-label': 'Не больше снимков' });
   const maxDays = h('input', { class: 'input num', type: 'number', min: 1, max: 3650, value: data.settings.max_days, style: 'width:90px', id: 'snap-days', 'aria-label': 'Хранить дней' });
   const R = data.remote;
@@ -69,7 +77,7 @@ async function paneBackup(content) {
         const r = await guarded(() => api('snapshot_restore', { id: e.id }));
         if (r) { toast(restoredText(r, 'Снимок совпадает с текущим состоянием')); route(true); }
       }, 'small ghost', 'undo', { disabled: e.available === false || e.partial || e.differs !== null && !e.differs.length }),
-      e.available === false ? null : h('a', { class: 'btn small ghost icon', href: 'api.php?download=' + e.id, title: 'Скачать', 'aria-label': 'Скачать снимок' }, icon('download')),
+      e.available === false ? null : h('a', { class: 'btn small ghost icon', ...archiveLink(e.id), title: 'Скачать', 'aria-label': 'Скачать снимок' }, icon('download')),
       btn('', async () => { await guarded(() => api('snapshot_pin', { id: e.id, pinned: !e.pinned })); route(); }, 'small ghost icon' + (e.pinned ? ' primary' : ''), 'pin', { title: e.pinned ? 'Закреплён — не удаляется с роутера' : 'Закрепить: оставить на роутере', 'aria-label': 'Закрепить', disabled: !e.local }))));
     boxes.set(e.id, [box, tr]);
     return tr; });
@@ -85,7 +93,7 @@ async function paneBackup(content) {
         h('div', { class: 'frow' }, h('span', { class: 'lbl', text: 'Где' }), h('span', { class: 'mono sm', text: data.dir })),
         h('p', { class: 'sm faint', text: R.on ? `Включена отправка на NAS: на роутере остаются ${data.settings.remote.keep_local} последних, закреплённые и ещё не отправленные, остальные — только на NAS.` : 'Пять последних снимков и закреплённые сами не удаляются — только вручную.' })),
       panel('Вне роутера', null,
-        h('div', { class: 'row' }, h('a', { class: 'btn', href: 'api.php?download=current' }, icon('download'), 'Скачать архив'),
+        h('div', { class: 'row' }, h('a', { class: 'btn', ...archiveLink('current') }, icon('download'), 'Скачать архив'),
           h('label', { class: 'btn' }, icon('upload'), 'Восстановить из файла', fileInput)),
         h('p', { class: 'sm muted', text: 'Архив .tar.gz сохраняется на устройство, с которого открыт интерфейс — ПК или телефон. Из него же можно восстановить: перед этим делается снимок текущего состояния.' }))),
     remotePanel(data),

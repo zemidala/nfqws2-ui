@@ -268,8 +268,15 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'GET' && isset($_GET['download'])) {
   }
   if ($id === 'current') {
     historyScan('auto');
-    $file = tempnam('/tmp', 'nfqarch');
-    exec('tar -czf ' . escapeshellarg($file) . ' -C / ' . implode(' ', array_map('escapeshellarg', snapPaths())));
+    $file = @tempnam('/tmp', 'nfqarch');
+    $file !== false || fail('Архив не собран: не удалось создать временный файл', 500);
+    exec('tar -czf ' . escapeshellarg($file) . ' -C / ' . implode(' ', array_map('escapeshellarg', snapPaths())) . ' 2>&1', $out, $rc);
+    clearstatcache(true, $file);
+    if ($rc !== 0 || !filesize($file)) {
+      @unlink($file);
+      error_log('download: tar ' . $rc . ' ' . implode(' ', array_slice($out, -3)));
+      fail('Архив не собран. Повторите; если не выходит, проверьте свободное место в /tmp на роутере', 500);
+    }
     $name = 'nfqws2-' . ldate('Y-m-d-His') . '.tar.gz';
   } else {
     $file = snapArchive($id);

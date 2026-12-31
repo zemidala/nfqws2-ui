@@ -509,7 +509,7 @@ function renderSideBackup(el) {
   morphKids(el, [
     h('div', { class: 'blk-h' }, h('h2', { text: 'Резервные копии' }), linkBtn('#/settings/backup')),
     s.count ? h('p', { class: 'sm' }, h('span', { class: 'status-ok', text: '✓ На роутере: ' }), `${plural(s.local ?? s.count, 'снимок', 'снимка', 'снимков')}` + (s.remote != null ? `, на NAS: ${s.remote}` : '') + `, последний ${fmtAgo(S.state.now - s.last)}`) : h('p', { class: 'sm muted', text: 'Снимков пока нет' }),
-    h('p', { class: 'sm' }, h('a', { class: 'icon-link', href: 'api.php?download=current' }, icon('download'), 'Скачать архив сейчас'))]);
+    h('p', { class: 'sm' }, h('a', { class: 'icon-link', ...archiveLink('current') }, icon('download'), 'Скачать архив сейчас'))]);
 }
 
 function renderSideTraffic(el) {
