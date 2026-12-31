@@ -229,14 +229,19 @@ async function viewProfile(content, index, r) {
     })();
   }
   async function dupCustom() {
-    const parts = customParts.map((x) => [...x]);
-    parts.splice(s.part, 0, serializeModel(model).tokens);
-    if (await saveVars({ NFQWS_ARGS_CUSTOM: joinParts(parts) }, `копия своего профиля ${s.part}`)) go('#/settings/p' + (index + 1));
+    if (changed()) { toast('Сначала сохраните или отмените правки профиля', { err: true }); return; }
+    await once(busy, async () => {
+      const parts = customParts.map((x) => [...x]);
+      parts.splice(s.part, 0, serializeModel(model).tokens);
+      if (await saveAndLeave(() => saveVars({ NFQWS_ARGS_CUSTOM: joinParts(parts) }, `копия своего профиля ${s.part}`))) go('#/settings/p' + (index + 1));
+    })();
   }
   async function delCustom() {
     if (!await ask(`Удалить свой профиль ${s.part}? Перед удалением делается снимок.`, 'Удалить', 'danger', 'trash')) return;
-    const parts = customParts.filter((_, i) => i !== s.part - 1);
-    if (await saveVars({ NFQWS_ARGS_CUSTOM: parts.length ? joinParts(parts) : '' }, `удалён свой профиль ${s.part}`)) go('#/settings');
+    await once(busy, async () => {
+      const parts = customParts.filter((_, i) => i !== s.part - 1);
+      if (await saveAndLeave(() => saveVars({ NFQWS_ARGS_CUSTOM: parts.length ? joinParts(parts) : '' }, `удалён свой профиль ${s.part}`))) go('#/settings');
+    })();
   }
 
   // Замечания, относящиеся к элементу модели

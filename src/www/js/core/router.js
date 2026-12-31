@@ -40,6 +40,7 @@ async function route(refresh = false) {
   // so what it draws late lands nowhere instead of under the next page
   const freshMain = () => {
     const m = main.cloneNode(false);
+    m.inert = false;
     main.replaceWith(m);
     main = m;
     return m;
@@ -176,6 +177,16 @@ const once = (lock, fn) => async (...a) => {
 };
 const pageNow = () => document.getElementById('main');
 const dropEdits = (at) => { if (pageNow() === at) setDirty(false); };
+async function saveAndLeave(save) {
+  const at = pageNow(), here = location.hash;
+  if (at.inert) { savingNote(); return false; }
+  at.inert = true;
+  let ok;
+  try { ok = await save(); } finally { at.inert = false; }
+  if (!ok) return false;
+  if (pageNow() === at) { setDirty(false); return true; }
+  return location.hash === here && !S.dirty;
+}
 function filesReplaced(at) {
   dropEdits(at);
   return route(true);

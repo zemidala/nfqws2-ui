@@ -125,21 +125,22 @@ function pasteProfile(text) {
 }
 
 async function moveCustom(from, to, stay) {
-  if (!from || from === to) return;
+  if (!from || from === to || dirtyStop()) return;
   const parts = splitParts(tokensOf(S.conf.vars.NFQWS_ARGS_CUSTOM));
   if (to < 1 || to > parts.length) return;
   const [moved] = parts.splice(from - 1, 1);
   parts.splice(to - 1, 0, moved);
-  if (await saveVars({ NFQWS_ARGS_CUSTOM: joinParts(parts) }, `порядок своих профилей: ${from} → ${to}`)) {
+  if (await saveAndLeave(() => saveVars({ NFQWS_ARGS_CUSTOM: joinParts(parts) }, `порядок своих профилей: ${from} → ${to}`))) {
     toast('Порядок изменён. Перезапустите nfqws2, чтобы применить.');
     if (stay) route(); else go('#/settings/p' + to);
   }
 }
 
 async function addCustomProfile() {
+  if (dirtyStop()) return;
   const parts = S.conf.vars.NFQWS_ARGS_CUSTOM.trim() ? splitParts(tokensOf(S.conf.vars.NFQWS_ARGS_CUSTOM)) : [];
   parts.push(['--filter-tcp=443', '--filter-l7=tls', '--payload=tls_client_hello', '--lua-desync=multisplit:pos=1,midsld']);
-  if (await saveVars({ NFQWS_ARGS_CUSTOM: joinParts(parts) }, 'добавлен свой профиль ' + parts.length)) {
+  if (await saveAndLeave(() => saveVars({ NFQWS_ARGS_CUSTOM: joinParts(parts) }, 'добавлен свой профиль ' + parts.length))) {
     toast('Профиль добавлен в конец своих профилей');
     go('#/settings/p' + parts.length);
   }
