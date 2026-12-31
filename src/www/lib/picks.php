@@ -90,19 +90,17 @@ function picksLoad(): array
   return picksLimit(picksHistory());
 }
 
-function picksDelete(string $host): void
+function picksDelete(string $host): bool
 {
   $keep = fn($e) => $host !== '' && $e['host'] !== $host;
   $saved = picksSaved();
   $recent = checkCache('picks');
   $left = array_filter($saved, $keep);
-  if ($left !== $saved) {
-    picksSave($left);
+  if ($left !== $saved && !picksSave($left)) {
+    return false;
   }
   $left = array_filter($recent, $keep);
-  if ($left !== $recent) {
-    saveCheckCache('picks', array_values($left));
-  }
+  return $left === $recent || saveCheckCache('picks', array_values($left));
 }
 
 function picksApplied(string $host, array $applied, string $proto = ''): void

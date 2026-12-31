@@ -1163,7 +1163,7 @@ switch ($cmd) {
 
   case 'picks_delete':
     $host = cleanHost((string)($in['host'] ?? ''));
-    picksDelete($host);
+    picksDelete($host) || fail('Не удалось удалить историю: проверьте свободное место на роутере', 500);
     respond(['ok' => true]);
 
   case 'pick_applied':

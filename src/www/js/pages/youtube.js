@@ -2,6 +2,7 @@
 
 const YT_PROFILE = 'YouTube-узлы';
 const YT_LIST = 'youtube-nodes.list';
+const YT_EMPTY = 'd41d8cd98f00b204e9800998ecf8427e';
 const YT_FIXED = ['www.youtube.com', 'redirector.googlevideo.com', 'i.ytimg.com'];
 
 async function viewYoutube(main) {
@@ -313,11 +314,36 @@ async function viewYoutube(main) {
     const replaced = rest.length !== cur.length;
     const only = listOnly(s) && replaced;
     if (!await ask(only ? `Обновить список адресов профиля «${YT_PROFILE}»?\n\nНастройка профиля не меняется. В списке ${YT_LIST} станет ${plural(s.profile.ips.length, 'адрес', 'адреса', 'адресов')}: новые из проверки и прежние, которые отвечают.\n\nПосле сохранения nfqws2 перезапустится с проверкой: если сайты перестанут открываться или вы не подтвердите за 3 минуты, всё вернётся как было.` : `${replaced ? 'Заменить' : 'Добавить'} профиль для YouTube?\n\n«${YT_PROFILE}» (${s.best.name}): TCP 443, только ${plural(s.profile.ips.length, 'адрес', 'адреса', 'адресов')} из списка ${YT_LIST}. Он встанет первым в списке профилей.\n\nПосле сохранения nfqws2 перезапустится с проверкой: если сайты перестанут открываться или вы не подтвердите за 3 минуты, всё вернётся как было. Потом адреса проверятся ещё раз.`, only ? 'Обновить список' : replaced ? 'Заменить' : 'Включить')) return;
-    await api('list_create', { name: YT_LIST }).catch(() => null);
-    if (!await guarded(() => api('list_save', { name: YT_LIST, content: s.profile.ips.map((ip) => ip + '/32').join('\n') + '\n', note: 'адреса YouTube' }))) return;
-    if (!only && !await saveVars({ NFQWS_ARGS_CUSTOM: joinParts([s.profile.tokens, ...rest]) }, `YouTube: ${s.best.name}`)) return;
+    const custom = joinParts([s.profile.tokens, ...rest]);
+    const next = s.profile.ips.map((ip) => ip + '/32').join('\n') + '\n';
+    const was = await guarded(() => api('list_get', { name: YT_LIST }).catch((e) => { if (e.status === 404) return { content: null, rev: YT_EMPTY }; throw e; }));
+    if (!was) return;
+    let refused = false;
+    const put = (cmd, data) => guarded(() => api(cmd, { name: YT_LIST, ...data }).catch((e) => { refused = !!e.data?.error; throw e; }));
+    if (was.content === null && !await put('list_create')) {
+      if (!refused) await listBack(null, null);
+      return;
+    }
+    if (!await put('list_save', { content: next, note: 'адреса YouTube', rev: was.rev })) { await listBack(was.content, refused ? null : next); return; }
+    if (!only && !await saveVars({ NFQWS_ARGS_CUSTOM: custom }, `YouTube: ${s.best.name}`)) {
+      let conf;
+      try { conf = await loadConf(); } catch { toast(`Роутер не ответил: неизвестно, сохранились ли профиль и ${YT_LIST}. Обновите страницу и проверьте «Профили»`, { err: true }); return; }
+      if (tokensOf(conf.vars.NFQWS_ARGS_CUSTOM).join(' ') !== tokensOf(custom).join(' ')) await listBack(was.content, next);
+      return;
+    }
     if (!await safeRestart()) return;
     if (await guarded(() => api('yt_start', { pick: false })) && box.isConnected) poll();
+  }
+
+  async function listBack(was, next) {
+    try {
+      const now = await api('list_get', { name: YT_LIST }).catch((e) => { if (e.status === 404) return null; throw e; });
+      if (!now || now.content !== next && !(was === null && now.content === '')) return;
+      if (was === null) await api('list_delete', { name: YT_LIST });
+      else await api('list_save', { name: YT_LIST, content: was, note: 'возврат: включить YouTube не вышло', rev: now.rev });
+    } catch {
+      toast(`Включить не вышло, а в ${YT_LIST} могли остаться новые адреса. ` + (was === null ? 'До этого списка не было' : 'Прежний список есть в «Истории изменений»'), { err: true });
+    }
   }
 
   async function remove() {
