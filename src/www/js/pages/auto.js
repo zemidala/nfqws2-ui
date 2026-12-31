@@ -31,7 +31,7 @@ async function viewAuto(main) {
   const pauseH = () => pause.value === 'own' ? Math.min(168, Math.max(1, Math.round(Number(ownPause.value) || 0))) : Number(pause.value);
   let saveN = 0, pauseN = 0;
   const save = async () => {
-    if (apply.checked && !cfg.apply && !await ask('Разрешить роутеру самому менять конфиг?\n\nКогда сайт из мониторинга сломается и стратегия найдётся, роутер создаст отдельный профиль только для этого сайта и перезапустит nfqws2 — без вашего участия, в любое время суток. Если сайт не откроется или сломается другой сайт мониторинга, конфиг вернётся как был. Чужие профили и списки не меняются.', 'Разрешить')) { apply.checked = false; return; }
+    if (apply.checked && !cfg.apply && !await ask('Разрешить роутеру самому менять конфиг?\n\nКогда сайт из мониторинга сломается и стратегия найдётся, роутер применит её без вашего участия, в любое время суток.\n\nЕсли подошла стратегия профиля, который уже есть, роутер допишет сайт в список этого профиля. Если такого профиля нет или это не помогло — создаст отдельный профиль только для этого сайта (если он уже есть, заменит в нём стратегию) и перезапустит nfqws2.\n\nСайт так и не открылся — правка отменится. После нового профиля роутер проверит и другие сайты мониторинга: если какой-то сломался, конфиг вернётся как был.', 'Разрешить')) { apply.checked = false; return; }
     const my = ++saveN, myPause = pauseN;
     if (await guarded(() => api('auto_set', { enabled: enabled.checked, apply: apply.checked, fails: Number(fails.value), pause: pauseH() }), 'Сохранено')) { await loadState().catch(() => {}); route(true); return; }
     if (my !== saveN) return;
